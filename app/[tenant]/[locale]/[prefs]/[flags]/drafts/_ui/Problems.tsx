@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { LocaleDrafts as Words } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
+import { LocaleDrafts as Words } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import type { Problem, Subject } from '@fairgarden/procedure/lib/handbook/structure'
 import { Link } from '@fairgarden/procedure/lib/link'
@@ -64,6 +64,10 @@ function Said({ problem: { code, what = '' } }: { problem: Problem }): ReactNode
       return <Words.ProblemBelongsInPnp />
     case 'votes_outside_meeting':
       return <Words.ProblemVotesOutsideMeeting />
+    case 'bylaws_changes_differ':
+      return <Words.ProblemBylawsChangesDiffer />
+    case 'bylaws_changes_unread':
+      return <Words.ProblemBylawsChangesUnread />
     case 'bylaws_long':
       return <Words.ProblemBylawsLong count={Number(what)} />
     case 'procedure_untitled':

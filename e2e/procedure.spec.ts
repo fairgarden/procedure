@@ -12,7 +12,7 @@ test.describe.configure({ mode: 'serial' })
 
 const MOCK_ID = 'http://localhost:3141'
 const ROOT = path.resolve(import.meta.dirname, '..')
-/** Named by FG_PROCEDURE_OFFICERS. */
+/** The first officers: the mock id service gives them the `officers` role. */
 const ANA = 'ana-1@example.com'
 const SAM = 'sam-1@example.com'
 

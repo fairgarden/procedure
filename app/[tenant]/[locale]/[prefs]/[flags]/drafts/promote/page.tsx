@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
-import { OneButton } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/DraftForms'
+import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
 import { promoteDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { adoptionsOf, canPromote, draftsOf } from '@fairgarden/procedure/lib/drafts'
 import { DraftState } from '@fairgarden/procedure/lib/ui/DraftState'

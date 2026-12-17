@@ -28,12 +28,20 @@ export const pathOf = (kind: keyof typeof MANY, id: string): string => `${MANY[k
 /** What was answered, which what it wrote already says: no change of its own. */
 export const ANSWERS = 'answers.json'
 
+/** What each basic and example wrote, for telling when one has been improved: no change of its own either. */
+export const WRITTEN = 'written.json'
+
+/** What is kept with the documents and says nothing of its own, so is never a change to them. */
+const BESIDE = new Set([ANSWERS, WRITTEN])
+export const isBeside = (path: string): boolean => BESIDE.has(path) || [...BESIDE].some((file) => path.startsWith(`${file}/`))
+
 export const filesOf = (handbook: Handbook): Files => ({
   'organization.json': handbook.organization,
   'bylaws/articles.json': handbook.bylaws.articles,
   'bylaws/changes.json': handbook.bylaws.changes,
   ...(handbook.checklist ? { 'checklist.json': handbook.checklist } : {}),
   ...(handbook.answers ? { [ANSWERS]: handbook.answers } : {}),
+  ...(handbook.written ? { [WRITTEN]: handbook.written } : {}),
   'pnp/chapters.json': handbook.pnp.chapters,
   'pnp/changes.json': handbook.pnp.changes,
   ...Object.fromEntries(
@@ -65,6 +73,7 @@ export const handbookOf = (files: Files): Handbook => {
     origins: many('origins'),
     ...(files['checklist.json'] ? { checklist: files['checklist.json'] } : {}),
     ...(files[ANSWERS] ? { answers: files[ANSWERS] } : {}),
+    ...(files[WRITTEN] ? { written: files[WRITTEN] } : {}),
   })
 }
 
@@ -75,9 +84,9 @@ export const sameTree = (a: Tree, b: Tree): boolean => canonical(a) === canonica
 
 export type ChangeKind = 'added' | 'changed' | 'removed'
 
-/** Which files differ from one version to the next, as somebody reading them would say it: what was answered is not one. */
+/** Which files differ from one version to the next, as somebody reading them would say it: what was answered, and what wrote what, are not. */
 export const changedFiles = (before: Tree, after: Tree): { path: string; change: ChangeKind }[] =>
   [...new Set([...Object.keys(before), ...Object.keys(after)])].sort().flatMap((path) => {
-    if (before[path] === after[path] || path === ANSWERS) return []
+    if (before[path] === after[path] || isBeside(path)) return []
     return [{ path, change: before[path] === undefined ? 'added' : after[path] === undefined ? 'removed' : 'changed' } as const]
   })

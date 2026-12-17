@@ -9,7 +9,6 @@ Every environment variable the service reads.
 | `FG_PROCEDURE_ID_URL` | The id service's issuer. Mounted beside it in a monolith, worked out. Otherwise required anywhere but localhost, and when building too, which is when the logo's way there is fixed. |
 | `FG_PROCEDURE_CLIENT_ID` | As enrolled at the id service. Default `procedure`. |
 | `FG_PROCEDURE_SECRET` | Encrypts the session cookie, and the keys this signs in to the id service with. Required anywhere but localhost. Rotated, it is `FG_PROCEDURE_SECRET_A` to `_C`, with `FG_PROCEDURE_ROTATION` naming the one that encrypts. |
-| `FG_PROCEDURE_OFFICERS` | [The first officers](/overview/groups#the-first-officers): verified email addresses, with commas between. |
 | `FG_PROCEDURE_API_TOKEN` | What another service sends to ask a policy. Without it, only someone signed in can. |
 | `BLOB_READ_WRITE_TOKEN` or `BLOB_STORE_ID` | Set by Vercel when a Blob store is connected: compiled policies are kept there. |
 | `FG_PROCEDURE_S3_BUCKET` | Otherwise, a bucket for them. |

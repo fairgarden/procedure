@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
+import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import { saveOutline } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { editorOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
 import { digestOf } from '@fairgarden/procedure/lib/handbook/files'

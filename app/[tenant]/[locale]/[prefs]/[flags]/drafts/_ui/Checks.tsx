@@ -1,5 +1,5 @@
 import { Alert } from '@fairgarden/design/feedback/alert'
-import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
+import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import type { Report } from '@fairgarden/procedure/lib/handbook/checks'
 import type { ExampleResult } from '@fairgarden/procedure/lib/handbook/examples'

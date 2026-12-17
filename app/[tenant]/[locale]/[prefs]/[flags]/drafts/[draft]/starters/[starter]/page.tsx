@@ -10,11 +10,12 @@ import { Link } from '@fairgarden/procedure/lib/link'
 import { Item, Items } from '@fairgarden/procedure/lib/ui/Items'
 import { Page, Section } from '@fairgarden/procedure/lib/ui/Page'
 import { LocaleDrafts } from '../../../_locales'
+import { LocaleDrafts as LocaleDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 
 type Props = { params: Promise<DraftParams & { starter: string }> }
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: await LocaleDrafts.StartersTitle.text() }
+  return { title: await LocaleDraft.StartersTitle.text() }
 }
 
 /** One example, or a blank one to fill in: its questions, and what they wrote the last time. */
@@ -32,7 +33,7 @@ export default async function StarterPage({ params }: Props) {
     <Page
       eyebrow={
         <Link href={`/drafts/${draft.id}/starters`}>
-          <LocaleDrafts.StartersTitle />
+          <LocaleDraft.StartersTitle />
         </Link>
       }
       title={about.title}

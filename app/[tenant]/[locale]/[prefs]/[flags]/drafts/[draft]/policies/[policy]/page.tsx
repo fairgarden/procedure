@@ -3,12 +3,14 @@ import { notFound } from 'next/navigation'
 import { Alert } from '@fairgarden/design/feedback/alert'
 import { Badge } from '@fairgarden/design/feedback/badge'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
-import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
+import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import { askDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/policies/actions'
 import { simulationOf } from '@fairgarden/procedure/lib/handbook/simulation'
 import { Terms } from '@fairgarden/procedure/lib/ui/Terms'
 import { TryPolicy } from '@fairgarden/procedure/lib/ui/TryPolicy'
-import { adjustPolicy, saveExample, savePolicy } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
+import { adjustPolicy, matchAmending, saveExample, savePolicy } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
+import { changesSaidBy, numbersIn } from '@fairgarden/procedure/lib/handbook/amending'
+import { ChangesInWords } from '@fairgarden/procedure/lib/ui/Documents'
 import { editorOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
 import { isAdjustable, knobsIn, settable } from '@fairgarden/procedure/lib/handbook/adjust'
 import { capitalize, conditionInEnglish, factLabel, limitInEnglish, policyInEnglish, situationInEnglish } from '@fairgarden/procedure/lib/handbook/english'
@@ -24,7 +26,8 @@ import { Link } from '@fairgarden/procedure/lib/link'
 import { askedFor } from '@fairgarden/procedure/lib/handbook/checklist'
 import { AskedBefore } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/AskedBefore'
 import { BackToDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BackToDraft'
-import { OneButton } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/DraftForms'
+import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
+import { IntentButton } from '@fairgarden/procedure/lib/ui/EditorForm'
 import { AdjustForm, type Adjustable } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/AdjustForm'
 import { ExampleForm, SuggestedExample } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/ExampleForms'
 import { Fold, Folded, Folds } from '@fairgarden/procedure/lib/ui/Folds'
@@ -168,6 +171,10 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
   const values = asked ? [] : settable(policy)
   const simulation = complete ? simulationOf(handbook, id) : undefined
   const adjust = adjustPolicy.bind(null, place, draft.id, id)
+  // It says how the bylaws change, and something else than they do: which is right is for somebody to say.
+  // Its numbers may be ones the bylaws cannot keep, like notice of more than a year: then only the bylaws' can be used.
+  const differs = problems.some(({ code }) => code === 'bylaws_changes_differ') ? numbersIn(policy) : undefined
+  const fits = changesSaidBy(policy) !== undefined
   const used =
     uses.length > 0 ? (
       <Note>
@@ -226,6 +233,48 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
         </Alert>
       ) : home ? (
         <Note>{home.place === 'bylaws' ? <LocaleDrafts.PlacedInBylaws /> : <LocaleDrafts.PlacedInPnp />}</Note>
+      ) : null}
+
+      {differs ? (
+        <Alert status="warning" statusLabel={<Locale.StatusWarning />} title={<LocaleDrafts.AmendingDiffersTitle />}>
+          <Stack tight>
+            <span>
+              <LocaleDrafts.AmendingDiffersNote />
+            </span>
+            <ul>
+              <li>
+                <strong>
+                  <LocaleDrafts.AmendingBylawsSay />
+                </strong>{' '}
+                <ChangesInWords changes={handbook.bylaws.changes} />
+              </li>
+              <li>
+                <strong>
+                  <LocaleDrafts.AmendingRuleSays />
+                </strong>{' '}
+                <ChangesInWords changes={differs} />
+              </li>
+            </ul>
+            {fits ? null : (
+              <span>
+                <LocaleDrafts.AmendingRuleUnfit />
+              </span>
+            )}
+            <OneButton
+              action={matchAmending.bind(null, place, draft.id)}
+              intent="match:bylaws"
+              beside={
+                fits ? (
+                  <IntentButton intent="match:rule">
+                    <LocaleDrafts.AmendingUseRule />
+                  </IntentButton>
+                ) : undefined
+              }
+            >
+              <LocaleDrafts.AmendingUseBylaws />
+            </OneButton>
+          </Stack>
+        </Alert>
       ) : null}
 
       <AskedBefore draft={draft.id} at={asked} />

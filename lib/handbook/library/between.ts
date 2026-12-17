@@ -38,7 +38,8 @@ export const USUAL_BETWEEN: Between = {
 export const actingBetweenMeetings = ({ leads, board, directors, direct, executive, heads, atLarge, meets, full }: Between): StatementPolicy => {
   const sitting = capitalize(listInEnglish(['the officers', ...(heads ? ['the heads of the committees'] : []), ...(atLarge ? ['members elected to it at large'] : [])], 'and'))
   const withBoard = leads !== 'executive'
-  const called = 'whenever three of its members, or the person who runs the members’ meetings, call it together'
+  // Two, which every committee of more than one has: three could be all of a small one, or more than there are.
+  const called = 'whenever two of its members, or the person who runs the members’ meetings, call it together'
   return {
     id: 'acting_between_meetings',
     title: `The ${withBoard ? board : executive}`,

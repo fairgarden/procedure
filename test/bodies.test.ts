@@ -23,7 +23,7 @@ const garden = (leads: 'executive' | 'board' | 'both', given: Record<string, unk
   buildBasic(handbook, leading, answered(leading, { leads, ...given }))
   return handbook
 }
-const on = (handbook: Handbook, role: string) => bodiesOf(handbook, [], { sub: 'a', roles: [role], member: false, officer: false }).sort()
+const on = (handbook: Handbook, role: string) => bodiesOf(handbook, [], { sub: 'a', roles: [role], member: false }).sort()
 const says = (handbook: Handbook) => policyText(handbook.policies.acting_between_meetings, { currency: 'USD' })
 
 describe('a board, and an executive committee', () => {

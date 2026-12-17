@@ -1,4 +1,4 @@
-import { ANSWERS, canonical, filesOf, handbookOf, type Files } from './files.ts'
+import { canonical, filesOf, handbookOf, isBeside, type Files } from './files.ts'
 import type { Handbook } from './model.ts'
 
 /**
@@ -107,8 +107,8 @@ export const mergeHandbooks = (
 ): { handbook: Handbook; conflicts: Conflict[] } => {
   const conflicts: Conflict[] = []
   const settle = (conflict: Conflict): Side => {
-    // What they were answered from is settled with the rules themselves.
-    if (conflict.at.startsWith(ANSWERS)) return 'mine'
+    // What they were answered from, and what wrote them, is settled with the rules themselves.
+    if (isBeside(conflict.at)) return 'mine'
     const side = Object.hasOwn(settled, conflict.at) ? settled[conflict.at] : undefined
     if (!side) conflicts.push(conflict)
     return side ?? 'mine'

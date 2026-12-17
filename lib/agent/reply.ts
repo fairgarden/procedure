@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { removePolicy, removeProcedure } from '../forms/outline.ts'
 import { canonical } from '../handbook/files.ts'
 import { holderOf } from '../handbook/inherit.ts'
-import { keepInStep } from '../handbook/in-step.ts'
+import { keepInStep, stepOf } from '../handbook/in-step.ts'
 import { Handbook, type Id } from '../handbook/model.ts'
 import { MANY, ONE, partAt, partsOf, thingAt, type Many } from './parts.ts'
 
@@ -208,7 +208,7 @@ export const withReply = (handbook: Handbook, { put, remove }: Reply): Handbook 
   after.bylaws.articles = [...theirArticles, ...articles]
   after.pnp.chapters = [...chapters, ...theirChapters]
 
-  keepInStep(after, handbook.bylaws.changes)
+  keepInStep(after, stepOf(handbook))
   // Each is right by itself: what is left is how many there can be.
   const read = Handbook.safeParse(after)
   if (!read.success) throw new ReplyError(explain(read.error.issues))

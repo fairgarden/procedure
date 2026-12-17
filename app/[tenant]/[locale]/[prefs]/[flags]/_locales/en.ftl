@@ -54,6 +54,33 @@ nav-policies-and-procedures = Policies and procedures
 nav-bylaws = Bylaws
 nav-drafts = Drafts
 nav-structure = Positions and groups
+nav-updates = Updates
+updates-count = { $count ->
+    [one] { $count } update to look over
+   *[other] { $count } updates to look over
+}
+updates-title = Improvements to the questions and examples you used
+updates-lede = The questions and the examples your documents were written from are improved now and then. Here is what each would write now, beside what you have. Keep yours, or look them over in a draft: only a draft your group agrees to changes what is in force.
+updates-start = Look Them Over in a Draft
+updates-draft-title = Improvements to the questions and examples we used
+updates-underway = They are being looked over in the draft “{ $title }”.
+updates-underway-see = See the Draft
+updates-reading-note = An officer, or anyone on a committee or in another group, can look these over.
+updates-none = Nothing your documents were written from has been improved since.
+update-untouched = Nobody here has changed it since it was written.
+update-edited = Your group has changed it since it was written. Using the new one undoes that change.
+update-maybe-edited = It may have been changed here since it was written. Using the new one undoes any such change.
+update-added = It is written now as well, and your documents do not have it yet.
+update-now = Now
+update-new = New
+update-take = Use the New One
+update-keep = Keep Ours
+update-add = Add It
+update-leave-out = Leave It Out
+update-questions = It asks something now that it did not when your group answered it:
+update-keep-usual = Keep the Usual Answers
+update-answer = Answer Them
+update-answer-again = Answer Its Questions Again
 nav-versions = Past versions
 
 ## Signing in
@@ -90,6 +117,10 @@ error-unreadable = That is not a file of documents this can read. It is the one 
 error-unfit = What your agent gave back does not fit in the draft, and nothing has been changed. Copy what to tell it, and paste what it answers.
 error-held = That is another organization's to change. You can add a rule of your own beside it.
 error-incomplete = Fill in everything it asks for.
+error-numbers = Nothing has been changed: these need a number it can read.
+error-number-whole = “{ $label }”: a whole number from { $min } to { $max }.
+error-number-amount = “{ $label }”: a number from { $min } to { $max }.
+error-number = “{ $label }”: a number, { $min } or more.
 # Under a field that was left empty, and cannot be.
 field-needed = This one is needed.
 

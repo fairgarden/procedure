@@ -3,6 +3,7 @@
 import { useText } from '@fairgarden/localization/locale'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
+import { LocaleDrafts as LocaleDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { boardName, hasBoard, hasExecutive } from '@fairgarden/procedure/lib/handbook/bodies'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
@@ -14,21 +15,21 @@ import { Part } from './PolicyEditor'
 /** The positions there are, what each does and sits on, and the committees. There is nowhere in it to say who. */
 export function StructureEditor({ handbook, action, seen }: { handbook: Handbook; action: EditorAction; seen: string }) {
   const words = {
-    position: useText(LocaleDrafts.NewPositionExample),
-    committee: useText(LocaleDrafts.NewCommitteeExample),
+    position: useText(LocaleDraft.NewPositionExample),
+    committee: useText(LocaleDraft.NewCommitteeExample),
     executive: useText(LocaleDrafts.GroupExecutive),
-    steering: useText(LocaleDrafts.ExecutiveNameExample),
+    steering: useText(LocaleDraft.ExecutiveNameExample),
   }
   const ways = [
-    { value: '', label: useText(LocaleDrafts.ChosenUnsaid) },
-    { value: 'elected', label: useText(LocaleDrafts.ChosenElected) },
-    { value: 'appointed', label: useText(LocaleDrafts.ChosenAppointed) },
-    { value: 'volunteers', label: useText(LocaleDrafts.ChosenVolunteers) },
+    { value: '', label: useText(LocaleDraft.ChosenUnsaid) },
+    { value: 'elected', label: useText(LocaleDraft.ChosenElected) },
+    { value: 'appointed', label: useText(LocaleDraft.ChosenAppointed) },
+    { value: 'volunteers', label: useText(LocaleDraft.ChosenVolunteers) },
   ]
   const leads = [
-    { value: 'executive', label: useText(LocaleDrafts.LeadsExecutive) },
-    { value: 'board', label: useText(LocaleDrafts.LeadsBoard) },
-    { value: 'both', label: useText(LocaleDrafts.LeadsBoth) },
+    { value: 'executive', label: useText(LocaleDraft.LeadsExecutive) },
+    { value: 'board', label: useText(LocaleDraft.LeadsBoard) },
+    { value: 'both', label: useText(LocaleDraft.LeadsBoth) },
   ]
   const { organization } = handbook
   const positions = Object.values(handbook.positions)
@@ -41,61 +42,61 @@ export function StructureEditor({ handbook, action, seen }: { handbook: Handbook
   ]
   return (
     <EditorForm action={action} seen={seen}>
-      <Part title={<LocaleDrafts.Leads />} note={<LocaleDrafts.LeadsNote />}>
-        <SelectField saves name="organization.leads" label={<LocaleDrafts.LeadsWho />} items={leads} defaultValue={organization.leads ?? 'executive'} />
+      <Part title={<LocaleDraft.Leads />} note={<LocaleDraft.LeadsNote />}>
+        <SelectField saves name="organization.leads" label={<LocaleDraft.LeadsWho />} items={leads} defaultValue={organization.leads ?? 'executive'} />
         <div className={styles.columns}>
-          {hasBoard(organization) ? <TextField name="organization.board" label={<LocaleDrafts.BoardName />} defaultValue={boardName(organization)} /> : null}
+          {hasBoard(organization) ? <TextField name="organization.board" label={<LocaleDraft.BoardName />} defaultValue={boardName(organization)} /> : null}
           {hasExecutive(organization) ? (
-            <TextField name="organization.executive" label={<LocaleDrafts.ExecutiveName />} note={<LocaleDrafts.ExecutiveNameNote />} optional example={words.steering} defaultValue={organization.executive} />
+            <TextField name="organization.executive" label={<LocaleDraft.ExecutiveName />} note={<LocaleDraft.ExecutiveNameNote />} optional example={words.steering} defaultValue={organization.executive} />
           ) : null}
         </div>
       </Part>
 
-      <Part title={<LocaleDrafts.Positions />} note={<LocaleDrafts.PositionsNote />}>
+      <Part title={<LocaleDraft.Positions />} note={<LocaleDraft.PositionsNote />}>
         <ul className={styles.rows}>
           {positions.map((position, index) => (
             <li key={position.id} className={styles.row}>
               <input type="hidden" name={`positions.${index}.id`} value={position.id} />
               <div className={styles.columns}>
-                <TextField name={`positions.${index}.title`} label={<LocaleDrafts.PositionTitle />} defaultValue={position.title} />
-                <SelectField name={`positions.${index}.chosen`} label={<LocaleDrafts.PositionChosen />} items={ways} defaultValue={position.chosen ?? ''} />
+                <TextField name={`positions.${index}.title`} label={<LocaleDraft.PositionTitle />} defaultValue={position.title} />
+                <SelectField name={`positions.${index}.chosen`} label={<LocaleDraft.PositionChosen />} items={ways} defaultValue={position.chosen ?? ''} />
               </div>
-              <TextField name={`positions.${index}.duties`} label={<LocaleDrafts.PositionDuties />} optional lines={3} defaultValue={position.duties} />
-              <ChecksField key={bodies.map(({ value }) => value).join()} name={`positions.${index}.on`} label={<LocaleDrafts.PositionOn />} items={bodies} defaultValue={position.on} />
+              <TextField name={`positions.${index}.duties`} label={<LocaleDraft.PositionDuties />} optional lines={3} defaultValue={position.duties} />
+              <ChecksField key={bodies.map(({ value }) => value).join()} name={`positions.${index}.on`} label={<LocaleDraft.PositionOn />} items={bodies} defaultValue={position.on} />
               <RowControls path="positions" index={index} count={1} />
             </li>
           ))}
         </ul>
         <div key={`positions-${positions.length}`} className={styles.line}>
-          <TextField name="wanted.position" label={<LocaleDrafts.NewPosition />} optional example={words.position} />
+          <TextField name="wanted.position" label={<LocaleDraft.NewPosition />} optional example={words.position} />
           <IntentButton intent="add:positions">
-            <LocaleDrafts.AddPosition />
+            <LocaleDraft.AddPosition />
           </IntentButton>
         </div>
       </Part>
 
-      <Part title={<Locale.Committees />} note={<LocaleDrafts.CommitteesNote />}>
+      <Part title={<Locale.Committees />} note={<LocaleDraft.CommitteesNote />}>
         <ul className={styles.rows}>
           {committees.map((committee, index) => (
             <li key={committee.id} className={styles.row}>
               <input type="hidden" name={`committees.${index}.id`} value={committee.id} />
-              <TextField name={`committees.${index}.name`} label={<LocaleDrafts.CommitteeName />} defaultValue={committee.name} />
+              <TextField name={`committees.${index}.name`} label={<LocaleDraft.CommitteeName />} defaultValue={committee.name} />
               {hasBoard(organization) ? (
                 <RadioField
                   name={`committees.${index}.of`}
-                  label={<LocaleDrafts.CommitteeOf />}
+                  label={<LocaleDraft.CommitteeOf />}
                   items={[
-                    { value: 'organization', label: <LocaleDrafts.CommitteeOfOrganization /> },
-                    { value: 'board', label: <LocaleDrafts.CommitteeOfBoard /> },
+                    { value: 'organization', label: <LocaleDraft.CommitteeOfOrganization /> },
+                    { value: 'board', label: <LocaleDraft.CommitteeOfBoard /> },
                   ]}
                   defaultValue={committee.of ?? 'organization'}
                 />
               ) : null}
-              <TextField name={`committees.${index}.purpose`} label={<LocaleDrafts.CommitteePurpose />} optional lines={3} defaultValue={committee.purpose} />
+              <TextField name={`committees.${index}.purpose`} label={<LocaleDraft.CommitteePurpose />} optional lines={3} defaultValue={committee.purpose} />
               <TextField
                 name={`committees.${index}.handles`}
-                label={<LocaleDrafts.CommitteeHandles />}
-                note={<LocaleDrafts.CommitteeHandlesNote />}
+                label={<LocaleDraft.CommitteeHandles />}
+                note={<LocaleDraft.CommitteeHandlesNote />}
                 optional
                 lines={4}
                 defaultValue={committee.handles?.join('\n')}
@@ -105,14 +106,14 @@ export function StructureEditor({ handbook, action, seen }: { handbook: Handbook
           ))}
         </ul>
         <div key={`committees-${committees.length}`} className={styles.line}>
-          <TextField name="wanted.committee" label={<LocaleDrafts.NewCommittee />} optional example={words.committee} />
+          <TextField name="wanted.committee" label={<LocaleDraft.NewCommittee />} optional example={words.committee} />
           <IntentButton intent="add:committees">
-            <LocaleDrafts.AddCommittee />
+            <LocaleDraft.AddCommittee />
           </IntentButton>
         </div>
       </Part>
       <SaveButton>
-        <LocaleDrafts.Save />
+        <LocaleDraft.Save />
       </SaveButton>
     </EditorForm>
   )

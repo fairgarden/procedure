@@ -1,5 +1,4 @@
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
-import { getConfig } from './config.ts'
 import { db, type Executor } from './db.ts'
 import type { Roster } from './handbook/approval.ts'
 import type { Id } from './handbook/model.ts'
@@ -18,8 +17,8 @@ import type { Session } from './session.ts'
  *
  * Nobody is put on anything here. The positions there are, and what each sits
  * on, are in the documents; which are somebody's, the id service says as they
- * sign in (see `auth.ts`). `FG_PROCEDURE_OFFICERS` names the first officers, for
- * before there are any positions to assign.
+ * sign in (see `auth.ts`). Before there are any positions to assign, a role
+ * that names the officers themselves makes somebody one.
  *
  * Loaded natively by the CLI as well, so it keeps to syntax Node can strip.
  */
@@ -40,13 +39,7 @@ export interface Standing {
   drafts: boolean
 }
 
-/** Whether the deployment names them an officer: one nobody takes off, so a group cannot lock itself out. */
-export const isNamedOfficer = ({ email }: Pick<Person, 'email'>): boolean => {
-  const { emails, anyone } = getConfig().officers
-  return anyone || (email !== null && emails.has(email.toLowerCase()))
-}
-
-/** Keep who signed in. Only ever an address they have proven is theirs, since one can make them an officer. */
+/** Keep who signed in, with only an address they have proven is theirs, and what another service says they are. */
 export const rememberSignIn = async (
   tenant: string,
   { sub, email, emailVerified, name, member, roles = [] }: Pick<Session, 'sub' | 'email' | 'emailVerified' | 'name'> & { member: boolean; roles?: string[] }
@@ -71,7 +64,7 @@ export const standingOf = async (tenant: string, sub: string, executor?: Executo
   const [person] = await database.select().from(people).where(and(eq(people.tenant, tenant), eq(people.sub, sub)))
   if (!person) return { sub, officer: false, leads: false, groups: [], positions: [], committees: [], drafts: false }
   const { handbook, adHoc } = await structureOf(tenant, database)
-  const groups = bodiesOf(handbook, adHoc, { ...person, officer: isNamedOfficer(person) })
+  const groups = bodiesOf(handbook, adHoc, person)
   return {
     sub,
     officer: groups.includes(OFFICERS),
@@ -97,7 +90,7 @@ export const rosterOf = async (tenant: string, executor?: Executor): Promise<Ros
   const [officers, lead] = [new Set<string>(), new Set<string>()]
   const byCommittee = new Map<Id, Set<string>>()
   for (const person of await database.select().from(people).where(eq(people.tenant, tenant))) {
-    for (const group of bodiesOf(handbook, adHoc, { ...person, officer: isNamedOfficer(person) })) {
+    for (const group of bodiesOf(handbook, adHoc, person)) {
       if (group === OFFICERS) officers.add(person.sub)
       if (group === EXECUTIVE || group === BOARD) lead.add(person.sub)
       const committee = committeeIn(group)

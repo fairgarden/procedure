@@ -64,7 +64,8 @@ const provider = new Provider(ISSUER, {
           email: sub,
           email_verified: true,
           name: name.charAt(0).toUpperCase() + name.slice(1),
-          ...(name === 'guest' ? {} : { membership: { status: 'active', since: '2026-01-01T00:00:00Z', roles: name === 'pat' ? ['Secretary'] : [] } }),
+          // Ana and Sam are the first officers, as the members service would say.
+          ...(name === 'guest' ? {} : { membership: { status: 'active', since: '2026-01-01T00:00:00Z', roles: name === 'pat' ? ['Secretary'] : name === 'ana' || name === 'sam' ? ['officers'] : [] } }),
         }
       },
     }

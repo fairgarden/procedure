@@ -1,0 +1,1 @@
+ALTER TABLE "procedure_drafts" ADD COLUMN "kind" text;

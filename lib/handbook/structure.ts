@@ -1,3 +1,4 @@
+import { AMENDING, changesSaidBy, numbersIn, sameChanges } from './amending.ts'
 import { conditionsOf, factsIn } from './conditions.ts'
 import { bodyExists } from './bodies.ts'
 import type { Condition, DecidingPolicy, Fact, Handbook, Id, Policy, Procedure } from './model.ts'
@@ -54,6 +55,8 @@ export const PROBLEMS = {
   belongs_in_pnp: 'advice',
   votes_outside_meeting: 'advice',
   bylaws_long: 'advice',
+  bylaws_changes_differ: 'error',
+  bylaws_changes_unread: 'advice',
   procedure_untitled: 'error',
   procedure_unplaced: 'error',
   procedure_placed_twice: 'error',
@@ -283,6 +286,16 @@ export const problemsIn = (handbook: Handbook): Problem[] => {
   }
 
   if (sections.length > LONG_BYLAWS) add({ kind: 'bylaws' }, [{ code: 'bylaws_long', what: String(sections.length) }])
+
+  // What it takes to change the bylaws is said twice, and a change is held to the numbers: the words cannot say other ones,
+  // nor ones the bylaws could not keep. A parent's is its own business.
+  if (Object.hasOwn(handbook.policies, AMENDING) && !holderOf(handbook, { kind: 'policies', id: AMENDING })) {
+    const policy = handbook.policies[AMENDING]
+    const [numbers, said] = [numbersIn(policy), changesSaidBy(policy)]
+    const about: Subject = { kind: 'policy', id: AMENDING }
+    if (!numbers) add(about, [{ code: 'bylaws_changes_unread' }])
+    else if (!said || !sameChanges(said, handbook.bylaws.changes)) add(about, [{ code: 'bylaws_changes_differ' }])
+  }
 
   for (const article of handbook.bylaws.articles) {
     const about: Subject = { kind: 'article', id: article.id }

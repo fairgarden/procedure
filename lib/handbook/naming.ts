@@ -1,5 +1,7 @@
+import { pathOf } from './files.ts'
 import { holderOf } from './inherit.ts'
 import type { Handbook } from './model.ts'
+import { digestOfThing } from './written.ts'
 
 /**
  * The basics and the examples say "the executive committee". A group that
@@ -34,8 +36,16 @@ export const rename = (handbook: Handbook, names: Names): void => {
   if (changing(names).size === 0) return
   const change = renaming(names)
   for (const kind of ['policies', 'procedures'] as const) {
-    const things = handbook[kind] as Record<string, unknown>
-    for (const id of Object.keys(things)) if (!holderOf(handbook, { kind, id })) things[id] = everywhere(things[id], change)
+    const things = handbook[kind]
+    for (const id of Object.keys(things)) {
+      if (holderOf(handbook, { kind, id })) continue
+      // What a basic or an example wrote, it would write in the new name too: so it is still as it wrote it.
+      const path = pathOf(kind, id)
+      const known = handbook.written?.[path]
+      const asWritten = known !== undefined && known.digest === digestOfThing(things[id])
+      things[id] = everywhere(things[id], change)
+      if (asWritten) handbook.written = { ...handbook.written, [path]: { ...known, digest: digestOfThing(things[id]) } }
+    }
   }
   const { bylaws, pnp } = handbook
   bylaws.articles = bylaws.articles.map((article) => (holderOf(handbook, { kind: 'articles', id: article.id }) ? article : everywhere(article, change)))

@@ -22,7 +22,8 @@ import { Link } from '@fairgarden/procedure/lib/link'
 import { namesOf, adHocGroupsOf } from '@fairgarden/procedure/lib/people'
 import { Checks } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Checks'
 import { DraftDetails } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/DraftDetails'
-import { CatchUp, NewProcedure, OneButton, ReviewForm, SaveVersion, VoteForm } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/DraftForms'
+import { CatchUp, NewProcedure, ReviewForm, SaveVersion, VoteForm } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/DraftForms'
+import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
 import { Problems } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Problems'
 import { DraftState } from '@fairgarden/procedure/lib/ui/DraftState'
 import { GroupName, groupInSentence, groupsIn } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Groups'
@@ -32,7 +33,10 @@ import { Prose } from '@fairgarden/procedure/lib/ui/PolicyText'
 import { Checklist } from '@fairgarden/procedure/lib/ui/Checklist'
 import { Item, Items } from '@fairgarden/procedure/lib/ui/Items'
 import { siteOf } from '@fairgarden/procedure/lib/site-request'
+import { countOf, updatesIn } from '@fairgarden/procedure/lib/handbook/updates'
+import { keptIn } from '@fairgarden/procedure/lib/kept'
 import { LocaleDrafts } from '../_locales'
+import { LocaleDrafts as LocaleDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import { catchUp, moveDraft, saveDetails, saveReview, saveScope, saveVersion, saveVote, writeProcedure } from '../actions'
 import { settlingOf } from './settling'
 import styles from './draft.module.css'
@@ -52,48 +56,48 @@ async function NeedItem({ need, known, names, organization }: { need: Need; know
   let detail
   if (need.kind === 'approvals') {
     const group = await groupInSentence(need.from === LEAD_APPROVES ? leadOf(organization) : committeeRef(need.from), known)
-    label = <LocaleDrafts.NeedApprovals needed={need.needed} group={group} />
+    label = <LocaleDraft.NeedApprovals needed={need.needed} group={group} />
     detail = (
       <>
-        {need.given.length > 0 ? called(need.given) : <LocaleDrafts.NeedApprovalsGiven given={0} needed={need.needed} />}
+        {need.given.length > 0 ? called(need.given) : <LocaleDraft.NeedApprovalsGiven given={0} needed={need.needed} />}
         {need.alone ? (
           <>
             {' '}
-            <LocaleDrafts.NeedAlone />
+            <LocaleDraft.NeedAlone />
           </>
         ) : null}
       </>
     )
   } else if (need.kind === 'no_objections') {
-    label = <LocaleDrafts.NeedObjections names={called(need.by)} />
+    label = <LocaleDraft.NeedObjections names={called(need.by)} />
   } else if (need.kind === 'notice') {
-    label = <LocaleDrafts.NeedNotice days={need.days} />
-    detail = need.waived ? <LocaleDrafts.NeedNoticeWaived /> : need.until ? <LocaleDrafts.NeedNoticeUntil date={localTo(organization, need.until)} /> : <LocaleDrafts.NeedNoticeStarts />
+    label = <LocaleDraft.NeedNotice days={need.days} />
+    detail = need.waived ? <LocaleDraft.NeedNoticeWaived /> : need.until ? <LocaleDraft.NeedNoticeUntil date={localTo(organization, need.until)} /> : <LocaleDraft.NeedNoticeStarts />
   } else if (need.kind === 'effective') {
-    label = <LocaleDrafts.NeedEffective />
-    detail = <LocaleDrafts.NeedEffectiveOn date={new Date(`${need.on}T12:00:00Z`)} />
+    label = <LocaleDraft.NeedEffective />
+    detail = <LocaleDraft.NeedEffectiveOn date={new Date(`${need.on}T12:00:00Z`)} />
   } else {
     const { vote } = need
-    label = <LocaleDrafts.NeedVote />
+    label = <LocaleDraft.NeedVote />
     detail = vote ? (
       <>
-        <LocaleDrafts.NeedVoteResult for={vote.inFavor} against={vote.against} abstained={vote.abstained} entitled={vote.entitled} />{' '}
-        {need.passed ? null : <LocaleDrafts.NeedVoteLost />} {need.quorate ? null : <LocaleDrafts.NeedVoteInquorate />}{' '}
-        {need.afterNotice ? null : <LocaleDrafts.NeedVoteEarly />}
+        <LocaleDraft.NeedVoteResult for={vote.inFavor} against={vote.against} abstained={vote.abstained} entitled={vote.entitled} />{' '}
+        {need.passed ? null : <LocaleDraft.NeedVoteLost />} {need.quorate ? null : <LocaleDraft.NeedVoteInquorate />}{' '}
+        {need.afterNotice ? null : <LocaleDraft.NeedVoteEarly />}
       </>
     ) : (
-      <LocaleDrafts.NeedVoteNone />
+      <LocaleDraft.NeedVoteNone />
     )
   }
   return (
     <SpecListItem label={label}>
       {need.met ? (
         <Badge status="success">
-          <LocaleDrafts.Met />
+          <LocaleDraft.Met />
         </Badge>
       ) : (
         <Badge variant="static">
-          <LocaleDrafts.NotMet />
+          <LocaleDraft.NotMet />
         </Badge>
       )}{' '}
       {detail}
@@ -109,7 +113,7 @@ async function Written({ draft, handbook }: { draft: string; handbook: Handbook 
     <>
       <Stack tight>
         <h3 className={type.typeSubhead}>
-          <LocaleDrafts.WriteProcedures />
+          <LocaleDraft.WriteProcedures />
         </h3>
         {procedures.length > 0 ? (
           <Items>
@@ -119,13 +123,13 @@ async function Written({ draft, handbook }: { draft: string; handbook: Handbook 
           </Items>
         ) : (
           <Note>
-            <LocaleDrafts.NoProceduresYet />
+            <LocaleDraft.NoProceduresYet />
           </Note>
         )}
       </Stack>
       <Stack tight>
         <h3 className={type.typeSubhead}>
-          <LocaleDrafts.WritePolicies />
+          <LocaleDraft.WritePolicies />
         </h3>
         {policies.length > 0 ? (
           <Items>
@@ -135,7 +139,7 @@ async function Written({ draft, handbook }: { draft: string; handbook: Handbook 
           </Items>
         ) : (
           <Note>
-            <LocaleDrafts.NoPoliciesYet />
+            <LocaleDraft.NoPoliciesYet />
           </Note>
         )}
       </Stack>
@@ -149,31 +153,31 @@ async function ByHand({ draft, handbook, place }: { draft: string; handbook: Han
   return (
     <>
       <Items>
-        <Item href={`${at}/bylaws`} title={<LocaleDrafts.EditBylaws />}>
-          <LocaleDrafts.EditBylawsNote />
+        <Item href={`${at}/bylaws`} title={<LocaleDraft.EditBylaws />}>
+          <LocaleDraft.EditBylawsNote />
         </Item>
-        <Item href={`${at}/outline`} title={<LocaleDrafts.EditOutline />}>
-          <LocaleDrafts.EditOutlineNote />
+        <Item href={`${at}/outline`} title={<LocaleDraft.EditOutline />}>
+          <LocaleDraft.EditOutlineNote />
         </Item>
-        <Item href={`${at}/structure`} title={<LocaleDrafts.EditStructure />}>
-          <LocaleDrafts.EditStructureNote />
+        <Item href={`${at}/structure`} title={<LocaleDraft.EditStructure />}>
+          <LocaleDraft.EditStructureNote />
         </Item>
-        <Item href={`${at}/inherit`} title={<LocaleDrafts.BringIn />}>
-          <LocaleDrafts.BringInNote />
+        <Item href={`${at}/inherit`} title={<LocaleDraft.BringIn />}>
+          <LocaleDraft.BringInNote />
         </Item>
-        <Item href={`${at}/local`} title={<LocaleDrafts.EditLocal />}>
-          <LocaleDrafts.EditLocalNote />
+        <Item href={`${at}/local`} title={<LocaleDraft.EditLocal />}>
+          <LocaleDraft.EditLocalNote />
         </Item>
       </Items>
       <Stack tight>
         <h3 className={type.typeSubhead}>
-          <LocaleDrafts.NewProcedure />
+          <LocaleDraft.NewProcedure />
         </h3>
         <Note>
-          <LocaleDrafts.WriteProceduresNote />
+          <LocaleDraft.WriteProceduresNote />
         </Note>
         <NewProcedure
-          action={writeProcedure.bind(null, place, draft, await LocaleDrafts.FirstChapter.text())}
+          action={writeProcedure.bind(null, place, draft, await LocaleDraft.FirstChapter.text())}
           chapters={handbook.pnp.chapters.filter(({ id }) => !holderOf(handbook, { kind: 'chapters', id })).map(({ id, title }, index) => ({ value: id, label: title || String(index + 1) }))}
         />
       </Stack>
@@ -182,9 +186,9 @@ async function ByHand({ draft, handbook, place }: { draft: string; handbook: Han
 }
 
 const REVIEWED = {
-  approve: LocaleDrafts.SaidApprove,
-  changes: LocaleDrafts.SaidChanges,
-  comment: LocaleDrafts.SaidComment,
+  approve: LocaleDraft.SaidApprove,
+  changes: LocaleDraft.SaidChanges,
+  comment: LocaleDraft.SaidComment,
 }
 
 /**
@@ -194,12 +198,15 @@ const REVIEWED = {
  */
 export default async function DraftPage({ params }: Props) {
   const { site, place, standing, draft, editable } = await draftOf(params)
-  const [handbook, progress, history, adHoc] = await Promise.all([
+  const [handbook, progress, history, adHoc, kept] = await Promise.all([
     draftHandbook(draft),
     progressOf(draft),
     historyOf(draft),
     adHocGroupsOf(site.tenant),
+    keptIn(site.tenant),
   ])
+  // What it was written from that has been improved since, for whoever is writing it.
+  const improved = editable && draft.state === 'open' ? countOf(updatesIn(handbook, kept)) : 0
   const { checks, conflicts, needs, reviews, vote, changed, touched } = progress
   const names = await namesOf(site.tenant, [
     draft.author,
@@ -217,7 +224,7 @@ export default async function DraftPage({ params }: Props) {
   const options = groupsIn(known).map((group) => ({ value: group, label: <GroupName group={group} known={known} /> }))
   const mine = draft.groups.filter((group) => standing.groups.includes(group))
   const saved = draft.head !== null && draft.head !== draft.base
-  const move = moveDraft.bind(null, place, draft.id, await LocaleDrafts.VersionSent.text())
+  const move = moveDraft.bind(null, place, draft.id, await LocaleDraft.VersionSent.text())
   const inSentence = new Map(await Promise.all(draft.groups.concat(history.flatMap(({ group }) => group ?? [])).map(async (group) => [group, await groupInSentence(group, known)] as const)))
 
   // What is wrong with it as it is now, rather than when it was last saved.
@@ -235,11 +242,11 @@ export default async function DraftPage({ params }: Props) {
       {checks ? (
         <Checks report={checks.report} handbook={progress.merged} draft={editable ? draft.id : undefined} />
       ) : (
-        <Note>{saved ? <LocaleDrafts.ChecksStale /> : <LocaleDrafts.ChecksNone />}</Note>
+        <Note>{saved ? <LocaleDraft.ChecksStale /> : <LocaleDraft.ChecksNone />}</Note>
       )}
       {saved && !finished && standing.drafts && !checks ? (
         <OneButton action={move} intent="check">
-          <LocaleDrafts.RunChecks />
+          <LocaleDraft.RunChecks />
         </OneButton>
       ) : null}
     </>
@@ -258,7 +265,7 @@ export default async function DraftPage({ params }: Props) {
   const goOn =
     editable && open ? (
       <Button variant={written ? undefined : 'solid'} render={<Link href={open.href} />} nativeButton={false}>
-        {written ? <LocaleDrafts.GoOnWith title={open.item.title} /> : <LocaleDrafts.StartWithItem title={open.item.title} />}
+        {written ? <LocaleDraft.GoOnWith title={open.item.title} /> : <LocaleDraft.StartWithItem title={open.item.title} />}
       </Button>
     ) : null
   // Among the ways to write, for somebody who is writing; and to read, for anybody else.
@@ -270,12 +277,12 @@ export default async function DraftPage({ params }: Props) {
   const reading = (
     <>
       <Button render={<Link href={`/print/all?draft=${draft.id}`} />} nativeButton={false}>
-        <LocaleDrafts.ReadDraft />
+        <LocaleDraft.ReadDraft />
       </Button>
       {/* Before anything is in force, all of it is new. */}
       {progress.inForce ? (
         <Button render={<Link href={`/drafts/${draft.id}/changes`} />} nativeButton={false}>
-          <LocaleDrafts.SeeChanges />
+          <LocaleDraft.SeeChanges />
         </Button>
       ) : null}
       {editable && draft.state === 'open' ? null : agent}
@@ -284,7 +291,7 @@ export default async function DraftPage({ params }: Props) {
 
   return (
     <Page
-      eyebrow={<LocaleDrafts.Draft />}
+      eyebrow={<LocaleDraft.Draft />}
       title={draft.title}
       lede={
         <>
@@ -293,17 +300,17 @@ export default async function DraftPage({ params }: Props) {
       }
     >
       {draft.state === 'adopted' ? (
-        <Alert status="success" statusLabel={<Locale.StatusSuccess />} title={<LocaleDrafts.AdoptedTitle />}>
-          <LocaleDrafts.AdoptedNote />
+        <Alert status="success" statusLabel={<Locale.StatusSuccess />} title={<LocaleDraft.AdoptedTitle />}>
+          <LocaleDraft.AdoptedNote />
         </Alert>
       ) : null}
       {draft.state === 'closed' ? (
-        <Alert status="info" statusLabel={<Locale.StatusInformation />} title={<LocaleDrafts.ClosedTitle />} />
+        <Alert status="info" statusLabel={<Locale.StatusInformation />} title={<LocaleDraft.ClosedTitle />} />
       ) : null}
       <Prose>{draft.summary ?? undefined}</Prose>
       {draft.groups.length > 0 ? (
         <Note>
-          <LocaleDrafts.WorkedOnBy />:{' '}
+          <LocaleDraft.WorkedOnBy />:{' '}
           {draft.groups.map((group, index) => (
             <span key={group}>
               {index > 0 ? ', ' : null}
@@ -313,13 +320,13 @@ export default async function DraftPage({ params }: Props) {
         </Note>
       ) : null}
       {behind ? (
-        <Section title={<LocaleDrafts.BehindTitle />}>
+        <Section title={<LocaleDraft.BehindTitle />}>
           <Note>
-            <LocaleDrafts.BehindNote />
+            <LocaleDraft.BehindNote />
           </Note>
           {conflicts.length > 0 ? (
-            <Alert status="warning" statusLabel={<Locale.StatusWarning />} title={<LocaleDrafts.SettleTitle />}>
-              <LocaleDrafts.SettleNote />
+            <Alert status="warning" statusLabel={<Locale.StatusWarning />} title={<LocaleDraft.SettleTitle />}>
+              <LocaleDraft.SettleNote />
             </Alert>
           ) : null}
           {editable ? (
@@ -328,21 +335,34 @@ export default async function DraftPage({ params }: Props) {
         </Section>
       ) : null}
 
+      {improved > 0 ? (
+        <Section title={<LocaleDraft.UpdatesWaiting count={improved} />}>
+          <Note>
+            <LocaleDraft.UpdatesWaitingNote />
+          </Note>
+          <Stack row>
+            <Button render={<Link href={`/drafts/${draft.id}/updates`} />} nativeButton={false}>
+              <LocaleDraft.UpdatesSee />
+            </Button>
+          </Stack>
+        </Section>
+      ) : null}
+
       {draft.state === 'open' ? (
-        <Section title={editable ? <LocaleDrafts.Next /> : undefined}>
+        <Section title={editable ? <LocaleDraft.Next /> : undefined}>
           {!editable ? (
             <p>
-              <LocaleDrafts.BeingWritten name={nameOf(draft.author)} />
+              <LocaleDraft.BeingWritten name={nameOf(draft.author)} />
             </p>
           ) : errors.length > 0 ? (
             <>
               <p>
-                <LocaleDrafts.NextFix />
+                <LocaleDraft.NextFix />
               </p>
               <Problems problems={errors} handbook={handbook} draft={draft.id} />
             </>
           ) : (
-            <p>{!written ? <LocaleDrafts.NextNothing /> : open ? <LocaleDrafts.NextMore /> : <LocaleDrafts.NextDone />}</p>
+            <p>{!written ? <LocaleDraft.NextNothing /> : open ? <LocaleDraft.NextMore /> : <LocaleDraft.NextDone />}</p>
           )}
           {editable && written && errors.length === 0 && !behind ? (
             <OneButton
@@ -356,7 +376,7 @@ export default async function DraftPage({ params }: Props) {
                 </>
               }
             >
-              <LocaleDrafts.AskForReview />
+              <LocaleDraft.AskForReview />
             </OneButton>
           ) : (
             <Stack row>
@@ -376,7 +396,7 @@ export default async function DraftPage({ params }: Props) {
           {fitting.length > 0 ? (
             <Stack tight>
               <h3 className={type.typeSubhead}>
-                <LocaleDrafts.ForThisDraft title={draft.title} />
+                <LocaleDraft.ForThisDraft title={draft.title} />
               </h3>
               <Items>
                 {fitting.map(({ start, title: named, about }) => (
@@ -390,10 +410,10 @@ export default async function DraftPage({ params }: Props) {
           <Checklist listed={listed} />
           <Stack row>
             <Button render={<Link href={`/drafts/${draft.id}/starters`} />} nativeButton={false}>
-              <LocaleDrafts.SomethingElse />
+              <LocaleDraft.SomethingElse />
             </Button>
             <Button render={<Link href={`/drafts/${draft.id}/checklist`} />} nativeButton={false}>
-              <LocaleDrafts.ChecklistAll />
+              <LocaleDraft.ChecklistAll />
             </Button>
             {agent}
           </Stack>
@@ -401,11 +421,11 @@ export default async function DraftPage({ params }: Props) {
       ) : null}
 
       {draft.state === 'review' ? (
-        <Section title={<LocaleDrafts.Review />}>
-          <p>{progress.ready ? <LocaleDrafts.ReviewReady /> : <LocaleDrafts.ReviewNote />}</p>
+        <Section title={<LocaleDraft.Review />}>
+          <p>{progress.ready ? <LocaleDraft.ReviewReady /> : <LocaleDraft.ReviewNote />}</p>
           {progress.ready && standing.officer ? (
             <OneButton action={move} intent="adopt" solid beside={reading}>
-              <LocaleDrafts.Adopt />
+              <LocaleDraft.Adopt />
             </OneButton>
           ) : (
             <Stack row>{reading}</Stack>
@@ -413,10 +433,10 @@ export default async function DraftPage({ params }: Props) {
           {draft.working && editable ? (
             <Stack tight>
               <p>
-                <LocaleDrafts.ChangedSinceSent />
+                <LocaleDraft.ChangedSinceSent />
               </p>
               <OneButton action={move} intent="review" solid>
-                <LocaleDrafts.SendChanges />
+                <LocaleDraft.SendChanges />
               </OneButton>
             </Stack>
           ) : null}
@@ -429,7 +449,7 @@ export default async function DraftPage({ params }: Props) {
             </SpecList>
           ) : (
             <Note>
-              <LocaleDrafts.NeedsNothing />
+              <LocaleDraft.NeedsNothing />
             </Note>
           )}
           {draft.state === 'review' && draft.head ? (
@@ -437,36 +457,36 @@ export default async function DraftPage({ params }: Props) {
               {touched.bylaws && draft.priorAt && draft.announcedCommit === draft.head ? (
                 draft.scopeBy ? (
                   <Note>
-                    <LocaleDrafts.ScopeRuled name={nameOf(draft.scopeBy)} date={localTo(organization, draft.priorAt)} />
+                    <LocaleDraft.ScopeRuled name={nameOf(draft.scopeBy)} date={localTo(organization, draft.priorAt)} />
                   </Note>
                 ) : (
-                  <Section title={<LocaleDrafts.Scope />}>
+                  <Section title={<LocaleDraft.Scope />}>
                     <p>
-                      <LocaleDrafts.ScopeNote date={localTo(organization, draft.priorAt)} />
+                      <LocaleDraft.ScopeNote date={localTo(organization, draft.priorAt)} />
                     </p>
                     <Stack row>
                       <Button render={<Link href={`/drafts/${draft.id}/changes?since=announced`} />} nativeButton={false}>
-                        <LocaleDrafts.ScopeSee />
+                        <LocaleDraft.ScopeSee />
                       </Button>
                     </Stack>
                     {standing.officer ? (
                       <OneButton action={saveScope.bind(null, place, draft.id, draft.head)} intent="within">
-                        <LocaleDrafts.ScopeWithin />
+                        <LocaleDraft.ScopeWithin />
                       </OneButton>
                     ) : null}
                   </Section>
                 )
               ) : null}
               {standing.officer && touched.bylaws ? (
-                <Folded title={<LocaleDrafts.RecordVote />}>
+                <Folded title={<LocaleDraft.RecordVote />}>
                   <VoteForm action={saveVote.bind(null, place, draft.id)} seen={draft.head} vote={vote ?? null} />
                 </Folded>
               ) : null}
-              {standing.drafts && approved ? <Folded title={<LocaleDrafts.ReviewAgain />}>{review}</Folded> : null}
-              {standing.drafts && !approved ? <Section title={<LocaleDrafts.YourReview />}>{review}</Section> : null}
+              {standing.drafts && approved ? <Folded title={<LocaleDraft.ReviewAgain />}>{review}</Folded> : null}
+              {standing.drafts && !approved ? <Section title={<LocaleDraft.YourReview />}>{review}</Section> : null}
               {editable ? (
                 <OneButton action={move} intent="reopen">
-                  <LocaleDrafts.TakeBack />
+                  <LocaleDraft.TakeBack />
                 </OneButton>
               ) : null}
             </>
@@ -484,7 +504,7 @@ export default async function DraftPage({ params }: Props) {
                   <strong>
                     <Said name={nameOf(person)} />
                   </strong>{' '}
-                  {commit === draft.head ? null : <LocaleDrafts.OnEarlierVersion />}
+                  {commit === draft.head ? null : <LocaleDraft.OnEarlierVersion />}
                 </p>
                 <Prose>{body ?? undefined}</Prose>
               </div>
@@ -495,23 +515,23 @@ export default async function DraftPage({ params }: Props) {
 
       <Folds>
         {editable ? (
-          <Fold value="written" title={<LocaleDrafts.SoFar />} note={<LocaleDrafts.SoFarNote procedures={Object.keys(handbook.procedures).length} policies={Object.keys(handbook.policies).length} />}>
+          <Fold value="written" title={<LocaleDraft.SoFar />} note={<LocaleDraft.SoFarNote procedures={Object.keys(handbook.procedures).length} policies={Object.keys(handbook.policies).length} />}>
             <Written draft={draft.id} handbook={handbook} />
           </Fold>
         ) : null}
         {editable ? (
-          <Fold value="by-hand" title={<LocaleDrafts.ByHand />} note={<LocaleDrafts.ByHandNote />}>
+          <Fold value="by-hand" title={<LocaleDraft.ByHand />} note={<LocaleDraft.ByHandNote />}>
             <ByHand draft={draft.id} handbook={handbook} place={place} />
           </Fold>
         ) : null}
-        <Fold value="versions" title={<LocaleDrafts.SavedVersions />} note={<LocaleDrafts.SavedVersionsNote />}>
+        <Fold value="versions" title={<LocaleDraft.SavedVersions />} note={<LocaleDraft.SavedVersionsNote />}>
           {draft.working && editable ? (
             <Stack tight>
               <h3 className={type.typeSubhead}>
-                <LocaleDrafts.UnsavedTitle />
+                <LocaleDraft.UnsavedTitle />
               </h3>
               <Note>
-                <LocaleDrafts.UnsavedNote />
+                <LocaleDraft.UnsavedNote />
               </Note>
               <SaveVersion
                 action={saveVersion.bind(null, place, draft.id)}
@@ -526,17 +546,17 @@ export default async function DraftPage({ params }: Props) {
                 const named = group ? inSentence.get(group) : undefined
                 return (
                   <li key={id}>
-                    <p>{parents.length > 1 ? <LocaleDrafts.CaughtUp /> : message}</p>
+                    <p>{parents.length > 1 ? <LocaleDraft.CaughtUp /> : message}</p>
                     <Note>
                       {named ? (
-                        <LocaleDrafts.SavedByFor name={nameOf(author)} group={named} date={localTo(organization, createdAt)} />
+                        <LocaleDraft.SavedByFor name={nameOf(author)} group={named} date={localTo(organization, createdAt)} />
                       ) : (
-                        <LocaleDrafts.SavedBy name={nameOf(author)} date={localTo(organization, createdAt)} />
+                        <LocaleDraft.SavedBy name={nameOf(author)} date={localTo(organization, createdAt)} />
                       )}
                       {others.length > 0 ? (
                         <>
                           {'. '}
-                          <LocaleDrafts.WithOthers names={others.join(', ')} />
+                          <LocaleDraft.WithOthers names={others.join(', ')} />
                         </>
                       ) : null}
                     </Note>
@@ -546,18 +566,18 @@ export default async function DraftPage({ params }: Props) {
             </ol>
           ) : (
             <Note>
-              <LocaleDrafts.NoVersionsYet />
+              <LocaleDraft.NoVersionsYet />
             </Note>
           )}
 
           {checking ? null : said}
         </Fold>
         {editable ? (
-          <Fold value="about" title={<LocaleDrafts.EditDetails />} note={<LocaleDrafts.EditDetailsNote />}>
-            <DraftDetails action={saveDetails.bind(null, place, draft.id)} groups={options} submit={<LocaleDrafts.SaveDetails />} draft={draft} />
+          <Fold value="about" title={<LocaleDraft.EditDetails />} note={<LocaleDraft.EditDetailsNote />}>
+            <DraftDetails action={saveDetails.bind(null, place, draft.id)} groups={options} submit={<LocaleDraft.SaveDetails />} draft={draft} />
             {draft.author === standing.sub || standing.officer ? (
               <OneButton action={move} intent="close" destructive>
-                <LocaleDrafts.GiveUp />
+                <LocaleDraft.GiveUp />
               </OneButton>
             ) : null}
           </Fold>

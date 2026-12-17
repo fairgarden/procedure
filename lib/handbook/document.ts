@@ -39,7 +39,7 @@ export const bylawsText = (handbook: Handbook): string => {
     [
       noticeDays > 0 ? `Members are told of a change at least ${noticeDays} days before they vote on it.` : 'No notice of a change has to be given.',
       `It takes ${votes.atLeast ? 'at least' : 'more than'} ${share(votes)} of the votes cast.`,
-      quorum && `At least ${share(quorum)} of everyone entitled to vote has to have.`,
+      quorum && `At least ${share(quorum)} of everyone entitled to vote has to take part.`,
       withoutNotice && noticeDays > 0 && `With more than ${share(withoutNotice)} of everyone entitled to vote in favor, it takes no notice.`,
     ]
       .filter(Boolean)

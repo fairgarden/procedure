@@ -588,6 +588,24 @@ export type Origin = z.infer<typeof Origin>
 export const Said = z.record(Id, z.union([prose(4000), z.array(line()).max(100), z.array(z.record(Id, line(400))).max(40)]))
 export type Said = z.infer<typeof Said>
 
+/** A basic of the bylaws, or an example of the library's, by its id: what wrote something. */
+export const Source = z.templateLiteral([z.enum(['basic:', 'starter:']), z.string().regex(ID_PATTERN).max(MAX_ID)])
+export type Source = z.infer<typeof Source>
+
+/**
+ * What a basic or an example wrote, kept by the path of what it wrote: so that
+ * when it would write something else for the same answers, which is when it
+ * has been improved, the group can be told. See `updates.ts`.
+ */
+export const Written = z.object({
+  by: Source,
+  /** A digest of what it wrote. */
+  digest: z.string().max(64),
+  /** Which release of it wrote it: see `releases.ts`. Not noted before there were releases. */
+  of: z.string().max(64).optional(),
+})
+export type Written = z.infer<typeof Written>
+
 /** Everything, at one moment. */
 export const Handbook = z.object({
   organization: Organization,
@@ -603,6 +621,7 @@ export const Handbook = z.object({
   origins: z.record(Id, Origin),
   checklist: Checklist.optional(),
   answers: z.record(Id, Said).optional(),
+  written: z.record(z.string().max(200), Written).optional(),
 })
 export type Handbook = z.infer<typeof Handbook>
 

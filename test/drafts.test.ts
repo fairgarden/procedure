@@ -24,7 +24,6 @@ const signIn = (sub: string, member = true, roles: string[] = []) =>
 
 beforeAll(async () => {
   for (const name of ['BLOB_READ_WRITE_TOKEN', 'BLOB_STORE_ID', 'FG_PROCEDURE_S3_BUCKET', 'VERCEL']) vi.stubEnv(name, '')
-  vi.stubEnv('FG_PROCEDURE_OFFICERS', 'ana@example.com, Sam@example.com')
   vi.stubEnv('FG_PROCEDURE_EMBEDDED_S3_PORT', String(57000 + (process.pid % 1000)))
   on = {
     drafts: await import('@fairgarden/procedure/lib/drafts'),
@@ -34,7 +33,8 @@ beforeAll(async () => {
     decisions: await import('@fairgarden/procedure/lib/decisions'),
     bundles: await import('@fairgarden/procedure/lib/bundles'),
   }
-  for (const sub of ['ana', 'sam', 'lee', 'kim', 'pat']) await signIn(sub)
+  // Ana and Sam are the first officers, as the members service says.
+  for (const sub of ['ana', 'sam', 'lee', 'kim', 'pat']) await signIn(sub, true, sub === 'ana' || sub === 'sam' ? ['officers'] : [])
   await signIn('guest', false)
 })
 

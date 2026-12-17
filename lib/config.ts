@@ -37,12 +37,6 @@ export interface Config {
    * store, else a bucket on S3, else an embedded S3 in development.
    */
   storage: { blob: boolean; s3: S3Settings | undefined; embeddedPort: number }
-  /**
-   * The first officers, who seat everyone else, by the email address they have
-   * proven to the id service is theirs; or anyone signed in, which is only
-   * ever for a deployment on this machine.
-   */
-  officers: { emails: ReadonlySet<string>; anyone: boolean }
   /** `FG_PROCEDURE_API_TOKEN`: what a service sends to ask a policy something. */
   apiToken: string | undefined
 }
@@ -142,19 +136,6 @@ const s3Settings = (): S3Settings | undefined => {
   }
 }
 
-/** The first officers, who seat everyone else. */
-const officers = (): Config['officers'] => {
-  const said = (env('FG_PROCEDURE_OFFICERS') ?? '')
-    .split(',')
-    .map((email) => email.trim().toLowerCase())
-    .filter(Boolean)
-  const anyone = said.includes('*')
-  if (anyone && !isLocal(publicUrl())) {
-    throw new ConfigError('FG_PROCEDURE_OFFICERS=* lets anyone change anything: it is only for a deployment on this machine.')
-  }
-  return { emails: new Set(said.filter((email) => email !== '*')), anyone }
-}
-
 let cached: Config | undefined
 
 /**
@@ -190,7 +171,6 @@ export const getConfig = (): Config => {
       s3: s3Settings(),
       embeddedPort: Number(env('FG_PROCEDURE_EMBEDDED_S3_PORT') ?? 54331),
     },
-    officers: officers(),
     apiToken: env('FG_PROCEDURE_API_TOKEN'),
   }
   return cached
