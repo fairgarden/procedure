@@ -2,6 +2,7 @@ import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
+import { findOpa } from '@fairgarden/policy/build'
 import { CompileError, compileHandbook } from '../../lib/handbook/compile.ts'
 import { handbookOf, membership, purchases, runOpa, withFiles } from './fixtures.ts'
 
@@ -11,7 +12,8 @@ import { handbookOf, membership, purchases, runOpa, withFiles } from './fixtures
  * handed, and what becomes of its complaints, can be seen.
  */
 
-const real = process.env.OPA!
+// The real one, fetched if nothing has yet: a fresh checkout has none.
+const real = process.env.OPA || (await findOpa())
 const dir = mkdtempSync(path.join(tmpdir(), 'fg-procedure-opa-'))
 const scratch = mkdtempSync(path.join(tmpdir(), 'fg-procedure-scratch-'))
 const stand = path.join(dir, 'opa')

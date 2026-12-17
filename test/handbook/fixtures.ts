@@ -10,12 +10,14 @@ import type { RegoFile } from '../../lib/handbook/rego.ts'
 
 /**
  * Policies to test with, and opa to test them against. The opa a build
- * fetches is kept at the root of the workspace; tests use it rather than
- * fetch their own.
+ * fetches is kept in the nearest node_modules: this module's, or a
+ * distribution's around it. Tests use it rather than fetch their own.
  */
 
-const cached = path.resolve(import.meta.dirname, '../../../../node_modules/.cache/fg-policy', `opa-${OPA_VERSION}`)
-if (!process.env.OPA && existsSync(cached)) process.env.OPA = cached
+const cached = ['../..', '../../../..']
+  .map((up) => path.resolve(import.meta.dirname, up, 'node_modules/.cache/fg-policy', `opa-${OPA_VERSION}`))
+  .find((candidate) => existsSync(candidate))
+if (!process.env.OPA && cached) process.env.OPA = cached
 
 export const USD = { currency: 'USD' }
 

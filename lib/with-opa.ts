@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs'
+import path from 'node:path'
 import type { NextConfig } from 'next'
 import { bringOpa } from './handbook/opa.ts'
 
@@ -14,8 +16,16 @@ import { bringOpa } from './handbook/opa.ts'
 /** The pages whose actions compile: a draft's, wherever this is mounted. */
 const COMPILING = '/**/drafts/**'
 const BINARY = './.opa/*'
-/** Where `@fairgarden/policy` keeps the one it fetched: this machine's, for building with. */
-const FETCHED = ['./node_modules/.cache/**', '../../node_modules/.cache/**']
+/**
+ * Where `@fairgarden/policy` keeps the one it fetched: this machine's, for
+ * building with. Inside a distribution that can be its root's too, two folders
+ * up; on its own, there is nothing there, and Next refuses a path outside the
+ * project.
+ */
+const fetched = (cwd: string): string[] => [
+  './node_modules/.cache/**',
+  ...(existsSync(path.resolve(/* turbopackIgnore: true */ cwd, '../../pnpm-workspace.yaml')) ? ['../../node_modules/.cache/**'] : []),
+]
 
 /**
  * Where a config plugin lists itself, for a monolith to bring it along with the
@@ -40,7 +50,7 @@ const add = (config: NextConfig): NextConfig => {
   return {
     ...config,
     outputFileTracingIncludes: { ...traced, [COMPILING]: [...(traced[COMPILING] ?? []), BINARY] },
-    outputFileTracingExcludes: { ...kept, '/**': [...(kept['/**'] ?? []), ...FETCHED] },
+    outputFileTracingExcludes: { ...kept, '/**': [...(kept['/**'] ?? []), ...fetched(process.cwd())] },
   }
 }
 
