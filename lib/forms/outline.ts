@@ -14,6 +14,7 @@ import {
   type StepPolicy,
   type Topic,
 } from '../handbook/model.ts'
+import { answerAsLed } from '../handbook/basics/board.ts'
 import { hasBoard, LEADS, officerSeats, seatDirectors, setLeads } from '../handbook/bodies.ts'
 import { chapterOf, homesOf, type Place } from '../handbook/placement.ts'
 import { list, nextId, number, optional, rearrange, row, rows, text, type Fields, type Intent, readShare } from './fields.ts'
@@ -386,6 +387,7 @@ export const readStructure = (handbook: Handbook, fields: Fields, { verb, path }
     executive: organization.executive === undefined ? handbook.organization.executive : optional(organization.executive),
     officersApart: handbook.organization.officersApart,
   })
+  answerAsLed(handbook)
   seatDirectors(handbook)
 }
 

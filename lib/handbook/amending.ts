@@ -28,12 +28,15 @@ const shareIn = (test: Test | undefined, fact: string, of: string, compares: rea
   return { numerator, denominator, compare: test.compare }
 }
 
+/** What the numbers of a rule for changing the bylaws are, whether or not they are ones that can be kept with them. */
+export type Numbers = { noticeDays: number; votes: Share & { atLeast: boolean }; quorum?: Share; withoutNotice?: Share }
+
 /**
- * The numbers a policy holds for changing the bylaws; undefined where it is
- * not written in a way they can be read from, or they are none that could be
- * kept with the bylaws. Other requirements beside them are the group's own.
+ * The numbers a policy holds for changing the bylaws, whatever they are:
+ * undefined only where it is not written in a way they can be read from.
+ * Other requirements beside them are the group's own.
  */
-export const changesSaidBy = (policy: Policy | undefined): BylawsChanges | undefined => {
+export const numbersIn = (policy: Policy | undefined): Numbers | undefined => {
   if (policy?.kind !== 'permission') return undefined
   const requirement = (id: string) => policy.requirements.find((each) => each.id === id)
   const [votes, notice, quorum] = [requirement('votes'), requirement('notice'), requirement('quorum')]
@@ -58,12 +61,17 @@ export const changesSaidBy = (policy: Policy | undefined): BylawsChanges | undef
     if (!part) return undefined
     taking = { numerator: part.numerator, denominator: part.denominator }
   }
-  const said = BylawsChanges.safeParse({
+  return {
     noticeDays,
     votes: { numerator: cast.numerator, denominator: cast.denominator, atLeast: cast.compare === 'at_least' },
     ...(taking ? { quorum: taking } : {}),
     ...(withoutNotice ? { withoutNotice } : {}),
-  })
+  }
+}
+
+/** The same, where they are numbers the bylaws can keep: whole days, up to a year, and shares of whole numbers. */
+export const changesSaidBy = (policy: Policy | undefined): BylawsChanges | undefined => {
+  const said = BylawsChanges.safeParse(numbersIn(policy))
   return said.success ? said.data : undefined
 }
 

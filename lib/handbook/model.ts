@@ -601,6 +601,8 @@ export const Written = z.object({
   by: Source,
   /** A digest of what it wrote. */
   digest: z.string().max(64),
+  /** Which release of it wrote it: see `releases.ts`. Not noted before there were releases. */
+  of: z.string().max(64).optional(),
 })
 export type Written = z.infer<typeof Written>
 

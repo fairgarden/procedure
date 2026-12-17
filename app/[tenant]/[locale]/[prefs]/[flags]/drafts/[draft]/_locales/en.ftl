@@ -633,6 +633,7 @@ amending-bylaws-say = How the bylaws change:
 amending-rule-says = This rule:
 amending-use-bylaws = Use What the Bylaws Say
 amending-use-rule = Use What This Rule Says
+amending-rule-unfit = The bylaws can only keep whole days of notice, up to a year, and shares of whole numbers. Change the numbers here, or use what the bylaws say.
 problem-bylaws-changes-differ = It does not say what “How the bylaws change” does, and a change to the bylaws is held to that. Change the numbers here, or those in the bylaws, so the two say the same.
 problem-bylaws-changes-unread = Its numbers cannot be read from how it is written, and a change to the bylaws is held to what “How the bylaws change” says. Make sure the two say the same.
 problem-bylaws-long = have { $count } sections, which few will read and nobody can easily change. What is only how things are done can go in the policies and procedures.

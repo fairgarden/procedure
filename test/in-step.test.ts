@@ -81,12 +81,74 @@ describe('keeping the two in step', () => {
     expect(amendingProblems(written)).toEqual([expect.objectContaining({ code: 'bylaws_changes_unread', level: 'advice' })])
   })
 
+  it('keeps the words the group gave each reason, fact and example, and only those', () => {
+    const written = handbook()
+    const own = rule(written)
+    const votes = own.requirements.find(({ id }) => id === 'votes')!
+    votes.reason = 'Two thirds of us have to want it.'
+    const fact = own.facts.find(({ id }) => id === 'votes_for')!
+    fact.label = 'hands raised for it'
+    own.examples[0].title = 'Our usual meeting'
+    edit(written, (changed) => void (changed.bylaws.changes = { ...changed.bylaws.changes, noticeDays: 30 }))
+    expect(rule(written).requirements.find(({ id }) => id === 'votes')?.reason).toBe('Two thirds of us have to want it.')
+    expect(rule(written).facts.find(({ id }) => id === 'votes_for')?.label).toBe('hands raised for it')
+    expect(rule(written).examples[0].title).toBe('Our usual meeting')
+    // What the group never changed comes with the new numbers.
+    expect(rule(written).examples[1].title).toBe('Sent out exactly 30 days ahead')
+    expect(rule(written).requirements.find(({ id }) => id === 'notice')?.reason).toMatch(/30/)
+    expect(changesSaidBy(rule(written))).toMatchObject({ noticeDays: 30 })
+  })
+
   it('does not write over a rule that asks more of its own beside the numbers', () => {
     const written = handbook()
     rule(written).requirements.push({ id: 'in_writing', condition: { match: 'all', tests: [{ fact: 'change_notice', compare: 'at_least', to: { number: 0 } }] } })
     edit(written, (changed) => void (changed.bylaws.changes = { ...changed.bylaws.changes, noticeDays: 30 }))
     expect(rule(written).requirements.map(({ id }) => id)).toContain('in_writing')
     expect(amendingProblems(written)).toEqual([expect.objectContaining({ code: 'bylaws_changes_differ' })])
+  })
+})
+
+describe('a parent organization’s rule for changing the bylaws', () => {
+  const held = () => {
+    const written = handbook()
+    written.origins.city = { id: 'city', name: 'City Gardens', kind: 'parent', holds: { [`policies/${AMENDING}`]: 'what it was' } }
+    return written
+  }
+
+  it('is never written over to say what this group’s bylaws do, nor they to say what it does', () => {
+    const written = held()
+    const theirs = structuredClone(rule(written))
+    edit(written, (changed) => void (changed.bylaws.changes = { ...changed.bylaws.changes, noticeDays: 30 }))
+    expect(rule(written)).toEqual(theirs)
+    ruleAsBylaws(written)
+    expect(rule(written)).toEqual(theirs)
+    bylawsAsRule(written)
+    expect(written.bylaws.changes.noticeDays).toBe(30)
+  })
+
+  it('is not this group’s to keep in step, so the checks do not ask it to', () => {
+    const written = held()
+    written.bylaws.changes = { ...written.bylaws.changes, noticeDays: 30 }
+    expect(amendingProblems(written)).toEqual([])
+  })
+})
+
+describe('a rule whose numbers the bylaws could not keep', () => {
+  it('is said to differ from them, not only to be unread', () => {
+    const written = handbook()
+    const { condition } = rule(written).requirements.find(({ id }) => id === 'votes')!
+    const [test] = (condition as { tests: { to: { share: { numerator: number } } }[] }).tests
+    test.to.share.numerator = 1.5
+    expect(changesSaidBy(rule(written))).toBeUndefined()
+    expect(amendingProblems(written)).toEqual([expect.objectContaining({ code: 'bylaws_changes_differ', level: 'error' })])
+  })
+
+  it('or notice longer than a year', () => {
+    const written = handbook()
+    const notice = rule(written).requirements.findIndex(({ id }) => id === 'notice')
+    const [{ at }] = knobsIn(rule(written), notice)
+    written.policies[AMENDING] = turn(rule(written), new Map([[at, 400]]))
+    expect(amendingProblems(written)).toEqual([expect.objectContaining({ code: 'bylaws_changes_differ', level: 'error' })])
   })
 })
 

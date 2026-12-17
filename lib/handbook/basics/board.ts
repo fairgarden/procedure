@@ -1,7 +1,8 @@
 import type { Basic } from '../basics.ts'
-import { USUAL_BOARD, USUAL_EXECUTIVE, type Leads } from '../bodies.ts'
+import { boardName, hasBoard, hasExecutive, USUAL_BOARD, USUAL_EXECUTIVE, type Leads } from '../bodies.ts'
 import { actingBetweenMeetings, type Between } from '../library/between.ts'
-import type { Position } from '../model.ts'
+import type { Handbook, Position } from '../model.ts'
+import { saidFor } from '../questions.ts'
 import { options } from './write.ts'
 
 /** The basic about who acts between the members' meetings: a board, an executive committee, or both. */
@@ -10,6 +11,9 @@ const WITH_BOARD = { question: 'leads', is: ['board', 'both'] }
 const WITH_EXECUTIVE = { question: 'leads', is: ['executive', 'both'] }
 
 const bare = (name: string) => name.trim().replace(/^the\s+/i, '')
+
+/** What the executive committee is called, as it is asked. */
+const CALLED = 'Executive Committee'
 
 export const LEADING_BASIC: Basic = {
   id: 'leading',
@@ -39,7 +43,7 @@ export const LEADING_BASIC: Basic = {
       options: options({ yes: 'Yes, as directors', no: 'No: they come to its meetings, and do not vote there' }, 'yes'),
       value: 'yes',
     },
-    { id: 'executive', kind: 'text', label: 'What is the executive committee called?', when: WITH_EXECUTIVE, example: 'Steering Committee', value: 'Executive Committee' },
+    { id: 'executive', kind: 'text', label: 'What is the executive committee called?', when: WITH_EXECUTIVE, example: 'Steering Committee', value: CALLED },
     {
       id: 'seated',
       kind: 'several',
@@ -109,4 +113,24 @@ export const LEADING_BASIC: Basic = {
     'How often it meets, who can call it together, and how many have to be there',
     'What it tells the members afterwards',
   ],
+}
+
+/**
+ * Changes `handbook`: what it answered about who acts between meetings says
+ * what its structure does, once that is changed there instead. So the basic
+ * is asked again, and writes, with the names there are now.
+ */
+export const answerAsLed = (handbook: Handbook): void => {
+  const said = saidFor(handbook, LEADING_BASIC.id)
+  if (!said) return
+  const { organization } = handbook
+  handbook.answers = {
+    ...handbook.answers,
+    [LEADING_BASIC.id]: {
+      ...said,
+      leads: organization.leads ?? 'executive',
+      ...(hasBoard(organization) ? { board: boardName(organization), officers_direct: organization.officersApart ? 'no' : 'yes' } : {}),
+      ...(hasExecutive(organization) ? { executive: organization.executive ?? CALLED } : {}),
+    },
+  }
 }

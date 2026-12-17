@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { buildBasic, BASICS, readAnswers, usualAnswers } from '@fairgarden/procedure/lib/handbook/basics'
+import { answerAsLed } from '@fairgarden/procedure/lib/handbook/basics/board'
+import { setLeads } from '@fairgarden/procedure/lib/handbook/bodies'
 import { changedFiles, filesOf, handbookOf, pathOf, treeOf, WRITTEN } from '@fairgarden/procedure/lib/handbook/files'
 import { FIRST_QUESTIONS, writeFirst } from '@fairgarden/procedure/lib/handbook/first'
 import { mergeHandbooks } from '@fairgarden/procedure/lib/handbook/merge'
 import { emptyHandbook, type Handbook, type StatementPolicy } from '@fairgarden/procedure/lib/handbook/model'
 import { answeredAs } from '@fairgarden/procedure/lib/handbook/questions'
+import { releaseOfBasic } from '@fairgarden/procedure/lib/handbook/releases'
+import { problemsIn } from '@fairgarden/procedure/lib/handbook/structure'
 import { addStarter, buildStarter, STARTERS } from '@fairgarden/procedure/lib/handbook/starters'
 import { countOf, keyOf, keysToKeep, takeUpdate, updatesIn } from '@fairgarden/procedure/lib/handbook/updates'
 import { digestOfThing } from '@fairgarden/procedure/lib/handbook/written'
@@ -30,14 +34,14 @@ const older = (handbook: Handbook): Handbook => {
   for (const term of policy.terms ?? []) {
     if (term.type === 'choice') for (const choice of term.choices) choice.label = choice.label.replace('two of its members', 'three of its members')
   }
-  handbook.written = { ...handbook.written, [PATH]: { by: 'basic:leading', digest: digestOfThing(policy) } }
+  handbook.written = { ...handbook.written, [PATH]: { by: 'basic:leading', digest: digestOfThing(policy), of: 'an earlier release' } }
   return handbook
 }
 
 describe('what a basic or an example wrote', () => {
   it('is noted as it writes, and is nothing to look over while it would write the same', () => {
     const handbook = led()
-    expect(handbook.written?.[PATH]).toEqual({ by: 'basic:leading', digest: digestOfThing(handbook.policies[ACTING]) })
+    expect(handbook.written?.[PATH]).toEqual({ by: 'basic:leading', digest: digestOfThing(handbook.policies[ACTING]), of: releaseOfBasic(LEADING) })
     expect(updatesIn(handbook)).toEqual([])
   })
 
@@ -87,6 +91,23 @@ describe('an improvement to a basic', () => {
     expect(updatesIn(handbook)).toEqual([])
   })
 
+  it('is never what it would write otherwise only because the group renamed its board, and is written with the new name', () => {
+    const handbook = emptyHandbook('Maple Street Garden')
+    buildBasic(handbook, LEADING, answering(LEADING.questions, { leads: 'both' }))
+    expect(JSON.stringify(acting(handbook))).toContain('Board of Directors')
+    // As the structure editor does.
+    setLeads(handbook, { leads: 'both', board: 'the directors' })
+    answerAsLed(handbook)
+    expect(updatesIn(handbook)).toEqual([])
+    // Improved since, it says what the group calls its board now.
+    acting(handbook).purpose = 'As an earlier release had it.'
+    handbook.written![PATH] = { by: 'basic:leading', digest: digestOfThing(acting(handbook)), of: 'an earlier release' }
+    expect(updatesIn(handbook)[0].things).toEqual([expect.objectContaining({ path: PATH, edited: 'no' })])
+    expect(takeUpdate(handbook, PATH)).toBe(true)
+    expect(JSON.stringify(acting(handbook))).not.toContain('Board of Directors')
+    expect(JSON.stringify(acting(handbook))).toContain('directors')
+  })
+
   it('is not offered again once the group keeps theirs, until there is something newer', () => {
     const handbook = older(led())
     const kept = new Set(keysToKeep(updatesIn(handbook), ['keep', PATH]))
@@ -96,6 +117,70 @@ describe('an improvement to a basic', () => {
     acting(handbook).notes = 'Something else again.'
     handbook.written![PATH].digest = digestOfThing(acting(handbook))
     expect(updatesIn(handbook, new Set(['policies/acting_between_meetings.json@not-this-one']))).toHaveLength(1)
+  })
+})
+
+describe('an example that reads what the group answered for something else', () => {
+  it('is not improved when that is answered again', () => {
+    const ELECTING = BASICS.find(({ id }) => id === 'electing')!
+    const handbook = emptyHandbook('Test')
+    buildBasic(handbook, ELECTING, usualAnswers(ELECTING.questions))
+    addStarter(handbook, 'officers')
+    const before = structuredClone(handbook.procedures.electing_officers)
+    buildBasic(handbook, ELECTING, answering(ELECTING.questions, { ballot: 'hands' }))
+    expect(updatesIn(handbook)).toEqual([])
+    // What it would write is otherwise now, only it is the same release that wrote it.
+    for (const note of Object.values(handbook.written!)) if (note.by === 'starter:officers') note.of = 'an earlier release'
+    expect(updatesIn(handbook).map(({ by }) => by)).toContain('starter:officers')
+    expect(handbook.procedures.electing_officers).toEqual(before)
+  })
+})
+
+describe('something an improved example writes that it never did here', () => {
+  const POLICY = pathOf('policies', 'borrowing_a_tool')
+  const PROCEDURE = pathOf('procedures', 'lending_a_tool')
+  const tools = () => {
+    const handbook = emptyHandbook('Test')
+    addStarter(handbook, 'tools')
+    for (const note of Object.values(handbook.written!)) note.of = 'an earlier release'
+    return handbook
+  }
+  /** As an earlier release wrote it: lending a tool, without a policy on borrowing one. */
+  const earlier = () => {
+    const handbook = tools()
+    delete handbook.policies.borrowing_a_tool
+    for (const chapter of handbook.pnp.chapters) chapter.policies = chapter.policies.filter((id) => id !== 'borrowing_a_tool')
+    const procedure = handbook.procedures.lending_a_tool
+    for (const step of procedure.steps) step.policies = step.policies.filter(({ policy }) => policy !== 'borrowing_a_tool')
+    const { [POLICY]: _never, ...written } = handbook.written!
+    handbook.written = { ...written, [PROCEDURE]: { ...written[PROCEDURE], digest: digestOfThing(procedure) } }
+    return handbook
+  }
+
+  it('is offered as new, and comes with the procedure that turns on it, where the example puts it', () => {
+    const handbook = earlier()
+    const [update] = updatesIn(handbook)
+    expect(update.things).toEqual(
+      expect.arrayContaining([expect.objectContaining({ path: POLICY, edited: 'new' }), expect.objectContaining({ path: PROCEDURE, edited: 'no' })])
+    )
+    expect(update.things.find(({ path }) => path === POLICY)?.now).toBeUndefined()
+    expect(takeUpdate(handbook, PROCEDURE)).toBe(true)
+    expect(handbook.policies.borrowing_a_tool).toBeDefined()
+    expect(handbook.pnp.chapters.filter(({ policies }) => policies.includes('borrowing_a_tool'))).toHaveLength(1)
+    expect(problemsIn(handbook).filter(({ code }) => code.startsWith('step_'))).toEqual([])
+    expect(updatesIn(handbook)).toEqual([])
+  })
+
+  it('can be left out, and is not offered again', () => {
+    const handbook = earlier()
+    const kept = new Set(keysToKeep(updatesIn(handbook), ['keep', POLICY]))
+    expect(updatesIn(handbook, kept).flatMap(({ things }) => things).map(({ path }) => path)).not.toContain(POLICY)
+  })
+
+  it('is never what the group took out', () => {
+    const handbook = tools()
+    delete handbook.policies.borrowing_a_tool
+    expect(updatesIn(handbook).flatMap(({ things }) => things).map(({ path }) => path)).not.toContain(POLICY)
   })
 })
 

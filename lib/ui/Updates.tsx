@@ -22,12 +22,15 @@ const EDITED = {
   no: Locale.UpdateUntouched,
   yes: Locale.UpdateEdited,
   unknown: Locale.UpdateMaybeEdited,
+  new: Locale.UpdateAdded,
 }
 
 /** One thing as it is, and as it would be written now; to use in a draft, or keep. */
 function Thing({ changed, handbook, settle, inDraft }: { changed: Changed; handbook: Handbook; settle: EditorAction; inDraft: boolean }) {
   const Edited = EDITED[changed.edited]
-  const keep = <Locale.UpdateKeep />
+  // Something new is had or not, rather than ours or theirs.
+  const added = changed.edited === 'new'
+  const keep = added ? <Locale.UpdateLeaveOut /> : <Locale.UpdateKeep />
   return (
     <Stack tight>
       <h3 className={type.typeSubhead}>{changed.title}</h3>
@@ -43,7 +46,7 @@ function Thing({ changed, handbook, settle, inDraft }: { changed: Changed; handb
       />
       {inDraft ? (
         <OneButton action={settle} intent={`take ${changed.path}`} solid beside={<IntentButton intent={`keep ${changed.path}`}>{keep}</IntentButton>}>
-          <Locale.UpdateTake />
+          {added ? <Locale.UpdateAdd /> : <Locale.UpdateTake />}
         </OneButton>
       ) : (
         <OneButton action={settle} intent={`keep ${changed.path}`}>

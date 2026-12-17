@@ -3524,6 +3524,12 @@ export interface Messages {
   AmendingUseRule: Message<Record<never, never>>
   /**
    * ```ftl
+   * amending-rule-unfit = The bylaws can only keep whole days of notice, up to a year, and shares of whole numbers. Change the numbers here, or use what the bylaws say.
+   * ```
+   */
+  AmendingRuleUnfit: Message<Record<never, never>>
+  /**
+   * ```ftl
    * problem-bylaws-changes-differ = It does not say what “How the bylaws change” does, and a change to the bylaws is held to that. Change the numbers here, or those in the bylaws, so the two say the same.
    * ```
    */

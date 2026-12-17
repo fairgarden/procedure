@@ -322,6 +322,12 @@ export interface Messages {
   UpdateMaybeEdited: Message<Record<never, never>>
   /**
    * ```ftl
+   * update-added = It is written now as well, and your documents do not have it yet.
+   * ```
+   */
+  UpdateAdded: Message<Record<never, never>>
+  /**
+   * ```ftl
    * update-now = Now
    * ```
    */
@@ -344,6 +350,18 @@ export interface Messages {
    * ```
    */
   UpdateKeep: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * update-add = Add It
+   * ```
+   */
+  UpdateAdd: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * update-leave-out = Leave It Out
+   * ```
+   */
+  UpdateLeaveOut: Message<Record<never, never>>
   /**
    * ```ftl
    * update-questions = It asks something now that it did not when your group answered it:

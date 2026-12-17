@@ -58,6 +58,9 @@ export const row = (value: FieldValue | undefined): Fields =>
   value && typeof value === 'object' && !Array.isArray(value) ? value : {}
 export const list = (value: FieldValue | undefined): string[] =>
   typeof value === 'string' ? (value ? [value] : []) : Array.isArray(value) ? value.filter((item) => typeof item === 'string') : []
+/** More than any number written out, with its sign and its unit: "$1,000,000.00 USD" is 17. */
+const MOST_TYPED = 64
+
 /** Digits, with commas between thousands where there are any: "1500", "1,500", "12.5". */
 const DIGITS = /^-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?$/
 
@@ -68,6 +71,8 @@ const DIGITS = /^-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?$/
  * "1,5" is undefined, and never 15. `whole` refuses a part of one.
  */
 export const readNumber = (typed: string, { whole = false } = {}): number | undefined => {
+  // No number anybody types is this long; and what is, is not read at all, since how long it takes to read grows with it.
+  if (typed.length > MOST_TYPED) return undefined
   const bare = typed
     .replace(/\s+/g, '')
     .replace(/^[^\d.-]+/, '')

@@ -3,6 +3,7 @@ import { addChapter, placePolicy } from '../forms/outline.ts'
 import { articleFor } from './articles.ts'
 import { holderOf } from './inherit.ts'
 import { noteWritten } from './written.ts'
+import { releaseOfStarter } from './releases.ts'
 import { STARTERS } from './library/index.ts'
 import { remember, usualAnswers, type Answers, type Question } from './questions.ts'
 import type { Handbook, Id, Policy, Procedure, Section, Source, Topic } from './model.ts'
@@ -95,7 +96,7 @@ export const addStarter = (handbook: Handbook, id: Id): void => {
   const starter = STARTERS.find((candidate) => candidate.id === id)
   if (!starter) return
   const written = starter.fill ? starter.fill(usualAnswers(starter.questions ?? []), handbook) : starter
-  put(handbook, starter, written, starter.replaces ?? [], `starter:${starter.id}`)
+  put(handbook, starter, written, starter.replaces ?? [], { by: `starter:${starter.id}`, of: releaseOfStarter(starter) })
 }
 
 /**
@@ -110,13 +111,19 @@ export const buildStarter = (handbook: Handbook, starter: Starter, answers: Answ
   const settled = new Set([...(starter.shares ?? []), ...(written.bylaws?.sections.flatMap(({ policy }) => policy ?? []) ?? [])])
   const own = ({ id }: { id: Id }) => !settled.has(id)
   for (const { id } of written.procedures) if (!holderOf(handbook, { kind: 'procedures', id })) delete handbook.procedures[id]
-  put(handbook, starter, written, written.policies.filter(own).map(({ id }) => id), `starter:${starter.id}`)
+  put(handbook, starter, written, written.policies.filter(own).map(({ id }) => id), { by: `starter:${starter.id}`, of: releaseOfStarter(starter) })
   // What it wrote for another answer, and does not for this one.
   drop(handbook, starter.policies.filter((policy) => own(policy) && !written.policies.some(({ id }) => id === policy.id)).map(({ id }) => id))
 }
 
-/** `by` is the example that writes it, where one does: what it wrote is noted, for knowing when it has been improved. */
-export const put = (handbook: Handbook, { chapter: title, title: named }: Pick<Starter, 'chapter' | 'title'>, written: Written, over: readonly Id[], by?: Source): void => {
+/** `from` is the example that writes it, and which release of it, where one does: what it wrote is noted, for knowing when it has been improved. */
+export const put = (
+  handbook: Handbook,
+  { chapter: title, title: named }: Pick<Starter, 'chapter' | 'title'>,
+  written: Written,
+  over: readonly Id[],
+  from?: { by: Source; of: string }
+): void => {
   const { procedures, policies, bylaws } = inTheirWords(handbook, structuredClone({ procedures: written.procedures, policies: written.policies, bylaws: written.bylaws }))
   // In its place wherever that is, and in every step that turns on it.
   for (const policy of policies) {
@@ -139,7 +146,7 @@ export const put = (handbook: Handbook, { chapter: title, title: named }: Pick<S
   const loose = policies.filter((policy) => fresh.has(policy.id) && !inBylaws.has(policy.id))
   const wanted = procedures.filter((procedure) => !Object.hasOwn(handbook.procedures, procedure.id))
   for (const procedure of wanted) handbook.procedures[procedure.id] = procedure
-  if (by) noteWritten(handbook, by, { policies, procedures })
+  if (from) noteWritten(handbook, from.by, from.of, { policies, procedures })
   const unplaced = wanted.filter(({ id }) => !handbook.pnp.chapters.some((chapter) => chapter.procedures.includes(id)))
   if (loose.length + unplaced.length === 0) return
   const name = title ?? named

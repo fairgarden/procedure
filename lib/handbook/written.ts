@@ -23,15 +23,15 @@ export const thingAt = (handbook: Pick<Handbook, Kind>, kind: Kind, id: Id): Pol
   Object.hasOwn(handbook[kind], id) ? handbook[kind][id] : undefined
 
 /**
- * Changes `handbook`: note that `by` wrote these, wherever what is there now is
- * what it wrote. Something another wrote the same before is left as that
- * one's: the first to write it is what it came from. What `by` wrote before
- * and writes no more is no longer noted as its.
+ * Changes `handbook`: note that release `of` of `by` wrote these, wherever what
+ * is there now is what it wrote. Something another wrote the same before is
+ * left as that one's: the first to write it is what it came from. What `by`
+ * wrote before and writes no more is no longer noted as its.
  */
-export const noteWritten = (handbook: Handbook, by: Source, things: { policies?: readonly Policy[]; procedures?: readonly Procedure[] }): void => {
+export const noteWritten = (handbook: Handbook, by: Source, of: string, things: { policies?: readonly Policy[]; procedures?: readonly Procedure[] }): void => {
   const each = [...(things.policies ?? []).map((thing) => ['policies', thing] as const), ...(things.procedures ?? []).map((thing) => ['procedures', thing] as const)]
   const writes = new Set(each.map(([kind, { id }]) => pathOf(kind, id)))
-  const before = Object.entries(handbook.written ?? {}).filter(([path, { by: of }]) => of !== by || writes.has(path))
+  const before = Object.entries(handbook.written ?? {}).filter(([path, { by: writer }]) => writer !== by || writes.has(path))
   if (handbook.written && before.length !== Object.keys(handbook.written).length) handbook.written = Object.fromEntries(before)
   for (const [kind, thing] of each) {
     const there = thingAt(handbook, kind, thing.id)
@@ -41,6 +41,6 @@ export const noteWritten = (handbook: Handbook, by: Source, things: { policies?:
     const path = pathOf(kind, thing.id)
     const known = handbook.written?.[path]
     if (known && known.by !== by && known.digest === digest) continue
-    handbook.written = { ...handbook.written, [path]: { by, digest } }
+    handbook.written = { ...handbook.written, [path]: { by, digest, of } }
   }
 }

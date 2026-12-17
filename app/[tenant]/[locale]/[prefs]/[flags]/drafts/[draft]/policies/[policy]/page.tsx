@@ -9,7 +9,7 @@ import { simulationOf } from '@fairgarden/procedure/lib/handbook/simulation'
 import { Terms } from '@fairgarden/procedure/lib/ui/Terms'
 import { TryPolicy } from '@fairgarden/procedure/lib/ui/TryPolicy'
 import { adjustPolicy, matchAmending, saveExample, savePolicy } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
-import { changesSaidBy } from '@fairgarden/procedure/lib/handbook/amending'
+import { changesSaidBy, numbersIn } from '@fairgarden/procedure/lib/handbook/amending'
 import { ChangesInWords } from '@fairgarden/procedure/lib/ui/Documents'
 import { editorOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
 import { isAdjustable, knobsIn, settable } from '@fairgarden/procedure/lib/handbook/adjust'
@@ -172,7 +172,9 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
   const simulation = complete ? simulationOf(handbook, id) : undefined
   const adjust = adjustPolicy.bind(null, place, draft.id, id)
   // It says how the bylaws change, and something else than they do: which is right is for somebody to say.
-  const differs = problems.some(({ code }) => code === 'bylaws_changes_differ') ? changesSaidBy(policy) : undefined
+  // Its numbers may be ones the bylaws cannot keep, like notice of more than a year: then only the bylaws' can be used.
+  const differs = problems.some(({ code }) => code === 'bylaws_changes_differ') ? numbersIn(policy) : undefined
+  const fits = changesSaidBy(policy) !== undefined
   const used =
     uses.length > 0 ? (
       <Note>
@@ -253,13 +255,20 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
                 <ChangesInWords changes={differs} />
               </li>
             </ul>
+            {fits ? null : (
+              <span>
+                <LocaleDrafts.AmendingRuleUnfit />
+              </span>
+            )}
             <OneButton
               action={matchAmending.bind(null, place, draft.id)}
               intent="match:bylaws"
               beside={
-                <IntentButton intent="match:rule">
-                  <LocaleDrafts.AmendingUseRule />
-                </IntentButton>
+                fits ? (
+                  <IntentButton intent="match:rule">
+                    <LocaleDrafts.AmendingUseRule />
+                  </IntentButton>
+                ) : undefined
               }
             >
               <LocaleDrafts.AmendingUseBylaws />

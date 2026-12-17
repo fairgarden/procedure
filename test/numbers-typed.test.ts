@@ -30,6 +30,14 @@ describe('a number as somebody types one', () => {
     expect(readNumber(typed)).toBeUndefined()
   })
 
+  it('reads nothing past a length no number has, at once however long it is', () => {
+    expect(readNumber(`${' '.repeat(60)}1500`)).toBe(1500)
+    const long = `5${'a'.repeat(1_000_000)}5`
+    const start = performance.now()
+    expect(readNumber(long)).toBeUndefined()
+    expect(performance.now() - start).toBeLessThan(50)
+  })
+
   it('takes no part of one where it wants whole ones', () => {
     expect(readNumber('7.5', { whole: true })).toBeUndefined()
     expect(readNumber('1,000', { whole: true })).toBe(1000)
