@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.1.0-alpha.1
+
 ## 0.1.0-alpha.0
 
 - An organization's bylaws, and its policies and procedures, drafted from what people do
