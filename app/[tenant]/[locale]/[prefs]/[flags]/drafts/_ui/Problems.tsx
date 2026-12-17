@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { LocaleDrafts as Words } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
+import { LocaleDrafts as Words } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import type { Problem, Subject } from '@fairgarden/procedure/lib/handbook/structure'
 import { Link } from '@fairgarden/procedure/lib/link'

@@ -4,6 +4,7 @@ import type from '@fairgarden/design/utils/type.module.css'
 import { useText } from '@fairgarden/localization/locale'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
+import { LocaleDrafts as LocaleDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { boardName, hasBoard } from '@fairgarden/procedure/lib/handbook/bodies'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
@@ -37,12 +38,12 @@ export function OutlineEditor({
   return (
     <EditorForm action={action} seen={seen}>
       <div className={styles.columns}>
-        <TextField name="organization.name" label={<LocaleDrafts.OrganizationName />} note={<LocaleDrafts.OrganizationNameNote />} defaultValue={handbook.organization.name} />
-        <TextField name="organization.currency" label={<LocaleDrafts.Currency />} chars={5} defaultValue={handbook.organization.currency} />
-        <SelectField name="organization.timeZone" label={<LocaleDrafts.TimeZone />} items={zones} defaultValue={handbook.organization.timeZone} />
+        <TextField name="organization.name" label={<LocaleDraft.OrganizationName />} note={<LocaleDraft.OrganizationNameNote />} defaultValue={handbook.organization.name} />
+        <TextField name="organization.currency" label={<LocaleDraft.Currency />} chars={5} defaultValue={handbook.organization.currency} />
+        <SelectField name="organization.timeZone" label={<LocaleDraft.TimeZone />} items={zones} defaultValue={handbook.organization.timeZone} />
       </div>
 
-      <Part title={<LocaleDrafts.Chapters />}>
+      <Part title={<LocaleDraft.Chapters />}>
         <ol className={styles.rows}>
           {chapters.map((chapter, index) => {
             const name = `chapters.${index}`
@@ -50,25 +51,25 @@ export function OutlineEditor({
               <li key={chapter.id} className={styles.row}>
                 <input type="hidden" name={`${name}.id`} value={chapter.id} />
                 <div className={styles.columns}>
-                  <TextField name={`${name}.title`} label={<LocaleDrafts.ChapterTitle />} defaultValue={chapter.title} />
+                  <TextField name={`${name}.title`} label={<LocaleDraft.ChapterTitle />} defaultValue={chapter.title} />
                   <SelectField
                     key={committees.map(({ id }) => id).join()}
                     name={`${name}.owner`}
-                    label={<LocaleDrafts.ChapterOwner />}
+                    label={<LocaleDraft.ChapterOwner />}
                     items={[{ value: '', label: nobody }, ...committees.map(({ id, name: called }) => ({ value: id, label: called || id }))]}
                     defaultValue={chapter.owner ?? ''}
                   />
                 </div>
-                <TextField name={`${name}.intro`} label={<LocaleDrafts.ChapterIntro />} optional lines={3} defaultValue={chapter.intro} />
+                <TextField name={`${name}.intro`} label={<LocaleDraft.ChapterIntro />} optional lines={3} defaultValue={chapter.intro} />
                 {(['procedures', 'policies'] as const).map((kind) =>
                   chapter[kind].length > 0 ? (
                     <div key={kind} className={styles.exception}>
-                      <p className={type.typeFieldLabel}>{kind === 'procedures' ? <LocaleDrafts.WriteProcedures /> : <LocaleDrafts.WritePolicies />}</p>
+                      <p className={type.typeFieldLabel}>{kind === 'procedures' ? <LocaleDraft.WriteProcedures /> : <LocaleDraft.WritePolicies />}</p>
                       {chapter[kind].map((id, at) => (
                         <div key={id} className={styles.line}>
                           <p className={type.typeBodyUi}>{handbook[kind][id]?.title ?? id}</p>
                           {into.length > 1 ? (
-                            <SelectField key={chapter.id} name={`moves.${kind}.${id}`} label={<LocaleDrafts.MoveTo />} items={into} defaultValue={chapter.id} />
+                            <SelectField key={chapter.id} name={`moves.${kind}.${id}`} label={<LocaleDraft.MoveTo />} items={into} defaultValue={chapter.id} />
                           ) : null}
                           {chapter[kind].length > 1 ? (
                             <div>
@@ -88,7 +89,7 @@ export function OutlineEditor({
                 {chapter.procedures.length + chapter.policies.length === 0 ? (
                   <>
                     <p className={`${type.typeBodyUi} ${styles.note}`}>
-                      <LocaleDrafts.ChapterEmpty />
+                      <LocaleDraft.ChapterEmpty />
                     </p>
                     <RowControls path="chapters" index={index} count={chapters.length} />
                   </>
@@ -107,16 +108,16 @@ export function OutlineEditor({
           })}
         </ol>
         <div key={`chapters-${chapters.length}`} className={styles.line}>
-          <TextField name="wanted.chapter" label={<LocaleDrafts.NewChapter />} optional />
+          <TextField name="wanted.chapter" label={<LocaleDraft.NewChapter />} optional />
           <IntentButton intent="add:chapters">
-            <LocaleDrafts.AddChapter />
+            <LocaleDraft.AddChapter />
           </IntentButton>
         </div>
       </Part>
 
-      <TextField name="changes.approvals" label={<LocaleDrafts.PnpApprovals />} numeric chars={4} defaultValue={changes.approvals} />
+      <TextField name="changes.approvals" label={<LocaleDraft.PnpApprovals />} numeric chars={4} defaultValue={changes.approvals} />
       <SaveButton>
-        <LocaleDrafts.Save />
+        <LocaleDraft.Save />
       </SaveButton>
     </EditorForm>
   )

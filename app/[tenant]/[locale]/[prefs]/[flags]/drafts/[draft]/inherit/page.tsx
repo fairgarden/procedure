@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import type from '@fairgarden/design/utils/type.module.css'
-import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
+import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import { BackToDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BackToDraft'
 import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
 import { BringIn, Paste } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/InheritForms'

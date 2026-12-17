@@ -1,0 +1,655 @@
+# A draft's own pages: what it is, its editors, the checks, its review, and
+# adopting it. What the list of drafts and starting one say is in drafts/.
+
+## Working on a draft with an AI agent, which is one that somebody uses somewhere else
+agent = Use an AI agent
+agent-lede = Talk a change through with the AI agent you use, and bring back what it writes. You see what it changes before any of it is in the draft.
+agent-step-copy = 1. Copy the prompt
+agent-step-talk = 2. Say what you want
+agent-step-talk-note = Paste the prompt into your agent, and tell it what you would like to change. It asks you about it first. Once you agree, it gives you some code to copy, which you do not have to read.
+agent-step-paste = 3. Paste what it gives you
+# Before a link to the page for that.
+agent-have = Does your group have bylaws on paper, or in a file?
+agent-have-link = Bring them in with an AI agent
+agent-import = Bring in what you have on paper
+agent-import-lede = An AI agent reads your bylaws with you, and makes rules of them that can be tried out. You see all of it before any is in the draft.
+agent-import-note = It tells the agent how to write for this app, with whatever is in this draft already. Whoever runs the agent gets to see that, and the bylaws you give it.
+agent-import-copied = Paste it into your AI agent, with your bylaws under it or attached.
+agent-import-step = 2. Give it your bylaws
+agent-import-step-note = Paste the prompt into your agent, and paste your bylaws under it, or attach them. It asks about whatever could be read two ways, and tells you where each paragraph went. If they are long it may give you them in parts: do step 3 with one, put it in the draft, and come back for the next.
+agent-reply = What your agent gave you
+agent-reply-note = Its whole answer will do.
+agent-look = See What It Changes
+agent-copied = Paste it into your AI agent, and say what you would like to change.
+agent-only-ask = Only want to understand this draft?
+agent-ask = Ask an AI agent about this draft
+agent-ask-lede = This prompt has the draft in it, and what it would change. Paste it into the AI agent you use, and ask in your own words.
+agent-waiting = You have something from your agent to look over
+agent-waiting-look = See what it changes
+agent-changes = What your agent would change
+agent-changes-lede = None of it is in the draft yet. Look it over, as you would anything that somebody wrote for you.
+# Before the agent's own words.
+agent-says = What it says it did
+agent-ready = It all fits together
+agent-ready-note = { $count ->
+    [one] { $count } example was tried, and it came out as it should.
+   *[other] { $count } examples were tried, and each came out as it should.
+  }
+agent-unfinished = A few things have to be put right
+agent-unfinished-note = Copy what to tell your agent, and paste what it answers. Or put it in the draft as it is, and put them right there.
+agent-unfinished-what = What they are
+# After the title of a section or a rule.
+agent-only-text = It is only words, with no rule behind them that a program could go by.
+agent-paste-again = Paste its new answer
+agent-over = These have changed since you copied the prompt
+agent-over-note = What your agent wrote would take the place of what they say now:
+agent-unknown-base = It does not say which draft it was written from
+agent-unknown-base-note = If somebody has changed this draft since you copied the prompt, it may undo that. Look at what it takes out.
+agent-put-in = Put It in the Draft
+agent-put-in-anyway = Put It In As It Is
+agent-drop = Throw It Away
+agent-before = In the draft now
+agent-after = From your agent
+
+## One draft
+draft = Draft
+edit-details = About this draft
+edit-details-note = Its title, why, who is working on it, and when it takes effect.
+effective-on = When does it take effect?
+effective-on-note = Left empty, as soon as it is adopted. It is a part of what people agree to, so changing it starts the review over.
+save-details = Save
+worked-on-by = Worked on by
+next = What is next
+next-nothing = Nothing is written yet. Pick something from the checklist, and answer a few questions about it.
+next-more = Everything is kept as you go. Add whatever else your group needs, and send it for review when it says what you mean.
+next-done = Everything on the checklist is done. Read it over, and send it for review.
+next-fix = A few things have to be put right before anybody else reads it:
+# { $title } is an item of the checklist.
+start-with-item = Start With “{ $title }”
+go-on-with = Go On: { $title }
+being-written = { $name } is still writing this. You can read it as it is now.
+read-draft = Read or Print It
+something-else = Something That Is Not Here
+so-far = Everything written so far
+so-far-note = { $procedures ->
+    [one] { $procedures } procedure
+   *[other] { $procedures } procedures
+  } and { $policies ->
+    [one] { $policies } rule
+   *[other] { $policies } rules
+  }, to open and change.
+by-hand = Write by hand
+by-hand-note = The bylaws word for word, chapters, positions and committees, or bringing in what you have.
+checklist-all = See What Each One Asks
+for-this-draft = For “{ $title }”
+asked-before = This was written from a few questions.
+asked-again = Change your answers instead
+# Beside the text of a section written by hand: what it could say something about.
+section-prompts = It could say: { $prompts }
+write-procedures = Procedures
+write-procedures-note = Say what somebody does, step by step, and each rule shows itself at the step that needs it.
+write-policies = Policies
+write-bylaws = Bylaws
+edit-bylaws = The bylaws
+edit-bylaws-note = Articles and sections, in your own words.
+edit-outline = Chapters
+edit-outline-note = What your group is called, and how its policies and procedures are laid out.
+edit-structure = Positions and committees
+edit-structure-note = What there is to do, and the committees that do it.
+bring-in = Bring in what you have
+bring-in-note = Bylaws on paper, or the documents of the group before you or a larger one you are part of.
+edit-local = What you ask of local groups
+edit-local-note = For an organization with groups of its own.
+inherit = Bring in what you have
+inherit-lede = Some rules are there before you are: a group that came before this one, or a larger one that this is part of.
+inherit-file = Documents from another organization
+inherit-file-label = Their documents
+inherit-file-browse = Choose a File
+inherit-file-drop = or drop it here
+inherit-file-note = The file that Download These Documents gives, on a version of theirs.
+inherit-kind = What are they to you?
+inherit-previous = The group before us. Its documents are ours now, to change.
+inherit-parent = Our parent organization. We follow its rules, and they stay as it wrote them.
+inherit-add = Bring Them In
+inherit-again-note = To take in a newer version of a parent's, bring in its new file the same way.
+inherited = Where some of this came from
+inherited-parent = Followed, as of version { $version }
+inherited-parent-unnumbered = Followed
+inherited-previous = Taken over
+stop-following = Stop Following
+paste = Bylaws on paper
+paste-note = Paste them here, from a document or a scan. They are put into articles and sections by their headings, in their own words. No rule is made from them until you make one.
+paste-text = The bylaws
+# Before a link to the page for that.
+paste-agent-note = To have rules made of them as well:
+paste-add = Put Them in the Bylaws
+held-title = This is { $name }'s
+held-note = Your group follows it, so it cannot be changed here. You can use it in your own procedures, and write rules of your own beside it.
+make-own = Make It Ours
+make-own-note = How things are done is each group's to say. It is yours to change from then on, and no longer follows theirs.
+own-chapter = Our own ways
+held-articles = { $name }'s articles come first, and are not yours to change.
+no-procedures-yet = No procedures yet. What is one thing your group does again and again?
+no-policies-yet = No policies yet. They come out of the steps of a procedure.
+new-procedure = A procedure, step by step
+new-procedure-title = What happens?
+new-procedure-example = Someone asks to join
+add-procedure = Write It
+in-chapter = In chapter
+first-chapter = How we do things
+back-to-draft = Back to the draft
+delete-procedure = Delete This Procedure
+delete-policy = Delete This Policy
+
+## Saving a version
+unsaved-title = You have changes that are not in a saved version
+unsaved-note = They are kept as you go, and everyone working on this draft sees them. Save a version when they say what you mean: every example is run first.
+# Said for somebody who sends a draft without saving a version of it themselves.
+version-sent = Sent for review
+version-note = What changed?
+version-for = On behalf of
+version-for-me = Myself
+save-version = Save a Version
+discard = Discard Changes Since the Last Version
+saved-versions = Saved versions
+saved-versions-note = How it has changed so far. One is saved whenever you send it.
+saved-by = { $name }, { DATETIME($date, dateStyle: "medium", timeStyle: "short") }
+saved-by-for = { $name } for { $group }, { DATETIME($date, dateStyle: "medium", timeStyle: "short") }
+with-others = With { $names }
+caught-up = Caught up with what was adopted meanwhile
+no-versions-yet = No version has been saved yet.
+
+## The checks
+checks-passed = Every check passes
+checks-failed = Some checks do not pass
+checks-none = The checks run when a version is saved.
+checks-stale = Something has been adopted since these were run. Run them again.
+run-checks = Run the Checks
+examples-run = { $passed } of { $total } examples do what they should
+to-fix = To put right
+to-consider = Worth a thought
+example-wrong = { $policy }: “{ $example }” should be { $expected }, and the policy says { $got }.
+answer-allow = allowed
+answer-deny = refused
+answer-nothing = nothing, since it is not told enough
+compiler-failed = A policy could not be compiled. This is a fault in this service rather than in what you wrote.
+conflicts-found = { $count ->
+    [one] { $count } thing was changed here and in what has been adopted since.
+   *[other] { $count } things were changed here and in what has been adopted since.
+  }
+
+## Catching up with what has been adopted since
+behind-title = The documents have moved on
+behind-note = Something has been adopted since this draft was started or last caught up.
+catch-up = Catch Up
+settle-title = Both changed the same thing
+settle-note = Choose which to keep. Nothing is lost: each version stays in the history.
+keep-mine = This draft's
+keep-theirs = What is in force
+nothing-there = Taken out
+
+## Review and adopting
+review = In review
+review-note = Everyone can read it now. This is what it still takes:
+review-ready = It has everything it takes. Once an officer adopts it, it is in force for everyone.
+ask-for-review = Send It for Review
+changed-since-sent = It has been changed since it was sent, and the others do not see that yet.
+send-changes = Send the Changes
+take-back = Keep Working on It
+give-up = Give Up This Draft
+needs-nothing = It changes nothing yet.
+need-approvals = { $needed ->
+    [one] An approval from { $group }
+   *[other] { $needed } approvals from { $group }
+  }
+need-approvals-given = { $given } of { $needed }
+need-alone = There is nobody else to ask yet, so its author's counts.
+need-notice = { $days ->
+    [one] { $days } day in front of the members
+   *[other] { $days } days in front of the members
+  }
+need-notice-until = Until { DATETIME($date, dateStyle: "long") }
+need-notice-waived = Not needed: enough of all the members voted for it
+need-notice-starts = Starts when it is put in review
+need-effective = It says when it takes effect
+need-effective-on = An officer can put it into force from { DATETIME($date, dateStyle: "long", timeZone: "UTC") }
+need-vote = A vote of the members at a meeting, since it changes the bylaws
+need-vote-none = Not written down yet
+need-vote-result = { $for } for, { $against } against, { $abstained } abstained, of { $entitled } entitled
+need-vote-lost = It did not get enough votes.
+need-vote-inquorate = Too few took part.
+need-vote-early = It was held before the members had their notice.
+need-objections = { $names } asked for changes
+met = Done
+not-met = Not yet
+your-review = Your review
+review-again = You approved it. Say something else about it
+approve = Approve
+ask-for-changes = Ask for Changes
+comment = Comment
+review-body = What do you think?
+said-approve = { $name } approved it
+said-changes = { $name } asked for changes
+said-comment = { $name } said
+on-earlier-version = On an earlier version
+record-vote = Write down how the vote went
+vote-date = The meeting was on
+vote-for = For
+vote-against = Against
+vote-abstained = Abstained
+vote-entitled = Entitled to vote
+vote-minutes = Where the minutes are
+save-vote = Save the Vote
+adopt = Adopt It
+scope = Does it still say what was announced?
+scope-note = The members were told of this on { DATETIME($date, dateStyle: "long") }, and it has been changed since. If the change goes no further than what they were told, their notice still counts: dues that were to go up by $10 can go up by $5, and not by $20. Otherwise notice starts over with this version.
+scope-see = See What Changed Since
+scope-within = It Stays Within What Was Announced
+scope-ruled = { $name } said that the changes stay within what was announced on { DATETIME($date, dateStyle: "long") }, so the notice still counts from then.
+what-changed-since = What changed since it was announced
+adopted-title = This was adopted
+adopted-note = What it changed is in force, or has been changed again since.
+closed-title = This draft was given up
+what-changes = What it changes
+# The button that opens it.
+see-changes = See What It Changes
+changes-nothing = Nothing yet.
+before = In force
+after = In this draft
+# The same side, where it is what the members were told of rather than what is in force.
+as-announced = As announced
+
+## The procedure editor
+edit-procedure = Procedure
+title = Title
+trigger = What sets it off?
+trigger-example = Someone asks to join
+outcome = How does it end?
+outcome-example = They are a member, and know who to ask for help
+purpose = Why is there one?
+steps = What happens, step by step
+steps-note = Think of the last time it happened. Who did what first?
+step = Step { $number }
+# Who does a step is a part somebody plays, and never a person.
+step-actor = In what role?
+step-actor-note = A position, or a part somebody plays. Never a name.
+step-actor-example = The applicant
+step-action = Does what?
+step-action-example = fills in the membership form
+step-details = Anything worth knowing
+add-step = Add a Step
+step-more = Details, and any rule at this step
+change-steps = Change the steps
+change-steps-note = Who does what, in which order, and any rule on the way.
+# { $policies } is a list of titles.
+step-turns-on = Rule here: { $policies }
+procedure-more = When it starts, how it ends, and why
+save = Save
+step-policies = Rules at this step
+step-asks = Does anything have to be decided here? Who may do it, how much is allowed, how soon, or who says yes? If so, name the decision, and write its policy.
+use-policy = Use one you have
+choose-policy = Choose a policy
+use = Use It
+write-policy = Write This Policy
+write-policy-title = What does it decide?
+write-policy-example = Who may join
+write-policy-kind = What kind of rule?
+kind-permission = Whether someone may do something
+kind-choice = Which of several answers applies
+kind-statement = Something to keep to, in words alone
+write = Write It
+otherwise = What happens when the answer is no?
+otherwise-example = Tell them what is missing, and that they can ask again
+go-to = Then go to
+go-to-next = Nowhere in particular
+go-to-end = It ends there
+how-it-reads = How it reads
+
+## The policy editor
+edit-policy-title = Policy
+topic = What is it about?
+topic-membership = Membership
+topic-voting = Voting and elections
+topic-officers = Officers and the board
+topic-meetings = Meetings
+topic-amendments = Changing the bylaws
+topic-grievances = Grievances
+topic-money = Money
+topic-conduct = Conduct
+topic-safety = Safety
+topic-events = Events
+topic-spaces = Spaces and equipment
+topic-volunteers = Volunteers
+topic-records = Records and privacy
+topic-communications = Speaking for the group
+topic-other = Something else
+the-sentence = What it says
+subject = Who, or what?
+subject-example = An applicant
+# What kind of sentence it is: one about what someone may do, or one that says what counts as something.
+says = This is about
+says-may = what someone may do
+says-is = what counts as something
+may = may
+is = is
+is-what = Is what?
+is-what-example = in good standing
+action = Do what?
+action-example = become a member
+lead = How does the sentence start?
+lead-example = A purchase is approved by
+outcomes = How can it end?
+outcomes-note = Each finishes the sentence.
+outcome-label = Answer { $number }
+outcome-label-example = the treasurer
+add-outcome = Add an Answer
+facts = What has to be known?
+facts-note = The questions you would ask before deciding. Write each as it would go in a sentence.
+fact-type = Kind
+fact-yes-no = Yes or no
+fact-number = A number
+fact-money = An amount of money
+fact-choice = One of several
+fact-label-yes-no = When it is so
+fact-label-yes-no-example = the applicant lives in the neighborhood
+fact-negative = When it is not
+fact-negative-example = the applicant does not live in the neighborhood
+fact-label = What is it?
+fact-label-number-example = the applicant's age
+fact-label-money-example = the cost of the purchase
+fact-label-choice-example = the kind of event
+fact-unit = Counted in
+fact-unit-example = years
+fact-help = How would you find out?
+# A yes or no that another policy already answers: "the member is in good standing".
+fact-policy = Does another policy say whether it is so?
+fact-policy-note = Whoever asks is then asked what that policy needs to know instead.
+fact-policy-none = No, it is simply known
+fact-choices = What can it be?
+fact-choice-label = Choice { $number }
+add-choice = Add a Choice
+add-fact = Add a Question
+rules-permission = When is it allowed?
+rules-permission-note = Each of these has to be true. Add one for everything you would check.
+rules-choice = Which answer, and when?
+rules-choice-note = They are tried from the top, and the first that fits is the answer.
+rules-need-facts = Say what has to be known first, and save.
+requirement = Requirement { $number }
+case = Case { $number }
+add-requirement = Add a Requirement
+add-case = Add a Case
+when-all = all of these
+when-any = any one of these
+match = True when
+test-fact = This
+test-compare = is
+compare-at-least = at least
+compare-more-than = more than
+compare-at-most = at most
+compare-less-than = less than
+compare-equals = exactly
+test-against = Compared with
+against-number = a number
+against-fact = something else you know
+against-share = a percentage of something else you know
+against-amount = The number
+share-picked = How much of it?
+share-percent = Percentage
+share-percent-other = Another percentage
+share-of = Of
+is-true = true
+is-false = not true
+among = It is
+among-is = one of these
+among-is-not = none of these
+add-test = Add Another Condition
+add-unless = Add an Exception
+unless = Except when
+remove-exception = Remove the Exception
+reason = What should someone be told when this stands in their way?
+reason-note = Leave it empty to have it written from the rule.
+case-outcome = Then the answer is
+otherwise-outcome = In any other case
+statement-text = The policy, in your words
+statement-terms = A name in { "{" }braces{ "}" } is filled in with a value, such as a number of days. Taking it out takes the value out too.
+notes = Anything else that goes with it
+
+## Changing a policy that is there already
+adjust = Change it
+take-out = Take This Out
+# One of the ways a policy can go, where it then says nothing about it.
+says-nothing = It does not say
+try-it-draft = Say how things are, and see what it would answer once it is in force.
+the-rule = The rule
+whole-editor = Change how the rule works
+whole-editor-note = Every word and every condition of it. Most groups never need this.
+examples-count = { $count ->
+    [one] { $count } situation it is tried on
+   *[other] { $count } situations it is tried on
+  }
+came-out = { $count ->
+    [one] { $count } example comes out another way now
+   *[other] { $count } examples come out another way now
+  }
+came-out-note = That is what this rule now does. Is it what you mean?
+# What an example was said to be, and what it is now: was yes, is now no.
+came-out-as = was { $was }, is now { $now }
+came-out-reason = still no, for another reason
+came-out-right = Yes, That Is What We Mean
+
+## Examples of a policy
+examples = Examples
+examples-note = Make up a few situations, and say what should happen in each. They are run against the policy every time it changes, so nobody can change what it does without noticing.
+examples-after-rules = Finish the policy above first. Then try it on real situations.
+example-right = As it should be
+example-wrong-title = The policy disagrees
+example-says-allow = The policy says yes.
+example-says-deny = The policy says no: { $reasons }
+example-says-outcome = The policy says: { $outcome }.
+example-says-missing = The policy cannot say, without knowing more: { $facts }.
+example-should-allow = You said yes.
+example-should-deny = You said no.
+example-should-outcome = You said: { $outcome }.
+example-which = Either the rule or the example is wrong. Which?
+edit-example = Change It
+suggested = Try these
+suggested-note = Situations close to where your rules change their mind. What should happen in each? Say what you think is right, not what you think the policy does.
+# What should happen to whoever, or whatever, a policy is about: May borrow a tool.
+# Variables:
+#   $action (String) - What the policy says they may do, as it goes in its sentence.
+they-may = May { $action }
+they-may-not = May not { $action }
+# The same, for a policy that says what counts as something: Is in good standing.
+# Variables:
+#   $action (String) - What the policy says they are, as it goes in its sentence.
+they-are = Is { $action }
+they-are-not = Is not { $action }
+add-example = Make up your own
+example-title = In a few words
+example-title-example = A neighbor who is 17
+example-answer = What should happen?
+example-because = Which of these stand in the way?
+example-because-note = Optional. The example then also checks that it is refused for the right reason.
+save-example = Save the Example
+
+## Where a policy belongs
+placed-in-bylaws = This is in your bylaws. Changing it takes a vote of the members.
+placed-in-pnp = This is in your policies and procedures.
+advice-bylaws-title = This looks like one for the bylaws
+advice-bylaws-topic = It is about how the group governs itself: who belongs, who votes, who leads. Members should be able to count on that staying put, so it usually goes in the bylaws, where it takes a vote to change.
+advice-bylaws-word = It speaks of “{ $word }”, which is about how the group governs itself. Members should be able to count on that staying put, so it usually goes in the bylaws, where it takes a vote to change.
+advice-pnp-title = This may be better in the policies and procedures
+advice-pnp-topic = It is about how something is done rather than who decides. In the bylaws, changing it takes a vote of the members.
+advice-pnp-amount = It has a sum of money in it, and those change. The bylaws can say who sets it, and the policies and procedures what it is.
+move-to-bylaws = Move It to the Bylaws
+move-to-pnp = Move It to the Policies and Procedures
+
+## The bylaws editor
+edit-bylaws-title = Bylaws
+edit-bylaws-lede = Who belongs, who decides, how they are chosen, and how this changes. How things are done day to day goes in the policies and procedures.
+article = Article { $number }
+article-title = Title
+section = Section { $number }
+section-text = In your words
+add-article = Add an Article
+add-section = Add a Section
+section-has-policy = This section is a policy.
+new-section-policy = Write a rule for an article
+in-article = In article
+changes-title = How the bylaws change
+changes-note = Changing this is an amendment too, under the rule now in force.
+notice-days = Days in front of the members before a vote
+votes-needed = Votes it takes
+votes-more-than = More than
+votes-at-least = At least
+votes-share = Of the votes cast
+quorum = Is there a quorum?
+quorum-yes = Yes
+quorum-no = No
+quorum-share = Of those entitled to vote
+unannounced = Can it be done without that notice?
+unannounced-yes = Yes, with the votes of more than
+unannounced-share = Of everyone entitled to vote
+
+## What an organization asks of the groups that follow it
+local = What you ask of local groups
+local-lede = A checklist for the groups that follow you. Each settles these in its own way, and you can give it something to start from.
+local-title = What should they settle?
+local-title-example = How neighbors hear about meetings
+local-asks = The question to answer
+local-place = Where does it go?
+local-place-bylaws = In their bylaws
+local-place-pnp = In their procedures
+local-example = Something to start from
+local-example-none = Nothing
+local-example-library = An example: { $title }
+local-example-ours = Ours: { $title }
+local-add = Add to the List
+
+## Chapters, and positions and committees
+outline = Chapters
+outline-lede = How your policies and procedures are laid out, and which committee looks after each part.
+structure = Positions and committees
+structure-lede = The parts there are in running things, whoever has them. Who holds each is said somewhere else, so this stays true when people change.
+leads = Between the members' meetings
+leads-note = Somebody looks after things from one meeting to the next, and whatever no committee does.
+leads-who = Who does?
+leads-executive = An executive committee: the officers, and whoever sits with them
+leads-board = A board of directors
+leads-both = A board of directors, and an executive committee that acts for it
+board-name = What do you call your board?
+executive-name = What do you call your executive committee?
+executive-name-note = If it is something else.
+executive-name-example = Steering Committee
+positions = Positions
+positions-note = An officer is a position that sits on the officers, and a director one that sits on the board. The bylaws say which there are, so adding one takes a vote of the members.
+position-title = Title
+position-duties = What does it do?
+position-chosen = How does somebody come to hold it?
+position-on = Sits on
+new-position = New position
+new-position-example = Secretary
+add-position = Add a Position
+chosen-unsaid = Not said
+chosen-elected = Elected
+chosen-appointed = Appointed
+chosen-volunteers = Volunteers
+organization-name = What is your organization called?
+organization-name-note = As its documents say it.
+currency = Currency
+time-zone = Time zone
+chapters = Chapters
+chapter-title = Title
+chapter-intro = Introduction
+chapter-owner = Looked after by
+chapter-empty = Nothing in it yet.
+move-to = Chapter
+add-chapter = Add a Chapter
+new-chapter = New chapter
+committees-note = A committee does a part of the group's work. It can look after chapters of the policies and procedures besides, which are given to it under Chapters. Each starts with a head.
+committee-name = Name
+committee-of = Whose committee is it?
+committee-of-organization = The organization's: it answers to the members
+committee-of-board = The board's: it does a part of the board's work, and answers to the board
+committee-purpose = What it is for
+committee-handles = What does it handle?
+committee-handles-note = A line for each: booking the hall, keeping the tool shed, spending up to its budget.
+new-committee = New committee
+new-committee-example = Membership Committee
+add-committee = Add a Committee
+pnp-approvals = Approvals a change takes, for each part it touches
+
+## Examples to start from
+starters-title = Something else
+starters-lede = Fill in a blank one, or start from what other groups have written. Nothing here is advice on the law where you are.
+blanks = Fill in a blank one
+starters-others = From other groups
+starters-others-note = Each asks a few questions, and writes it the way you do it.
+# { $count } examples that a group comes to need later on.
+starters-later = { $count } more, for when you need them
+use-starter-instead = Use It Instead
+starter-added = In this draft
+
+## What is wrong, or worth a thought, in the documents. Each follows the name of what it is about.
+problem-organization-unnamed = Say what your organization is called, under Chapters.
+problem-organization-without-time-zone = Say which time zone you are in, under Chapters, so an evening meeting is dated the day it was.
+problem-policy-untitled = It needs a title.
+problem-policy-unfinished-sentence = Its sentence is not finished.
+problem-policy-empty = It does not say anything yet.
+problem-policy-unplaced = It is in no chapter, and in no article of the bylaws.
+problem-policy-placed-twice = It is in more than one place.
+problem-policy-unused = No step of a procedure uses it.
+problem-fact-unlabelled = One of its questions has no words yet.
+problem-fact-without-choices = “{ $what }” needs at least two things to choose from.
+problem-fact-unused = It asks for “{ $what }”, and no rule uses it.
+problem-requirement-empty = One of its rules has no condition.
+problem-condition-stale = One of its rules is about something it no longer asks for.
+problem-permission-without-requirements = It asks nothing of anybody. Add a requirement, or say it in words alone.
+problem-choice-without-outcomes = It needs at least two answers to choose between.
+problem-choice-without-otherwise = Say what the answer is when no case fits.
+problem-case-without-outcome = One of its cases has no answer.
+problem-example-incomplete = The example “{ $what }” leaves something out.
+problem-example-stale = The example “{ $what }” expects an answer it can no longer give.
+problem-example-untitled = One of its examples has no name.
+problem-examples-need-yes = Give an example of when the answer is yes.
+problem-examples-need-no = Give an example of when the answer is no.
+problem-examples-need-outcome = No example comes to “{ $what }”. Give one that does, or take that out if nothing ever can.
+problem-examples-skip-requirement = No example is refused for requirement { $what } alone, so nothing would show if it went missing.
+problem-inherited-changed = “{ $what }” is theirs, and has been changed here. Bring in their documents again to put it back.
+problem-belongs-in-bylaws = It looks like one for the bylaws.
+problem-belongs-in-pnp = It may be better in the policies and procedures.
+problem-votes-outside-meeting = It has people voting outside of a meeting, where both sides have not been heard. Only the bylaws can allow that. If it is a few people saying yes to something, say that they agree to it or approve it.
+draft-updates = What has been improved
+draft-updates-lede = Some of what this draft was written from would be written differently now. Use what is better, and keep what is not. Using one changes this draft, like any other change.
+updates-waiting = { $count ->
+    [one] One update to look over
+   *[other] { $count } updates to look over
+}
+updates-waiting-note = Some of what this draft was written from has been improved since.
+updates-see = See What Changed
+amending-differs-title = This and the bylaws say different things about changing them
+amending-differs-note = A change to the bylaws is held to what “How the bylaws change” says. Choose which is right, and the other will say the same.
+amending-bylaws-say = How the bylaws change:
+amending-rule-says = This rule:
+amending-use-bylaws = Use What the Bylaws Say
+amending-use-rule = Use What This Rule Says
+problem-bylaws-changes-differ = It does not say what “How the bylaws change” does, and a change to the bylaws is held to that. Change the numbers here, or those in the bylaws, so the two say the same.
+problem-bylaws-changes-unread = Its numbers cannot be read from how it is written, and a change to the bylaws is held to what “How the bylaws change” says. Make sure the two say the same.
+problem-bylaws-long = have { $count } sections, which few will read and nobody can easily change. What is only how things are done can go in the policies and procedures.
+problem-procedure-untitled = It needs a title.
+problem-procedure-unplaced = It is in no chapter.
+problem-procedure-placed-twice = It is in more than one chapter.
+problem-procedure-without-steps = It has no steps yet.
+problem-step-empty = Step { $what } does not say who does what.
+problem-step-unknown-policy = Step { $what } turns on a policy that is gone.
+problem-step-unknown-goto = Step { $what } goes to a step that is gone.
+problem-step-no-otherwise = Step { $what } does not say what happens when the answer is no.
+problem-position-untitled = It needs a title.
+problem-position-unknown-body = It sits on a board or a committee that is gone.
+problem-position-on-nothing = It sits on nothing, so whoever holds it can do nothing here.
+problem-chapter-untitled = It needs a title.
+problem-chapter-unknown-owner = The committee that looks after it is gone.
+problem-chapter-unowned = No committee looks after it, so whoever acts between the members' meetings does.
+problem-chapter-unknown-content = Something in it is gone.
+problem-section-empty = The section “{ $what }” is empty.
+problem-section-unknown-policy = The section “{ $what }” is a policy that is gone.

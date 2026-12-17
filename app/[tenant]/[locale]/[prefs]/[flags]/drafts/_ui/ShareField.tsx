@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react'
 import { useText } from '@fairgarden/localization/locale'
-import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
+import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import { shareName } from '@fairgarden/procedure/lib/handbook/english'
 import { SelectField, TextField } from '@fairgarden/procedure/lib/ui/fields'
 

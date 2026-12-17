@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { Fieldset, FieldsetLegend } from '@fairgarden/design/forms/fieldset'
 import type from '@fairgarden/design/utils/type.module.css'
 import { useText } from '@fairgarden/localization/locale'
-import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
+import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import {
   TOPICS,

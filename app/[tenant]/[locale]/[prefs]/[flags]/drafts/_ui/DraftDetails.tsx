@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react'
 import { useText } from '@fairgarden/localization/locale'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
+import { LocaleDrafts as LocaleDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { EditorForm, SaveButton } from '@fairgarden/procedure/lib/ui/EditorForm'
 import { ChecksField, TextField } from '@fairgarden/procedure/lib/ui/fields'
@@ -27,7 +28,7 @@ export function DraftDetails({
       <ChecksField name="groups" label={<LocaleDrafts.DraftGroups />} note={<LocaleDrafts.DraftGroupsNote />} items={groups} defaultValue={draft?.groups} />
       {/* What is being agreed to, so it is not changed while it is. */}
       {draft && draft.state === 'open' ? (
-        <TextField name="effectiveOn" type="date" label={<LocaleDrafts.EffectiveOn />} note={<LocaleDrafts.EffectiveOnNote />} optional chars={12} defaultValue={draft.effectiveOn ?? undefined} />
+        <TextField name="effectiveOn" type="date" label={<LocaleDraft.EffectiveOn />} note={<LocaleDraft.EffectiveOnNote />} optional chars={12} defaultValue={draft.effectiveOn ?? undefined} />
       ) : null}
       <SaveButton>{submit}</SaveButton>
     </EditorForm>

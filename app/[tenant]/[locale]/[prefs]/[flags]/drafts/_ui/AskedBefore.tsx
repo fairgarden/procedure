@@ -1,5 +1,5 @@
 import { Link as TextLink } from '@fairgarden/design/actions/link'
-import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
+import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import { Link } from '@fairgarden/procedure/lib/link'
 
 /** On something that a few questions wrote: the way back to them, which is easier than changing it by hand. */

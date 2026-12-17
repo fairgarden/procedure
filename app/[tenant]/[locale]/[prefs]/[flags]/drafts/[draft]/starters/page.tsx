@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { Badge } from '@fairgarden/design/feedback/badge'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
+import { LocaleDrafts as LocaleDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import { takeStarter } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { editorOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
 import { BLANKS } from '@fairgarden/procedure/lib/handbook/blanks'
@@ -13,7 +14,7 @@ import { Item, Items } from '@fairgarden/procedure/lib/ui/Items'
 import { Note, Page, Section } from '@fairgarden/procedure/lib/ui/Page'
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: await LocaleDrafts.StartersTitle.text() }
+  return { title: await LocaleDraft.StartersTitle.text() }
 }
 
 /**
@@ -40,14 +41,14 @@ export default async function StartersPage({ params }: { params: Promise<DraftPa
         meta={
           added ? (
             <Badge status="success">
-              <LocaleDrafts.StarterAdded />
+              <LocaleDraft.StarterAdded />
             </Badge>
           ) : undefined
         }
         action={
           href || added ? undefined : (
             <OneButton action={action} intent={`add:${starter.id}`}>
-              {isInstead(handbook, starter) ? <LocaleDrafts.UseStarterInstead /> : <LocaleDrafts.AddStarter />}
+              {isInstead(handbook, starter) ? <LocaleDraft.UseStarterInstead /> : <LocaleDrafts.AddStarter />}
             </OneButton>
           )
         }
@@ -57,8 +58,8 @@ export default async function StartersPage({ params }: { params: Promise<DraftPa
     )
   }
   return (
-    <Page eyebrow={<BackToDraft draft={draft} />} title={<LocaleDrafts.StartersTitle />} lede={<LocaleDrafts.StartersLede />}>
-      <Section title={<LocaleDrafts.Blanks />}>
+    <Page eyebrow={<BackToDraft draft={draft} />} title={<LocaleDraft.StartersTitle />} lede={<LocaleDraft.StartersLede />}>
+      <Section title={<LocaleDraft.Blanks />}>
         <Items>
           {BLANKS.map((blank) => (
             <Item key={blank.id} href={`${at}/starters/${blank.id}`} title={blank.title}>
@@ -67,13 +68,13 @@ export default async function StartersPage({ params }: { params: Promise<DraftPa
           ))}
         </Items>
       </Section>
-      <Section title={<LocaleDrafts.StartersOthers />}>
+      <Section title={<LocaleDraft.StartersOthers />}>
         <Note>
-          <LocaleDrafts.StartersOthersNote />
+          <LocaleDraft.StartersOthersNote />
         </Note>
         <Items>{now.map(item)}</Items>
         {later.length > 0 ? (
-          <Folded title={<LocaleDrafts.StartersLater count={later.length} />}>
+          <Folded title={<LocaleDraft.StartersLater count={later.length} />}>
             <Items>{later.map(item)}</Items>
           </Folded>
         ) : null}

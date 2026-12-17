@@ -3,7 +3,7 @@
 import type from '@fairgarden/design/utils/type.module.css'
 import { Link as TextLink } from '@fairgarden/design/actions/link'
 import { useText } from '@fairgarden/localization/locale'
-import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
+import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import type { Policy, Procedure } from '@fairgarden/procedure/lib/handbook/model'
 import { Link } from '@fairgarden/procedure/lib/link'

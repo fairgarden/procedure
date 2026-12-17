@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { FileList, FileListItem, FileUpload } from '@fairgarden/design/forms/file-upload'
-import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
+import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { EditorForm, SaveButton } from '@fairgarden/procedure/lib/ui/EditorForm'
 import { RadioField, TextField } from '@fairgarden/procedure/lib/ui/fields'
