@@ -1,0 +1,12 @@
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history p {
+  margin: 0;
+}

@@ -1,0 +1,15 @@
+.title {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-1);
+}
+
+.inside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-5);
+}
+
+.note {
+  color: var(--role-muted);
+}

@@ -1,0 +1,86 @@
+.items {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item,
+.checked {
+  padding-block: var(--size-px-3);
+  border-block-end: var(--border-size-1) solid var(--role-hairline);
+}
+
+.items > :first-child {
+  border-block-start: var(--border-size-1) solid var(--role-hairline);
+}
+
+.checked {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--size-px-3);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-1);
+}
+
+.title,
+.about {
+  margin: 0;
+}
+
+.title {
+  font-weight: var(--font-weight-6);
+}
+
+.about {
+  color: var(--role-muted);
+}
+
+/* A box on paper, rather than a control: there is nothing to press but the title. */
+.box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  inline-size: var(--size-px-4);
+  block-size: var(--size-px-4);
+  margin-block-start: 0.15em;
+  border: var(--border-size-1-5) solid var(--primary12);
+  border-radius: var(--radius-1);
+}
+
+.box[data-standing='started'] {
+  border-style: dashed;
+}
+
+.box[data-standing='unneeded'] {
+  border-color: var(--role-rule);
+  color: var(--role-muted);
+}
+
+.said {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Something to take, and the button that takes it, at the end of its line while there is room. */
+.offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-px-3);
+}
+
+.offer > .text {
+  flex: 1 1 20rem;
+}

@@ -1,0 +1,46 @@
+import { adoptedBundles, evaluatorFor, type AdoptedBundle } from './bundles.ts'
+import { reach, type Reached } from './handbook/links.ts'
+import type { Id } from './handbook/model.ts'
+
+/**
+ * Asking a policy something: the compiled policy is fetched from storage,
+ * checked, and run in this process. What is in force is asked, or a revision
+ * that was: one that was only ever in a draft decides nothing.
+ */
+
+export class UnknownPolicyError extends Error {
+  readonly what: 'policy' | 'revision' | 'nothing'
+
+  constructor(what: UnknownPolicyError['what']) {
+    super(what === 'nothing' ? 'No policy is in force' : `There is no such ${what}`)
+    this.name = 'UnknownPolicyError'
+    this.what = what
+  }
+}
+
+/** The compiled policies that have been in force, by revision, or the ones now. */
+export const bundleFor = async (tenant: string, revision?: string): Promise<AdoptedBundle> => {
+  const adopted = await adoptedBundles(tenant)
+  if (revision === undefined) {
+    if (!adopted[0]) throw new UnknownPolicyError('nothing')
+    return adopted[0]
+  }
+  const found = adopted.find((bundle) => bundle.revision === revision)
+  if (!found) throw new UnknownPolicyError('revision')
+  return found
+}
+
+/**
+ * Ask one, and first every policy it goes by: what has to be known for those
+ * is asked for in place of what they answer. Which go by which is read from
+ * the bundle itself, so one that was in force before is asked as it was then.
+ */
+export const ask = async (
+  tenant: string,
+  { policy, facts, revision }: { policy: Id; facts: Record<string, unknown>; revision?: string }
+): Promise<Reached & { revision: string; version: number }> => {
+  const bundle = await bundleFor(tenant, revision)
+  const evaluator = await evaluatorFor(tenant, bundle.digest)
+  if (!evaluator.policies.includes(policy)) throw new UnknownPolicyError('policy')
+  return { ...reach(evaluator.links, policy, facts, (id, told) => evaluator.evaluate(id, told)), revision: bundle.revision, version: bundle.version }
+}

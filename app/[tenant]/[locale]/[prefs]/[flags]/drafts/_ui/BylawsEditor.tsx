@@ -1,0 +1,162 @@
+'use client'
+
+import { Link as TextLink } from '@fairgarden/design/actions/link'
+import type from '@fairgarden/design/utils/type.module.css'
+import { useText } from '@fairgarden/localization/locale'
+import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
+import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
+import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
+import { Link } from '@fairgarden/procedure/lib/link'
+import { EditorForm, IntentButton, RowControls, SaveButton } from '@fairgarden/procedure/lib/ui/EditorForm'
+import { RadioField, SelectField, TextField } from '@fairgarden/procedure/lib/ui/fields'
+import { Part } from './PolicyEditor'
+import type { KnownPolicy } from './ProcedureEditor'
+import { ShareField } from './ShareField'
+import styles from '@fairgarden/procedure/lib/ui/editor.module.css'
+
+/** The bylaws: articles and their sections, some of them policies; and what it takes to change any of it. */
+export function BylawsEditor({
+  bylaws,
+  policies,
+  prompts,
+  draft,
+  action,
+  seen,
+}: {
+  bylaws: Handbook['bylaws']
+  /** For each of the basics, what a section settling it could say. */
+  prompts: Readonly<Record<string, string>>
+  policies: readonly KnownPolicy[]
+  draft: string
+  action: EditorAction
+  seen: string
+}) {
+  const words = { write: useText(LocaleDrafts.WritePolicyExample) }
+  const kinds = [
+    { value: 'permission', label: useText(LocaleDrafts.KindPermission) },
+    { value: 'choice', label: useText(LocaleDrafts.KindChoice) },
+    { value: 'statement', label: useText(LocaleDrafts.KindStatement) },
+  ]
+  const known = new Map(policies.map((policy) => [policy.id, policy]))
+  const { articles, changes } = bylaws
+
+  return (
+    <EditorForm action={action} seen={seen}>
+      <ol className={styles.rows} data-rows="articles">
+        {articles.map((article, index) => {
+          const name = `articles.${index}`
+          return (
+            <li key={article.id} className={styles.row}>
+              <Part title={<LocaleDrafts.Article number={index + 1} />}>
+                <input type="hidden" name={`${name}.id`} value={article.id} />
+                <TextField name={`${name}.title`} label={<LocaleDrafts.ArticleTitle />} defaultValue={article.title} />
+                <ol className={styles.rows} data-rows={`${name}.sections`}>
+                  {article.sections.map((section, at) => {
+                    const policy = section.policy ? known.get(section.policy) : undefined
+                    return (
+                      <li key={section.id} className={styles.exception}>
+                        <input type="hidden" name={`${name}.sections.${at}.id`} value={section.id} />
+                        {section.policy ? <input type="hidden" name={`${name}.sections.${at}.policy`} value={section.policy} /> : null}
+                        <TextField name={`${name}.sections.${at}.title`} label={<LocaleDrafts.Section number={`${index + 1}.${at + 1}`} />} defaultValue={section.title} />
+                        {policy ? (
+                          <p className={type.typeBodyUi}>
+                            <LocaleDrafts.SectionHasPolicy />{' '}
+                            <TextLink render={<Link href={`/drafts/${draft}/policies/${policy.id}`} />}>{policy.title}</TextLink>
+                          </p>
+                        ) : null}
+                        <TextField
+                          name={`${name}.sections.${at}.text`}
+                          label={<LocaleDrafts.SectionText />}
+                          note={section.covers && prompts[section.covers] && !policy ? <LocaleDrafts.SectionPrompts prompts={prompts[section.covers]} /> : undefined}
+                          optional={Boolean(policy)}
+                          lines={4}
+                          defaultValue={section.text}
+                        />
+                        <RowControls path={`${name}.sections`} index={at} count={article.sections.length} />
+                      </li>
+                    )
+                  })}
+                </ol>
+                <div>
+                  <IntentButton intent={`add:${name}.sections`}>
+                    <LocaleDrafts.AddSection />
+                  </IntentButton>
+                </div>
+              </Part>
+              <RowControls path="articles" index={index} count={articles.length} />
+            </li>
+          )
+        })}
+      </ol>
+      <div>
+        <IntentButton intent="add:articles">
+          <LocaleDrafts.AddArticle />
+        </IntentButton>
+      </div>
+
+      {articles.length > 0 ? (
+        <Part title={<LocaleDrafts.NewSectionPolicy />}>
+          <div className={styles.columns}>
+            <TextField name="write.title" label={<LocaleDrafts.WritePolicyTitle />} optional example={words.write} />
+            <SelectField name="write.kind" label={<LocaleDrafts.WritePolicyKind />} items={kinds} defaultValue="permission" />
+            <SelectField
+              key={articles.map(({ id }) => id).join()}
+              name="write.article"
+              label={<LocaleDrafts.InArticle />}
+              items={articles.map(({ id, title }, index) => ({ value: id, label: title || String(index + 1) }))}
+              defaultValue={articles.at(-1)!.id}
+            />
+          </div>
+          <div>
+            <IntentButton intent="write:section">
+              <LocaleDrafts.Write />
+            </IntentButton>
+          </div>
+        </Part>
+      ) : null}
+
+      <Part title={<LocaleDrafts.ChangesTitle />} note={<LocaleDrafts.ChangesNote />}>
+        <TextField name="changes.noticeDays" label={<LocaleDrafts.NoticeDays />} numeric chars={4} defaultValue={changes.noticeDays} />
+        <div className={styles.columns}>
+          <RadioField
+            name="changes.votes.rule"
+            label={<LocaleDrafts.VotesNeeded />}
+            items={[
+              { value: 'more_than', label: <LocaleDrafts.VotesMoreThan /> },
+              { value: 'at_least', label: <LocaleDrafts.VotesAtLeast /> },
+            ]}
+            defaultValue={changes.votes.atLeast ? 'at_least' : 'more_than'}
+          />
+          <ShareField name="changes.votes" label={<LocaleDrafts.VotesShare />} value={changes.votes} />
+        </div>
+        <div className={styles.columns}>
+          <RadioField
+            name="changes.quorate"
+            label={<LocaleDrafts.Quorum />}
+            items={[
+              { value: 'yes', label: <LocaleDrafts.QuorumYes /> },
+              { value: 'no', label: <LocaleDrafts.QuorumNo /> },
+            ]}
+            defaultValue={changes.quorum ? 'yes' : 'no'}
+          />
+          <ShareField name="changes.quorum" label={<LocaleDrafts.QuorumShare />} value={changes.quorum ?? { numerator: 1, denominator: 10 }} />
+        </div>
+        <div className={styles.columns}>
+          <RadioField
+            name="changes.unannounced"
+            label={<LocaleDrafts.Unannounced />}
+            items={[
+              { value: 'yes', label: <LocaleDrafts.UnannouncedYes /> },
+              { value: 'no', label: <LocaleDrafts.QuorumNo /> },
+            ]}
+            defaultValue={changes.withoutNotice ? 'yes' : 'no'}
+          />
+          <ShareField name="changes.withoutNotice" label={<LocaleDrafts.UnannouncedShare />} value={changes.withoutNotice ?? { numerator: 1, denominator: 2 }} />
+        </div>
+      </Part>
+      <SaveButton>
+        <LocaleDrafts.Save />
+      </SaveButton>
+    </EditorForm>
+  )
+}

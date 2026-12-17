@@ -1,0 +1,19 @@
+# Testing
+
+```bash
+pnpm test                               # unit tests (vitest)
+pnpm exec playwright install chromium   # once
+pnpm test:e2e                           # browser tests (Playwright)
+```
+
+Nothing outside this repository is needed, not even the id service.
+
+The unit tests use the real compiler, a Postgres in memory and the embedded S3,
+so `test/drafts.test.ts` goes the whole way round: a draft, refused until its
+examples hold, reviewed, adopted, and asked. Policies are checked three ways
+against each other: the compiled WebAssembly, `opa test` on the Rego, and a
+small reading of the model kept only in the tests.
+
+The browser tests run a production build, sign in with `e2e/mock-id.ts`, an
+oidc-provider standing in for the id service, and write a group's documents
+from nothing.

@@ -1,0 +1,162 @@
+{
+  "name": "@fairgarden/procedure",
+  "version": "0.1.0-alpha.0",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fairgarden/procedure.git"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "app",
+    "next.config.ts",
+    "localization.ts",
+    "proxy.ts",
+    "lib",
+    "drizzle",
+    "drizzle.config.ts"
+  ],
+  "scripts": {
+    "dev": "next dev -p 3040",
+    "build": "next build",
+    "check-env": "fg-dist env check --build",
+    "start": "next start",
+    "lint": "eslint",
+    "locales": "fg-locale types --source en",
+    "locales:check": "fg-locale types --source en --strict --check && fg-locale lint --source en --strict --min-split 30000",
+    "canary": "fg-dist canary",
+    "release:check": "fg-dist release --check",
+    "db:status": "node lib/cli.ts db status",
+    "db:migrate": "node lib/cli.ts db migrate",
+    "db:rollback": "node lib/cli.ts db rollback",
+    "db:generate": "node lib/cli.ts db generate",
+    "db:studio": "drizzle-kit studio",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "keys": "node lib/cli.ts keys",
+    "changelog": "fg-dist changelog",
+    "dist": "fg-dist",
+    "next-version": "fg-dist next-version",
+    "migrate": "fg-dist migrate --build",
+    "handbook": "node lib/cli.ts handbook"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "@electric-sql/pglite-socket": "^0.3.1",
+    "@fairgarden/distribution": "^0.1.0-alpha.9",
+    "@fairgarden/indicators": "^0.1.0-alpha.3",
+    "@fairgarden/localization": "^0.1.0-alpha.1",
+    "@fairgarden/monolith": "^0.1.0-alpha.0",
+    "@fairgarden/policy": "^0.1.0-alpha.0",
+    "@open-policy-agent/opa-wasm": "^1.10.0",
+    "@vercel/blob": "^2.9.0",
+    "classnames": "^2.5.1",
+    "drizzle-orm": "^0.45.4",
+    "files-sdk": "^3.2.0",
+    "jose": "^6.3.0",
+    "next": "^16.5.0",
+    "openid-client": "^6.9.1",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "peerDependencies": {
+    "@fairgarden/design": "^0.1.0-alpha.7"
+  },
+  "devDependencies": {
+    "@fairgarden/design": "^0.1.0-alpha.7",
+    "@playwright/test": "^1.65.2",
+    "@react-aria/optimize-locales-plugin": "^2.1.1",
+    "@types/node": "^26.6.11",
+    "@types/oidc-provider": "^9.16.0",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "drizzle-kit": "^0.31.11",
+    "eslint": "^10.16.0",
+    "eslint-config-next": "^16.5.0",
+    "eslint-config-prettier": "^10.1.9",
+    "oidc-provider": "^9.16.0",
+    "react-aria-components": "^1.23.0",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  },
+  "packageManager": "pnpm@12.6.0+sha512.3ef68f951cb111ac204b4a5a16f0b2ddf0da56a96e0413e81d855d9f0b55ef926714709028e1cd00c405c2c5fb7b9e8ec4dc46777c805d0373c2f2ff00fd20ec",
+  "fairgarden": {
+    "migrations": {
+      "directory": "drizzle",
+      "table": "procedure_migrations",
+      "lock": 7031000102,
+      "database": [
+        "FG_PROCEDURE_DATABASE_URL",
+        "DATABASE_URL",
+        "POSTGRES_URL"
+      ]
+    },
+    "idClient": {
+      "clientId": "procedure",
+      "name": {
+        "en": "Procedures"
+      }
+    },
+    "env": {
+      "FG_TENANT": {
+        "description": "Serve this one tenant, by its hostname, on every host, with no tenant in any path; read when building. Leave it out to serve many.",
+        "example": "example.org"
+      },
+      "FG_ID_NAME": {
+        "description": "What the site is called, in place of the name in brand/brand.json; read when building. Deployed apart from the id service, set the same for both, or each shows its own.",
+        "example": "Example"
+      },
+      "FG_PROCEDURE_SECRET": {
+        "description": "Encrypts the session cookie, and the keys in the database that procedure signs in to the id service with.",
+        "required": "deployed",
+        "generate": "secret",
+        "rotate": true
+      },
+      "FG_OPERATOR_TOKEN": {
+        "description": "A random value that has the running service do one thing, once, for whoever set it: replace its keys after a leak, say. Set a new one each time.",
+        "sensitive": true
+      },
+      "FG_PROCEDURE_ID_URL": {
+        "description": "The id service's issuer: its FG_ID_URL, and its mount point if a monolith serves it. Serving many tenants, {tenant} stands for each one's hostname. Read when building too, to pass the logo on from there.",
+        "required": "deployed",
+        "example": "https://id.example.org",
+        "unlessMounted": "@fairgarden/id"
+      },
+      "FG_PROCEDURE_OFFICERS": {
+        "description": "The first officers, by their verified email addresses, separated by commas: for before there are positions for another service to assign.",
+        "required": "deployed",
+        "example": "ana@example.org,sam@example.org"
+      },
+      "FG_PROCEDURE_API_TOKEN": {
+        "description": "What a service sends, as a bearer token, to ask a policy something. Without it only someone signed in can.",
+        "generate": "secret"
+      },
+      "FG_PROCEDURE_S3_BUCKET": {
+        "description": "A bucket to keep compiled policies in, when no Vercel Blob store is connected to the project.",
+        "example": "example-policies"
+      },
+      "FG_ID_SERVICE_PROCEDURE_URL": {
+        "description": "Where procedure is, for the id service to send people back to.",
+        "deployment": "@fairgarden/id",
+        "required": "deployed",
+        "example": "https://procedures.example.org",
+        "unlessMounted": "@fairgarden/id"
+      },
+      "FG_ID_SERVICE_PROCEDURE_NAME": {
+        "description": "What procedure is called, in each language, where the id service lists it.",
+        "deployment": "@fairgarden/id",
+        "required": "deployed",
+        "value": "{\"en\":\"Procedures\"}",
+        "unlessMounted": "@fairgarden/id"
+      }
+    }
+  },
+  "description": "An organization's bylaws, and its policies and procedures: drafted as what people do, decided by rules anyone can read, run as Open Policy Agent policy"
+}

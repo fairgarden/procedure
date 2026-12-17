@@ -1,0 +1,33 @@
+# Database
+
+Drizzle, over `pg`, the same as the other services: any Postgres, tables
+prefixed `procedure_`, and an embedded PGlite in `.data/procedure` (port 54330)
+when there is no database URL.
+
+```bash
+pnpm db:generate --name add-thing
+pnpm db:migrate
+pnpm db:rollback [--steps N | --to TAG]
+pnpm db:status
+```
+
+Each migration's rollback is the hand-written `<tag>.down.sql` beside it. A
+real database is migrated by the build that deploys it, or by hand with
+`pnpm db:migrate`, never at start-up.
+
+## Tables
+
+| | |
+| --- | --- |
+| `objects` | One file of the documents, by a digest of what is in it |
+| `commits` | Every file at one moment, who saved it, for whom, and its parents |
+| `drafts` | A branch: its last version, where it started, and what is typed since |
+| `adoptions` | What was in force, numbered: the last is the one now |
+| `check_runs` | What the checks said of a version, on top of one in force |
+| `reviews`, `votes` | What people said, and how members voted, of one version |
+| `agent_replies` | What somebody's [AI agent](/overview/agents) gave back, until they put it in a draft or throw it away |
+| `bundles` | Each compiled policy: its digest, and where it is stored |
+| `people`, `groups` | Who has signed in, with the roles another service gives them, and the task forces and working groups |
+
+Objects and commits are only ever added, so anything that was in force can be
+read again.

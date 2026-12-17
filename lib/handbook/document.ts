@@ -1,0 +1,75 @@
+import { boardName, executiveName, hasBoard } from './bodies.ts'
+import { notesInEnglish, policyText, shareName } from './english.ts'
+import type { Handbook, Id, Policy } from './model.ts'
+import { homesOf, type Home } from './placement.ts'
+import { paragraphs, procedureText } from './text.ts'
+
+/**
+ * The two documents, whole, as plain text: what `Documents.tsx` sets out on a
+ * page, with the same numbers. Each rule and procedure says what programs know
+ * it by, for a reader that has its Rego as well.
+ */
+
+const numbered = ({ place, number: [part, number] }: Home): string => `${place === 'bylaws' ? 'Section' : 'Policy'} ${part}.${number}`
+
+/** "Section 2.3", or "Policy 4.1": where a policy is printed. */
+export const referenceOf = (handbook: Handbook, policy: Id): string | undefined => {
+  const home = homesOf(handbook).get(policy)
+  return home && numbered(home)
+}
+
+const wordsOf = (handbook: Handbook, policy: Policy) =>
+  paragraphs(policyText(policy, handbook.organization), notesInEnglish(policy, handbook.organization), policy.purpose && `Why: ${policy.purpose}`)
+
+export const bylawsText = (handbook: Handbook): string => {
+  const { articles, changes } = handbook.bylaws
+  const { noticeDays, votes, quorum, withoutNotice } = changes
+  const share = ({ numerator, denominator }: { numerator: number; denominator: number }) => shareName(numerator, denominator)
+  return paragraphs(
+    ...articles.map((article, a) =>
+      paragraphs(
+        `ARTICLE ${a + 1}. ${article.title}`,
+        ...article.sections.map((section, s) => {
+          const policy = section.policy && Object.hasOwn(handbook.policies, section.policy) ? handbook.policies[section.policy] : undefined
+          return paragraphs(`Section ${a + 1}.${s + 1}: ${section.title || policy?.title}${policy ? ` [${policy.id}]` : ''}`, section.text, policy && wordsOf(handbook, policy))
+        })
+      )
+    ),
+    `ARTICLE ${articles.length + 1}. How these bylaws change`,
+    [
+      noticeDays > 0 ? `Members are told of a change at least ${noticeDays} days before they vote on it.` : 'No notice of a change has to be given.',
+      `It takes ${votes.atLeast ? 'at least' : 'more than'} ${share(votes)} of the votes cast.`,
+      quorum && `At least ${share(quorum)} of everyone entitled to vote has to have.`,
+      withoutNotice && noticeDays > 0 && `With more than ${share(withoutNotice)} of everyone entitled to vote in favor, it takes no notice.`,
+    ]
+      .filter(Boolean)
+      .join(' ')
+  )
+}
+
+export const proceduresText = (handbook: Handbook): string => {
+  const { organization, positions, committees, pnp, policies, procedures } = handbook
+  const called = (body: string) =>
+    body.startsWith('committee:') ? (committees[body.slice('committee:'.length)]?.name ?? body) : `the ${body === 'executive' ? executiveName(organization) : body === 'board' ? boardName(organization) : body}`
+  const lead = hasBoard(organization) ? boardName(organization) : executiveName(organization)
+  return paragraphs(
+    Object.keys(positions).length + Object.keys(committees).length > 0 && 'WHO DOES WHAT',
+    ...Object.values(positions).map(({ id, title, duties, on, chosen }) =>
+      [`${title} [position:${id}]`, duties, on.length > 0 && `Sits on: ${on.map(called).join(', ')}.`, chosen && `Comes to it: ${chosen}.`].filter(Boolean).join('\n')
+    ),
+    ...Object.values(committees).map(({ id, name, purpose, handles, of }) =>
+      [`${name} [committee:${id}]`, of && `A committee of the ${boardName(organization)}.`, purpose, ...(handles ?? []).map((line) => `- ${line}`)].filter(Boolean).join('\n')
+    ),
+    ...pnp.chapters.map((chapter, c) =>
+      paragraphs(
+        `CHAPTER ${c + 1}. ${chapter.title}`,
+        `Looked after by the ${(chapter.owner && committees[chapter.owner]?.name) || lead}.`,
+        chapter.intro,
+        ...chapter.procedures.map((id, p) => Object.hasOwn(procedures, id) && `Procedure ${c + 1}.${p + 1} [${id}]: ${procedureText(handbook, id)}`),
+        ...chapter.policies.map((id, p) => Object.hasOwn(policies, id) && paragraphs(`Policy ${c + 1}.${p + 1}: ${policies[id].title} [${id}]`, wordsOf(handbook, policies[id])))
+      )
+    ),
+    'HOW THE P&P CHANGE',
+    `A change takes the approval of ${pnp.changes.approvals === 1 ? 'one person' : `${pnp.changes.approvals} people`} from whoever looks after each part it touches. Where it and the bylaws differ, the bylaws are what counts.`
+  )
+}

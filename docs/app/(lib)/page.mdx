@@ -1,0 +1,34 @@
+# @fairgarden/procedure
+
+Where an organization writes down how it does things: its bylaws, and its
+policies and procedures (P&P).
+
+Nobody here is asked to think up policy. They say what happens, step by step,
+the way someone goes through it; where a step needs something decided, they
+write that decision down; and what they end up with is a policy. Each one
+reads as plain English, is tried on situations its authors made up, and is
+compiled to [Open Policy Agent](https://www.openpolicyagent.org) policy that
+another service can ask. Most of the people writing never need to know that.
+
+## Start here
+
+- [Overview](/overview) — what the service keeps, and how it fits together
+- [Procedures and policies](/overview/writing) — what people write, and what it becomes
+- [Bylaws](/overview/bylaws) — what goes in them, and why they take more to change
+- [Drafts](/overview/drafts) — from a first word to what is in force
+- [The checklist](/overview/checklist) — what every group comes to need written down, and the ways to write it
+- [Inheriting rules](/overview/inheriting) — from a group before this one, or a parent organization
+- [Positions and groups](/overview/groups) — the structure, apart from who is in it
+- [Examples and checks](/overview/examples) — what is run before anything is saved
+- [Compiled policies](/overview/compiled) — where they are kept, and asking them
+- [API](/reference/api), [Commands](/reference/commands) and [Configuration](/reference/configuration)
+
+## Run it
+
+```bash
+pnpm dev            # http://localhost:3040
+```
+
+with the id service on 3010, which `.env.development` points at. Or, from the
+distribution, `pnpm dev` serves every app at once, this one at
+`http://localhost:3000/procedure`.

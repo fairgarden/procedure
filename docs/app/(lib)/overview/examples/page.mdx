@@ -1,0 +1,54 @@
+# Examples and checks
+
+An example is a situation, and what should happen in it: *a neighbor who is 17
+may not*. Each is run against the compiled policy, the file that would be in
+force, before a version is saved and again before one is adopted.
+
+## Writing them
+
+The editor suggests situations close to where a policy changes its mind: 17 and
+18 for "at least 18", and one where each requirement is the only thing in the
+way. It never says what it expects of them. What should happen is the authors'
+to say, since an answer taken from the policy would agree with it whatever it
+did.
+
+When the two disagree, one of them is wrong, and it is as often the rule.
+
+A no can say what it is for. It then has to be refused for exactly that: a test
+that passes because of something else is a test of nothing.
+
+## When a rule is changed
+
+Changing a number, or taking something out, shows which examples come out
+another way for it: *exactly as much as the treasurer can approve: was the
+treasurer, is now the executive committee*. Whoever changed it looks at those,
+and *Yes, That Is What We Mean* has them expect what the rule does now. Where
+that leaves an answer that no example shows, one is added. So nobody changes
+what a rule does without noticing, and nobody has to write an example to change
+a number.
+
+## How many
+
+A policy needs an example of every answer it can give before it can be saved.
+And each requirement should be the only thing in the way in one: the checks say
+which is not, as advice, since it could go missing and nothing would show.
+
+## What is checked
+
+| | Stops a version | Stops adopting |
+| --- | --- | --- |
+| A rule with a blank in it, or about something no longer asked | ✓ | ✓ |
+| A policy that does not compile | ✓ | ✓ |
+| An example the policy disagrees with | ✓ | ✓ |
+| An answer with no example | ✓ | ✓ |
+| A step, chapter or section that is empty, or points at something gone | | ✓ |
+| Something both this and what is in force changed | | ✓ |
+| Advice: where a policy belongs, what no example shows | | |
+
+A problem is a code and what it is about (`lib/handbook/structure.ts`), which
+the pages put into words.
+
+## In Rego
+
+Every example is also a test in the policy's `_test` package, so an auditor can
+take the bundle's sources and run `opa test` without this service.

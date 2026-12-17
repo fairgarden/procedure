@@ -1,0 +1,77 @@
+# With an AI agent
+
+Somebody who uses an AI agent can take the documents to it, to ask about them or
+to work out a change. The service talks to no agent itself, and needs no key for
+one. Somebody copies a prompt, has the conversation wherever they like, and
+pastes back what they are given.
+
+## The prompts
+
+| | From | For |
+| --- | --- | --- |
+| Asking | *Ask an AI agent*, or any policy's page | What is in force |
+| Asking about a draft | *Use an AI Agent* on a draft | What it says, and what it would change |
+| Drafting | The same page, for whoever works on the draft | A change, which comes back as JSON |
+| Importing | *We Have Bylaws Already*, or *Bring in what you have* | Bylaws on paper, as policies |
+
+Each has the bylaws and the P&P as people read them, with their numbers; the Rego
+of every policy; and what the documents do not say themselves: which version is in
+force, what it takes to change each part, which policies go by another, what is
+still open on the checklist. The drafting and importing prompts add the documents
+as files, the types those are written in, and a whole reply as an example.
+
+It names no one. Who wrote a draft, approved it or holds a position is not in it.
+
+With every example in the library it comes to some 400,000 characters, and for
+most groups it is a third of that. *Download It* gives it as a file, for an agent
+that will not take as much at once.
+
+## A policy behind every sentence
+
+The prompts ask for one, before anything else: a sentence with no policy behind it
+is not there for another program. A section of the bylaws has a policy, and a
+statement has terms. What comes back without is sent back, as anything else that
+is wrong with it is. What somebody wrote by hand is left alone, and the prompt
+tells the agent which of it is only text.
+
+## What comes back
+
+```json
+{
+  "base": "7f93a494…",
+  "summary": "What changes, and why.",
+  "put": { "policies/who_may_borrow_a_tool.json": { "id": "who_may_borrow_a_tool" } },
+  "remove": ["policies/an_old_rule.json"]
+}
+```
+
+Files are whole, and the same ones the [documents are kept as](/overview/database),
+but for articles and chapters: each is one of its own, with `bylaws/order.json` and
+`pnp/order.json` to say what comes after what. The whole message can be pasted. The
+last JSON in it counts.
+
+1. It is read as anything from outside is. A file that does not fit the model, a name
+   the model does not have, or a parent organization's rule is refused, with a line
+   for each thing.
+2. It is tried out beside the draft: compiled, and every example run.
+3. Whoever pasted it sees what it changes, and puts it in the draft or throws it away.
+   Until then nobody else sees it.
+
+Whatever is wrong can be copied for the agent, by file and with what would put it
+right.
+
+`base` is the draft as the agent saw it. Where somebody has changed the same thing
+since, the page says so before it is written over. Everything else they changed stays.
+
+Once it is in the draft it is a change like any other: the checks, the reviews and
+the vote are the same, and it is whoever put it in who made it.
+
+## In the code
+
+| In `lib/agent` | |
+| --- | --- |
+| `prompt.ts` | The prompts |
+| `format.ts` | The types and the example an agent is given. A test holds both against the model |
+| `parts.ts` | The documents as files an agent changes one at a time |
+| `reply.ts` | Reading what comes back, and putting it in |
+| `findings.ts` | What is wrong with it, as an agent can act on it |

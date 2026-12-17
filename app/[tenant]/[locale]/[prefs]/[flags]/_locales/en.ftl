@@ -1,0 +1,363 @@
+# Everything Procedures says outside its drafts: the documents in force, who is
+# on what, and the pages around them. What an organization writes is its own.
+#
+# What a policy says is not here: `lib/handbook/english.ts` writes its
+# sentences, since the same ones are in the Rego and what members vote on.
+
+procedures = Procedures
+procedures-description = Your organization's bylaws, and how it does things.
+
+## Said in more than one place
+
+status-error = Error
+status-information = Information
+status-warning = Warning
+status-success = Done
+sign-out = Sign Out
+remove = Remove
+print = Print
+version = Version { $number }
+not-in-force-yet = Nothing is in force yet
+yes = Yes
+no = No
+optional = (optional)
+# Someone who has not shared a name with this service.
+unnamed = Someone with no name here
+
+## The bar over every page, and the sidebar
+
+skip-to-content = Skip to main content
+# The button that opens the sidebar on a narrow screen, and the one that closes it.
+menu = Menu
+close = Close
+# The button in the bar that says who is signed in, and signs them out.
+account-menu = Account
+# What the logo links to, for someone who hears the page.
+# Variables:
+#   $name (String) - What the site calls itself, and this service.
+site-home = { $name } home
+# The bar at the foot of the window that says something was done, for someone who hears the page.
+notifications = Notifications
+# In the account menu: the list of services, which the id service keeps.
+your-services = Your services
+your-account = Your account
+language = Language
+theme = Theme
+theme-system = System
+theme-light = Light
+theme-dark = Dark
+
+nav-in-force = In force
+nav-changing = Changing it
+nav-overview = Overview
+nav-policies-and-procedures = Policies and procedures
+nav-bylaws = Bylaws
+nav-drafts = Drafts
+nav-structure = Positions and groups
+nav-versions = Past versions
+
+## Signing in
+
+welcome = How your group does things, written down
+welcome-lede = Your bylaws, and how you do things. Answer a few questions, and it writes them with you. Sign in to read yours, or to start.
+sign-in = Sign In
+
+error-title = That didn't work.
+error-access-denied = You cancelled signing in.
+error-expired = Signing in took too long. Try again.
+error-sign-in-failed = Signing in did not work. Try again.
+error-unknown = Something went wrong. Try again.
+
+## Any form, and what went wrong with it
+
+saved = Saved
+move-up = Move Up
+move-down = Move Down
+failed = That was not done.
+error-not-found = It is not there any more.
+error-not-allowed = You cannot do that here.
+error-finished = This draft is finished.
+error-changed-meanwhile = Someone else changed this at the same time. What is here now is theirs: look it over, and make your change again.
+error-nothing-changed = There is nothing new in it.
+error-unsaved = Save a version first.
+error-checks-failed = Something in it has to be put right first.
+error-conflicts = Something was changed here and in what is in force. Choose which to keep first.
+error-not-in-review = It is not in review.
+error-in-review = It is in review, and this is a part of what people are agreeing to. Take it back first.
+error-needs-not-met = It does not have everything it takes yet.
+error-session-ended = You have been signed out. Sign in again: what you saved is still here.
+error-unreadable = That is not a file of documents this can read. It is the one that Download These Documents gives, whole.
+error-unfit = What your agent gave back does not fit in the draft, and nothing has been changed. Copy what to tell it, and paste what it answers.
+error-held = That is another organization's to change. You can add a rule of your own beside it.
+error-incomplete = Fill in everything it asks for.
+# Under a field that was left empty, and cannot be.
+field-needed = This one is needed.
+
+## Taking something to an AI agent, which is one that somebody uses somewhere else
+
+copied = Copied
+copy-failed = It could not be copied
+copy-failed-note = Your browser would not do it, or you have been signed out. Try again.
+copy-prompt = Copy the Prompt
+download-prompt = Download It
+prompt-note = It is long, with all of your bylaws, policies and procedures in it, and whoever runs the agent gets to see them. If the agent will not take that much at once, download it and attach the file.
+prompt-copied-ask = Paste it into your AI agent, and ask your question under it.
+# For when what an agent wrote will not do.
+agent-tell = Copy What to Tell It
+agent-tell-copied = Paste it into the same conversation with your agent.
+
+ask-agent = Ask an AI agent
+ask-agent-button = Ask an AI Agent
+# { $title } is a policy's.
+ask-agent-about = Ask an AI agent about “{ $title }”
+ask-agent-lede = Copy one prompt with everything that is in force, paste it into the AI agent you use, and ask in your own words. It changes nothing here.
+ask-agent-wrong = An agent can be wrong. It tells you which section it goes by: look there before you act on it.
+ask-agent-could = You could ask
+ask-agent-example-member = Somebody joined last week. Can they vote at the next meeting?
+ask-agent-example-spend = Who has to say yes before we spend $200?
+ask-agent-example-complaint = Two members are not speaking to each other. What do we do first?
+
+## Where a draft has got to
+
+state-open = Being written
+state-review = In review
+state-adopted = Adopted
+state-closed = Given up
+
+## The overview
+
+overview = Overview
+overview-lede = What is in force at { $organization }, and what is on its way.
+overview-lede-unnamed = What is in force, and what is on its way.
+overview-lede-new = Nothing is written down yet. Here is where to start.
+overview-lede-writing = Nothing is in force yet. This is what your group is working on.
+start-lede = Or take one thing at a time. Each asks a few questions, and writes it for you.
+start-other = Something Else
+# Before anything is in force: the quick way to a first draft, and the way back to it.
+first-title = Write your first bylaws
+first-about = Answer one page of questions, and you have a first draft: the least a group needs, to read and change together. It counts for nothing until your group agrees to it.
+first-start = Start Here
+first-have = We Have Bylaws Already
+first-underway = This is your first draft. Add to it from the list below, and send it to the others when it is ready.
+first-in-review = The others are reading it. It counts once your group has agreed to it.
+first-go-on = Go On With It
+first-see = See Where It Is
+start-reading-note = An officer, or anyone on a committee or in another group, can start the first draft.
+count-procedures = { $count ->
+    [one] { $count } procedure
+   *[other] { $count } procedures
+  }
+count-policies = { $count ->
+    [one] { $count } policy
+   *[other] { $count } policies
+  }
+count-articles = { $count ->
+    [one] { $count } article
+   *[other] { $count } articles
+  }
+in-force-since = Version { $number }, in force since { DATETIME($date, dateStyle: "long") }
+checklist = Checklist
+checklist-lede = What every group comes to need written down. Check each off your own way: answer a few questions, take an example, write it yourself, or point to what you have.
+checklist-note = What every group comes to need written down. It goes better before anybody needs the answer.
+# { $title } is the draft that a new group is writing.
+checklist-writing = What every group comes to need written down. Whatever you do here goes in “{ $title }”.
+checklist-more = { $count } more
+checklist-done = { $count } done
+checklist-bylaws = In the bylaws
+checklist-procedures = As procedures
+checklist-asked = Asked by { $name }
+checked-off = { $settled } of { $total }
+# { $title } is a draft's.
+check-in-draft = On its way in “{ $title }”
+# Read out beside an item of the checklist, whose box only shows it.
+check-settled = Settled:
+check-started = Started:
+check-unneeded = Not needed:
+check-open = Not yet:
+drafts-underway = Drafts underway
+no-drafts = Nobody is working on a change right now.
+all-drafts = All Drafts
+
+## Reading the documents
+
+bylaws = Bylaws
+policies-and-procedures = Policies and Procedures
+bylaws-of = Bylaws of { $organization }
+policies-and-procedures-of = Policies and Procedures of { $organization }
+bylaws-empty = No bylaws have been adopted yet.
+procedures-empty = No policies or procedures have been adopted yet.
+article-number = Article { $number }
+# A section of the bylaws, as they are cited: Section 2.3.
+section-number = Section { $article }.{ $number }
+chapter-number = Chapter { $number }
+procedure-number = Procedure { $chapter }.{ $number }
+policy-number = Policy { $chapter }.{ $number }
+# Beside a title: whose it was, or still is.
+# Variables:
+#   $name (String) - Another organization.
+from-parent = From { $name }
+from-previous = Taken over from { $name }
+looked-after-by = Looked after by the { $committee }
+nobody-looks-after = Looked after by the executive committee
+starts-when = Starts when
+ends-when = Ends when
+why = Why
+if-not = If not:
+go-to-step = Go to step { $number }.
+stops-here = It ends there.
+used-in = Used in
+not-used = No procedure uses it yet.
+
+contents = Contents
+# A table of what "a third of the members" comes to, for groups of a few sizes.
+in-numbers = What that comes to in groups of different sizes
+out-of = Out of
+how-bylaws-change = How these bylaws change
+how-pnp-changes = How this document changes
+bylaws-change-notice = { $days ->
+    [0] A change may be voted on as soon as it is proposed.
+    [one] A change is in front of the members for { $days } day before they vote.
+   *[other] A change is in front of the members for { $days } days before they vote.
+  }
+bylaws-change-majority = It is adopted when more votes are for it than against.
+bylaws-change-more-than = It is adopted when more than { $share } of the votes cast are for it.
+bylaws-change-at-least = It is adopted when at least { $share } of the votes cast are for it.
+bylaws-change-quorum = The vote counts when at least { $share } of those entitled to vote take part.
+bylaws-change-unannounced = Without that notice, it is adopted when more than { $share } of all those entitled to vote are for it.
+bylaws-change-abstain = Someone who abstains takes part, and is neither for nor against.
+pnp-change-approvals = { $count ->
+    [one] A change takes the approval of { $count } person who looks after each part it touches, and did not write it.
+   *[other] A change takes the approval of { $count } people who look after each part it touches, and did not write it.
+  }
+pnp-under-bylaws = Where this document and the bylaws disagree, the bylaws are followed.
+
+## One policy
+
+examples = Examples
+examples-lede = Each is run against the policy before any change to it is saved.
+example-allowed = Yes
+example-refused = No
+because = Because: { $reasons }
+try-it = Try it
+try-it-lede = Say how things are, and the policy in force answers.
+# For a policy that goes by others: all of their questions are asked at once.
+try-it-with = Say how things are. This goes by other policies too, so it asks what they need to know, and answers for all of them.
+# Over the questions of another policy that this one goes by. { $title } is its title.
+to-know = To know: { $title }
+# The same, for one that only helps to answer: nothing turns on it.
+to-go-by = To go by, if you like: { $title }
+ask-that-policy = See whose that is
+# Over the other policies that one turns on.
+goes-by = It goes by
+ask = Ask the Policy
+answer-yes = Yes.
+answer-no = No.
+answer-is = The answer is: { $outcome }
+answer-missing = It needs to know more: { $facts }.
+answer-unavailable = The policy cannot be run right now. Try again later.
+answered-by = Answered by revision { $revision }
+for-programs = For other programs
+for-programs-lede = What another service is told by this policy, and the name it asks by.
+known-to = Asked as
+no-terms = It answers what it is asked, and settles nothing besides.
+for-auditors = For auditors
+for-auditors-lede = The same rule in the language a computer runs it in.
+read-rego = Read the Rego
+hide-rego = Hide the Rego
+read-rego-tests = Read its tests
+hide-rego-tests = Hide its tests
+rego-of = Rego of { $title }
+download-bundle = Download the Bundle
+
+## Past versions
+
+versions = Past versions
+versions-lede = Every version that has been in force, and what each one changed.
+version-first = The first version
+# How many things a version changed, said one after the other: 2 new, 3 changed.
+count-added = { $count } new
+count-changed = { $count } changed
+count-removed = { $count } removed
+no-versions = Nothing has been in force yet.
+version-adopted = In force from { DATETIME($date, dateStyle: "long") }, adopted by { $name }
+in-force-now = In force
+# Over what a version changed from the one before it.
+changed-from = What changed from version { $number }
+changed-nothing = Nothing that anybody reads. Only what was answered to write it.
+read-whole = Read it whole
+read-whole-note = The bylaws, and the policies and procedures, as they were in this version.
+reading-past = This is version { $number }, which is no longer in force.
+read-current = Read what is in force
+
+## What one version of the documents changes from another
+
+change-added = New
+change-changed = Changed
+change-removed = Removed
+deleted = Taken out
+inserted = Put in
+the-organization = The organization's name and currency
+the-articles = The articles of the bylaws
+the-bylaws-changes = How the bylaws change
+the-chapters = The chapters of the policies and procedures
+the-pnp-changes = How the policies and procedures change
+the-checklist = The checklist
+
+## Positions and groups: what there is to be, and never who is it
+
+structure = Positions and groups
+structure-lede = The parts there are in running your organization, and the bodies each sits on.
+# Variables:
+#   $service (String) - What the site calls the service people sign in with.
+structure-who = This says what there is, and not who has it. Another service, such as the one you sign in with, says which position is whose, by its name here.
+you-hold = You hold: { $positions }
+you-hold-nothing = You hold no position here.
+# The part that answers whose something is to do.
+whose-is-it = Whose is it?
+whose-is-it-note = Pick something that has to be done, and see which role it is for.
+whose-is-it-all = See everything, and who it is for
+officers = Officers
+officers-note = The members elect them. They write down how votes went, and put into force what has been approved.
+executive-committee = Executive committee
+board-note = Its directors look after the organization between the members' meetings, and approve changes to what no committee looks after.
+# { $positions } is a list of titles.
+also-on = And, as officers: { $positions }
+executive-of-board-note = It acts for the board between the board's meetings.
+# { $name } is what the board is called.
+of-the-board = A committee of the { $name }, which it answers to.
+executive-note = It acts between meetings, and approves changes to what no committee looks after.
+no-positions = None yet. A draft adds them, under Positions and committees.
+committees = Committees
+committees-note = A committee does a part of the group's work: the tool shed, the events, the books. Some look after a part of the policies and procedures besides, and then their approval is needed to change it.
+no-committees = There are no committees in the documents yet.
+# The chapters a committee looks after.
+looks-after = Looks after, in the policies and procedures: { $chapters }
+# Before a list of what a committee does.
+handles = Handles
+known-as = Assigned as
+chosen-elected = Elected
+chosen-appointed = Appointed
+chosen-volunteers = Volunteers
+ad-hoc = Task forces and working groups
+ad-hoc-note = A task force is brought together for one thing, and ends when that is done. A working group goes on looking after something, such as a tutorial. Neither approves changes, and neither is in the documents.
+no-ad-hoc = There are none right now.
+kind-task-force = Task force
+kind-working-group = Working group
+membership = The membership
+membership-note = Every member in good standing, as Members knows them.
+end-group = End This Group
+new-ad-hoc = Start one
+ad-hoc-kind = What kind of group?
+ad-hoc-name = Name
+ad-hoc-purpose = What it is for
+create-ad-hoc = Create It
+who-does-what = Who does what
+
+## Printing
+
+print-note = Your browser prints this, or saves it as a PDF.
+print-page = Print This
+download-handbook = Download These Documents
+download-handbook-note = For a local group to follow, or for whoever comes after you.
+print-draft = Draft, not in force
+print-as-of = Version { $number }, in force from { DATETIME($date, dateStyle: "long") }

@@ -1,0 +1,27 @@
+.picture {
+  display: contents;
+}
+
+.logo {
+  display: block;
+  flex: none;
+  inline-size: auto;
+  max-inline-size: 100%;
+  block-size: var(--fgd-size-logo);
+  object-fit: contain;
+}
+
+/* The paper a logo was drawn for: the page's own ground in light mode, and its light ink in dark. */
+.plate,
+.disc {
+  background-color: light-dark(transparent, var(--primary12));
+}
+
+.plate {
+  border-radius: var(--radius-2-25);
+}
+
+/* Under a mark, the shape one is cut to. */
+.disc {
+  border-radius: var(--radius-round);
+}

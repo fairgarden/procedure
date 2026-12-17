@@ -1,0 +1,13 @@
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-2);
+}
+
+.group p {
+  margin: 0;
+}
+
+.note {
+  color: var(--role-muted);
+}

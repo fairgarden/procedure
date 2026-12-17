@@ -1,0 +1,65 @@
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-3);
+  max-inline-size: var(--fgd-measure-reading);
+}
+
+.text p,
+.text ol {
+  margin: 0;
+}
+
+.prose {
+  margin: 0;
+  max-inline-size: var(--fgd-measure-reading);
+  white-space: pre-line;
+}
+
+/* (a), (b), (c): as a section of the bylaws is cited, and as the Rego's comments have it. */
+.lettered {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-2);
+  padding-inline-start: 0;
+  counter-reset: item;
+  list-style: none;
+}
+
+.lettered > li {
+  position: relative;
+  padding-inline-start: 2.25em;
+  counter-increment: item;
+}
+
+.lettered > li::before {
+  content: '(' counter(item, lower-alpha) ')';
+  position: absolute;
+  inset-inline-start: 0;
+}
+
+/* (i), (ii), (iii): the tests inside an item. */
+.roman {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-1);
+  padding-inline-start: 0;
+  counter-reset: test;
+  list-style: none;
+}
+
+.roman > li {
+  position: relative;
+  padding-inline-start: 2.25em;
+  counter-increment: test;
+}
+
+.roman > li::before {
+  content: '(' counter(test, lower-roman) ')';
+  position: absolute;
+  inset-inline-start: 0;
+}
+
+.line {
+  display: block;
+}

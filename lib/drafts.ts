@@ -1,0 +1,696 @@
+import { randomBytes, randomUUID } from 'node:crypto'
+import { and, desc, eq, inArray, sql } from 'drizzle-orm'
+import { keepBundle } from './bundles.ts'
+import { db, type Executor } from './db.ts'
+import { findCommit, handbookAt, latestAdoption, readTree, type Adoption, type Commit } from './documents.ts'
+import { needsOf, type Need } from './handbook/approval.ts'
+import { touchedBy, type Touched } from './handbook/changes.ts'
+import { check, type Checked, type Report } from './handbook/checks.ts'
+import { changedFiles, digestOf, filesOf, handbookOf, sameTree, treeOf, type ChangeKind, type Files, type Tree } from './handbook/files.ts'
+import { mergeHandbooks, type Conflict, type Side } from './handbook/merge.ts'
+import { emptyHandbook, type Handbook } from './handbook/model.ts'
+import type { GroupRef } from './groups.ts'
+import { rosterOf, standingOf, worksOn, type Standing } from './people.ts'
+import { adoptions, checkRuns, commits, drafts, objects, reviews, votes, type Draft, type DraftState, type Verdict } from './schema.ts'
+
+/**
+ * How the documents change, the way a team using git would have it, in words
+ * that need no git:
+ *
+ * - A **draft** is a branch off the version in force. What is typed into it is
+ *   kept as it goes (`working`), and changes nothing for anybody else.
+ * - **Saving a version** is a commit. The policies in it are compiled and every
+ *   example run first, and one that does not hold is not saved.
+ * - The **checks** are the CI: the same, and more, on the draft as it would be
+ *   on top of what is in force now, whatever has been adopted meanwhile.
+ * - **Reviews** and **votes** are of one saved version. A later one starts over.
+ * - **Adopting** is the merge: the next version in force, with the compiled
+ *   policy the checks passed.
+ */
+
+export { inForce, versionOf, type Adoption, type Commit, type InForce } from './documents.ts'
+export type { Draft } from './schema.ts'
+export type CheckRun = typeof checkRuns.$inferSelect
+export type Review = typeof reviews.$inferSelect
+export type RecordedVote = typeof votes.$inferSelect
+
+/** Something that cannot be done as things stand, by a code the page has words for. */
+export class DraftError extends Error {
+  readonly code: DraftErrorCode
+  /** What the checks said, when that is why. */
+  readonly report?: Report
+
+  constructor(code: DraftErrorCode, report?: Report) {
+    super(`The draft cannot do that: ${code}`)
+    this.name = 'DraftError'
+    this.code = code
+    this.report = report
+  }
+}
+
+export type DraftErrorCode =
+  | 'not_found'
+  | 'not_allowed'
+  | 'finished'
+  | 'changed_meanwhile'
+  | 'nothing_changed'
+  | 'unsaved'
+  | 'checks_failed'
+  | 'conflicts'
+  | 'not_in_review'
+  | 'in_review'
+  | 'needs_not_met'
+
+/*
+ * Keeping files and commits.
+ */
+
+/** Keep these files, and say where each is. */
+export const writeFiles = async (executor: Executor, tenant: string, files: Files): Promise<Tree> => {
+  const tree = treeOf(files)
+  const rows = Object.entries(files).map(([path, content]) => ({ tenant, hash: tree[path], content }))
+  // Two files can hold the same thing, and one insert cannot name a row twice.
+  const distinct = [...new Map(rows.map((row) => [row.hash, row])).values()]
+  if (distinct.length > 0) await executor.insert(objects).values(distinct).onConflictDoNothing()
+  return tree
+}
+
+const writeCommit = async (
+  executor: Executor,
+  tenant: string,
+  {
+    contributors = [],
+    group = null,
+    ...said
+  }: Pick<Commit, 'tree' | 'parents' | 'author' | 'message' | 'bundle'> & Partial<Pick<Commit, 'contributors' | 'group'>>
+): Promise<Commit> => {
+  const createdAt = new Date()
+  const { tree, parents, author, message } = said
+  const id = digestOf({ tree, parents, author, contributors, group, message, at: createdAt.toISOString() })
+  const [commit] = await executor
+    .insert(commits)
+    .values({ tenant, id, ...said, contributors, group, createdAt })
+    .returning()
+  return commit
+}
+
+/** Every version there has been, the latest first, each with its draft's title and how many things it changed from the one before. */
+export const adoptionsOf = async (tenant: string): Promise<(Adoption & { title: string; changed: Record<ChangeKind, number> })[]> => {
+  const rows = await (await db())
+    .select({ adoption: adoptions, title: drafts.title, tree: commits.tree })
+    .from(adoptions)
+    .innerJoin(drafts, and(eq(drafts.tenant, adoptions.tenant), eq(drafts.id, adoptions.draft)))
+    .innerJoin(commits, and(eq(commits.tenant, adoptions.tenant), eq(commits.id, adoptions.commit)))
+    .where(eq(adoptions.tenant, tenant))
+    .orderBy(desc(adoptions.number))
+  return rows.map(({ adoption, title, tree }, index) => {
+    const changed = { added: 0, changed: 0, removed: 0 }
+    // By the digests of what is in each: nothing has to be read to know.
+    for (const { change } of changedFiles(rows[index + 1]?.tree ?? {}, tree)) changed[change] += 1
+    return { ...adoption, title, changed }
+  })
+}
+
+/*
+ * Drafts.
+ */
+
+/** Short enough to say over the phone, and nothing to guess from. */
+const draftId = () => randomBytes(5).toString('hex')
+
+export const createDraft = async (
+  tenant: string,
+  author: string,
+  { title, summary, groups = [] }: { title: string; summary?: string | null; groups?: GroupRef[] }
+): Promise<Draft> => {
+  if (!(await standingOf(tenant, author)).drafts) throw new DraftError('not_allowed')
+  const database = await db()
+  const base = (await latestAdoption(database, tenant))?.commit ?? null
+  const [draft] = await database
+    .insert(drafts)
+    .values({ tenant, id: draftId(), title, summary: summary ?? null, author, groups, head: base, base })
+    .returning()
+  return draft
+}
+
+export const draftsOf = async (tenant: string, states: DraftState[] = ['open', 'review']): Promise<Draft[]> =>
+  (await db())
+    .select()
+    .from(drafts)
+    .where(and(eq(drafts.tenant, tenant), inArray(drafts.state, states)))
+    .orderBy(desc(drafts.updatedAt))
+
+export const findDraft = async (tenant: string, id: string, executor?: Executor): Promise<Draft | undefined> => {
+  const [draft] = await (executor ?? (await db())).select().from(drafts).where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
+  return draft
+}
+
+export const isFinished = ({ state }: Pick<Draft, 'state'>) => state === 'adopted' || state === 'closed'
+
+/** The draft's documents as they are being worked on. */
+export const draftHandbook = async (draft: Draft): Promise<Handbook> => {
+  const database = await db()
+  return draft.working ? readTree(database, draft.tenant, draft.working) : handbookAt(database, draft.tenant, draft.head)
+}
+
+/** The draft's documents as last saved. */
+export const savedHandbook = async (draft: Draft): Promise<Handbook> => handbookAt(await db(), draft.tenant, draft.head)
+
+/** The versions saved in a draft, the latest first, as far back as the version in force it started from. */
+export const historyOf = async (draft: Draft): Promise<Commit[]> => {
+  const database = await db()
+  const main = new Set(
+    (await database.select({ commit: adoptions.commit }).from(adoptions).where(eq(adoptions.tenant, draft.tenant))).map(({ commit }) => commit)
+  )
+  const history: Commit[] = []
+  // The first parent is always the draft's own; a second is what it caught up with.
+  for (let next = draft.head; next && !main.has(next) && history.length < 200; ) {
+    const commit: Commit | undefined = await findCommit(database, draft.tenant, next)
+    if (!commit) break
+    history.push(commit)
+    next = commit.parents[0] ?? null
+  }
+  return history
+}
+
+/** Lock a draft, so two edits to it are one after the other, and refuse one that is over. */
+const locked = async (executor: Executor, tenant: string, id: string): Promise<Draft> => {
+  const [draft] = await executor
+    .select()
+    .from(drafts)
+    .where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
+    .for('update')
+  if (!draft) throw new DraftError('not_found')
+  if (isFinished(draft)) throw new DraftError('finished')
+  return draft
+}
+
+/** Refuse whoever does not work on it: see `worksOn`. Asked inside the lock, so who is in which group is as of now. */
+const mayWorkOn = async (executor: Executor, draft: Draft, sub: string): Promise<Standing> => {
+  const standing = await standingOf(draft.tenant, sub, executor)
+  if (!worksOn(standing, draft)) throw new DraftError('not_allowed')
+  return standing
+}
+
+/**
+ * Change a draft's documents. `seen` says which file the change was made to
+ * and how it was then: somebody else's change to the same one is not written
+ * over.
+ */
+export const editDraft = async <T>(
+  tenant: string,
+  id: string,
+  by: string,
+  change: (handbook: Handbook) => T,
+  seen?: { path: string; digest: string }
+): Promise<T> => {
+  return (await db()).transaction(async (tx) => {
+    const draft = await locked(tx, tenant, id)
+    await mayWorkOn(tx, draft, by)
+    const saved = (await findCommit(tx, tenant, draft.head))?.tree
+    const handbook = draft.working ? await readTree(tx, tenant, draft.working) : await handbookAt(tx, tenant, draft.head)
+    if (seen) {
+      const now = filesOf(handbook)[seen.path]
+      if (now === undefined || digestOf(now) !== seen.digest) throw new DraftError('changed_meanwhile')
+    }
+    const result = change(handbook)
+    // Read back as it will be: what does not fit the model is refused here rather than kept.
+    const tree = await writeFiles(tx, tenant, filesOf(handbookOf(filesOf(handbook))))
+    const unchanged = sameTree(tree, saved ?? treeOf(filesOf(emptyHandbook())))
+    await tx
+      .update(drafts)
+      .set({
+        working: unchanged ? null : tree,
+        editors: unchanged ? [] : [...new Set([...draft.editors, by])],
+        updatedAt: sql`now()`,
+      })
+      .where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
+    return result
+  })
+}
+
+/**
+ * What it is about, who works on it, and from when it counts. That last is a
+ * part of what is agreed to: it stands while the draft is in review, and
+ * changing it starts over whatever was said and voted of it.
+ */
+export const describeDraft = async (
+  tenant: string,
+  id: string,
+  by: string,
+  { title, summary, groups, effectiveOn }: { title: string; summary: string | null; groups: GroupRef[]; effectiveOn?: string | null }
+): Promise<void> => {
+  await (await db()).transaction(async (tx) => {
+    const draft = await locked(tx, tenant, id)
+    await mayWorkOn(tx, draft, by)
+    const on = effectiveOn === undefined ? draft.effectiveOn : effectiveOn
+    const moved = on !== draft.effectiveOn
+    if (moved && draft.state === 'review') throw new DraftError('in_review')
+    if (moved && draft.head) {
+      await tx.delete(votes).where(and(eq(votes.tenant, tenant), eq(votes.draft, id), eq(votes.commit, draft.head)))
+      await tx.delete(reviews).where(and(eq(reviews.tenant, tenant), eq(reviews.draft, id), eq(reviews.commit, draft.head)))
+    }
+    await tx
+      .update(drafts)
+      .set({ title, summary, groups, effectiveOn: on, ...(moved ? { announcedCommit: null, announcedAt: null, scopeBy: null } : {}), updatedAt: sql`now()` })
+      .where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
+  })
+}
+
+/** Put a version in front of the members: their notice of it starts now, unless they have had it since before. */
+const announced = (draft: Draft, commit: string): Partial<typeof drafts.$inferInsert> =>
+  draft.announcedCommit === commit
+    ? {}
+    : { priorCommit: draft.announcedCommit, priorAt: draft.announcedAt, announcedCommit: commit, announcedAt: new Date(), scopeBy: null }
+
+/**
+ * Say that what has changed since a draft was announced goes no further than
+ * what was: the members could have seen it coming, so the notice they had
+ * still counts. An officer says so, as whoever runs a meeting would, where any
+ * two members can ask the meeting itself instead.
+ */
+export const ruleWithinNotice = async (tenant: string, id: string, by: string, seen: string): Promise<void> => {
+  if (!(await standingOf(tenant, by)).officer) throw new DraftError('not_allowed')
+  await (await db()).transaction(async (tx) => {
+    const draft = await locked(tx, tenant, id)
+    if (draft.state !== 'review') throw new DraftError('not_in_review')
+    if (draft.head !== seen || draft.announcedCommit !== seen) throw new DraftError('changed_meanwhile')
+    if (!draft.priorAt) throw new DraftError('nothing_changed')
+    await tx
+      .update(drafts)
+      .set({ announcedAt: draft.priorAt, scopeBy: by, updatedAt: sql`now()` })
+      .where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
+  })
+}
+
+/** The draft's documents as they were last announced, before what has been changed since. */
+export const announcedHandbook = async (draft: Draft): Promise<Handbook | undefined> =>
+  draft.priorCommit ? handbookAt(await db(), draft.tenant, draft.priorCommit) : undefined
+
+/** Undo everything since the last saved version. */
+export const discardWorking = async (tenant: string, id: string, by: string): Promise<void> => {
+  await (await db()).transaction(async (tx) => {
+    await mayWorkOn(tx, await locked(tx, tenant, id), by)
+    await tx
+      .update(drafts)
+      .set({ working: null, editors: [], updatedAt: sql`now()` })
+      .where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
+  })
+}
+
+const keepCompiled = async (tenant: string, { compiled }: Checked): Promise<string | null> =>
+  compiled ? keepBundle(tenant, compiled) : null
+
+/**
+ * Save what has been written as a version of the draft. The policies are
+ * compiled and their examples run first: one that will not compile, that an
+ * example disagrees with, or that shows too little of what it does, is not
+ * saved. What was typed is still there to put right.
+ */
+export const saveVersion = async (
+  tenant: string,
+  id: string,
+  by: string,
+  { message, group }: { message: string; group?: GroupRef }
+): Promise<Commit> => {
+  const database = await db()
+  const draft = await findDraft(tenant, id)
+  if (!draft) throw new DraftError('not_found')
+  if (isFinished(draft)) throw new DraftError('finished')
+  const { groups } = await mayWorkOn(database, draft, by)
+  // Only for a group they are in, and that works on this.
+  if (group && !(groups.includes(group) && draft.groups.includes(group))) throw new DraftError('not_allowed')
+  if (!draft.working) throw new DraftError('nothing_changed')
+
+  // Outside the transaction: compiling takes a moment, and holds nothing up.
+  const tree = draft.working
+  const checked = await check(await readTree(database, tenant, tree))
+  if (!checked.report.holds) throw new DraftError('checks_failed', checked.report)
+  const bundle = await keepCompiled(tenant, checked)
+
+  const commit = await database.transaction(async (tx) => {
+    const now = await locked(tx, tenant, id)
+    // Somebody typed something more: what was checked is not what would be saved.
+    if (!now.working || !sameTree(now.working, tree) || now.head !== draft.head) throw new DraftError('changed_meanwhile')
+    const saved = await writeCommit(tx, tenant, {
+      tree,
+      parents: now.head ? [now.head] : [],
+      author: by,
+      contributors: now.editors,
+      group: group ?? null,
+      message,
+      bundle,
+    })
+    await tx
+      .update(drafts)
+      .set({ head: saved.id, working: null, editors: [], ...(now.state === 'review' ? announced(now, saved.id) : {}), updatedAt: sql`now()` })
+      .where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
+    return saved
+  })
+  await runChecks(tenant, id)
+  return commit
+}
+
+/*
+ * The checks: the draft, on top of what is in force now.
+ */
+
+interface Prospect {
+  draft: Draft
+  latest: Adoption | undefined
+  current: Handbook
+  merged: Handbook
+  conflicts: Conflict[]
+}
+
+const prospectOf = async (executor: Executor, draft: Draft): Promise<Prospect> => {
+  const { tenant } = draft
+  const latest = await latestAdoption(executor, tenant)
+  const current = await handbookAt(executor, tenant, latest?.commit ?? null)
+  const mine = await handbookAt(executor, tenant, draft.head)
+  if ((latest?.commit ?? null) === draft.base) return { draft, latest, current, merged: mine, conflicts: [] }
+  const base = await handbookAt(executor, tenant, draft.base)
+  const { handbook, conflicts } = mergeHandbooks(base, mine, current)
+  return { draft, latest, current, merged: handbook, conflicts }
+}
+
+const runFor = (tenant: string, draft: string, head: string, base: string) =>
+  and(eq(checkRuns.tenant, tenant), eq(checkRuns.draft, draft), eq(checkRuns.head, head), eq(checkRuns.base, base))
+
+/**
+ * Run the checks on a draft's last saved version, and keep what they say. `by`
+ * is whoever asked; saving and catching up run them without being asked.
+ */
+export const runChecks = async (tenant: string, id: string, by?: string): Promise<CheckRun> => {
+  const database = await db()
+  const draft = await findDraft(tenant, id)
+  if (!draft?.head) throw new DraftError('not_found')
+  if (by && !(await standingOf(tenant, by)).drafts) throw new DraftError('not_allowed')
+  const { latest, merged, conflicts } = await prospectOf(database, draft)
+  const checked = await check(merged, { conflicts: conflicts.map(({ at }) => at) })
+  if (checked.report.passed) await keepCompiled(tenant, checked)
+  const [run] = await database
+    .insert(checkRuns)
+    .values({
+      tenant,
+      id: randomUUID(),
+      draft: id,
+      head: draft.head,
+      base: latest?.commit ?? '',
+      passed: checked.report.passed,
+      report: checked.report,
+    })
+    .returning()
+  return run
+}
+
+/** Everything about where a draft has got to: what it changes, what the checks said, what it still takes. */
+export interface Progress {
+  draft: Draft
+  /** What is in force now; undefined until something has been. */
+  inForce: Adoption | undefined
+  current: Handbook
+  /** The draft's last saved version, as it would be adopted. */
+  merged: Handbook
+  conflicts: Conflict[]
+  touched: Touched
+  changed: ReturnType<typeof changedFiles>
+  /** The checks of this version on what is in force now. Undefined when something was adopted since: run them again. */
+  checks: CheckRun | undefined
+  reviews: Review[]
+  vote: RecordedVote | undefined
+  needs: Need[]
+  /** Whether it can be adopted as it is. */
+  ready: boolean
+}
+
+const progressIn = async (executor: Executor, draft: Draft, now = new Date()): Promise<Progress> => {
+  const { tenant } = draft
+  const { latest, current, merged, conflicts } = await prospectOf(executor, draft)
+  const head = await findCommit(executor, tenant, draft.head)
+  const touched = touchedBy(current, merged)
+
+  const [checks] = draft.head
+    ? await executor
+        .select()
+        .from(checkRuns)
+        .where(runFor(tenant, draft.id, draft.head, latest?.commit ?? ''))
+        .orderBy(desc(checkRuns.createdAt))
+        .limit(1)
+    : []
+  const all = await executor
+    .select()
+    .from(reviews)
+    .where(and(eq(reviews.tenant, tenant), eq(reviews.draft, draft.id)))
+    .orderBy(reviews.createdAt)
+  const [vote] = draft.head
+    ? await executor
+        .select()
+        .from(votes)
+        .where(and(eq(votes.tenant, tenant), eq(votes.draft, draft.id), eq(votes.commit, draft.head)))
+    : []
+
+  // Notice is of the words that would be adopted: a version saved since starts it again, unless it stays within them.
+  const noticeFrom = draft.state !== 'review' || !head ? null : draft.announcedCommit === head.id ? draft.announcedAt : draft.reviewAt
+  const needs = needsOf({
+    inForce: current,
+    touched,
+    // Whoever started it, and whoever's words the last version is: neither is the other pair of eyes.
+    authors: new Set([draft.author, ...(head && head.id !== draft.base ? [head.author] : [])]),
+    roster: await rosterOf(tenant, executor),
+    reviews: all.filter(({ commit }) => commit === draft.head).map(({ person, verdict, createdAt }) => ({ person, verdict, at: createdAt })),
+    vote,
+    noticeFrom,
+    effectiveOn: draft.effectiveOn,
+    now,
+  })
+  const changed = changedFiles(treeOf(filesOf(current)), treeOf(filesOf(merged)))
+  return {
+    draft,
+    inForce: latest,
+    current,
+    merged,
+    conflicts,
+    touched,
+    changed,
+    checks,
+    reviews: all,
+    vote,
+    needs,
+    ready:
+      draft.state === 'review' &&
+      !draft.working &&
+      changed.length > 0 &&
+      conflicts.length === 0 &&
+      checks?.passed === true &&
+      needs.every(({ met }) => met),
+  }
+}
+
+export const progressOf = async (draft: Draft): Promise<Progress> => progressIn(await db(), draft)
+
+/*
+ * Review.
+ */
+
+/** Put the last saved version in front of whoever has to approve it. */
+export const askForReview = async (tenant: string, id: string, by: string): Promise<void> => {
+  await (await db()).transaction(async (tx) => {
+    const draft = await locked(tx, tenant, id)
+    await mayWorkOn(tx, draft, by)
+    if (draft.working) throw new DraftError('unsaved')
+    if (!draft.head || draft.head === draft.base) throw new DraftError('nothing_changed')
+    const { checks } = await progressIn(tx, draft)
+    if (!checks?.passed) throw new DraftError('checks_failed', checks?.report)
+    await tx
+      .update(drafts)
+      .set({ state: 'review', reviewAt: sql`now()`, ...announced(draft, draft.head), updatedAt: sql`now()` })
+      .where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
+  })
+}
+
+/** Take it back to work on, or give it up. */
+/**
+ * Put it in front of people as it is now: saved as a version, if something in
+ * it is not, and checked. What somebody means by "it is ready" is all of that,
+ * and nobody has to know that it is. In review already, the changes made since
+ * go to them the same way.
+ */
+export const sendForReview = async (tenant: string, id: string, by: string, message: string): Promise<void> => {
+  const draft = await findDraft(tenant, id)
+  if (!draft) throw new DraftError('not_found')
+  if (draft.working) await saveVersion(tenant, id, by, { message })
+  else if (!draft.head || draft.head === draft.base) throw new DraftError('nothing_changed')
+  else if (!(await progressOf(draft)).checks) await runChecks(tenant, id, by)
+  if (draft.state !== 'review') await askForReview(tenant, id, by)
+}
+
+export const setState = async (tenant: string, id: string, by: string, state: 'open' | 'closed'): Promise<void> => {
+  await (await db()).transaction(async (tx) => {
+    const draft = await locked(tx, tenant, id)
+    const { officer } = await mayWorkOn(tx, draft, by)
+    // Taking it back is the group's to do; giving it up, its author's.
+    if (state === 'closed' && draft.author !== by && !officer) throw new DraftError('not_allowed')
+    await tx
+      .update(drafts)
+      .set({ state, reviewAt: null, updatedAt: sql`now()` })
+      .where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
+  })
+}
+
+/** `seen` is the version they were looking at: one saved since is not what they approved. */
+export const review = async (
+  tenant: string,
+  id: string,
+  by: string,
+  { verdict, body, seen }: { verdict: Verdict; body: string | null; seen: string }
+): Promise<void> => {
+  if (!(await standingOf(tenant, by)).drafts) throw new DraftError('not_allowed')
+  await (await db()).transaction(async (tx) => {
+    const draft = await locked(tx, tenant, id)
+    if (draft.state !== 'review') throw new DraftError('not_in_review')
+    if (draft.head !== seen) throw new DraftError('changed_meanwhile')
+    await tx.insert(reviews).values({ tenant, id: randomUUID(), draft: id, commit: seen, person: by, verdict, body })
+  })
+}
+
+/** Write down how the members voted. Officers only, the secretary most often; put right by writing it down again. */
+export const recordVote = async (
+  tenant: string,
+  id: string,
+  by: string,
+  { seen, ...vote }: Pick<RecordedVote, 'heldOn' | 'inFavor' | 'against' | 'abstained' | 'entitled' | 'minutes'> & { seen: string }
+): Promise<void> => {
+  if (!(await standingOf(tenant, by)).officer) throw new DraftError('not_allowed')
+  await (await db()).transaction(async (tx) => {
+    const draft = await locked(tx, tenant, id)
+    if (draft.state !== 'review') throw new DraftError('not_in_review')
+    if (draft.head !== seen) throw new DraftError('changed_meanwhile')
+    const values = { ...vote, recordedBy: by, createdAt: new Date() }
+    await tx
+      .insert(votes)
+      .values({ tenant, draft: id, commit: seen, ...values })
+      .onConflictDoUpdate({ target: [votes.tenant, votes.draft, votes.commit], set: values })
+  })
+}
+
+/*
+ * Catching up, and adopting.
+ */
+
+/**
+ * Bring what has been adopted since into the draft. Where both changed the
+ * same thing, `settled` says whose to keep; with any left unsaid, nothing is
+ * done.
+ *
+ * It is a version of its own, saved whether or not the checks pass: until it
+ * is, the draft does not have what it caught up with, and adopting it would
+ * undo that. What they find is then put right like anything else.
+ */
+export const catchUp = async (tenant: string, id: string, by: string, settled: Record<string, Side>): Promise<void> => {
+  const moved = await (await db()).transaction(async (tx) => {
+    const draft = await locked(tx, tenant, id)
+    await mayWorkOn(tx, draft, by)
+    const latest = await latestAdoption(tx, tenant)
+    if (!latest || latest.commit === draft.base) return false
+    if (draft.working) throw new DraftError('unsaved')
+    let head = latest.commit
+    // With nothing of its own yet, it simply starts from here instead.
+    if (draft.head && draft.head !== draft.base) {
+      const [base, mine, theirs] = [
+        await handbookAt(tx, tenant, draft.base),
+        await handbookAt(tx, tenant, draft.head),
+        await handbookAt(tx, tenant, latest.commit),
+      ]
+      const { handbook, conflicts } = mergeHandbooks(base, mine, theirs, settled)
+      if (conflicts.length > 0) throw new DraftError('conflicts')
+      const merge = await writeCommit(tx, tenant, {
+        tree: await writeFiles(tx, tenant, filesOf(handbook)),
+        parents: [draft.head, latest.commit],
+        author: by,
+        message: `Caught up with version ${latest.number}`,
+        bundle: null,
+      })
+      head = merge.id
+    }
+    await tx
+      .update(drafts)
+      .set({ head, base: latest.commit, state: 'open', reviewAt: null, updatedAt: sql`now()` })
+      .where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
+    return true
+  })
+  if (moved) await runChecks(tenant, id)
+}
+
+/**
+ * Adopt a draft: it is what is in force from now on. Everything it takes is
+ * worked out again here, under a lock on the documents, so nothing that
+ * changed since the page was drawn slips through.
+ */
+export const adopt = async (tenant: string, id: string, by: string): Promise<Adoption> => {
+  if (!(await standingOf(tenant, by)).officer) throw new DraftError('not_allowed')
+  return putInForce(tenant, id, by, { decided: false })
+}
+
+/** Whether drafts can be promoted: only ever while developing, and never in a build, however it is configured. */
+export const canPromote = (): boolean => process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test'
+
+/**
+ * Put a draft into force as if everybody had agreed to it, for trying things
+ * out locally: what has not been saved is saved, and nobody is asked. The
+ * checks still have to pass, since what is in force is what they compiled.
+ *
+ * What decides for real is for another service one day, where the members
+ * meet: it would come in here, having counted the votes itself.
+ */
+export const promote = async (tenant: string, id: string, by: string): Promise<Adoption> => {
+  if (!canPromote() || !(await standingOf(tenant, by)).drafts) throw new DraftError('not_allowed')
+  const draft = await findDraft(tenant, id)
+  if (!draft) throw new DraftError('not_found')
+  if (draft.working) await saveVersion(tenant, id, by, { message: draft.title })
+  else if (!draft.head || draft.head === draft.base) throw new DraftError('nothing_changed')
+  await runChecks(tenant, id)
+  return putInForce(tenant, id, by, { decided: true })
+}
+
+/** `decided` when whoever asks says it has been: otherwise it takes what it takes. */
+const putInForce = async (tenant: string, id: string, by: string, { decided }: { decided: boolean }): Promise<Adoption> => {
+  return (await db()).transaction(async (tx) => {
+    // One adoption at a time on each site: the next waits, and then finds what is in force has moved.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`procedure:adopt:${tenant}`}, 0))`)
+    const draft = await locked(tx, tenant, id)
+    const progress = await progressIn(tx, draft)
+    if (draft.state !== 'review' && !decided) throw new DraftError('not_in_review')
+    if (draft.working) throw new DraftError('unsaved')
+    if (progress.changed.length === 0) throw new DraftError('nothing_changed')
+    if (progress.conflicts.length > 0) throw new DraftError('conflicts')
+    if (!progress.checks?.passed) throw new DraftError('checks_failed', progress.checks?.report)
+    if (!progress.ready && !decided) throw new DraftError('needs_not_met')
+
+    const latest = await latestAdoption(tx, tenant)
+    const commit = await writeCommit(tx, tenant, {
+      tree: await writeFiles(tx, tenant, filesOf(progress.merged)),
+      parents: [latest?.commit, draft.head].filter((parent): parent is string => Boolean(parent)),
+      author: by,
+      message: draft.title,
+      // What the checks compiled, and no other.
+      bundle: progress.checks.report.bundle,
+    })
+    const [adoption] = await tx
+      .insert(adoptions)
+      .values({
+        tenant,
+        number: (latest?.number ?? 0) + 1,
+        commit: commit.id,
+        draft: id,
+        bundle: commit.bundle,
+        adoptedBy: by,
+      })
+      .returning()
+    await tx
+      .update(drafts)
+      .set({ state: 'adopted', updatedAt: sql`now()` })
+      .where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
+    return adoption
+  })
+}

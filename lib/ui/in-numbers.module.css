@@ -1,0 +1,5 @@
+/* What a share is of is a phrase, so a heading takes the lines it needs rather than push its numbers out of sight. */
+.table th {
+  white-space: normal;
+  overflow-wrap: break-word;
+}

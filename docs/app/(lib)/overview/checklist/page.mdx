@@ -1,0 +1,78 @@
+# The checklist
+
+Every organization comes to need the same things written down: who belongs, how
+often it meets, which officers there are and how they are chosen, what happens
+when two members fall out, who says yes to a purchase. A group that has not
+settled one finds out in the middle of an argument.
+
+So the checklist leads the overview, and every draft. It has two parts: what the
+bylaws settle, and the procedures nearly every group ends up writing. What is
+left to do is in view, and what is done is folded away under it. Picking an item
+before there is a draft starts one. An item that another draft already settles
+says which, so nobody writes it twice.
+
+Nothing on it is ever required. It is a list, and not a gate.
+
+## A first draft
+
+Twenty-five empty boxes are no place to start. A group with nothing in force is
+offered one page of questions first: what it is called, what it is for, how
+somebody joins, whether there are dues, how often it meets, which officers it
+has and when they are elected. *Write Our First Draft* turns them into the least
+a set of bylaws needs, which settles ten items of the list.
+
+Whatever it does not ask is written the way Robert's Rules has it, or with no
+rule at all. Nobody finds hours to volunteer, an age or a limit on terms in
+their bylaws that they were never asked about: those are on the list, for when
+they are wanted. Until something is in force there is one draft to work on, and
+everything on the list goes in it.
+
+## Checking one off
+
+- **Answer a few questions.** Every item has them, the procedures too. They are
+  answered already, the way [Robert's Rules](/overview/bylaws#roberts-rules) has
+  it where it has an answer, and the few that matter are in view: the rest are
+  folded away with theirs. What they write is ordinary sections, procedures and
+  policies, with examples, to change like any other. It follows the answers all
+  the way through, so a group with a coordinator and a council never reads
+  "president" or "executive committee".
+- **Change your answers** later. They are kept with the documents, so asking
+  again starts from what the group said.
+- **Start from an example**, out of the library, where there is another one.
+- **Write it yourself**, with what it could say beside it.
+- **Point to what is there already**, if something settles it under another name.
+- **We Do Not Need This** puts it aside, which a reviewer sees in the draft.
+
+What a [parent organization's](/overview/inheriting) bylaws settle is settled
+here too, and a group can write one of its own as well.
+
+## What a parent asks
+
+An organization with local groups can add to their checklist: *What You Ask of
+Local Groups*, in a draft. Each item has a title, the question to answer,
+whether it goes in their bylaws or their procedures, and something to start
+from if there is anything: an example from the library, or a procedure or
+policy of its own.
+
+It reaches a group with the rest of the parent's documents, and comes first on
+its list. Each group settles it its own way. Starting from the parent's own
+makes a copy, which is the group's to change.
+
+## Starting with a title
+
+Typing what a draft is about brings up the items and examples that are about it:
+"How the officers are elected" finds the questions on electing officers. It is
+matched by words, in the browser, and nothing typed is sent anywhere.
+
+## In the code
+
+- `lib/handbook/checklist.ts` is the list, what settles an item, and each way to
+- `lib/handbook/first.ts` is the first draft
+- `lib/handbook/questions.ts` is what a question is, and how answers are read
+  and kept (`answers.json`, which is never shown as a change)
+- `lib/handbook/basics/` has the questions of the bylaws, and what their answers
+  write; those of the procedures are beside each example, in `library/`
+- `lib/handbook/suggest.ts` matches a title
+
+Whatever is written for an item says so in `covers`, so answering its questions
+again writes over what they wrote before, wherever it has been moved to.

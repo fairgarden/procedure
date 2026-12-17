@@ -1,0 +1,147 @@
+/* The form, and how what is in it reads: beside each other where there is room. */
+.editor {
+  display: grid;
+  gap: var(--size-px-7);
+  align-items: start;
+}
+
+@media (width >= 1280px) {
+  .editor {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+
+  .reads {
+    position: sticky;
+    inset-block-start: calc(var(--size-px-9) + var(--size-px-5));
+    max-block-size: calc(100dvh - var(--size-px-9) - 2 * var(--size-px-5));
+    overflow-y: auto;
+  }
+}
+
+.reads {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-4);
+  padding: var(--size-px-5);
+  border: var(--border-size-1) solid var(--role-hairline);
+  border-radius: var(--radius-2);
+}
+
+.reads h2,
+.reads p {
+  margin: 0;
+}
+
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-4);
+}
+
+.note {
+  margin: 0;
+  color: var(--role-muted);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-4);
+  padding-block-end: var(--size-px-5);
+  border-block-end: var(--border-size-1) solid var(--role-hairline);
+}
+
+.row p {
+  margin: 0;
+}
+
+/* A field and what can be done with it, on one line while they fit. */
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--size-px-3);
+}
+
+/* A field fills the line; buttons alone on one are as wide as their words. */
+.line > :first-of-type:not(button) {
+  flex: 1 1 16rem;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-px-3);
+}
+
+.columns {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: var(--size-px-4);
+}
+
+.columns > * {
+  flex: 1 1 12rem;
+}
+
+.inner,
+.exception {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-3);
+}
+
+.exception {
+  padding-inline-start: var(--size-px-4);
+  border-inline-start: var(--border-size-2) solid var(--role-rule);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-2);
+  margin: 0;
+  padding-inline-start: 1.25em;
+}
+
+.situation {
+  margin: 0;
+}
+
+/* Someone, and the way to take them off, beside their name rather than across the page. */
+.seat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-px-3);
+}
+
+/* Several answers to one question, with nothing drawn around them. */
+.plain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-3);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.plain legend {
+  margin-block-end: var(--size-px-3);
+  padding: 0;
+  font: inherit;
+  font-weight: var(--font-weight-6);
+}

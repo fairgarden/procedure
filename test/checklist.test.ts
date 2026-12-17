@@ -1,0 +1,231 @@
+import { describe, expect, test } from 'vitest'
+import { readLocal } from '../lib/forms/outline.ts'
+import { buildBasic, setUnneeded, usualAnswers } from '../lib/handbook/basics.ts'
+import { candidatesIn, checklistOf, copyTheirs, couldSettle, isOpen, itemIn, settleWith, standingOfItem, writeItem, writtenFor } from '../lib/handbook/checklist.ts'
+import { follow } from '../lib/handbook/inherit.ts'
+import { emptyHandbook, Handbook } from '../lib/handbook/model.ts'
+import { setLeads } from '../lib/handbook/bodies.ts'
+import { addStarter } from '../lib/handbook/starters.ts'
+import { problemsIn } from '../lib/handbook/structure.ts'
+import { suggest } from '../lib/handbook/suggest.ts'
+
+const blank = (name = 'Elm Street') => {
+  const handbook = emptyHandbook()
+  handbook.organization.name = name
+  return handbook
+}
+const standing = (handbook: Handbook, id: string) => standingOfItem(handbook, itemIn(handbook, id)!)
+const settle = (handbook: Handbook, id: string) => {
+  const { basic } = itemIn(handbook, id)!
+  buildBasic(handbook, basic!, usualAnswers(basic!.questions))
+}
+
+/** A parent that asks two things of its groups, one with a procedure of its own to start from. */
+const parent = () => {
+  const handbook = blank('Regional Gardens')
+  addStarter(handbook, 'tools')
+  const [procedure] = Object.keys(handbook.procedures)
+  handbook.checklist = {
+    local: [
+      { id: 'spring_cleanup', title: 'Spring cleanup', asks: 'When do you clean up, and who brings what?', place: 'pnp', procedure },
+      { id: 'officers', title: 'Who speaks for the garden', place: 'bylaws' },
+    ],
+  }
+  return handbook
+}
+
+describe('the checklist', () => {
+  test('starts open, the bylaws before the procedures, with no id twice', () => {
+    const handbook = blank()
+    const items = checklistOf(handbook)
+    expect(new Set(items.map(({ id }) => id)).size).toBe(items.length)
+    expect(items.every((item) => standingOfItem(handbook, item) === 'open')).toBe(true)
+    expect(items.map(({ place }) => place)).toEqual(items.map(({ place }) => place).sort())
+  })
+
+  test('every procedure on it has an example that settles it, and reads back', () => {
+    for (const item of checklistOf(blank()).filter(({ place }) => place === 'pnp')) {
+      const handbook = blank()
+      expect(item.starters, item.id).toHaveLength(1)
+      addStarter(handbook, item.starters[0].id)
+      expect(standing(handbook, item.id), item.id).toBe('settled')
+      expect(writtenFor(handbook, item).procedures.length, item.id).toBeGreaterThan(0)
+      expect(Handbook.parse(handbook)).toEqual(handbook)
+    }
+  })
+
+  test('is not checked off by a rule that is only a part of it', () => {
+    const handbook = blank()
+    addStarter(handbook, 'undoing_a_decision')
+    addStarter(handbook, 'an_officer_leaves')
+    for (const id of ['deciding', 'officers', 'electing']) expect(standing(handbook, id), id).toBe('open')
+  })
+
+  test('is checked off by answers, by what is there, or put aside', () => {
+    const handbook = blank()
+    settle(handbook, 'officers')
+    expect(standing(handbook, 'officers')).toBe('settled')
+
+    setUnneeded(handbook, 'committees', true)
+    expect(standing(handbook, 'committees')).toBe('unneeded')
+    settle(handbook, 'committees')
+    expect(standing(handbook, 'committees')).toBe('settled')
+    expect(handbook.checklist).toBeUndefined()
+
+    // A procedure of their own, which does what the item asks for.
+    addStarter(handbook, 'tools')
+    const item = itemIn(handbook, 'keeping_records')!
+    const [first] = couldSettle(handbook, item)
+    settleWith(handbook, item, first.value)
+    expect(standing(handbook, 'keeping_records')).toBe('settled')
+    expect(couldSettle(handbook, item).map(({ value }) => value)).not.toContain(first.value)
+    settleWith(handbook, itemIn(handbook, 'spending')!, 'procedures/nothing_like_it')
+    expect(standing(handbook, 'spending')).toBe('open')
+  })
+
+  test('written by hand, it is started until it says something', () => {
+    const handbook = blank()
+    expect(writeItem(handbook, itemIn(handbook, 'grievances')!)).toBeUndefined()
+    expect(standing(handbook, 'grievances')).toBe('started')
+    handbook.bylaws.articles[0].sections[0].text = 'We talk it over.'
+    expect(standing(handbook, 'grievances')).toBe('settled')
+
+    const id = writeItem(handbook, itemIn(handbook, 'spending')!)!
+    expect(standing(handbook, 'spending')).toBe('started')
+    expect(writeItem(handbook, itemIn(handbook, 'spending')!)).toBe(id)
+    handbook.procedures[id].steps.push({ id: 'ask', actor: 'A member', action: 'asks the treasurer', policies: [] })
+    expect(standing(handbook, 'spending')).toBe('settled')
+  })
+
+  test('a group that calls its executive committee something else reads its own name', () => {
+    const handbook = blank()
+    // Written before it had a name, and after.
+    settle(handbook, 'electing')
+    expect(handbook.policies.filling_an_office).toMatchObject({ outcomes: [{ label: 'the vice president' }, { label: 'the executive committee' }] })
+    setLeads(handbook, { leads: 'executive', executive: 'The Council' })
+    expect(handbook.organization.executive).toBe('Council')
+    addStarter(handbook, 'committees')
+    expect(JSON.stringify(handbook)).not.toMatch(/the executive committee/i)
+    expect(handbook.policies.filling_an_office).toMatchObject({ outcomes: [{ label: 'the vice president' }, { label: 'the Council' }] })
+    expect(JSON.stringify(checklistOf(handbook).map(({ basic }) => basic?.questions))).not.toMatch(/the executive committee/i)
+    setLeads(handbook, { leads: 'executive', executive: 'Executive Committee' })
+    expect(handbook.organization).not.toHaveProperty('executive')
+    expect(JSON.stringify(handbook)).not.toMatch(/council/i)
+    // A board in its place does what it did; with one of its own, the committee goes on doing it.
+    setLeads(handbook, { leads: 'board' })
+    expect(handbook.policies.filling_an_office).toMatchObject({ outcomes: [{ label: 'the vice president' }, { label: 'the Board of Directors' }] })
+    setLeads(handbook, { leads: 'both', board: 'Board of Trustees' })
+    expect(handbook.policies.filling_an_office).toMatchObject({ outcomes: [{ label: 'the vice president' }, { label: 'the executive committee' }] })
+  })
+})
+
+describe('what a parent asks', () => {
+  test('comes first, apart from an item of the same name, and is settled its own way', () => {
+    const handbook = blank()
+    follow(handbook, { name: 'Regional Gardens', version: 3, handbook: parent() })
+    const [cleanup, speaks] = checklistOf(handbook)
+    expect(cleanup).toMatchObject({ title: 'Spring cleanup', from: { name: 'Regional Gardens' }, place: 'pnp' })
+    expect(speaks.id).not.toBe('officers')
+    expect(standingOfItem(handbook, cleanup)).toBe('open')
+
+    // The parent's own procedure is there to copy, and is not the group's answer.
+    copyTheirs(handbook, cleanup)
+    expect(standingOfItem(handbook, cleanup)).toBe('settled')
+    const { procedures } = writtenFor(handbook, cleanup)
+    expect(procedures).toHaveLength(1)
+    expect(procedures[0].holder).toBeUndefined()
+    expect(problemsIn(handbook).filter(({ level }) => level === 'error')).toEqual([])
+
+    settle(handbook, 'officers')
+    expect(standingOfItem(handbook, speaks)).toBe('open')
+    const value = couldSettle(handbook, speaks)
+    expect(value).toEqual([])
+    writeItem(handbook, speaks)
+    expect(standingOfItem(handbook, itemIn(handbook, speaks.id)!)).toBe('started')
+  })
+
+  test('what a group settled stays settled when the parent changes its list', () => {
+    const handbook = blank()
+    const theirs = parent()
+    follow(handbook, { name: 'Regional Gardens', version: 3, handbook: theirs })
+    copyTheirs(handbook, checklistOf(handbook)[0])
+    theirs.checklist!.local!.push({ id: 'open_days', title: 'Open days', place: 'pnp', policy: Object.keys(theirs.policies)[0] })
+    follow(handbook, { name: 'Regional Gardens', version: 4, handbook: theirs })
+    const asked = checklistOf(handbook).filter(({ from }) => from)
+    expect(asked.map((item) => standingOfItem(handbook, item))).toEqual(['settled', 'open', 'open'])
+    // An example that is a rule alone settles it too.
+    copyTheirs(handbook, asked[2])
+    expect(standingOfItem(handbook, itemIn(handbook, asked[2].id)!)).toBe('settled')
+    expect(Handbook.parse(handbook)).toEqual(handbook)
+  })
+
+  test('never writes over a rule of the parent’s, or in its articles', () => {
+    const handbook = blank()
+    const theirs = parent()
+    settle(theirs, 'officers')
+    follow(handbook, { name: 'Regional Gardens', version: 1, handbook: theirs })
+    const before = structuredClone(handbook.bylaws.articles)
+    expect(writtenFor(handbook, itemIn(handbook, 'officers')!).sections[0].holder?.name).toBe('Regional Gardens')
+    settle(handbook, 'officers')
+    addStarter(handbook, 'officers')
+    expect(handbook.bylaws.articles.slice(0, before.length)).toEqual(before)
+    expect(handbook.bylaws.articles.filter(({ title }) => title === 'Officers')).toHaveLength(2)
+  })
+
+  test('is written by a form, which keeps the items it was given and takes only examples that are there', () => {
+    const handbook = parent()
+    const [first] = handbook.checklist!.local!
+    readLocal(
+      handbook,
+      { local: [{ id: first.id, title: 'Cleanup day', asks: '', place: 'bylaws', example: 'policy:nothing' }, { id: 'made_up', title: 'x', place: 'pnp' }], wanted: { local: 'Open days' } },
+      { verb: 'add', path: ['local'] }
+    )
+    expect(handbook.checklist!.local).toEqual([
+      { id: 'spring_cleanup', title: 'Cleanup day', asks: undefined, place: 'bylaws' },
+      { id: 'open_days', title: 'Open days', place: 'pnp' },
+    ])
+    readLocal(handbook, { local: [{ id: 'spring_cleanup', title: 'Cleanup day', place: 'pnp', example: 'starter:tools' }] }, { verb: 'remove', path: ['local', '0'] })
+    expect(handbook.checklist).toBeUndefined()
+  })
+})
+
+describe('what a title is about', () => {
+  const offered = candidatesIn(blank())
+  const first = (typed: string) => suggest(typed, offered)[0]?.title
+
+  test.each([
+    ['How the officers are elected', /offic|elect/i],
+    ['grievances', /grievance/i],
+    ['What happens when two members fight', /complaint|grievance/i],
+    ['quorum', /decid|meeting/i],
+    ['reimbursements', /paying somebody back/i],
+    ['tool shed', /tool/i],
+    ['kids in the garden', /child/i],
+    ['waitlist', /full/i],
+    ['amending the bylaws', /changing the bylaws/i],
+    ['elec', /elect/i],
+    ['meeting on zoom', /online/i],
+    ["Robert's Rules", /rules of order|robert/i],
+    ['overturning a vote', /changing a decision/i],
+    ['board of directors', /board/i],
+  ])('%s', (typed, expected) => {
+    expect(first(typed)).toMatch(expected)
+  })
+
+  test('nothing typed is what comes next, and nonsense is nothing', () => {
+    expect(suggest('', offered, 3)).toEqual(offered.slice(0, 3))
+    expect(suggest('How we', offered, 3)).toEqual(offered.slice(0, 3))
+    expect(suggest('zzyzx', offered)).toEqual([])
+  })
+
+  test('what is settled is no longer offered, and everything else can be started once', () => {
+    const handbook = blank()
+    settle(handbook, 'officers')
+    addStarter(handbook, 'tools')
+    const starts = candidatesIn(handbook).map(({ start }) => start)
+    expect(starts).not.toContain('item:officers')
+    expect(starts).not.toContain('starter:tools')
+    expect(new Set(starts).size).toBe(starts.length)
+    expect(checklistOf(handbook).filter((item) => isOpen(standingOfItem(handbook, item))).every(({ id }) => starts.includes(`item:${id}`))).toBe(true)
+  })
+})

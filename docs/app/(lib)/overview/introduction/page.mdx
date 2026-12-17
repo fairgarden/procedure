@@ -1,0 +1,46 @@
+# What the service keeps
+
+An organization's documents, as data, with everything that was ever in force
+and how it came to be.
+
+The data is the one source. The English people read, the Rego a service runs
+and the pages that are printed are each written from it, so they cannot come
+to say different things. Nobody writes Rego by hand here, and none that
+anybody did is ever run.
+
+## What the documents stand on
+
+1. **Articles of incorporation**, which are the state's, and not kept here.
+2. **The bylaws**: who belongs, who decides, and how that changes.
+3. **The P&P**: how things are done, under the bylaws.
+
+## The shape
+
+```
+apps/procedure/
+  app/                  the pages, sign-in routes, and the API (app/api)
+  lib/handbook/         the documents: their model, and everything made from them
+  lib/handbook/library/ examples of what other groups have written
+  lib/forms/            the editors' forms, read back into the model
+  lib/agent/            prompts for somebody's AI agent, and reading what it gives back
+  lib/                  the server side: drafts, groups, stored policies, sign-in
+  drizzle/              database migrations, forward and back
+  test/  e2e/           unit tests (vitest) and browser tests (Playwright)
+```
+
+`lib/handbook` knows nothing of the database, the web or who is signed in:
+documents go in, and English, Rego, a compiled bundle or a list of problems
+comes out.
+
+| In `lib/handbook` | |
+| --- | --- |
+| `model.ts` | What a procedure, a policy and the rest are, as Zod schemas |
+| `english.ts` | A policy, in plain English |
+| `rego.ts` | A policy, and its examples, as Rego |
+| `compile.ts` | Rego, as a WebAssembly bundle |
+| `evaluate.ts` | Asking a bundle something |
+| `examples.ts` | Running examples, and suggesting some |
+| `structure.ts`, `placement.ts` | What is wrong, or worth a thought |
+| `checks.ts` | All of that, as one report |
+| `files.ts`, `merge.ts` | The documents as files, and two drafts put together |
+| `changes.ts`, `approval.ts` | What a draft touches, and whose approval that takes |

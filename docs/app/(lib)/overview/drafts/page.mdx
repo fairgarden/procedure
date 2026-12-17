@@ -1,0 +1,119 @@
+# Drafts
+
+A draft changes nothing until it is adopted. It works the way a team using git
+works, in words that need no git:
+
+| Here | In git |
+| --- | --- |
+| A draft | A branch |
+| What has been typed and not saved as a version | The working tree |
+| Saving a version | A commit |
+| The checks | CI |
+| Asking for review, and reviews | A pull request |
+| Catching up | Merging main into the branch |
+| Adopting | Merging into main |
+
+## What a draft shows
+
+Nobody has to know any of that. A draft has one thing to do next at the top: go
+on with the checklist, put something right, or *Send It for Review*. Sending it
+saves a version, runs the checks and puts it in review, in one step. The rest is
+folded away: everything written so far, writing by hand, saved versions, and
+what the draft is about.
+
+## Saving a version
+
+One is saved whenever a draft is sent, and can be saved by hand before that. What
+is typed is kept as it goes, and everyone working on the draft sees it.
+*Save a Version* compiles the policies and runs every example first. With one
+that will not compile, that an example disagrees with, or whose examples do not
+show each answer it can give, nothing is saved, and what was typed is still
+there to put right.
+
+A version says who saved it, for which group, and everyone who wrote some of it
+since the one before.
+
+## The checks
+
+The checks are run on the draft *on top of what is in force now*, so two drafts
+that each pass alone cannot break each other. When something is adopted
+meanwhile they have to be run again. They want everything a version does, and
+that nothing else is wrong: a step that turns on a policy that is gone, say.
+
+## Catching up
+
+Two drafts are merged by meaning rather than by line: steps, requirements and
+sections by which one they are. Two people adding a step each both get theirs.
+Where both changed the same thing, someone says whose to keep. A condition is
+never put together out of two, which would be a rule nobody wrote.
+
+## What it takes to adopt
+
+It follows from what a draft touches:
+
+- **A chapter of the P&P** takes the approval of the committee that looks after
+  it, or of the executive committee or the board when none does. Handing a
+  chapter over takes both committees and whichever of those leads.
+- **The bylaws** take notice and [a vote](/overview/bylaws#how-they-change),
+  which an officer writes down, with where the minutes are.
+- **Anything else** — the committees and positions there are, the order of the
+  chapters — takes the executive committee or the board. An officer's position, or a
+  director's, is the bylaws'.
+
+An approval is of one saved version: one saved later has to be approved again,
+and notice starts over. The draft's author does not count, nor whoever saved
+its last version, unless there is nobody else at all. Someone who asked for
+changes holds it up until they say otherwise.
+
+### Amending it at the meeting
+
+A change to the bylaws can itself be changed after the members have been told of
+it, as long as that goes no further than what they were told. Dues that were to
+go up by $10 can go up by $5, and not by $20.
+
+No service can tell whether it does. So when a draft in review is changed, its
+notice starts over, and the page shows what changed since it was announced. An
+officer can say that it stays within that, as whoever runs a meeting would, and
+then the notice the members already had counts. Who said so is kept.
+
+### Taking effect later
+
+A draft can have a day it takes effect. It is agreed to now, and an officer puts
+it into force from that day on. The day is a part of what people agree to, so it
+cannot be changed while the draft is in review, and changing it before then
+clears the approvals and the vote there were.
+
+An officer puts it into force. Everything above is worked out again then, under a
+lock, and what comes into force is the very file the checks passed.
+
+## Past versions
+
+Every version that has been in force is kept, with how much it changed. Opening
+one shows that first, beside the version before it: each rule and procedure that
+is new, changed or gone, with the words that changed in their place. The whole of
+it, as it was, is folded away under that.
+
+## Promoting one locally
+
+In development, *Promote Drafts* on the page of drafts (`/drafts/promote`) puts
+any draft into force with one button: it saves what has not been saved, runs the
+checks, and asks nobody. The checks still have to pass, since what comes into
+force is what they compiled. A production build has no such page, and refuses
+the action whatever it is sent.
+
+Later, another service may be what decides, where the members meet and vote.
+It would come in at the same place: `putInForce` in `lib/drafts.ts`.
+
+## As files
+
+The documents are kept as files, one for each policy and procedure, named by a
+digest of what is in them, as git keeps its own: `policies/borrowing_tools.json`,
+`bylaws/articles.json`. For an organization that keeps its records in git,
+
+```bash
+pnpm handbook export --out policy/
+```
+
+writes what is in force at those paths, with the Rego beside it. The same
+documents always write the same files, so a commit shows what changed and
+nothing else.

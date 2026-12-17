@@ -1,0 +1,30 @@
+# Signing in
+
+Like members, this is an OpenID Connect client of the id service, to the
+[FAPI 2.0 Security Profile](https://openid.net/specs/fapi-security-profile-2_0-final.html):
+pushed authorization requests, PKCE, `private_key_jwt` with keys of its own, and
+DPoP. The members docs say more of each; the code is the same.
+
+It asks for `openid email profile`, and `membership` where the id service
+offers it, which is how it knows [the membership](/overview/groups#the-membership).
+
+## Enrolling it
+
+Mounted beside the id service in a monolith, it is enrolled by itself
+(`fairgarden.idClient` in `package.json`). Apart from it, the id service needs
+
+```bash
+FG_ID_SERVICE_PROCEDURE_URL=https://procedures.example.org
+FG_ID_SERVICE_PROCEDURE_NAME=Procedures
+```
+
+and finds its public keys at `/auth/jwks`. The two share no secret.
+
+## What is kept
+
+The `sub`, the name and verified address as of the last sign-in, whether they
+are a member, and the [roles](/overview/groups#positions) they have been given. Names are shown beside what people wrote and approved;
+nobody's address is.
+
+A session is an encrypted cookie for 12 hours, for this site alone. What
+someone may do is looked up each time, never kept in it.

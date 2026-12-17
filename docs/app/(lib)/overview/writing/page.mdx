@@ -1,0 +1,106 @@
+# Procedures and policies
+
+A **procedure** is something people do: what sets it off, each step, who does
+it, and how it ends. A **policy** is something decided along the way.
+
+Writing one starts with the procedure. Each step asks whether anything has to be
+decided there, and that is where a policy is made: named by what it decides,
+and linked to the step, with what happens when the answer is no. Any number of
+procedures can use the same one.
+
+## Three kinds of policy
+
+| | Says | Example |
+| --- | --- | --- |
+| **Permission** | Whether someone may do something | A neighbor may borrow a power tool only if… |
+| **Choice** | Which of several answers applies | A purchase is approved by the first of these that applies… |
+| **Guideline** | Something to keep to | The members meet on the first Tuesday of every month. |
+
+All three are compiled and can be asked. The first two are decided by rules. A
+guideline takes nothing to know, and answers with its words and with what they
+settle.
+
+## What a policy settles
+
+A guideline still has things in it that a program would want: which day the
+members meet, how long beforehand they are told, how long an officer serves.
+Each is a **value** with a name, and the words are written with it:
+
+> Every member is told the time and the place at least `{notice}` ahead.
+
+So what people read and what a program is told are one thing, and changing the
+number changes both. A rule can have them too, in its notes. Taking one out of
+the words takes it out of what a program is told.
+
+## What has to be known
+
+A rule is about **facts**, which are the questions somebody would ask before
+deciding: yes or no, a number, an amount of money, or one of several. Each is
+written as it goes in a sentence, "the neighbor's age", since that is where its
+words end up.
+
+A yes or no can be what another policy answers. *The member is in good standing*
+is for "A member in good standing" to say, and the fact names it. The two are not
+one rule, and neither calls the other: it is there for whoever asks, so that they
+are asked whether the dues are paid, and not whether somebody is in good
+standing. [Asking one](/overview/compiled#policies-that-go-by-others) runs
+every policy behind it.
+
+A permission has **requirements**, and every one has to be met. Each asks for
+all of its conditions or any one of them, and can have an exception. A choice
+has **cases**, tried from the top, and an answer for when none fits.
+
+A number can be held against a number, another fact, or a share of one: at
+least two-thirds of the votes cast. Shares are kept as fractions and compared
+in whole numbers, so two-thirds of 9 is exactly 6. Beside a policy that has
+one is a table of what it comes to in people, for groups of a few sizes.
+
+## What it becomes
+
+A policy written as a form reads like this:
+
+> A neighbor may borrow a power tool only if all of these are true:
+>
+> (a) the neighbor's age is at least 18 years; and
+> (b) the neighbor has had the training.
+
+and is this Rego, which anyone can open under *For auditors*. The description
+is the English, so the two are read side by side:
+
+```rego
+# METADATA
+# title: "Who may borrow a power tool"
+# description: "A neighbor may borrow a power tool only if all of these are true:…"
+# entrypoint: true
+decision := {"allow": allow, "reasons": reasons, "missing": missing}
+```
+
+A fact that was not given, or was given as something else, makes the answer
+no, and `missing` says which. That matters more than it looks: to Rego any
+string is greater than any number, so an age of `"17"` would otherwise pass
+for 18.
+
+## Hardly ever by hand
+
+Most groups never open the editor that all of this is written with.
+
+- **Questions write it.** The examples in the library are what other groups have
+  written, and nearly every one asks a few questions first: up to how much the
+  treasurer can approve, how long somebody has to hand in a receipt, who puts up
+  a sign. Each has an answer already, so it is one press away as it is.
+- **A blank one can be filled in**, for what nobody has an example of. There are
+  three shapes, which cover most of what is left: *somebody asks for something*,
+  *a job that gets done again and again*, and *a rule that everyone keeps to*.
+- **What is there can be adjusted.** A policy opens with what it says and the
+  numbers in it, each a box to type in, and a way to take out what a group does
+  without. *Change how the rule works* has the whole editor, folded away. A
+  procedure opens the same way, with its steps to read.
+
+What is in the draft already under the same name stays as the group has it, and
+what is written follows it: the steps for welcoming a member are the ones that
+the bylaws ask of somebody who wants to join.
+
+They live in `lib/handbook/library/`, and the blank ones in
+`lib/handbook/blanks.ts`. A test answers every question every way there is, and
+checks that what comes out could be adopted, and another that every one of them
+has an answer or a value for a program to use.

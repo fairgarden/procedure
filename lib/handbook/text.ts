@@ -1,0 +1,130 @@
+import { boardName, executiveName, hasBoard, hasExecutive } from './bodies.ts'
+import { notesInEnglish, policyText, shareName } from './english.ts'
+import type { Handbook } from './model.ts'
+
+/**
+ * Each file of the documents as plain text, for showing what a draft changes:
+ * two people reading a change should not have to read JSON to.
+ */
+
+export const paragraphs = (...parts: (string | undefined | false)[]) => parts.filter(Boolean).join('\n\n')
+
+export const procedureText = ({ procedures, policies }: Handbook, id: string): string | undefined => {
+  const procedure = Object.hasOwn(procedures, id) ? procedures[id] : undefined
+  if (!procedure) return undefined
+  const { title, purpose, trigger, outcome, steps } = procedure
+  const numbers = new Map(steps.map((step, index) => [step.id, index + 1]))
+  return paragraphs(
+    title,
+    purpose,
+    trigger && `Starts when: ${trigger}`,
+    ...steps.map((step, index) =>
+      [
+        `${index + 1}. ${step.actor} ${step.action}`,
+        step.details,
+        ...step.policies.map(({ policy, otherwise, goTo }) => {
+          const next = goTo === 'end' ? 'It ends there.' : goTo ? `Go to step ${numbers.get(goTo)}.` : undefined
+          const no = [otherwise, next].filter(Boolean).join(' ')
+          return `   Policy: ${policies[policy]?.title ?? policy}${no ? `. If not: ${no}` : ''}`
+        }),
+      ]
+        .filter(Boolean)
+        .join('\n')
+    ),
+    outcome && `Ends when: ${outcome}`
+  )
+}
+
+const fraction = ({ numerator, denominator }: { numerator: number; denominator: number }) => shareName(numerator, denominator)
+
+/** Undefined where there is no such file. */
+export const textOf = (handbook: Handbook, path: string): string | undefined => {
+  const [folder, file = ''] = path.split('/')
+  const id = file.replace(/\.json$/, '')
+  const { organization, bylaws, pnp, policies, committees } = handbook
+  if (path === 'organization.json') return [organization.name, organization.currency, organization.timeZone, hasBoard(organization) && `Board: ${boardName(organization)}`, hasExecutive(organization) && hasBoard(organization) && 'An executive committee that acts for the board', organization.executive && `Executive committee: ${organization.executive}`].filter(Boolean).join('\n')
+  if (path === 'bylaws/changes.json') {
+    const { noticeDays, votes, quorum, withoutNotice } = bylaws.changes
+    return `Notice: ${noticeDays} days\nVotes: ${votes.atLeast ? 'at least' : 'more than'} ${fraction(votes)}\nQuorum: ${quorum ? fraction(quorum) : 'none'}${withoutNotice ? `\nWithout notice: more than ${fraction(withoutNotice)} of everyone entitled to vote` : ''}`
+  }
+  if (path === 'checklist.json') {
+    const { unneeded = [], local = [] } = handbook.checklist ?? {}
+    return paragraphs(
+      unneeded.length > 0 && `Does without: ${unneeded.map((id) => id.replaceAll('_', ' ')).join(', ')}`,
+      local.length > 0 && ['Asks of its local groups:', ...local.map(({ title, asks }) => `- ${title}${asks ? `: ${asks}` : ''}`)].join('\n')
+    )
+  }
+  if (path === 'pnp/changes.json') return `Approvals: ${pnp.changes.approvals}`
+  if (path === 'bylaws/articles.json') {
+    return paragraphs(
+      ...bylaws.articles.map((article, a) =>
+        paragraphs(
+          `Article ${a + 1}: ${article.title}`,
+          ...article.sections.map((section, s) =>
+            [
+              `Section ${a + 1}.${s + 1}: ${section.title}`,
+              section.text,
+              section.policy && `Policy: ${policies[section.policy]?.title ?? section.policy}`,
+            ]
+              .filter(Boolean)
+              .join('\n')
+          )
+        )
+      )
+    )
+  }
+  if (path === 'pnp/chapters.json') {
+    return paragraphs(
+      ...pnp.chapters.map((chapter, c) =>
+        [
+          `Chapter ${c + 1}: ${chapter.title}`,
+          `Looked after by: ${chapter.owner ? (committees[chapter.owner]?.name ?? chapter.owner) : (hasBoard(organization) ? `the ${boardName(organization)}` : `the ${executiveName(organization)}`)}`,
+          chapter.intro,
+          ...chapter.procedures.map((procedure) => `Procedure: ${handbook.procedures[procedure]?.title ?? procedure}`),
+          ...chapter.policies.map((policy) => `Policy: ${policies[policy]?.title ?? policy}`),
+        ]
+          .filter(Boolean)
+          .join('\n')
+      )
+    )
+  }
+  if (folder === 'procedures') return procedureText(handbook, id)
+  if (folder === 'committees') {
+    const committee = Object.hasOwn(committees, id) ? committees[id] : undefined
+    return committee && paragraphs(committee.name, committee.of && 'A committee of the board', committee.purpose, committee.handles?.map((line) => `- ${line}`).join('\n'))
+  }
+  if (folder === 'origins') {
+    const origin = Object.hasOwn(handbook.origins, id) ? handbook.origins[id] : undefined
+    return origin && `${origin.kind === 'parent' ? 'Followed' : 'Taken over'}: ${origin.name}${origin.version ? `, version ${origin.version}` : ''}`
+  }
+  if (folder === 'positions') {
+    const position = Object.hasOwn(handbook.positions, id) ? handbook.positions[id] : undefined
+    const on = position?.on.map((body) => (body.startsWith('committee:') ? (committees[body.slice('committee:'.length)]?.name ?? body) : `the ${body === 'executive' ? executiveName(organization) : body === 'board' ? boardName(organization) : body}`))
+    return position && paragraphs(position.title, position.duties, on?.length ? `Sits on: ${on.join(', ')}` : undefined, position.chosen && `Comes to it: ${position.chosen}`)
+  }
+  if (folder === 'policies') {
+    const policy = Object.hasOwn(policies, id) ? policies[id] : undefined
+    return policy && paragraphs(policy.title, policyText(policy, organization), notesInEnglish(policy, organization), policy.purpose)
+  }
+  return undefined
+}
+
+/** Files that list everything there is: the articles, and the chapters. */
+const LISTS = new Set(['bylaws/articles.json', 'pnp/chapters.json'])
+
+/**
+ * Both sides of a file that differs, as they are worth reading. One section
+ * more in the bylaws is that section, and not every article there is; a rule
+ * or a procedure is shown whole, since a word changed in it is read in its
+ * place.
+ */
+export const sidesOf = (before: Handbook, after: Handbook, path: string): { before: string; after: string } => {
+  const sides = [before, after].map((handbook) => textOf(handbook, path) ?? '')
+  if (!LISTS.has(path) || sides.some((side) => !side)) return { before: sides[0], after: sides[1] }
+  const parts = sides.map((side) => side.split('\n\n'))
+  const [had, has] = parts.map((part) => new Set(part))
+  return {
+    before: parts[0].filter((part) => !has.has(part)).join('\n\n'),
+    after: parts[1].filter((part) => !had.has(part)).join('\n\n'),
+  }
+}

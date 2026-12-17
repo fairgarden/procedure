@@ -1,0 +1,127 @@
+import { notesInEnglish, policyText } from './english.ts'
+import { decides, type Handbook, type Id, type Policy, type Topic } from './model.ts'
+
+/**
+ * Where each policy is, and where it ought to be.
+ *
+ * The bylaws say who belongs and who governs: what members agreed to when they
+ * joined, and nobody should be able to change on a quiet evening. The P&P says
+ * how things are done, and changes as they do. Someone drafting from what
+ * happens on the day will write both without thinking of it, so this says
+ * when a policy looks to be in the wrong one. It only ever advises: an
+ * organization may have its reasons.
+ */
+
+export type Place = 'bylaws' | 'pnp'
+
+/** What an organization is governed by. */
+export const GOVERNING: ReadonlySet<Topic> = new Set(['membership', 'voting', 'officers', 'meetings', 'amendments', 'grievances'])
+
+/**
+ * Words that are about governing, whatever the topic says. English, like the
+ * sentences they are looked for in. An officer who approves a purchase is only
+ * doing their work: it is who the officers are that the bylaws say.
+ */
+const GOVERNING_WORDS =
+  /\b(quorum|elect(?:ed|ions?|s)?|ballots?|votes?|voting|directors?|board seats?|(?:serve as|become|be|elect|remove|appoint) (?:an? )?officers?|terms? of office|bylaws|dissol(?:ve|ution)|become a member|expel(?:led)?|expulsion|membership (?:ends|is ended|is suspended)|recall(?:ed)?)\b/i
+
+/** Every fact's and rule's words, as a reader comes across them. */
+const wordsOf = (policy: Policy): string =>
+  [
+    policy.title,
+    ...(policy.kind === 'permission' ? [policy.subject, policy.action] : []),
+    ...(policy.kind === 'choice' ? [policy.lead, ...policy.outcomes.map(({ label }) => label)] : []),
+    ...(decides(policy) ? policy.facts.map(({ label }) => label) : []),
+  ].join('\n')
+
+export interface Advice {
+  place: Place
+  /** `topic` says so, or a `word` in it does, or it holds an `amount` that will want changing. */
+  because: 'topic' | 'word' | 'amount'
+  word?: string
+}
+
+/** Where a policy ought to be, when that is not where it is. */
+export const adviceFor = (policy: Policy, place: Place): Advice | undefined => {
+  const governs = GOVERNING.has(policy.topic)
+  if (place === 'pnp') {
+    if (governs) return { place: 'bylaws', because: 'topic' }
+    const word = GOVERNING_WORDS.exec(wordsOf(policy))?.[0]
+    return word ? { place: 'bylaws', because: 'word', word: word.toLowerCase() } : undefined
+  }
+  if (holdsAmount(policy)) return { place: 'pnp', because: 'amount' }
+  return governs || GOVERNING_WORDS.test(wordsOf(policy)) ? undefined : { place: 'pnp', because: 'topic' }
+}
+
+/** Whether it writes down a sum of money, which inflation alone will want changed. */
+const holdsAmount = (policy: Policy): boolean => {
+  if (!decides(policy)) return false
+  const money = new Set(policy.facts.filter(({ type }) => type === 'money').map(({ id }) => id))
+  const conditions =
+    policy.kind === 'permission'
+      ? policy.requirements.flatMap(({ condition, unless }) => (unless ? [condition, unless] : [condition]))
+      : policy.cases.map(({ condition }) => condition)
+  return conditions.some(({ tests }) =>
+    tests.some((test) => 'compare' in test && money.has(test.fact) && 'number' in test.to && test.to.number > 0)
+  )
+}
+
+const VOTES = /\b(votes?|voted|voting|ballots?)\b/i
+const APART = /\b(outside (?:of )?(?:a|the) meetings?|between meetings|without (?:a|holding a) meeting|by (?:e-?mail|text|phone|post)|online)\b/i
+
+/**
+ * Whether it has people voting when they are not meeting. A vote is taken once
+ * both sides have been heard; and a rule that lets five people vote for
+ * something small, on their own, is soon taken to be how many it takes to vote
+ * for anything. Saying that they agree, or approve, means the same and cannot
+ * be.
+ */
+export const votesOutsideMeeting = (policy: Policy): boolean => {
+  const options = { currency: 'USD' }
+  const words = [wordsOf(policy), notesInEnglish(policy, options), policy.purpose, policy.kind === 'statement' ? policyText(policy, options) : undefined].join('\n')
+  return VOTES.test(words) && APART.test(words)
+}
+
+export interface Home {
+  place: Place
+  /** The article and section, or the chapter. */
+  part: Id
+  section?: Id
+  /** "Article 2, Section 3", or "Policy 4.2", as numbers. */
+  number: [number, number]
+}
+
+/** Where every policy is printed in full: its first place, if it has been given two. */
+export const homesOf = (handbook: Handbook): Map<Id, Home> => {
+  const homes = new Map<Id, Home>()
+  handbook.bylaws.articles.forEach((article, a) =>
+    article.sections.forEach((section, s) => {
+      if (section.policy && !homes.has(section.policy)) {
+        homes.set(section.policy, { place: 'bylaws', part: article.id, section: section.id, number: [a + 1, s + 1] })
+      }
+    })
+  )
+  handbook.pnp.chapters.forEach((chapter, c) =>
+    chapter.policies.forEach((policy, p) => {
+      if (!homes.has(policy)) homes.set(policy, { place: 'pnp', part: chapter.id, number: [c + 1, p + 1] })
+    })
+  )
+  return homes
+}
+
+/** The chapter a procedure is in, and its number there. */
+export const chapterOf = (handbook: Handbook, procedure: Id): { id: Id; number: [number, number] } | undefined => {
+  for (const [c, chapter] of handbook.pnp.chapters.entries()) {
+    const index = chapter.procedures.indexOf(procedure)
+    if (index >= 0) return { id: chapter.id, number: [c + 1, index + 1] }
+  }
+  return undefined
+}
+
+/** Every procedure with a step that turns on a policy. */
+export const usesOf = (handbook: Handbook, policy: Id): { procedure: Id; step: Id }[] =>
+  Object.values(handbook.procedures).flatMap((procedure) =>
+    procedure.steps
+      .filter((step) => step.policies.some((used) => used.policy === policy))
+      .map((step) => ({ procedure: procedure.id, step: step.id }))
+  )

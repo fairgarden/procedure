@@ -1,0 +1,394 @@
+import type { Metadata } from 'next'
+import { notFound } from 'next/navigation'
+import { Alert } from '@fairgarden/design/feedback/alert'
+import { Badge } from '@fairgarden/design/feedback/badge'
+import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
+import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
+import { askDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/policies/actions'
+import { simulationOf } from '@fairgarden/procedure/lib/handbook/simulation'
+import { Terms } from '@fairgarden/procedure/lib/ui/Terms'
+import { TryPolicy } from '@fairgarden/procedure/lib/ui/TryPolicy'
+import { adjustPolicy, saveExample, savePolicy } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
+import { editorOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
+import { isAdjustable, knobsIn, settable } from '@fairgarden/procedure/lib/handbook/adjust'
+import { capitalize, conditionInEnglish, factLabel, limitInEnglish, policyInEnglish, situationInEnglish } from '@fairgarden/procedure/lib/handbook/english'
+import { suggestExamples, type ExampleResult } from '@fairgarden/procedure/lib/handbook/examples'
+import { digestOf } from '@fairgarden/procedure/lib/handbook/files'
+import { canMakeOwn, holderOf } from '@fairgarden/procedure/lib/handbook/inherit'
+import { decides, type Condition, type DecidingPolicy, type Example, type Organization } from '@fairgarden/procedure/lib/handbook/model'
+import { adviceFor, homesOf, usesOf, type Advice } from '@fairgarden/procedure/lib/handbook/placement'
+import { policyToRego } from '@fairgarden/procedure/lib/handbook/rego'
+import { isComplete, problemsIn } from '@fairgarden/procedure/lib/handbook/structure'
+import { tryOut, type Trial } from '@fairgarden/procedure/lib/handbook/trial'
+import { Link } from '@fairgarden/procedure/lib/link'
+import { askedFor } from '@fairgarden/procedure/lib/handbook/checklist'
+import { AskedBefore } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/AskedBefore'
+import { BackToDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BackToDraft'
+import { OneButton } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/DraftForms'
+import { AdjustForm, type Adjustable } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/AdjustForm'
+import { ExampleForm, SuggestedExample } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/ExampleForms'
+import { Fold, Folded, Folds } from '@fairgarden/procedure/lib/ui/Folds'
+import { InNumbers } from '@fairgarden/procedure/lib/ui/InNumbers'
+import { Note, Page, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
+import { PolicyEditor } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/PolicyEditor'
+import { PolicyText } from '@fairgarden/procedure/lib/ui/PolicyText'
+import { Problems } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Problems'
+import { Reads } from '@fairgarden/procedure/lib/ui/Reads'
+import { Rego } from '@fairgarden/procedure/lib/ui/Rego'
+
+type Props = { params: Promise<DraftParams & { policy: string }>; searchParams: Promise<{ from?: string }> }
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: await LocaleDrafts.EditPolicyTitle.text() }
+}
+
+function AdviceText({ advice }: { advice: Advice }) {
+  if (advice.place === 'bylaws') {
+    return advice.word ? <LocaleDrafts.AdviceBylawsWord word={advice.word} /> : <LocaleDrafts.AdviceBylawsTopic />
+  }
+  return advice.because === 'amount' ? <LocaleDrafts.AdvicePnpAmount /> : <LocaleDrafts.AdvicePnpTopic />
+}
+
+/** What the policy says of an example, and what its author said should happen. */
+function Outcome({ policy, example, result }: { policy: DecidingPolicy; example: Example; result: ExampleResult | undefined }) {
+  if (!result) return null
+  if (result.passed) {
+    return (
+      <div>
+        <Badge status="success">
+          <LocaleDrafts.ExampleRight />
+        </Badge>
+      </div>
+    )
+  }
+  const { answer } = result
+  const label = (id: string | null) => (policy.kind === 'choice' && policy.outcomes.find((outcome) => outcome.id === id)?.label) || (id ?? '')
+  return (
+    <Alert status="danger" statusLabel={<Locale.StatusError />} title={<LocaleDrafts.ExampleWrongTitle />}>
+      {'allow' in example.expect ? (
+        example.expect.allow ? (
+          <LocaleDrafts.ExampleShouldAllow />
+        ) : (
+          <LocaleDrafts.ExampleShouldDeny />
+        )
+      ) : (
+        <LocaleDrafts.ExampleShouldOutcome outcome={label(example.expect.outcome)} />
+      )}{' '}
+      {!answer || answer.missing.length > 0 ? (
+        <LocaleDrafts.ExampleSaysMissing
+          facts={(answer?.missing ?? []).map((id) => policy.facts.find((fact) => fact.id === id)).flatMap((fact) => (fact ? [factLabel(fact)] : [])).join('; ')}
+        />
+      ) : answer.kind === 'choice' ? (
+        <LocaleDrafts.ExampleSaysOutcome outcome={label(answer.outcome)} />
+      ) : answer.kind === 'statement' || answer.allow ? (
+        <LocaleDrafts.ExampleSaysAllow />
+      ) : (
+        <LocaleDrafts.ExampleSaysDeny reasons={Object.values(answer.reasons).join(' ')} />
+      )}{' '}
+      <LocaleDrafts.ExampleWhich />
+    </Alert>
+  )
+}
+
+/** An example, named, and what is so in it; only that where its name is no more than the start of it. */
+function Situation({ title, situation }: { title: string; situation: string }) {
+  return (
+    <p>
+      {situation.startsWith(title) ? null : (
+        <>
+          <strong>{title}.</strong>{' '}
+        </>
+      )}
+      {situation}
+    </p>
+  )
+}
+
+/** What each of its rules says, and the numbers in it, for changing it without the whole editor. */
+const adjustableIn = (policy: DecidingPolicy, currency: string): Adjustable[] => {
+  const says = (condition: Condition) => conditionInEnglish(condition, policy, { currency })
+  // An answer is known by its name: what it takes is set out above already.
+  const rules =
+    policy.kind === 'permission'
+      ? policy.requirements.map(({ id, condition, unless }) => ({ id, says: `${says(condition)}${unless ? `, unless ${says(unless)}` : ''}` }))
+      : policy.cases.map(({ id, outcome }) => ({ id, says: policy.outcomes.find((each) => each.id === outcome)?.label ?? outcome }))
+  return rules.map(({ id, says }, index) => ({
+    id,
+    says: capitalize(says),
+    numbers: knobsIn(policy, index).map(({ at, fact, compare, value }) => ({ at, label: limitInEnglish(fact, compare), value, suffix: fact.type === 'money' ? currency : fact.unit })),
+  }))
+}
+
+/** Null when it would not compile, which is a fault of this service's: the form is still there to write in. */
+const tried = (policy: DecidingPolicy, organization: Organization): Promise<Trial | null> =>
+  tryOut(policy, organization).catch((error: unknown) => {
+    console.error(`[procedure] ${policy.id} could not be tried out`, error)
+    return null
+  })
+
+/**
+ * Changing a policy. One that has a rule already shows what it says, and the
+ * numbers in it to change; the whole editor, the situations it is tried on and
+ * the Rego it is are folded away under that. One that is being written opens
+ * with the editor.
+ */
+export default async function PolicyEditorPage({ params, searchParams }: Props) {
+  const { policy: id } = await params
+  const { place, draft, handbook } = await editorOf(params, `/policies/${encodeURIComponent(id)}`)
+  if (!Object.hasOwn(handbook.policies, id)) notFound()
+  const policy = handbook.policies[id]
+  const { organization } = handbook
+  const { currency } = organization
+  const seen = digestOf(policy)
+  const holder = holderOf(handbook, { kind: 'policies', id })
+  const complete = isComplete(policy)
+  const home = homesOf(handbook).get(id)
+  const advice = home && adviceFor(policy, home.place)
+  // Where it is has a place of its own on this page.
+  const problems = problemsIn(handbook).filter(
+    ({ about, code }) => about.kind === 'policy' && about.id === id && code !== 'belongs_in_bylaws' && code !== 'belongs_in_pnp'
+  )
+  const named = home?.place === 'bylaws' ? await LocaleDrafts.FirstChapter.text() : policy.title
+  const action = savePolicy.bind(null, place, draft.id, id, named)
+
+  const trial = complete && decides(policy) ? await tried(policy, organization) : undefined
+  const english = policyInEnglish(policy, { currency })
+  const reasons = english.kind === 'permission' ? english.items.map((item) => ({ value: item.id, label: item.text })) : []
+  const uses = usesOf(handbook, id)
+
+  const resultOf = (example: string) => trial?.examples.find((result) => result.example === example)
+  // What somebody changed, shown by the situations that come out another way for it.
+  const wrong = decides(policy) && trial ? policy.examples.filter((example) => resultOf(example.id)?.passed === false) : []
+  // There is a rule here already, so what most people came for is a number in it.
+  // Somebody in the middle of writing one goes on with that.
+  const known = !decides(policy) ? Boolean(policy.terms?.length) : policy.examples.length > 0 || (policy.kind === 'permission' ? Boolean(policy.always) : policy.cases.length === 0)
+  const simple = complete && known && !(await searchParams).from
+  // What was answered is kept, and what is written from it: changed here, the two would say different things.
+  const asked = askedFor(handbook, 'policies', id)
+  const values = asked ? [] : settable(policy)
+  const simulation = complete ? simulationOf(handbook, id) : undefined
+  const adjust = adjustPolicy.bind(null, place, draft.id, id)
+  const used =
+    uses.length > 0 ? (
+      <Note>
+        <Locale.UsedIn />:{' '}
+        {uses.map(({ procedure, step }, index) => (
+          <span key={`${procedure}/${step}`}>
+            {index > 0 ? ', ' : null}
+            <Link href={`/drafts/${draft.id}/procedures/${procedure}`}>{handbook.procedures[procedure].title}</Link>
+          </span>
+        ))}
+      </Note>
+    ) : null
+
+  if (holder) {
+    const ours = savePolicy.bind(null, place, draft.id, id, await LocaleDrafts.OwnChapter.text())
+    return (
+      <Page eyebrow={<BackToDraft draft={draft} />} title={policy.title}>
+        <Alert status="info" statusLabel={<Locale.StatusInformation />} title={<LocaleDrafts.HeldTitle name={holder.name} />}>
+          <LocaleDrafts.HeldNote />
+        </Alert>
+        <PolicyText policy={policy} currency={currency} />
+        <InNumbers policy={policy} />
+        <Rego open={<Locale.ReadRego />} close={<Locale.HideRego />} label={await Locale.RegoOf.text({ title: policy.title })}>
+          {policyToRego(policy, { currency })}
+        </Rego>
+        {canMakeOwn(handbook, id) ? (
+          <Section>
+            <Note>
+              <LocaleDrafts.MakeOwnNote />
+            </Note>
+            <OneButton action={ours} intent="own">
+              <LocaleDrafts.MakeOwn />
+            </OneButton>
+          </Section>
+        ) : null}
+      </Page>
+    )
+  }
+
+  return (
+    <Page wide eyebrow={<BackToDraft draft={draft} />} title={policy.title || <LocaleDrafts.EditPolicyTitle />}>
+      {advice ? (
+        <Alert
+          status="info"
+          statusLabel={<Locale.StatusInformation />}
+          title={advice.place === 'bylaws' ? <LocaleDrafts.AdviceBylawsTitle /> : <LocaleDrafts.AdvicePnpTitle />}
+        >
+          <Stack tight>
+            <span>
+              <AdviceText advice={advice} />
+            </span>
+            <OneButton action={action} intent={`move:${advice.place}`}>
+              {advice.place === 'bylaws' ? <LocaleDrafts.MoveToBylaws /> : <LocaleDrafts.MoveToPnp />}
+            </OneButton>
+          </Stack>
+        </Alert>
+      ) : home ? (
+        <Note>{home.place === 'bylaws' ? <LocaleDrafts.PlacedInBylaws /> : <LocaleDrafts.PlacedInPnp />}</Note>
+      ) : null}
+
+      <AskedBefore draft={draft.id} at={asked} />
+
+      {decides(policy) && wrong.length > 0 ? (
+        <Alert status="warning" statusLabel={<Locale.StatusWarning />} title={<LocaleDrafts.CameOut count={wrong.length} />}>
+          <Stack tight>
+            <span>
+              <LocaleDrafts.CameOutNote />
+            </span>
+            <ul>
+              {wrong.map((example) => (
+                <li key={example.id}>
+                  {example.title}: <Differs policy={policy} example={example} result={resultOf(example.id)} />
+                </li>
+              ))}
+            </ul>
+            <OneButton action={adjust} intent="agree">
+              <LocaleDrafts.CameOutRight />
+            </OneButton>
+          </Stack>
+        </Alert>
+      ) : null}
+
+      {simple ? (
+        <>
+          <PolicyText policy={policy} currency={currency} />
+          <InNumbers policy={policy} />
+          {problems.length > 0 ? <Problems problems={problems} handbook={handbook} /> : null}
+          {used}
+          {isAdjustable(policy) || values.length > 0 ? (
+            <Section title={<LocaleDrafts.Adjust />}>
+              <AdjustForm key={seen} rules={isAdjustable(policy) ? adjustableIn(policy, currency) : []} values={values} currency={currency} action={adjust} seen={seen} />
+            </Section>
+          ) : null}
+        </>
+      ) : null}
+
+      <Folds open={simple ? [] : ['write', 'examples']}>
+        <Fold value="write" title={simple ? <LocaleDrafts.WholeEditor /> : <LocaleDrafts.TheRule />} note={simple ? <LocaleDrafts.WholeEditorNote /> : undefined}>
+          <Reads
+            title={<LocaleDrafts.HowItReads />}
+            reads={
+              <>
+                <PolicyText policy={policy} currency={currency} />
+                {simple ? null : (
+                  <>
+                    <InNumbers policy={policy} />
+                    {problems.length > 0 ? <Problems problems={problems} handbook={handbook} /> : null}
+                    {used}
+                  </>
+                )}
+                {complete ? (
+                  <Rego open={<Locale.ReadRego />} close={<Locale.HideRego />} label={await Locale.RegoOf.text({ title: policy.title })}>
+                    {policyToRego(policy, { currency })}
+                  </Rego>
+                ) : null}
+              </>
+            }
+          >
+            <PolicyEditor
+              policy={policy}
+              others={Object.values(handbook.policies).flatMap((other) => (other.id !== id && decides(other) ? [{ value: other.id, label: other.title }] : []))}
+              currency={currency}
+              action={action}
+              seen={seen}
+            />
+          </Reads>
+        </Fold>
+
+        {simulation && simulation.asking.length > 0 ? (
+          <Fold value="try" title={<Locale.TryIt />} note={simulation.asking.length > 1 || Object.keys(simulation.titles).length > 1 ? <Locale.TryItWith /> : <LocaleDrafts.TryItDraft />}>
+            <TryPolicy policy={id} asking={simulation.asking} titles={simulation.titles} currency={currency} action={askDraft.bind(null, place, draft.id, id)} draft={draft.id} />
+          </Fold>
+        ) : null}
+
+        {complete ? (
+          <Fold value="terms" title={<Locale.ForPrograms />} note={<Locale.ForProgramsLede />}>
+            <p>
+              <Locale.KnownTo /> <code>{id}</code>
+            </p>
+            <Terms policy={policy} />
+          </Fold>
+        ) : null}
+
+        {decides(policy) ? (
+          <Fold value="examples" title={<LocaleDrafts.Examples />} note={complete ? <LocaleDrafts.ExamplesCount count={policy.examples.length} /> : undefined}>
+            <Note>{complete ? <LocaleDrafts.ExamplesNote /> : <LocaleDrafts.ExamplesAfterRules />}</Note>
+            {trial === null ? (
+              <Alert status="danger" statusLabel={<Locale.StatusError />} title={<LocaleDrafts.CompilerFailed />} />
+            ) : null}
+            {policy.examples.map((example) => (
+              <Stack tight key={example.id}>
+                <Situation title={example.title} situation={situationInEnglish(policy, example.facts, { currency })} />
+                <Outcome policy={policy} example={example} result={resultOf(example.id)} />
+                <Folded title={<LocaleDrafts.EditExample />}>
+                  <ExampleForm
+                    policy={policy}
+                    currency={currency}
+                    example={example}
+                    reasons={reasons}
+                    action={saveExample.bind(null, place, draft.id, id, example.id)}
+                    seen={seen}
+                  />
+                </Folded>
+              </Stack>
+            ))}
+            {complete ? (
+              <>
+                <Suggested policy={policy} currency={currency} action={saveExample.bind(null, place, draft.id, id, null)} seen={seen} />
+                <Folded title={<LocaleDrafts.AddExample />}>
+                  {/* Afresh once one is added. */}
+                  <ExampleForm key={policy.examples.length} policy={policy} currency={currency} reasons={reasons} action={saveExample.bind(null, place, draft.id, id, null)} seen={seen} />
+                </Folded>
+              </>
+            ) : null}
+          </Fold>
+        ) : null}
+      </Folds>
+
+      <Section>
+        <OneButton action={action} intent="delete" destructive>
+          <LocaleDrafts.DeletePolicy />
+        </OneButton>
+      </Section>
+    </Page>
+  )
+}
+
+/** What an example was said to be, and what it is now. */
+async function Differs({ policy, example, result }: { policy: DecidingPolicy; example: Example; result?: ExampleResult }) {
+  const [yes, no, nothing] = await Promise.all([Locale.Yes.text(), Locale.No.text(), LocaleDrafts.AnswerNothing.text()])
+  const label = (outcome: string | null | undefined) => (policy.kind === 'choice' && policy.outcomes.find(({ id }) => id === outcome)?.label) || nothing
+  const was = 'allow' in example.expect ? (example.expect.allow ? yes : no) : label(example.expect.outcome)
+  const answer = result?.answer
+  const is = !answer || answer.missing.length > 0 ? nothing : answer.kind === 'permission' ? (answer.allow ? yes : no) : answer.kind === 'choice' ? label(answer.outcome) : nothing
+  return was === is ? <LocaleDrafts.CameOutReason /> : <LocaleDrafts.CameOutAs was={was.toLowerCase()} now={is.toLowerCase()} />
+}
+
+function Suggested({ policy, currency, action, seen }: { policy: DecidingPolicy; currency: string; action: Parameters<typeof SuggestedExample>[0]['action']; seen: string }) {
+  const suggestions = suggestExamples(policy, { currency })
+  if (suggestions.length === 0) return null
+  return (
+    <Stack>
+      <Stack tight>
+        <h3>
+          <LocaleDrafts.Suggested />
+        </h3>
+        <Note>
+          <LocaleDrafts.SuggestedNote />
+        </Note>
+      </Stack>
+      {suggestions.slice(0, 5).map((suggestion) => (
+        <SuggestedExample
+          key={digestOf(suggestion.facts)}
+          policy={policy}
+          title={suggestion.title}
+          facts={suggestion.facts}
+          situation={situationInEnglish(policy, suggestion.facts, { currency })}
+          action={action}
+          seen={seen}
+        />
+      ))}
+    </Stack>
+  )
+}

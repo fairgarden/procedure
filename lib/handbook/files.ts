@@ -1,0 +1,83 @@
+import { createHash } from 'node:crypto'
+import { Handbook } from './model.ts'
+
+/**
+ * The documents as files, the way git would keep them: a policy or a procedure
+ * in each, so a change is to the one it is about and two drafts changing
+ * different ones never meet.
+ */
+
+/** Each file's digest, by its path. */
+export type Tree = Record<string, string>
+export type Files = Record<string, unknown>
+
+/** JSON with its keys in order, so the same content always has the same digest. */
+export const canonical = (value: unknown): string =>
+  JSON.stringify(value, (_key, inner: unknown) =>
+    inner && typeof inner === 'object' && !Array.isArray(inner)
+      ? Object.fromEntries(Object.entries(inner).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : inner
+  )
+
+export const digestOf = (value: unknown): string => createHash('sha256').update(canonical(value)).digest('hex').slice(0, 40)
+
+const MANY = { procedures: 'procedures', policies: 'policies', committees: 'committees', positions: 'positions', origins: 'origins' } as const
+
+export const pathOf = (kind: keyof typeof MANY, id: string): string => `${MANY[kind]}/${id}.json`
+
+/** What was answered, which what it wrote already says: no change of its own. */
+export const ANSWERS = 'answers.json'
+
+export const filesOf = (handbook: Handbook): Files => ({
+  'organization.json': handbook.organization,
+  'bylaws/articles.json': handbook.bylaws.articles,
+  'bylaws/changes.json': handbook.bylaws.changes,
+  ...(handbook.checklist ? { 'checklist.json': handbook.checklist } : {}),
+  ...(handbook.answers ? { [ANSWERS]: handbook.answers } : {}),
+  'pnp/chapters.json': handbook.pnp.chapters,
+  'pnp/changes.json': handbook.pnp.changes,
+  ...Object.fromEntries(
+    (Object.keys(MANY) as Array<keyof typeof MANY>).flatMap((kind) =>
+      Object.entries(handbook[kind]).map(([id, value]) => [pathOf(kind, id), value])
+    )
+  ),
+})
+
+/** The documents again. Throws when what is kept is not something this release can read. */
+export const handbookOf = (files: Files): Handbook => {
+  const many = (kind: keyof typeof MANY) =>
+    Object.fromEntries(
+      Object.entries(files).flatMap(([path, value]) =>
+        path.startsWith(`${MANY[kind]}/`) ? [[path.slice(MANY[kind].length + 1, -'.json'.length), value]] : []
+      )
+    )
+  return Handbook.parse({
+    organization: files['organization.json'],
+    bylaws: {
+      articles: files['bylaws/articles.json'],
+      changes: files['bylaws/changes.json'],
+    },
+    pnp: { chapters: files['pnp/chapters.json'], changes: files['pnp/changes.json'] },
+    procedures: many('procedures'),
+    policies: many('policies'),
+    committees: many('committees'),
+    positions: many('positions'),
+    origins: many('origins'),
+    ...(files['checklist.json'] ? { checklist: files['checklist.json'] } : {}),
+    ...(files[ANSWERS] ? { answers: files[ANSWERS] } : {}),
+  })
+}
+
+export const treeOf = (files: Files): Tree =>
+  Object.fromEntries(Object.entries(files).map(([path, content]) => [path, digestOf(content)]))
+
+export const sameTree = (a: Tree, b: Tree): boolean => canonical(a) === canonical(b)
+
+export type ChangeKind = 'added' | 'changed' | 'removed'
+
+/** Which files differ from one version to the next, as somebody reading them would say it: what was answered is not one. */
+export const changedFiles = (before: Tree, after: Tree): { path: string; change: ChangeKind }[] =>
+  [...new Set([...Object.keys(before), ...Object.keys(after)])].sort().flatMap((path) => {
+    if (before[path] === after[path] || path === ANSWERS) return []
+    return [{ path, change: before[path] === undefined ? 'added' : after[path] === undefined ? 'removed' : 'changed' } as const]
+  })

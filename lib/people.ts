@@ -1,0 +1,154 @@
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { getConfig } from './config.ts'
+import { db, type Executor } from './db.ts'
+import type { Roster } from './handbook/approval.ts'
+import type { Id } from './handbook/model.ts'
+import { handbookAt, latestAdoption } from './documents.ts'
+import { idFrom, type Position } from './handbook/model.ts'
+import { bodiesOf, positionsHeld } from './handbook/positions.ts'
+import { BOARD, committeeIn, EXECUTIVE, MEMBERSHIP, OFFICERS, type AdHocKind, type GroupRef } from './groups.ts'
+import { adHocGroups, people, type Draft } from './schema.ts'
+import type { Session } from './session.ts'
+
+/**
+ * Who may do what here, by the bodies they are on: `groups.ts` says what each
+ * is. Anyone signed in can read what is in force. Anyone on any body can start
+ * a draft, and work on one a body of theirs works on; an officer can work on
+ * any.
+ *
+ * Nobody is put on anything here. The positions there are, and what each sits
+ * on, are in the documents; which are somebody's, the id service says as they
+ * sign in (see `auth.ts`). `FG_PROCEDURE_OFFICERS` names the first officers, for
+ * before there are any positions to assign.
+ *
+ * Loaded natively by the CLI as well, so it keeps to syntax Node can strip.
+ */
+
+export type Person = typeof people.$inferSelect
+
+export interface Standing {
+  sub: string
+  officer: boolean
+  /** On whatever looks after what no committee does: the executive committee, as every officer is, or the board. */
+  leads: boolean
+  /** Every body they are on. */
+  groups: GroupRef[]
+  /** The positions they hold, of those there are. */
+  positions: Position[]
+  committees: Id[]
+  /** Anyone in any body: they may start a draft, and say something about any. */
+  drafts: boolean
+}
+
+/** Whether the deployment names them an officer: one nobody takes off, so a group cannot lock itself out. */
+export const isNamedOfficer = ({ email }: Pick<Person, 'email'>): boolean => {
+  const { emails, anyone } = getConfig().officers
+  return anyone || (email !== null && emails.has(email.toLowerCase()))
+}
+
+/** Keep who signed in. Only ever an address they have proven is theirs, since one can make them an officer. */
+export const rememberSignIn = async (
+  tenant: string,
+  { sub, email, emailVerified, name, member, roles = [] }: Pick<Session, 'sub' | 'email' | 'emailVerified' | 'name'> & { member: boolean; roles?: string[] }
+): Promise<void> => {
+  const known = { email: (emailVerified && email) || null, name, member, roles }
+  await (await db())
+    .insert(people)
+    .values({ tenant, sub, ...known })
+    .onConflictDoUpdate({ target: [people.tenant, people.sub], set: { ...known, updatedAt: sql`now()` } })
+}
+
+/** The bodies there are to be on: what is in force, and the groups in no document. */
+const structureOf = async (tenant: string, executor: Executor) => {
+  const latest = await latestAdoption(executor, tenant)
+  const handbook = await handbookAt(executor, tenant, latest?.commit ?? null)
+  const adHoc = (await executor.select().from(adHocGroups).where(eq(adHocGroups.tenant, tenant))).filter(({ endedAt }) => endedAt === null)
+  return { handbook, adHoc }
+}
+
+export const standingOf = async (tenant: string, sub: string, executor?: Executor): Promise<Standing> => {
+  const database = executor ?? (await db())
+  const [person] = await database.select().from(people).where(and(eq(people.tenant, tenant), eq(people.sub, sub)))
+  if (!person) return { sub, officer: false, leads: false, groups: [], positions: [], committees: [], drafts: false }
+  const { handbook, adHoc } = await structureOf(tenant, database)
+  const groups = bodiesOf(handbook, adHoc, { ...person, officer: isNamedOfficer(person) })
+  return {
+    sub,
+    officer: groups.includes(OFFICERS),
+    leads: groups.some((group) => group === OFFICERS || group === EXECUTIVE || group === BOARD),
+    groups,
+    positions: positionsHeld(handbook, person.roles),
+    committees: groups.flatMap((group) => committeeIn(group) ?? []),
+    drafts: groups.length > 0,
+  }
+}
+
+/** Whoever started a draft works on it, with everyone on the bodies it is given to; and an officer on any. */
+export const worksOn = ({ sub, officer, groups }: Standing, draft: Pick<Draft, 'author' | 'groups'>): boolean =>
+  officer || draft.author === sub || groups.some((group) => draft.groups.includes(group))
+
+export const everyone = async (tenant: string): Promise<Person[]> =>
+  (await db()).select().from(people).where(eq(people.tenant, tenant)).orderBy(people.name, people.email)
+
+/** Who is on what, for working out whose approval counts. */
+export const rosterOf = async (tenant: string, executor?: Executor): Promise<Roster> => {
+  const database = executor ?? (await db())
+  const { handbook, adHoc } = await structureOf(tenant, database)
+  const [officers, lead] = [new Set<string>(), new Set<string>()]
+  const byCommittee = new Map<Id, Set<string>>()
+  for (const person of await database.select().from(people).where(eq(people.tenant, tenant))) {
+    for (const group of bodiesOf(handbook, adHoc, { ...person, officer: isNamedOfficer(person) })) {
+      if (group === OFFICERS) officers.add(person.sub)
+      if (group === EXECUTIVE || group === BOARD) lead.add(person.sub)
+      const committee = committeeIn(group)
+      if (committee) byCommittee.set(committee, (byCommittee.get(committee) ?? new Set()).add(person.sub))
+    }
+  }
+  // A board nobody sits on yet: the officers stand in, or nothing could be adopted to seat one.
+  return { lead: lead.size > 0 ? lead : officers, seats: byCommittee }
+}
+
+/**
+ * What to call people, by their `sub`. Someone who has not shared a name is
+ * `unnamed`: their address was shared with this service, and not with
+ * everyone who reads here.
+ */
+export const namesOf = async (tenant: string, subs: Iterable<string>, unnamed: string): Promise<Map<string, string>> => {
+  const wanted = [...new Set(subs)]
+  if (wanted.length === 0) return new Map()
+  const found = await (await db())
+    .select()
+    .from(people)
+    .where(and(eq(people.tenant, tenant), inArray(people.sub, wanted)))
+  const names = new Map(found.map(({ sub, name }) => [sub, name ?? unnamed]))
+  return new Map(wanted.map((sub) => [sub, names.get(sub) ?? unnamed]))
+}
+
+export type AdHocGroup = typeof adHocGroups.$inferSelect
+
+export const adHocGroupsOf = async (tenant: string): Promise<AdHocGroup[]> =>
+  (await db()).select().from(adHocGroups).where(eq(adHocGroups.tenant, tenant)).orderBy(asc(adHocGroups.createdAt))
+
+/** Named for what it is, and by no name a position or committee goes by already: the service that assigns people has only that to tell them apart. */
+export const createAdHocGroup = async (
+  tenant: string,
+  by: string,
+  { kind, name, purpose }: { kind: AdHocKind; name: string; purpose: string | null }
+): Promise<AdHocGroup> =>
+  (await db()).transaction(async (tx) => {
+    const { handbook } = await structureOf(tenant, tx)
+    const groups = await tx.select({ id: adHocGroups.id }).from(adHocGroups).where(eq(adHocGroups.tenant, tenant))
+    const taken = [...groups.map(({ id }) => id), ...Object.keys(handbook.committees), ...Object.keys(handbook.positions), OFFICERS, BOARD, EXECUTIVE, MEMBERSHIP]
+    const [made] = await tx
+      .insert(adHocGroups)
+      .values({ tenant, id: idFrom(name, taken, 'group'), kind, name, purpose, createdBy: by })
+      .returning()
+    return made
+  })
+
+export const endAdHocGroup = async (tenant: string, id: string): Promise<void> => {
+  await (await db())
+    .update(adHocGroups)
+    .set({ endedAt: sql`now()` })
+    .where(and(eq(adHocGroups.tenant, tenant), eq(adHocGroups.id, id), isNull(adHocGroups.endedAt)))
+}

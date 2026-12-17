@@ -1,0 +1,94 @@
+import { generateKeyPairSync } from 'node:crypto'
+import http from 'node:http'
+import type { JWK } from 'jose'
+import Provider from 'oidc-provider'
+
+/**
+ * Stands in for the id service, so this service's browser tests need nothing
+ * but itself: an OpenID Provider (oidc-provider's own development screens: any
+ * login, any password) that knows this service as a client.
+ *
+ * Whatever login is typed is the account and its email address. The name is
+ * what comes before the `-`, and they are a member in good standing unless it
+ * is `guest`. `pat` is the Secretary, wherever there is such a position.
+ *
+ * Run with `node e2e/mock-id.ts`; Playwright starts it.
+ */
+
+const PORT = Number(process.env.MOCK_ID_PORT ?? 3141)
+const ISSUER = `http://localhost:${PORT}`
+const SERVERS = { procedure: process.env.PROCEDURE_URL ?? 'http://localhost:3140' }
+
+/** The logo it is given, named as the id service names one. */
+const LOGO = '0123456789abcdef0123456789abcdef.svg'
+
+const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+const jwk = { ...(privateKey.export({ format: 'jwk' }) as JWK), kid: 'mock-id', alg: 'ES256', use: 'sig' }
+
+const provider = new Provider(ISSUER, {
+  // As strict as the id service is: FAPI 2.0, for every client.
+  clients: Object.entries(SERVERS).map(([id, url]) => ({
+    client_id: id,
+    token_endpoint_auth_method: 'private_key_jwt',
+    jwks_uri: `${url}/auth/jwks`,
+    redirect_uris: [`${url}/auth/callback`],
+    post_logout_redirect_uris: [url],
+    require_pushed_authorization_requests: true,
+    dpop_bound_access_tokens: true,
+    id_token_signed_response_alg: 'ES256',
+  })),
+  clientAuthMethods: ['private_key_jwt'],
+  features: {
+    fapi: { enabled: true, profile: '2.0' },
+    pushedAuthorizationRequests: { enabled: true, requirePushedAuthorizationRequests: true },
+  },
+  // The service is on this machine, which oidc-provider would not ask.
+  fetch: (url, options) => fetch(url, { headers: options?.headers, signal: options?.signal }),
+  jwks: { keys: [jwk] } as never,
+  cookies: { keys: ['mock-id'] },
+  claims: {
+    openid: ['sub'],
+    email: ['email', 'email_verified'],
+    profile: ['name', 'locale'],
+    membership: ['membership'],
+  },
+  conformIdTokenClaims: false,
+  // Whatever is typed as the login is the account, and its email address.
+  async findAccount(_ctx, sub) {
+    return {
+      accountId: sub,
+      async claims() {
+        const name = sub.split('-')[0]
+        return {
+          sub,
+          email: sub,
+          email_verified: true,
+          name: name.charAt(0).toUpperCase() + name.slice(1),
+          ...(name === 'guest' ? {} : { membership: { status: 'active', since: '2026-01-01T00:00:00Z', roles: name === 'pat' ? ['Secretary'] : [] } }),
+        }
+      },
+    }
+  },
+})
+
+provider.on('server_error', (_ctx, error) => console.error('[mock-id]', error))
+
+const callback = provider.callback()
+
+http
+  .createServer((req, res) => {
+    if (req.url === '/health') return res.end('ok')
+    // What this service goes by on this site, as the id service keeps it for every app.
+    if (Object.keys(SERVERS).some((id) => req.url === `/api/v1alpha1/brands/${id}`)) {
+      res.setHeader('content-type', 'application/json')
+      const light = { url: `${ISSUER}/brand/${LOGO}`, width: 40, height: 40 }
+      return res.end(JSON.stringify({ kind: 'Brand', spec: { displayName: 'Nobody Asked', logo: { light, dark: null } } }))
+    }
+    if (req.url === `/brand/${LOGO}`) {
+      res.setHeader('content-type', 'image/svg+xml')
+      res.setHeader('cache-control', 'public, max-age=31536000, immutable')
+      return res.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18"/></svg>')
+    }
+    callback(req, res)
+  })
+  .listen(PORT, () => console.info(`[mock-id] on ${ISSUER}, for ${Object.values(SERVERS).join(', ')}`))

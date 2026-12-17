@@ -1,0 +1,148 @@
+# Compiled policies
+
+Saving a version compiles its policies to WebAssembly, with the
+[opa CLI](https://www.openpolicyagent.org/docs/#1-download-opa), and keeps the
+bundle in storage. Asking a policy something fetches it and runs it in this
+process.
+
+## Compiling
+
+`compileHandbook` writes the Rego to a directory of its own, runs
+`opa check --strict` and `opa build -t wasm` there, and allows the rules only
+the few builtins they use: there is no `http.send` to call. Everything people
+type is escaped on its way into a string, a comment or an annotation, and names
+are checked again as they are written.
+
+The same documents compile to the same bytes, so a bundle is known by its
+SHA-256, and by a revision made from its Rego.
+
+A serverless function has only the files its build gave it, so `withOpa` in
+`next.config.ts` brings the opa CLI into `.opa/` as the app builds, and has it
+deployed with the draft's pages alone, which are the only ones that compile.
+In development it is found, or fetched once and checked, by
+`@fairgarden/policy`.
+
+## Storage
+
+[files-sdk](https://files-sdk.dev) over the first of these there is, as for the
+id service's logos:
+
+1. **Vercel Blob**, when a store is connected to the project. Private: nothing
+   but this service reads it.
+2. **Any S3**, named by `FG_PROCEDURE_S3_BUCKET`.
+3. In development, an S3 of its own in `.data/procedure/s3`.
+
+Each is at `procedure/<tenant>/bundles/<sha256>.tar.gz`. The digest is kept in
+the database, and what comes back is checked against it before it is run. So
+whoever could write to the store still could not change a decision.
+
+## Asking
+
+```bash
+curl https://example.org/procedure/api/v1alpha1/policyreviews \
+  -H "Authorization: Bearer $FG_PROCEDURE_API_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "apiVersion": "procedure.fairgarden.org/v1alpha1",
+    "kind": "PolicyReview",
+    "spec": { "policy": "who_may_borrow_a_power_tool", "facts": { "neighbors_age": 17, "neighbor_has_had_the_training": true } }
+  }'
+```
+
+answers the same object with a `status`:
+
+```json
+{
+  "allow": false,
+  "reasons": { "requirement_1": "The neighbor's age must be at least 18 years." },
+  "missing": [],
+  "revision": "3f0c9a51be77",
+  "version": 4
+}
+```
+
+Only what has been adopted can be asked, with `spec.revision` for one that was
+in force before. A policy that cannot be run is a 503 and never a yes: take it
+as no. Nothing asked is kept.
+
+`GET policies` lists every one in force, with each fact's id, its type and the
+words for it. `status.needs` is everything that has to be known for an answer,
+and an example's `facts` can be sent as they are. What comes back goes by what
+the policy is:
+
+| | In `status` |
+| --- | --- |
+| A permission | `allow`, and `reasons` for a no |
+| A choice | `outcome`, `label`, and `authority` where the answer is a role |
+| A guideline | `statement`, its words |
+| Any that settles something | `terms`: `{ "notice": 7, "day": "tuesday" }` |
+
+## Policies that go by others
+
+Who may vote turns on who is in good standing, which is a policy too. Asked who
+may vote and told only `{ "dues_paid": false }`, it asks the other first:
+
+```json
+{
+  "allow": false,
+  "reasons": { "good_standing": "Only members in good standing vote. …" },
+  "missing": [],
+  "policies": [
+    { "policy": "member_in_good_standing", "allow": false, "reasons": { "dues": "This year's dues are not paid yet." }, "missing": [] }
+  ]
+}
+```
+
+A service that knows the answer already can send that instead:
+`{ "in_good_standing": true }`. *Try it*, on a policy's page and in a draft,
+works the same way: it asks for everything that any of them has to know, and says
+what each one said.
+
+Where a policy names one that cannot answer for it, such as who approves a
+purchase of that size, its facts are there with `required: false`. With them, its
+answer comes along; without them, nothing is missing.
+
+The policies stay apart in the Rego. Which goes by which is in each decision's
+annotations, as `answered_by`, so a program with nothing but the bundle has it
+too. `lib/handbook/links.ts` is what follows them.
+
+## Whose something is
+
+`who_does_what` is asked with a task, and answers with the role that has the
+authority:
+
+```json
+{ "policy": "who_does_what", "facts": { "task": "pays_the_bills" } }
+```
+
+```json
+{ "outcome": "treasurer", "label": "the Treasurer", "authority": "position:treasurer" }
+```
+
+`authority` is `membership`, `officers`, `board` or `executive`, or `position:` or
+`committee:` and the name that
+[another service assigns it by](/overview/groups). Where whose it is turns on
+something, it is `policy:` and the one to ask: `policy:who_approves_spending`.
+`who_does_each_step` is the same for every step of every procedure.
+
+Nobody writes either of them. They are put together as the policies are compiled,
+from what each position does, what a committee handles, and what the rules say is
+somebody's to decide, so they cannot come to say anything else. The tasks there
+are, and their names, are the choices of their one fact. The same roles are on
+every other policy whose answer is one.
+
+## With an OPA of your own
+
+The bundle itself is at `revisions/current/bundle`, and an OPA server runs it as
+well as this does. The facts go in `input.facts`:
+
+```bash
+opa run --server --bundle policies-3f0c9a51be77.tar.gz
+
+curl localhost:8181/v1/data/handbook/policies/who_may_borrow_a_power_tool/decision \
+  -H 'Content-Type: application/json' \
+  -d '{ "input": { "facts": { "neighbors_age": 17, "neighbor_has_had_the_training": true } } }'
+```
+
+A fact that is left out, or sent as another type, is in `missing`, and the
+answer is no.

@@ -1,0 +1,644 @@
+import type {
+  ChoicePolicy,
+  Comparison,
+  Condition,
+  Fact,
+  FactValue,
+  Id,
+  PermissionPolicy,
+  Policy,
+  Quantity,
+  Requirement,
+  Term,
+  Test,
+} from './model.ts'
+
+/**
+ * A policy in plain English: the words people read, vote on and print. The
+ * Rego a service runs is written from the same data (`rego.ts`), with these
+ * words over each rule, so the two cannot say different things.
+ *
+ * Precision comes before elegance: whether all or any of something is asked,
+ * and what an exception covers, must never be left to the reader to guess. So
+ * two or more tests are always a numbered list under "all of these are true"
+ * or "at least one of these is true", never a run of "and"s and "or"s.
+ *
+ * Loaded natively by the CLI as well, so it keeps to syntax Node can strip.
+ */
+
+export interface EnglishOptions {
+  /** The organization's currency, ISO 4217, for amounts of money. */
+  currency: string
+}
+
+/** A condition, both on one line and laid out. */
+export interface ConditionInEnglish {
+  match: 'all' | 'any'
+  /** Before two or more tests: "all of these are true:" or "at least one of these is true:". Null for one test, or none. */
+  lead: string | null
+  /** Each test, unlettered. */
+  tests: string[]
+  /** On one line: the test itself, or the lead and the tests as (i), (ii)… */
+  text: string
+}
+
+export interface RequirementInEnglish {
+  id: Id
+  /** "a", "b", … "z", "aa", "bb". */
+  letter: string
+  /** The condition on one line. */
+  text: string
+  condition: ConditionInEnglish
+  /** When it is not asked after all, on one line. */
+  unless?: string
+  exception?: ConditionInEnglish
+  /** What someone is told when it stands in their way. */
+  reason: string
+}
+
+export interface PermissionInEnglish {
+  kind: 'permission'
+  /**
+   * "An applicant may become a member only if all of these are true:", and
+   * the items follow. With one requirement it ends "only if", and the one
+   * item finishes the sentence. With none it is the whole sentence: "An
+   * applicant may become a member."
+   */
+  lead: string
+  items: RequirementInEnglish[]
+}
+
+export interface CaseInEnglish {
+  id: Id
+  letter: string
+  /** The outcome's label: "the treasurer". */
+  outcome: string
+  outcomeId: Id
+  /** When it applies, on one line. */
+  when: string
+  condition: ConditionInEnglish
+}
+
+export interface ChoiceInEnglish {
+  kind: 'choice'
+  /**
+   * "A purchase is approved by the first of these that applies:", and the
+   * items follow, then `otherwise`. With no cases it is the whole sentence:
+   * "A purchase is approved by the board."
+   */
+  lead: string
+  items: CaseInEnglish[]
+  /** The outcome's label when none of the items applies, lettered after them. */
+  otherwise?: string
+  /** Said instead, when there is no `otherwise`: that none applying leaves no answer. */
+  unanswered?: string
+}
+
+export interface StatementInEnglish {
+  kind: 'statement'
+  text: string
+}
+
+export type PolicyInEnglish = PermissionInEnglish | ChoiceInEnglish | StatementInEnglish
+
+/*
+ * Words.
+ */
+
+const SMALL = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
+const ORDINALS: Record<number, [string, string]> = {
+  3: ['third', 'thirds'],
+  4: ['quarter', 'quarters'],
+  5: ['fifth', 'fifths'],
+  6: ['sixth', 'sixths'],
+  7: ['seventh', 'sevenths'],
+  8: ['eighth', 'eighths'],
+  9: ['ninth', 'ninths'],
+  10: ['tenth', 'tenths'],
+}
+
+/** (a) to (z), then (aa), (bb), as legal documents letter them. */
+export const letterFor = (index: number): string => {
+  const letter = String.fromCharCode(97 + (index % 26))
+  return letter.repeat(Math.floor(index / 26) + 1)
+}
+
+/** (i), (ii), … for tests within an item. */
+export const romanFor = (index: number): string => {
+  const numerals: Array<[number, string]> = [
+    [1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'],
+    [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i'],
+  ]
+  let rest = index + 1
+  let roman = ''
+  for (const [value, numeral] of numerals) {
+    while (rest >= value) {
+      roman += numeral
+      rest -= value
+    }
+  }
+  return roman
+}
+
+/** "a", "a or b", "a, b, or c". */
+export const listInEnglish = (items: string[], conjunction: 'and' | 'or'): string => {
+  if (items.length <= 1) return items[0] ?? ''
+  if (items.length === 2) return `${items[0]} ${conjunction} ${items[1]}`
+  return `${items.slice(0, -1).join(', ')}, ${conjunction} ${items.at(-1)}`
+}
+
+/** The first letter a capital, as a sentence starts. */
+export const capitalize = (text: string): string => {
+  const first = text.codePointAt(0)
+  if (first === undefined) return text
+  const character = String.fromCodePoint(first)
+  return character.toLocaleUpperCase('en') + text.slice(character.length)
+}
+
+const numberFormat = new Intl.NumberFormat('en', { maximumFractionDigits: 20 })
+
+/** Every digit it has, and no more: 1,000, 12.5, 0.07. */
+export const numberInEnglish = (value: number): string => numberFormat.format(value)
+
+const moneyFormats = new Map<string, { whole: Intl.NumberFormat; part: Intl.NumberFormat }>()
+
+/** "$500", "$12.50", "$12.345": whole amounts plainly, and never a digit lost. */
+export const moneyInEnglish = (value: number, currency: string): string => {
+  let formats = moneyFormats.get(currency)
+  if (!formats) {
+    const digits = new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2
+    formats = {
+      whole: new Intl.NumberFormat('en', { style: 'currency', currency, minimumFractionDigits: 0, maximumFractionDigits: 0 }),
+      part: new Intl.NumberFormat('en', {
+        style: 'currency',
+        currency,
+        minimumFractionDigits: digits,
+        maximumFractionDigits: Math.max(digits, 20),
+      }),
+    }
+    moneyFormats.set(currency, formats)
+  }
+  return Number.isInteger(value) ? formats.whole.format(value) : formats.part.format(value)
+}
+
+const IRREGULAR: Record<string, string> = {
+  people: 'person',
+  persons: 'person',
+  children: 'child',
+  men: 'man',
+  women: 'woman',
+  feet: 'foot',
+  teeth: 'tooth',
+  mice: 'mouse',
+  geese: 'goose',
+  movies: 'movie',
+  cookies: 'cookie',
+  series: 'series',
+  species: 'species',
+}
+
+const singularWord = (word: string): string => {
+  const lower = word.toLowerCase()
+  if (IRREGULAR[lower]) return word === lower ? IRREGULAR[lower] : capitalize(IRREGULAR[lower])
+  if (/(ss|us|is)$/i.test(word)) return word
+  if (/[^aeiou]ies$/i.test(word)) return `${word.slice(0, -3)}y`
+  if (/(ches|shes|xes|sses|zzes)$/i.test(word)) return word.slice(0, -2)
+  if (/s$/i.test(word)) return word.slice(0, -1)
+  return word
+}
+
+/** A unit, given in the plural, for one of it: "days" → "day", "hours of service" → "hour of service". */
+export const singularUnit = (unit: string): string => {
+  const of = unit.search(/\s+of\s+/i)
+  if (of > 0) {
+    const head = unit.slice(0, of)
+    const words = head.split(/(\s+)/)
+    words[words.length - 1] = singularWord(words[words.length - 1])
+    return words.join('') + unit.slice(of)
+  }
+  const words = unit.split(/(\s+)/)
+  words[words.length - 1] = singularWord(words[words.length - 1])
+  return words.join('')
+}
+
+/** "18 years", "1 day", or the number alone without a unit. */
+export const quantityInEnglish = (value: number, unit?: string): string => {
+  const number = numberInEnglish(value)
+  const words = unit?.trim()
+  if (!words) return number
+  if (words === '%') return `${number}%`
+  return `${number} ${Math.abs(value) === 1 ? singularUnit(words) : words}`
+}
+
+const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b))
+
+/**
+ * A share by itself: "50%", "two-thirds". A percentage wherever one says it
+ * exactly, since that is how a group talks about its votes; a third has none,
+ * and 33% is a different rule.
+ */
+export const shareName = (numerator: number, denominator: number): string => {
+  if ((numerator * 1000) % denominator === 0) return `${numberInEnglish((numerator * 100) / denominator)}%`
+  const divisor = gcd(numerator, denominator)
+  const [n, d] = [numerator / divisor, denominator / divisor]
+  if (n < d && ORDINALS[d] && SMALL[n]) return `${SMALL[n]}-${ORDINALS[d][n === 1 ? 0 : 1]}`
+  return `${numberInEnglish(n)}/${numberInEnglish(d)}`
+}
+
+/** A share, as it comes before what it is of: "50% of", "two-thirds of", "twice". */
+export const shareInEnglish = (numerator: number, denominator: number): string => {
+  const times = numerator / denominator
+  if (times === 1) return 'all of'
+  if (Number.isInteger(times) && denominator !== 100) return times === 2 ? 'twice' : `${SMALL[times] ?? numberInEnglish(times)} times`
+  return `${shareName(numerator, denominator)} of`
+}
+
+/** What a share is of, after "of": "the number of votes cast" is "the votes cast", as anyone would say it. */
+const wholeOf = (share: string, label: string): string => (share.endsWith(' of') ? label.replace(/^the (?:total )?number of (?=\S)/i, 'the ') : label)
+
+/*
+ * Facts and tests.
+ */
+
+const factsOf = (policy: Policy): Fact[] => (policy.kind === 'statement' ? [] : policy.facts)
+
+const findFact = (policy: Policy, id: Id): Fact | undefined => factsOf(policy).find((fact) => fact.id === id)
+
+/** What a fact is called; its id, spaced, until it has a label. */
+export const factLabel = (fact: Fact): string => fact.label.trim() || fact.id.replace(/_/g, ' ')
+
+const negativeOf = (fact: Extract<Fact, { type: 'yes_no' }>) =>
+  fact.negative.trim() || `it is not so that ${factLabel(fact)}`
+
+/** A fact a test names that the policy no longer has. */
+const unknownFact = (id: Id) => `“${id.replace(/_/g, ' ')}” (a fact this policy does not ask for)`
+
+const subjectOf = (policy: Policy, id: Id) => {
+  const fact = findFact(policy, id)
+  return fact ? factLabel(fact) : unknownFact(id)
+}
+
+const choiceLabel = (fact: Fact | undefined, id: Id) => {
+  const choice = fact?.type === 'choice' ? fact.choices.find((candidate) => candidate.id === id) : undefined
+  return choice?.label.trim() || `“${id.replace(/_/g, ' ')}”`
+}
+
+const COMPARE: Record<Comparison, string> = {
+  at_least: 'at least',
+  more_than: 'more than',
+  at_most: 'at most',
+  less_than: 'less than',
+  equals: 'exactly',
+}
+
+/** "More than 50% of the votes cast", to head a column with. */
+export const shareOfInEnglish = ({ numerator, denominator, compare, of }: { numerator: number; denominator: number; compare: Comparison; of: Fact }): string =>
+  capitalize(`${COMPARE[compare]} ${shareInEnglish(numerator, denominator)} ${wholeOf(shareInEnglish(numerator, denominator), factLabel(of))}`)
+
+const amountInEnglish = (value: number, fact: Fact | undefined, options: EnglishOptions) =>
+  fact?.type === 'money' ? moneyInEnglish(value, options.currency) : quantityInEnglish(value, fact?.type === 'number' ? fact.unit : undefined)
+
+const quantityTo = (to: Quantity, fact: Fact | undefined, policy: Policy, options: EnglishOptions) => {
+  if ('number' in to) return amountInEnglish(to.number, fact, options)
+  if ('fact' in to) return subjectOf(policy, to.fact)
+  const share = shareInEnglish(to.share.numerator, to.share.denominator)
+  return `${share} ${wholeOf(share, subjectOf(policy, to.share.of))}`
+}
+
+/** What a test asks, with the verb: "is at least 18 years", "is a public event or a private party". */
+const predicate = (test: Test, policy: Policy, options: EnglishOptions, verb: 'is' | 'must be'): string => {
+  const fact = findFact(policy, test.fact)
+  if ('among' in test) {
+    const names = test.among.map((id) => choiceLabel(fact, id))
+    if (!test.not) return `${verb} ${listInEnglish(names, 'or')}`
+    const not = verb === 'is' ? 'is not' : 'must not be'
+    if (names.length === 1) return `${not} ${names[0]}`
+    return `${verb} neither ${names.slice(0, -1).join(', ')}${names.length > 2 ? ',' : ''} nor ${names.at(-1)}`
+  }
+  if ('compare' in test) {
+    // Fewer people, and less time: what is counted one by one says so in its name.
+    const counted = fact?.type === 'number' && /^(?:the )?number of\b/i.test(factLabel(fact))
+    const compare = test.compare === 'less_than' && counted ? 'fewer than' : COMPARE[test.compare]
+    return `${verb} ${compare} ${quantityTo(test.to, fact, policy, options)}`
+  }
+  return `${verb} ${test.is ? 'so' : 'not so'}`
+}
+
+/** One test, as a clause: "the applicant's age is at least 18 years". */
+/** What a number in a rule is about, for a field that holds only the number: "The cost of the expense is at most". */
+export const limitInEnglish = (fact: Fact, compare: Comparison): string => capitalize(`${factLabel(fact)} is ${COMPARE[compare]}`)
+
+export const testInEnglish = (test: Test, policy: Policy, options: EnglishOptions): string => {
+  const fact = findFact(policy, test.fact)
+  if ('is' in test && fact?.type === 'yes_no') return test.is ? factLabel(fact) : negativeOf(fact)
+  if ('is' in test) return `${test.is ? '' : 'it is not so that '}${subjectOf(policy, test.fact)}`
+  return `${subjectOf(policy, test.fact)} ${predicate(test, policy, options, 'is')}`
+}
+
+/** A condition, both on one line and laid out. */
+export const conditionParts = (condition: Condition, policy: Policy, options: EnglishOptions): ConditionInEnglish => {
+  const tests = condition.tests.map((test) => testInEnglish(test, policy, options))
+  if (tests.length === 0) return { match: condition.match, lead: null, tests, text: condition.match === 'all' ? 'always' : 'never' }
+  if (tests.length === 1) return { match: condition.match, lead: null, tests, text: tests[0] }
+  const lead = condition.match === 'all' ? 'all of these are true:' : 'at least one of these is true:'
+  return {
+    match: condition.match,
+    lead,
+    tests,
+    text: `${lead} ${tests.map((test, index) => `(${romanFor(index)}) ${test}`).join('; ')}`,
+  }
+}
+
+/** A condition on one line: "the applicant's age is at least 18 years", or "at least one of these is true: (i) …; (ii) …". */
+export const conditionInEnglish = (condition: Condition, policy: Policy, options: EnglishOptions): string =>
+  conditionParts(condition, policy, options).text
+
+/** What someone is told when a requirement stands in their way: its own reason, or one said from its condition. */
+export const reasonFor = (requirement: Requirement, policy: Policy, options: EnglishOptions): string => {
+  const given = requirement.reason?.trim()
+  if (given) return given
+  const { condition, unless } = requirement
+  let reason: string
+  if (condition.tests.length === 0) {
+    reason = condition.match === 'all' ? 'Nothing is asked here yet.' : 'This cannot be met: it asks nothing yet.'
+  } else if (condition.tests.length === 1) {
+    const [test] = condition.tests
+    const fact = findFact(policy, test.fact)
+    reason =
+      'is' in test
+        ? `It must be true that ${testInEnglish(test, policy, options)}.`
+        : `${capitalize(fact ? factLabel(fact) : unknownFact(test.fact))} ${predicate(test, policy, options, 'must be')}.`
+  } else {
+    const tests = condition.tests.map((test, index) => `(${romanFor(index)}) ${testInEnglish(test, policy, options)}`)
+    reason = `${condition.match === 'all' ? 'All' : 'At least one'} of these must be true: ${tests.join('; ')}.`
+  }
+  if (unless && unless.tests.length > 0) reason += ` This is not asked when ${conditionInEnglish(unless, policy, options)}.`
+  return reason
+}
+
+/*
+ * Policies.
+ */
+
+const sentenceStart = (text: string, fallback: string) => capitalize(text.trim() || fallback)
+
+const permissionLead = (policy: PermissionPolicy, count: number) => {
+  const opening = `${sentenceStart(policy.subject, 'Someone')} ${policy.verb === 'is' ? 'is' : 'may'} ${policy.action.trim() || (policy.verb === 'is' ? 'so' : 'do this')}`
+  if (count === 0) return `${opening}.`
+  if (count === 1) return `${opening} only if`
+  return `${opening} only if all of these are true:`
+}
+
+const choiceLead = (policy: ChoicePolicy) => sentenceStart(policy.lead, 'The answer is')
+
+const outcomeLabel = (policy: ChoicePolicy, id: Id) =>
+  policy.outcomes.find((outcome) => outcome.id === id)?.label.trim() || `“${id.replace(/_/g, ' ')}”`
+
+const UNANSWERED = 'If none of these applies, this policy gives no answer.'
+
+/*
+ * Terms.
+ */
+
+/** A term, as it goes in a policy's words. */
+export const termInEnglish = (term: Term, options: EnglishOptions): string => {
+  switch (term.type) {
+    case 'number':
+      return quantityInEnglish(term.value, term.unit)
+    case 'money':
+      return moneyInEnglish(term.value, options.currency)
+    case 'share':
+      return `${term.value.atLeast ? 'at least' : 'more than'} ${shareName(term.value.numerator, term.value.denominator)}`
+    case 'yes_no':
+      return term.value ? term.yes : term.no
+    case 'choice':
+      return term.choices.find(({ id }) => id === term.value)?.label ?? ''
+    case 'text':
+      return term.value
+    case 'list':
+      // Whole sentences stay as they are.
+      if (term.value.length > 0 && term.value.every(({ label }) => /[.!?]$/.test(label))) return term.value.map(({ label }) => label).join(' ')
+      // Something with a comma in it, such as what an officer does, is set apart by more than another.
+      return term.value.some(({ label }) => label.includes(','))
+        ? term.value.map(({ label }) => label).join('; ').replace(/; ([^;]*)$/, '; and $1')
+        : listInEnglish(term.value.map(({ label }) => label), 'and')
+  }
+}
+
+const PLACE = /\{([a-z][a-z0-9_]*)\}/g
+
+/** The terms that some words are written with. */
+export const placedIn = (text: string | undefined): Set<Id> => new Set([...(text ?? '').matchAll(PLACE)].map(([, id]) => id))
+
+/** Words, with every term in its place. A term that says nothing leaves no gap where it was. */
+export const fillIn = (text: string, terms: readonly Term[] | undefined, options: EnglishOptions): string => {
+  if (!terms?.length) return text
+  const known = new Map(terms.map((term) => [term.id, term]))
+  return text
+    .replace(PLACE, (place, id: Id) => (known.has(id) ? termInEnglish(known.get(id)!, options) : place))
+    .split(/\n\s*\n/)
+    .map((paragraph) => paragraph.replace(/[ \t]{2,}/g, ' ').replace(/ ([.,;])/g, '$1').trim())
+    .filter(Boolean)
+    .join('\n\n')
+}
+
+/** Anything that goes with a policy, in full. */
+export const notesInEnglish = (policy: Policy, options: EnglishOptions): string | undefined =>
+  policy.notes && (fillIn(policy.notes, policy.terms, options) || undefined)
+
+/** A policy, in parts for a page to lay out. */
+export const policyInEnglish = (policy: Policy, options: EnglishOptions): PolicyInEnglish => {
+  if (policy.kind === 'statement') return { kind: 'statement', text: fillIn(policy.text, policy.terms, options) }
+  if (policy.kind === 'permission') {
+    return {
+      kind: 'permission',
+      lead: permissionLead(policy, policy.requirements.length),
+      items: policy.requirements.map((requirement, index) => {
+        const condition = conditionParts(requirement.condition, policy, options)
+        const exception = requirement.unless && conditionParts(requirement.unless, policy, options)
+        return {
+          id: requirement.id,
+          letter: letterFor(index),
+          text: condition.text,
+          condition,
+          ...(exception ? { unless: exception.text, exception } : {}),
+          reason: reasonFor(requirement, policy, options),
+        }
+      }),
+    }
+  }
+  const lead = choiceLead(policy)
+  if (policy.cases.length === 0) {
+    return {
+      kind: 'choice',
+      lead: policy.otherwise ? `${lead} ${outcomeLabel(policy, policy.otherwise)}.` : `${lead} (no answer yet).`,
+      items: [],
+    }
+  }
+  return {
+    kind: 'choice',
+    lead: `${lead} the first of these that applies:`,
+    items: policy.cases.map((item, index) => {
+      const condition = conditionParts(item.condition, policy, options)
+      return {
+        id: item.id,
+        letter: letterFor(index),
+        outcome: outcomeLabel(policy, item.outcome),
+        outcomeId: item.outcome,
+        when: condition.text,
+        condition,
+      }
+    }),
+    ...(policy.otherwise ? { otherwise: outcomeLabel(policy, policy.otherwise) } : { unanswered: UNANSWERED }),
+  }
+}
+
+interface Line {
+  text: string
+  /** A test in a list, which takes a semicolon when another line follows. */
+  test?: boolean
+}
+
+const HANG = '    '
+
+const testLines = (condition: ConditionInEnglish, indent: string): Line[] =>
+  condition.tests.map((test, index) => ({ text: `${indent}(${romanFor(index)}) ${test}`, test: true }))
+
+/**
+ * One item's lines, without its last punctuation: its marker, the condition,
+ * and what it does not apply to. Tests are indented under it, and an
+ * exception after a list of tests starts a line of its own at the item's
+ * indent, so it cannot be read as part of the last test.
+ */
+const itemLines = (head: string, condition: ConditionInEnglish, exception?: ConditionInEnglish): Line[] => {
+  const lines: Line[] = []
+  const indent = head ? HANG : ''
+  if (condition.lead === null) {
+    if (!exception) return [{ text: `${head}${condition.text}` }]
+    if (exception.lead === null) return [{ text: `${head}${condition.text}, unless ${exception.text}` }]
+    return [{ text: `${head}${condition.text}, unless ${exception.lead}` }, ...testLines(exception, `${indent}  `)]
+  }
+  lines.push({ text: `${head}${condition.lead}` }, ...testLines(condition, `${indent}  `))
+  if (exception) {
+    if (exception.lead === null) lines.push({ text: `${indent}unless ${exception.text}` })
+    else lines.push({ text: `${indent}unless ${exception.lead}` }, ...testLines(exception, `${indent}  `))
+  }
+  return lines
+}
+
+/** Lines punctuated: a semicolon after each test that another line follows, and `end` after the last. */
+const punctuate = (lines: Line[], end: string): string[] =>
+  lines.map((line, index) => (index === lines.length - 1 ? `${line.text}${end}` : line.test ? `${line.text};` : line.text))
+
+/**
+ * The lines of a requirement or case as plain text, without the final
+ * punctuation, for a comment over its rule: "(b) the applicant lives in the
+ * neighborhood, unless …".
+ */
+export const itemText = (policy: Policy, id: Id, options: EnglishOptions): string[] => {
+  const english = policyInEnglish(policy, options)
+  if (english.kind === 'permission') {
+    const item = english.items.find((candidate) => candidate.id === id)
+    return item ? punctuate(itemLines(`(${item.letter}) `, item.condition, item.exception), '') : []
+  }
+  if (english.kind === 'choice') {
+    const item = english.items.find((candidate) => candidate.id === id)
+    return item ? punctuate(itemLines(`(${item.letter}) ${item.outcome}, if `, item.condition), '') : []
+  }
+  return []
+}
+
+/** The policy as plain text, with (a), (b), (c): for print, and for the Rego it becomes. */
+export const policyText = (policy: Policy, options: EnglishOptions): string => {
+  const english = policyInEnglish(policy, options)
+  if (english.kind === 'statement') return english.text
+  if (english.kind === 'permission') {
+    if (english.items.length === 0) return english.lead
+    if (english.items.length === 1) {
+      // One requirement finishes the lead's sentence: "… only if the applicant's age is at least 18 years."
+      const [first, ...rest] = punctuate(itemLines('', english.items[0].condition, english.items[0].exception), '.')
+      return [`${english.lead} ${first}`, ...rest].join('\n')
+    }
+    const lines = english.items.flatMap((item, index) =>
+      punctuate(itemLines(`(${item.letter}) `, item.condition, item.exception), index === english.items.length - 1 ? '.' : ';')
+    )
+    return [english.lead, ...lines].join('\n')
+  }
+  if (english.items.length === 0) return english.lead
+  const last = english.items.length - 1
+  const lines = english.items.flatMap((item, index) =>
+    punctuate(itemLines(`(${item.letter}) ${item.outcome}, if `, item.condition), index === last && !english.otherwise ? '.' : ';')
+  )
+  if (english.otherwise) lines.push(`(${letterFor(english.items.length)}) ${english.otherwise}, in any other case.`)
+  return [english.lead, ...lines, ...(english.unanswered ? [english.unanswered] : [])].join('\n')
+}
+
+/*
+ * Situations: the facts of an example.
+ */
+
+const isValue = (fact: Fact, value: unknown): value is FactValue => {
+  if (fact.type === 'yes_no') return typeof value === 'boolean'
+  if (fact.type === 'number' || fact.type === 'money') return typeof value === 'number' && Number.isFinite(value)
+  return typeof value === 'string' && fact.choices.some((choice) => choice.id === value)
+}
+
+const shown = (value: unknown) => {
+  const text = typeof value === 'string' ? value : JSON.stringify(value) ?? String(value)
+  return `“${text.length > 60 ? `${text.slice(0, 60)}…` : text}”`
+}
+
+/**
+ * One fact, as a clause: "the applicant's age is 17 years", or for a yes or
+ * no its statement either way. Said plainly when it is not known, or not in a
+ * form the policy can use.
+ */
+export const factValueInEnglish = (fact: Fact, value: unknown, options: EnglishOptions): string => {
+  const label = factLabel(fact)
+  if (value === undefined || value === null) return fact.type === 'yes_no' ? `it is not known whether ${label}` : `${label} is not known`
+  if (!isValue(fact, value)) {
+    const wanted =
+      fact.type === 'yes_no' ? 'yes or no' : fact.type === 'choice' ? 'one of the choices' : fact.type === 'money' ? 'an amount' : 'a number'
+    return `${label} is given as ${shown(value)}, which is not ${wanted}`
+  }
+  if (fact.type === 'yes_no') return value ? label : negativeOf(fact)
+  if (fact.type === 'choice') return `${label} is ${choiceLabel(fact, value as Id)}`
+  return `${label} is ${amountInEnglish(value as number, fact, options)}`
+}
+
+/** What a policy holds each fact against a share of: the votes for, against the votes cast. */
+const wholesIn = (policy: Policy): Map<Id, Id> => {
+  if (policy.kind === 'statement') return new Map()
+  const conditions = policy.kind === 'permission' ? policy.requirements.flatMap(({ condition, unless }) => (unless ? [condition, unless] : [condition])) : policy.cases.map(({ condition }) => condition)
+  return new Map(
+    conditions.flatMap(({ tests }) => tests.flatMap((test) => ('to' in test && 'share' in test.to ? [[test.fact, test.to.share.of] as const] : [])))
+  )
+}
+
+/** " (64%)", beside a count the policy reads as a share: to a tenth, so that just over half never reads as half. */
+const asShare = (value: unknown, whole: unknown): string =>
+  typeof value === 'number' && typeof whole === 'number' && whole > 0 ? ` (${numberInEnglish(Math.round((value * 1000) / whole) / 10)}%)` : ''
+
+/**
+ * What an example's facts say, in a sentence or two: "The applicant's age is
+ * 17 years, and the applicant lives in the neighborhood. It is not known what
+ * the cost is."
+ */
+export const situationInEnglish = (policy: Policy, facts: Record<string, unknown>, options: EnglishOptions): string => {
+  const known: string[] = []
+  const unknown: string[] = []
+  const wholes = wholesIn(policy)
+  for (const fact of factsOf(policy)) {
+    const value = Object.hasOwn(facts, fact.id) ? facts[fact.id] : undefined
+    if (value === undefined || value === null) {
+      unknown.push(fact.type === 'yes_no' ? `whether ${factLabel(fact)}` : `what ${factLabel(fact)} is`)
+    } else {
+      const of = wholes.get(fact.id)
+      known.push(factValueInEnglish(fact, value, options) + (of && Object.hasOwn(facts, of) ? asShare(value, facts[of]) : ''))
+    }
+  }
+  const sentences: string[] = []
+  if (known.length > 0) sentences.push(`${capitalize(listInEnglish(known, 'and'))}.`)
+  if (unknown.length > 0) sentences.push(`It is not known ${listInEnglish(unknown, 'or')}.`)
+  return sentences.join(' ')
+}

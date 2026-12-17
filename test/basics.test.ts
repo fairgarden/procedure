@@ -1,0 +1,309 @@
+import { describe, expect, it } from 'vitest'
+import { BASICS, buildBasic, readAnswers, standingIn, usualAnswers, type Basic, type Question } from '../lib/handbook/basics.ts'
+import { check } from '../lib/handbook/checks.ts'
+import { decides, emptyHandbook, Handbook as HandbookSchema, type Handbook } from '../lib/handbook/model.ts'
+import { votesOutsideMeeting } from '../lib/handbook/placement.ts'
+import { addStarter, STARTERS } from '../lib/handbook/starters.ts'
+import './handbook/fixtures.ts'
+
+/**
+ * The basics: whatever a group answers, what they write has to be something
+ * it could adopt as it is. Every check passes, every example gives the answer
+ * it expects, answering again replaces what was written, and they sit beside
+ * the library's starters without making two of anything.
+ */
+
+/** What a group still has to say for itself: which committee looks after each chapter, and its time zone. */
+const ALLOWED_ADVICE = new Set(['chapter_unowned', 'organization_without_time_zone'])
+
+type Given = Record<string, unknown>
+
+/** The usual answers, with some changed. Numbers are given as a form gives them: as text. */
+const answersFor = (basic: Basic, changed: Given = {}) =>
+  readAnswers(basic.questions, (id) => {
+    if (Object.hasOwn(changed, id)) return changed[id]
+    const question = basic.questions.find((candidate) => candidate.id === id)!
+    return question.kind === 'number' ? String(question.value) : question.value
+  })
+
+const buildAll = (given: Record<string, Given> = {}, handbook = emptyHandbook('Test')): Handbook => {
+  for (const basic of BASICS) buildBasic(handbook, basic, answersFor(basic, given[basic.id]))
+  return handbook
+}
+
+const verify = async (handbook: Handbook, built: readonly Basic[], what: string) => {
+  const parsed = HandbookSchema.safeParse(handbook)
+  expect(parsed.success ? [] : parsed.error.issues, `${what} is a valid handbook`).toEqual([])
+  const { report } = await check(handbook)
+  expect(report.problems.filter((problem) => problem.level === 'error' || !ALLOWED_ADVICE.has(problem.code)), what).toEqual([])
+  expect(report.compiler, what).toBeNull()
+  expect(report.examples.filter(({ passed }) => !passed), what).toEqual([])
+  expect(report.examples.length, what).toBe(Object.values(handbook.policies).filter(decides).reduce((sum, policy) => sum + policy.examples.length, 0))
+  expect(report.passed, what).toBe(true)
+  for (const policy of Object.values(handbook.policies)) {
+    // Whether anybody may is what this one is for, and it is in the bylaws.
+    if (policy.id !== 'meeting_from_elsewhere') expect(votesOutsideMeeting(policy), `${what}: ${policy.id}`).toBe(false)
+  }
+  for (const basic of built) expect(standingIn(handbook, basic), `${what}: ${basic.id}`).toBe('settled')
+}
+
+/** Nothing written twice: no two articles, chapters, sections, policies or procedures of one name, and each policy in one place. */
+const noTwoOfOneThing = (handbook: Handbook, what: string) => {
+  const once = (names: string[], kind: string) => expect(names.filter((name, index) => names.indexOf(name) !== index), `${what}: ${kind}`).toEqual([])
+  once(handbook.bylaws.articles.map(({ title }) => title), 'articles')
+  once(handbook.pnp.chapters.map(({ title }) => title), 'chapters')
+  once(handbook.bylaws.articles.flatMap(({ sections }) => sections.map(({ title }) => title)), 'sections')
+  once(Object.values(handbook.policies).map(({ title }) => title), 'policies')
+  once(Object.values(handbook.procedures).map(({ title }) => title), 'procedures')
+  once(Object.values(handbook.positions).map(({ title }) => title), 'positions')
+  for (const id of Object.keys(handbook.policies)) {
+    const places =
+      handbook.bylaws.articles.flatMap(({ sections }) => sections).filter(({ policy }) => policy === id).length +
+      handbook.pnp.chapters.flatMap(({ policies }) => policies).filter((policy) => policy === id).length
+    expect(places, `${what}: ${id}`).toBe(1)
+  }
+}
+
+/** Each way a question can be answered that matters: every option, the ends of every number, and so on. */
+const variations = (question: Question): unknown[] => {
+  switch (question.kind) {
+    case 'choice':
+      return question.options.map(({ value }) => value)
+    case 'several':
+      return [[], ...question.options.map(({ value }) => [value]), question.options.map(({ value }) => value)]
+    case 'number':
+      return [String(question.min), String(question.max)]
+    case 'text':
+      return ['', 'Something else, in their own words: quotes ", colons: and all.']
+    case 'rows':
+      return [
+        [],
+        [{ title: 'Coordinator', duties: '' }],
+        Array.from({ length: question.most }, (_, index) => ({ title: `Steward ${index + 1}`, duties: `Looks after part ${index + 1}.` })),
+        [
+          { title: 'Chair', duties: 'Runs the meetings.' },
+          { title: 'Chair', duties: 'Runs the other meetings.' },
+        ],
+      ]
+  }
+}
+
+describe('the basics', () => {
+  it('are each a few plain questions, with something to go on when written from nothing', () => {
+    expect(new Set(BASICS.map(({ id }) => id)).size).toBe(BASICS.length)
+    for (const basic of BASICS) {
+      expect(basic.questions.length, basic.id).toBeGreaterThanOrEqual(3)
+      // Asked at once, that is: some only come up with another's answer.
+      expect(basic.questions.filter(({ when }) => !when).length, basic.id).toBeLessThanOrEqual(8)
+      for (const { when } of basic.questions) {
+        const about = when && basic.questions.find(({ id }) => id === when.question)
+        if (when) expect(about?.kind === 'choice' && when.is.every((value) => about.options.some((option) => option.value === value)), basic.id).toBe(true)
+      }
+      expect(new Set(basic.questions.map(({ id }) => id)).size, basic.id).toBe(basic.questions.length)
+      expect(basic.prompts.length, basic.id).toBeGreaterThanOrEqual(4)
+      expect(basic.prompts.length, basic.id).toBeLessThanOrEqual(6)
+      expect(basic.asks, basic.id).toMatch(/^[^.?]+\?$/)
+      expect(basic.policies.length, basic.id).toBeGreaterThan(0)
+    }
+  })
+
+  it.each(BASICS.map((basic) => [basic.id, basic] as const))('as usually answered, can be adopted on its own: %s', async (_, basic) => {
+    const handbook = emptyHandbook('Test')
+    buildBasic(handbook, basic, usualAnswers(basic.questions))
+    await verify(handbook, [basic], basic.id)
+    const before = structuredClone(handbook)
+    buildBasic(handbook, basic, usualAnswers(basic.questions))
+    expect(handbook).toEqual(before)
+  })
+
+  it.each(BASICS.map((basic) => [basic.id, basic] as const))('holds whatever is answered to each question: %s', async (_, basic) => {
+    for (const question of basic.questions) {
+      for (const value of variations(question)) {
+        const what = `${basic.id}.${question.id} = ${JSON.stringify(value)}`
+        const handbook = emptyHandbook('Test')
+        buildBasic(handbook, basic, answersFor(basic, { [question.id]: value }))
+        await verify(handbook, [basic], what)
+      }
+    }
+  }, 120_000)
+
+  it('can all be adopted together as usually answered, and with them every starter', async () => {
+    const handbook = buildAll()
+    await verify(handbook, BASICS, 'every basic')
+    noTwoOfOneThing(handbook, 'every basic')
+    for (const starter of STARTERS) addStarter(handbook, starter.id)
+    await verify(handbook, BASICS, 'every basic, then every starter')
+    noTwoOfOneThing(handbook, 'every basic, then every starter')
+  })
+
+  it('can be adopted after every starter, without writing anything twice', async () => {
+    const handbook = emptyHandbook('Test')
+    for (const starter of STARTERS) addStarter(handbook, starter.id)
+    buildAll({}, handbook)
+    await verify(handbook, BASICS, 'every starter, then every basic')
+    noTwoOfOneThing(handbook, 'every starter, then every basic')
+  })
+
+  it('go by Robert’s Rules unless somebody picks otherwise, and say which answer that is', () => {
+    let marked = 0
+    for (const basic of BASICS) {
+      for (const question of basic.questions) {
+        if (question.kind !== 'choice') continue
+        const standard = question.options.filter((option) => option.standard)
+        expect(standard.length, `${basic.id}.${question.id}`).toBeLessThanOrEqual(1)
+        if (standard.length === 0 || question.when) continue
+        marked += 1
+        expect(question.value, `${basic.id}.${question.id}`).toBe(standard[0].value)
+      }
+    }
+    expect(marked).toBeGreaterThan(20)
+  })
+
+  it('come in the order a set of bylaws has them, however they are answered', () => {
+    const titles = (handbook: Handbook) => handbook.bylaws.articles.map(({ title }) => title)
+    const handbook = emptyHandbook('Test')
+    for (const basic of [...BASICS].reverse()) buildBasic(handbook, basic, answersFor(basic))
+    expect(titles(handbook)).toEqual(titles(buildAll()))
+    expect(titles(handbook)).toEqual([
+      'Name and purpose',
+      'Membership',
+      'Officers',
+      'Meetings',
+      'Between the members’ meetings',
+      'Committees',
+      'Grievances',
+      'Dividing or ending the group',
+      'Rules of order',
+      'About these bylaws',
+    ])
+    // One of the group's own stays where the group put it.
+    const own = emptyHandbook('Test')
+    own.bylaws.articles.push({ id: 'our_story', title: 'Our story', sections: [] })
+    buildAll({}, own)
+    expect(titles(own)[0]).toBe('Our story')
+  })
+
+  it('write the officers there are, and only those, however often they are answered', () => {
+    const [officers, leading] = ['officers', 'leading'].map((id) => BASICS.find((basic) => basic.id === id)!)
+    const handbook = emptyHandbook('Test')
+    buildBasic(handbook, officers, answersFor(officers))
+    expect(Object.keys(handbook.positions).sort()).toEqual(['president', 'secretary', 'treasurer', 'vice_president'])
+    expect(handbook.positions.secretary).toMatchObject({ title: 'Secretary', chosen: 'elected', on: ['officers', 'executive'], covers: 'officers' })
+
+    buildBasic(
+      handbook,
+      officers,
+      answersFor(officers, {
+        offices: [
+          { title: 'Coordinator', duties: 'Runs the meetings.' },
+          { title: 'Treasurer', duties: 'Keeps the books.' },
+          { title: 'Outreach Lead', duties: '' },
+        ],
+      })
+    )
+    buildBasic(handbook, leading, answersFor(leading, { seated: ['at_large'], executive: 'Council' }))
+    expect(Object.keys(handbook.positions).sort()).toEqual(['coordinator', 'member_at_large', 'outreach_lead', 'treasurer'])
+    expect(handbook.positions.member_at_large).toMatchObject({ on: ['executive'], chosen: 'elected' })
+    expect(handbook.positions.treasurer.duties).toBe('Keeps the books.')
+    expect(handbook.organization.executive).toBe('Council')
+    const acting = handbook.policies.acting_between_meetings
+    expect(acting.kind === 'statement' && acting.text).toMatch(/are the Council\./)
+    expect(JSON.stringify(handbook.policies.the_officers)).not.toMatch(/President/)
+
+    buildBasic(handbook, officers, answersFor(officers, { offices: [] }))
+    buildBasic(handbook, leading, answersFor(leading, { seated: [] }))
+    expect(handbook.positions).toEqual({})
+    expect(handbook.organization).not.toHaveProperty('executive')
+  })
+
+  it('take away a rule another answer wrote, unless a procedure turns on it', () => {
+    const conflicts = BASICS.find(({ id }) => id === 'conflicts_of_interest')!
+    const handbook = emptyHandbook('Test')
+    buildBasic(handbook, conflicts, answersFor(conflicts, { step: 'leave' }))
+    expect(handbook.policies).toHaveProperty('taking_part_in_a_decision')
+    buildBasic(handbook, conflicts, answersFor(conflicts))
+    expect(handbook.policies).not.toHaveProperty('taking_part_in_a_decision')
+    expect(handbook.bylaws.articles[0].sections.map(({ id }) => id)).toEqual(['conflicts_of_interest'])
+    addStarter(handbook, 'conflicts_of_interest')
+    buildBasic(handbook, conflicts, answersFor(conflicts))
+    expect(handbook.policies).toHaveProperty('taking_part_in_a_decision')
+  })
+
+  it('answered again, replace what they wrote rather than adding to it', async () => {
+    const random = seeded(7)
+    for (let round = 0; round < 5; round += 1) {
+      const [first, second] = [randomAnswers(random), randomAnswers(random)]
+      const again = buildAll(second, buildAll(first))
+      const fresh = buildAll(second)
+      // A name left empty keeps the one there was.
+      again.organization.name = fresh.organization.name
+      expect(again).toEqual(fresh)
+    }
+  })
+})
+
+/*
+ * Many groups, answering at random.
+ */
+
+const seeded = (seed: number) => {
+  let state = seed >>> 0
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state)
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+const TITLES = ['President', 'Secretary', 'Treasurer', 'Coordinator', 'Chair', 'Outreach Lead', 'Steward', 'Keeper of Keys', 'Elder', 'Scribe']
+const TEXTS = ['', 'To grow food together.', 'Tenants of the Elm Street buildings', 'the chair', 'whoever the meeting asks', 'Board of Directors', 'Council']
+
+const randomAnswer = (question: Question, random: () => number): unknown => {
+  const pick = <T>(items: readonly T[]) => items[Math.floor(random() * items.length)]
+  switch (question.kind) {
+    case 'choice':
+      return pick(question.options).value
+    case 'several':
+      return question.options.filter(() => random() < 0.5).map(({ value }) => value)
+    case 'number': {
+      const roll = random()
+      const value =
+        roll < 0.2 ? question.min : roll < 0.4 ? question.max : roll < 0.5 ? question.value : question.min + Math.floor(random() * (question.max - question.min + 1))
+      return String(value)
+    }
+    case 'text':
+      // What a body is called is changed wherever it is named, so nothing else here has the same name.
+      return pick(question.id === 'board' ? ['', 'Board of Trustees', 'Stewards'] : question.id === 'executive' ? ['', 'the Steering Committee', 'Coordinating Circle'] : TEXTS)
+    case 'rows': {
+      const count = Math.floor(random() * (question.most + 1))
+      return Array.from({ length: count }, () => ({ title: pick(TITLES), duties: random() < 0.7 ? 'Looks after what the members ask.' : '' }))
+    }
+  }
+}
+
+const randomAnswers = (random: () => number): Record<string, Given> =>
+  Object.fromEntries(BASICS.map((basic) => [basic.id, Object.fromEntries(basic.questions.map((question) => [question.id, randomAnswer(question, random)]))]))
+
+const SETS = 200
+const BATCH = 20
+
+describe('two hundred groups, answering at random', () => {
+  it.each(Array.from({ length: SETS / BATCH }, (_, index) => index))(
+    'all hold together: batch %i',
+    async (batch) => {
+      const random = seeded(1000 + batch)
+      for (let n = 0; n < BATCH; n += 1) {
+        const given = randomAnswers(random)
+        const what = `batch ${batch}, group ${n}: ${JSON.stringify(given)}`
+        const handbook = buildAll(given)
+        await verify(handbook, BASICS, what)
+        noTwoOfOneThing(handbook, what)
+        const before = structuredClone(handbook)
+        buildAll(given, handbook)
+        expect(handbook, what).toEqual(before)
+      }
+    },
+    120_000
+  )
+})

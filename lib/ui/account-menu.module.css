@@ -1,0 +1,59 @@
+/* The avatar is the button: its ring is the edge, and the focus ring goes around that rather than around words. */
+.trigger {
+  --fgd-focus-offset: var(--border-size-2);
+
+  flex: none;
+}
+
+/* The design system steps the ring of an avatar that is itself the button; this one is inside it. */
+.trigger:hover .avatar,
+.trigger[data-popup-open] .avatar {
+  border-color: var(--primary12);
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-2);
+}
+
+/* An address can be any length, and has nowhere to break. */
+.who {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--role-muted);
+}
+
+.links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A row, pressed anywhere along it. */
+.link {
+  display: flex;
+}
+
+/* What it is, and the choice at the end of its line, or under it where there is no room. */
+.preference {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-px-2) var(--size-px-3);
+}
+
+/* Beside its choice, not over it. */
+.label {
+  align-self: center;
+  margin: 0;
+}
+
+/* A button that sends a form, among links: the same words, the same size. */
+.leave {
+  justify-content: flex-start;
+  inline-size: 100%;
+  min-block-size: var(--fgd-size-hit);
+  font: inherit;
+}

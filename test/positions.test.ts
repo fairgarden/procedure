@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest'
+import { emptyHandbook, type Handbook } from '@fairgarden/procedure/lib/handbook/model'
+import { bodiesOf, positionsHeld, positionsOn } from '@fairgarden/procedure/lib/handbook/positions'
+
+const handbook: Handbook = {
+  ...emptyHandbook('Maple'),
+  committees: { tool_committee: { id: 'tool_committee', name: 'Tool Committee' } },
+  positions: {
+    secretary: { id: 'secretary', title: 'Recording Secretary', on: ['officers'] },
+    head: { id: 'head', title: 'Head of Tools', on: ['committee:tool_committee', 'executive'] },
+  },
+}
+const bodies = (roles: string[], rest: Partial<Parameters<typeof bodiesOf>[2]> = {}) =>
+  bodiesOf(handbook, [{ id: 'compost', createdBy: 'lee' }], { sub: 'ana', roles, member: false, officer: false, ...rest }).sort()
+
+describe('roles another service assigns', () => {
+  it('are positions by their id or their title, however they are written', () => {
+    for (const role of ['secretary', 'Recording Secretary', 'the recording secretary']) expect(positionsHeld(handbook, [role]).map(({ id }) => id)).toEqual(['secretary'])
+    expect(positionsHeld(handbook, ['admin', 'constructor', '__proto__', ''])).toEqual([])
+  })
+  it('put somebody on what the position sits on, and an officer on the executive committee', () => {
+    expect(bodies(['secretary'])).toEqual(['executive', 'officers'])
+    expect(bodies(['Head of Tools'])).toEqual(['committee:tool_committee', 'executive'])
+    expect(bodies(['Tool Committee'], { member: true })).toEqual(['committee:tool_committee', 'membership'])
+    expect(bodies([], { officer: true })).toEqual(['executive', 'officers'])
+    expect(bodies([])).toEqual([])
+    expect(positionsOn(handbook, 'executive').map(({ id }) => id)).toEqual(['secretary', 'head'])
+  })
+  it('never name a body outright that only a position sits on', () => {
+    // Nobody is an officer for being called one: there has to be such a position.
+    expect(bodies(['officers', 'executive', 'membership'])).toEqual([])
+  })
+  it('put somebody in a group, as starting it does', () => {
+    expect(bodies(['Compost'])).toEqual(['group:compost'])
+    expect(bodies([], { sub: 'lee' })).toEqual(['group:compost'])
+  })
+})

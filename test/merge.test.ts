@@ -1,0 +1,131 @@
+import { describe, expect, it } from 'vitest'
+import { filesOf, handbookOf, treeOf, changedFiles, digestOf } from '@fairgarden/procedure/lib/handbook/files'
+import { mergeHandbooks } from '@fairgarden/procedure/lib/handbook/merge'
+import { emptyHandbook, type Handbook, type PermissionPolicy } from '@fairgarden/procedure/lib/handbook/model'
+
+const joining = (): PermissionPolicy => ({
+  id: 'joining',
+  title: 'Who may join',
+  topic: 'membership',
+  kind: 'permission',
+  subject: 'An applicant',
+  action: 'become a member',
+  facts: [
+    { id: 'age', type: 'number', label: "the applicant's age", unit: 'years' },
+    { id: 'referred', type: 'yes_no', label: 'a member referred them', negative: 'no member referred them' },
+  ],
+  requirements: [
+    { id: 'old_enough', condition: { match: 'all', tests: [{ fact: 'age', compare: 'at_least', to: { number: 18 } }] } },
+    { id: 'vouched', condition: { match: 'all', tests: [{ fact: 'referred', is: true }] } },
+  ],
+  examples: [],
+})
+
+const start = (): Handbook => ({
+  ...emptyHandbook('Maple Street Garden'),
+  policies: { joining: joining() },
+  procedures: {
+    apply: {
+      id: 'apply',
+      title: 'Joining',
+      steps: [
+        { id: 'ask', actor: 'The applicant', action: 'asks to join', policies: [] },
+        { id: 'decide', actor: 'The committee', action: 'decides', policies: [{ policy: 'joining' }] },
+      ],
+    },
+  },
+  pnp: { changes: { approvals: 1 }, chapters: [{ id: 'members', title: 'Members', procedures: ['apply'], policies: ['joining'] }] },
+})
+const changed = (change: (handbook: Handbook) => void) => {
+  const handbook = start()
+  change(handbook)
+  return handbook
+}
+const policy = (handbook: Handbook) => handbook.policies.joining as PermissionPolicy
+
+describe('the documents as files', () => {
+  it('come back as they were, and say which changed', () => {
+    const before = start()
+    expect(handbookOf(filesOf(before))).toEqual(before)
+    const after = changed((handbook) => {
+      handbook.procedures.apply.title = 'Becoming a member'
+      delete handbook.policies.joining
+      handbook.committees.welcome = { id: 'welcome', name: 'Welcome Committee' }
+    })
+    expect(changedFiles(treeOf(filesOf(before)), treeOf(filesOf(after)))).toEqual([
+      { path: 'committees/welcome.json', change: 'added' },
+      { path: 'policies/joining.json', change: 'removed' },
+      { path: 'procedures/apply.json', change: 'changed' },
+    ])
+  })
+
+  it('have the same digest whatever order their keys were written in', () => {
+    expect(digestOf({ a: 1, b: { c: 2, d: 3 } })).toBe(digestOf({ b: { d: 3, c: 2 }, a: 1 }))
+    expect(digestOf(['a', 'b'])).not.toBe(digestOf(['b', 'a']))
+  })
+})
+
+describe('merging', () => {
+  it('keeps what each side changed', () => {
+    const mine = changed((handbook) => {
+      handbook.procedures.apply.steps.push({ id: 'welcome', actor: 'The committee', action: 'says hello', policies: [] })
+      policy(handbook).title = 'Joining us'
+    })
+    const theirs = changed((handbook) => {
+      handbook.procedures.apply.steps.splice(1, 0, { id: 'meet', actor: 'The applicant', action: 'meets the group', policies: [] })
+      policy(handbook).requirements.push({ id: 'paid', condition: { match: 'all', tests: [{ fact: 'referred', is: false }] } })
+    })
+    const { handbook, conflicts } = mergeHandbooks(start(), mine, theirs)
+    expect(conflicts).toEqual([])
+    expect(handbook.procedures.apply.steps.map(({ id }) => id)).toEqual(['ask', 'meet', 'decide', 'welcome'])
+    expect(policy(handbook).title).toBe('Joining us')
+    expect(policy(handbook).requirements.map(({ id }) => id)).toEqual(['old_enough', 'vouched', 'paid'])
+  })
+
+  it('never puts a condition together out of two', () => {
+    const mine = changed((handbook) => {
+      policy(handbook).requirements[0].condition = { match: 'any', tests: [{ fact: 'age', compare: 'at_least', to: { number: 18 } }, { fact: 'referred', is: true }] }
+    })
+    const theirs = changed((handbook) => {
+      policy(handbook).requirements[0].condition = { match: 'all', tests: [{ fact: 'age', compare: 'at_least', to: { number: 21 } }] }
+    })
+    const at = 'policies/joining.json/requirements/old_enough/condition'
+    const { handbook, conflicts } = mergeHandbooks(start(), mine, theirs)
+    expect(conflicts.map((conflict) => conflict.at)).toEqual([at])
+    // Mine until somebody says, and a conflict until then.
+    expect(policy(handbook).requirements[0].condition).toEqual(policy(mine).requirements[0].condition)
+
+    const settled = mergeHandbooks(start(), mine, theirs, { [at]: 'theirs' })
+    expect(settled.conflicts).toEqual([])
+    expect(policy(settled.handbook).requirements[0].condition).toEqual(policy(theirs).requirements[0].condition)
+  })
+
+  it('asks about a thing one side took away and the other changed, and not about one both took away', () => {
+    const gone = changed((handbook) => {
+      delete handbook.policies.joining
+      handbook.pnp.chapters[0].policies = []
+      handbook.procedures.apply.steps[1].policies = []
+    })
+    const edited = changed((handbook) => void (policy(handbook).title = 'Joining us'))
+    expect(mergeHandbooks(start(), gone, edited).conflicts.map(({ at }) => at)).toEqual(['policies/joining.json'])
+    expect(mergeHandbooks(start(), gone, gone).conflicts).toEqual([])
+    expect(mergeHandbooks(start(), start(), gone).handbook).toEqual(gone)
+  })
+
+  it('takes an order only one side changed, with what the other added still in it', () => {
+    const mine = changed((handbook) => void handbook.procedures.apply.steps.reverse())
+    const theirs = changed((handbook) => {
+      handbook.procedures.apply.steps.push({ id: 'last', actor: 'The committee', action: 'files it', policies: [] })
+    })
+    expect(mergeHandbooks(start(), mine, theirs).handbook.procedures.apply.steps.map(({ id }) => id)).toEqual(['decide', 'last', 'ask'])
+    expect(mergeHandbooks(start(), theirs, mine).handbook.procedures.apply.steps.map(({ id }) => id)).toEqual(['decide', 'last', 'ask'])
+  })
+
+  it('does not merge a policy that became another kind', () => {
+    const mine = changed((handbook) => {
+      handbook.policies.joining = { id: 'joining', title: 'Who may join', topic: 'membership', kind: 'statement', text: 'Anyone.' }
+    })
+    const theirs = changed((handbook) => void (policy(handbook).action = 'join'))
+    expect(mergeHandbooks(start(), mine, theirs).conflicts.map(({ at }) => at)).toEqual(['policies/joining.json'])
+  })
+})

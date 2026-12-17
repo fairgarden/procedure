@@ -1,0 +1,55 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-7);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-px-4);
+}
+
+.note {
+  margin: 0;
+  color: var(--role-muted);
+}
+
+.document {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-8);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-3);
+}
+
+.header h1,
+.header p {
+  margin: 0;
+}
+
+@media print {
+  .page,
+  .document {
+    /* A page only breaks inside a block. */
+    display: block;
+  }
+
+  .document > * + * {
+    margin-block-start: 18pt;
+  }
+
+  .controls {
+    display: none;
+  }
+
+  /* Both, in one: each starts on a page of its own. */
+  .document + .document {
+    break-before: page;
+  }
+}

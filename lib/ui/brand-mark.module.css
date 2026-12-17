@@ -1,0 +1,20 @@
+/*
+ * A mark and the name beside it. Where the bar has no room for both, the name
+ * wraps onto a second line, which is clipped, and the mark stands alone.
+ */
+.lockup {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--size-px-2-5);
+  max-inline-size: 100%;
+  block-size: var(--fgd-size-logo);
+  overflow: clip;
+}
+
+/* Alone, it is as tall as the bar's slot for a logo makes it, with the words in the middle. */
+.name {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}

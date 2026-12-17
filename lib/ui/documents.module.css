@@ -1,0 +1,104 @@
+.document {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fgd-space-section);
+}
+
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-6);
+  /* Clear of the bar, when gone to from the contents. */
+  scroll-margin-block-start: var(--size-px-10);
+}
+
+.part h2,
+.part h3 {
+  margin: 0;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-3);
+  scroll-margin-block-start: var(--size-px-10);
+}
+
+.number {
+  color: var(--role-muted);
+}
+
+.titleLink {
+  color: inherit;
+  text-decoration-color: var(--role-rule);
+  text-underline-offset: 0.2em;
+}
+
+.owner {
+  margin: 0;
+  color: var(--role-muted);
+}
+
+.prose {
+  margin: 0;
+  max-inline-size: var(--fgd-measure-reading);
+  white-space: pre-line;
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-4);
+  margin: 0;
+  padding-inline-start: 1.75em;
+}
+
+.steps > li > * + * {
+  margin-block-start: var(--size-px-2);
+}
+
+/* What a step turns on, set in from what is done at it. */
+.turns {
+  padding-inline-start: var(--size-px-4);
+  border-inline-start: var(--border-size-2) solid var(--role-rule);
+}
+
+.contents ol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-1);
+  margin: var(--size-px-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contents ol ol {
+  margin-block-start: var(--size-px-1);
+  padding-inline-start: var(--size-px-5);
+}
+
+.contents h2 {
+  margin: 0;
+}
+
+@media print {
+  .document {
+    gap: 24pt;
+  }
+
+  /* A heading is never left at the foot of a page, nor a step or a rule's item split from itself. */
+  .part h2,
+  .part h3 {
+    break-after: avoid;
+  }
+
+  .steps > li {
+    break-inside: avoid;
+  }
+
+  .titleLink,
+  .contents a {
+    color: inherit;
+    text-decoration: none;
+  }
+}

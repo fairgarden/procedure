@@ -1,0 +1,71 @@
+import type { ReactNode } from 'react'
+import { TextDiff } from '@fairgarden/design/content/text-diff'
+import { Badge } from '@fairgarden/design/feedback/badge'
+import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
+import { changesBetween } from '@fairgarden/procedure/lib/handbook/changes'
+import type { ChangeKind } from '@fairgarden/procedure/lib/handbook/files'
+import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
+import { sidesOf } from '@fairgarden/procedure/lib/handbook/text'
+import { Note, Section } from './Page'
+
+const FILES: Record<string, ReactNode> = {
+  'organization.json': <Locale.TheOrganization />,
+  'bylaws/articles.json': <Locale.TheArticles />,
+  'bylaws/changes.json': <Locale.TheBylawsChanges />,
+  'checklist.json': <Locale.TheChecklist />,
+  'pnp/chapters.json': <Locale.TheChapters />,
+  'pnp/changes.json': <Locale.ThePnpChanges />,
+}
+
+const CHANGES: Record<ChangeKind, ReactNode> = {
+  added: <Locale.ChangeAdded />,
+  changed: <Locale.ChangeChanged />,
+  removed: <Locale.ChangeRemoved />,
+}
+
+const titleOf = (path: string, sides: readonly Handbook[]): string => {
+  const id = path.slice(path.indexOf('/') + 1).replace(/\.json$/, '')
+  for (const { policies, procedures, committees, positions, origins } of sides) {
+    const title = path.startsWith('policies/') ? policies[id]?.title : path.startsWith('procedures/') ? procedures[id]?.title : path.startsWith('positions/') ? positions[id]?.title : path.startsWith('origins/') ? origins[id]?.name : committees[id]?.name
+    if (title) return title
+  }
+  return id
+}
+
+/** Everything that differs between two sets of documents, in words: a draft beside what is in force, or one version beside the one before. */
+export function Changes({
+  before,
+  after,
+  beforeLabel,
+  afterLabel,
+  nothing,
+}: {
+  before: Handbook
+  after: Handbook
+  /** What each side is called: "Version 3". */
+  beforeLabel: ReactNode
+  afterLabel: ReactNode
+  /** Said when there is no difference. */
+  nothing: ReactNode
+}) {
+  const changes = changesBetween(before, after)
+  if (changes.length === 0) return <Note>{nothing}</Note>
+  return changes.map(({ path, change }) => (
+    <Section
+      key={path}
+      title={
+        <>
+          {FILES[path] ?? titleOf(path, [after, before])} <Badge variant="static">{CHANGES[change]}</Badge>
+        </>
+      }
+    >
+      <TextDiff
+        {...sidesOf(before, after, path)}
+        deletedLabel={<Locale.Deleted />}
+        insertedLabel={<Locale.Inserted />}
+        beforeLabel={beforeLabel}
+        afterLabel={afterLabel}
+      />
+    </Section>
+  ))
+}

@@ -1,0 +1,91 @@
+# Positions and groups
+
+The documents say what there is: the positions, what each does, and the bodies
+each sits on. They never say who. People change, and the structure should not
+have to change with them.
+
+## Positions
+
+A position is a part in running things, whoever has it: Secretary, or Tool
+Committee Head. It has a title, what it does, how somebody comes to hold it, and
+what it sits on. Writing a procedure is the same: a step says in what role
+somebody does it, and never a name.
+
+Who holds a position is another service's to say. As someone signs in, the id
+service passes on the `roles` in their `membership` claim, and each is read here
+as a position by its id or its title (`secretary`, "Secretary"), or as a
+committee or group, for somebody who is simply on it. A role that is none of
+these means nothing here, and neither does one for a position that is only in a
+draft. `GET /api/v1alpha1/positions` and `/committees` list what there is to
+assign.
+
+## What they sit on
+
+| | Which positions | What it does here |
+| --- | --- | --- |
+| **The officers** | Those the members elect: a president, a secretary, a treasurer | Write down how votes went, and put into force what is approved. They can work on any draft |
+| **The executive committee** | The officers, and those that sit with them, such as each committee's head | Acts between meetings: approves changes to what no committee looks after |
+| **The board**, where there is one | Its directors, with the officers among them or not | The same, in place of the executive committee or over it |
+| **A committee** | Its head, and whatever others it has | A part of the group's work, such as the tool shed or the events. Where it looks after chapters of the P&P besides, it approves changes to them |
+| **The membership** | None: it is every member in good standing | Works on drafts given to it, and votes on the bylaws at a meeting |
+
+Anyone on one of these can start a draft, work on one that is given to it, and
+say what they think of any in review. Anyone signed in can read everything.
+
+Which officers and directors there are is for the bylaws to say, so adding or
+changing one takes a vote of the members. Other positions, and committees, take
+the executive committee, or the board.
+
+Until somebody is assigned, another stands in: for a committee with nobody on
+it the executive committee or the board, and for those the officers.
+
+## A board, an executive committee, or both
+
+These are two bodies, and *Positions and Committees* asks which there are:
+
+- **An executive committee**, which most small groups have.
+- **A board of directors**, usual once a group is incorporated.
+- **Both.** The executive committee is then the board's, and acts for it between
+  its meetings. An approval from either counts where a change is the board's to
+  approve.
+
+Either has only the powers the members and the bylaws give it, unless the bylaws
+say more, and can never go against what the members decided. An executive
+committee under a board cannot change what the board decided either.
+
+Each has a name of its own, such as "Board of Trustees" or "Steering Committee",
+and changing one changes what the documents say. Moving between the three takes
+a vote of the members.
+
+With a board, a committee is one of two kinds. A committee **of the
+organization** answers to the members. A committee **of the board**, such as
+audit or nominations, does a part of the board's work and answers to it.
+
+## Task forces and working groups
+
+A task force is brought together for one thing, and ends when it is done. A
+working group goes on looking after something, such as a tutorial. Both can be
+given drafts, and neither approves changes. They are in no document, since
+needing to adopt a draft to start one would be the wrong way around. Whoever
+starts one is in it; anyone else is assigned to it, as to a position.
+
+## The membership
+
+An active or probationary member, as the members service says through the id
+service, is one of the membership until they next sign in. Without a members
+service nobody is.
+
+## The first officers
+
+A new group has no positions to assign yet, so `FG_PROCEDURE_OFFICERS` lists
+verified email addresses. They are always officers, so a group can never lock
+itself out. On localhost it can be `*`, which makes everyone one, and is refused
+anywhere else.
+
+## Asking whose something is
+
+*Whose is it?*, on the page of positions and groups, answers which role a task is
+for. It is a policy like any other, so
+[another program can ask it too](/overview/compiled#whose-something-is). What a
+position does is read as a list of tasks, so "Keeps the accounts, and pays the
+bills" is two.

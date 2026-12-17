@@ -1,0 +1,156 @@
+'use client'
+
+import { startTransition, useActionState, useEffect, useRef, type ComponentProps, type FormEvent, type ReactNode } from 'react'
+import { Button } from '@fairgarden/design/actions/button'
+import { Alert } from '@fairgarden/design/feedback/alert'
+import { useToastManager } from '@fairgarden/design/feedback/toast'
+import { Form } from '@fairgarden/design/forms/form'
+import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
+import type { ActionState, EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
+import { Link } from '@fairgarden/procedure/lib/link'
+import { CopyButton } from './CopyButton'
+import styles from './editor-form.module.css'
+
+const ERRORS: Record<NonNullable<ActionState['error']>, ReactNode> = {
+  not_found: <Locale.ErrorNotFound />,
+  not_allowed: <Locale.ErrorNotAllowed />,
+  finished: <Locale.ErrorFinished />,
+  changed_meanwhile: <Locale.ErrorChangedMeanwhile />,
+  nothing_changed: <Locale.ErrorNothingChanged />,
+  unsaved: <Locale.ErrorUnsaved />,
+  checks_failed: <Locale.ErrorChecksFailed />,
+  conflicts: <Locale.ErrorConflicts />,
+  not_in_review: <Locale.ErrorNotInReview />,
+  in_review: <Locale.ErrorInReview />,
+  needs_not_met: <Locale.ErrorNeedsNotMet />,
+  session_ended: <Locale.ErrorSessionEnded />,
+  incomplete: <Locale.ErrorIncomplete />,
+  unreadable: <Locale.ErrorUnreadable />,
+  unfit: <Locale.ErrorUnfit />,
+  held: <Locale.ErrorHeld />,
+  unknown: <Locale.ErrorUnknown />,
+}
+
+/**
+ * A form an action on the server answers. Every button in it posts the whole
+ * form, with what the button is for as `intent`, so adding a row never loses
+ * what is typed in the others, and a form works before its JavaScript has.
+ *
+ * Pressing Enter in a field saves, whatever button comes first.
+ */
+export function EditorForm({
+  action,
+  seen,
+  quiet = false,
+  className,
+  children,
+}: {
+  action: EditorAction
+  /** How what it changes was when the page was drawn: see `editDraft`. */
+  seen?: string
+  /** Says nothing when it is done: what it did shows. */
+  quiet?: boolean
+  className?: string
+  children: ReactNode
+}) {
+  const [state, submit, pending] = useActionState(action, {} as ActionState)
+  const { add } = useToastManager()
+  const root = useRef<HTMLDivElement>(null)
+  const told = useRef<number | undefined>(undefined)
+
+  useEffect(() => {
+    if (!state.at || told.current === state.at) return
+    told.current = state.at
+    if (state.error) return
+    // Back to what it has now, as React would have done with it.
+    root.current?.querySelector('form')?.reset()
+    // On to the row that was added, where there is something to type.
+    const row = state.added ? root.current?.querySelector(`[data-rows="${CSS.escape(state.added)}"]`)?.lastElementChild : undefined
+    const field = row?.querySelector<HTMLElement>('input:not([type=hidden]), textarea, button[role=combobox]')
+    if (field) field.focus()
+    else if (!quiet) add({ id: 'saved', status: 'success', title: <Locale.Saved /> })
+  }, [state, quiet, add])
+
+  // React empties a form once its action is over, whatever came of it. This sends
+  // it without that, so that nobody types the same thing twice because of one
+  // thing that was missing. Without JavaScript, `action` does as it always has.
+  const send = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const { submitter } = event.nativeEvent as SubmitEvent
+    const form = new FormData(event.currentTarget, submitter)
+    startTransition(() => submit(form))
+  }
+
+  return (
+    <div ref={root}>
+      <Form action={submit} onSubmit={send} busy={pending} className={className ?? styles.form}>
+        {/* The first submit button is the one Enter presses: this one saves, and does nothing else. */}
+        <button type="submit" hidden tabIndex={-1} aria-hidden />
+        {seen ? <input type="hidden" name="seen" value={seen} /> : null}
+        {state.error ? (
+          <Alert status="danger" statusLabel={<Locale.StatusError />} title={<Locale.Failed />}>
+            {ERRORS[state.error]}
+            {state.fix && state.fix.length > 0 ? (
+              <ul className={styles.fix}>
+                {state.fix.map(({ title, href }) => (
+                  <li key={href}>
+                    <Link href={href}>{title}</Link>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </Alert>
+        ) : null}
+        {state.tell ? (
+          <div className={styles.save}>
+            <CopyButton text={state.tell} copied={<Locale.AgentTellCopied />} solid>
+              <Locale.AgentTell />
+            </CopyButton>
+          </div>
+        ) : null}
+        {children}
+      </Form>
+    </div>
+  )
+}
+
+/** A button that does one thing to a form, and keeps the rest of it as typed. */
+export function IntentButton({ intent, children, ...props }: { intent: string; children: ReactNode } & Pick<ComponentProps<typeof Button>, 'variant' | 'destructive' | 'disabled' | 'size'>) {
+  return (
+    <Button type="submit" name="intent" value={intent} size="sm" {...props}>
+      {children}
+    </Button>
+  )
+}
+
+/** Up, down and away, for one row of a list. */
+export function RowControls({ path, index, count }: { path: string; index: number; count: number }) {
+  return (
+    <div className={styles.controls}>
+      {count > 1 ? (
+        <>
+          <IntentButton intent={`up:${path}.${index}`} variant="text" disabled={index === 0}>
+            <Locale.MoveUp />
+          </IntentButton>
+          <IntentButton intent={`down:${path}.${index}`} variant="text" disabled={index === count - 1}>
+            <Locale.MoveDown />
+          </IntentButton>
+        </>
+      ) : null}
+      <IntentButton intent={`remove:${path}.${index}`} variant="text">
+        <Locale.Remove />
+      </IntentButton>
+    </div>
+  )
+}
+
+/** The button that saves, at the foot of a form. */
+export function SaveButton({ children, intent }: { children: ReactNode; intent?: string }) {
+  return (
+    <div className={styles.save}>
+      <Button type="submit" variant="solid" name={intent ? 'intent' : undefined} value={intent}>
+        {children}
+      </Button>
+    </div>
+  )
+}

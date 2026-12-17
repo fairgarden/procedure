@@ -1,0 +1,94 @@
+import { CompileError, compileHandbook } from './compile.ts'
+import { openBundle } from './evaluate.ts'
+import { runExamples, type ExampleResult } from './examples.ts'
+import { holderOf } from './inherit.ts'
+import { type Handbook, type Id } from './model.ts'
+import { problemsIn, type Problem } from './structure.ts'
+
+/**
+ * The checks: what a continuous integration job would do with the documents.
+ * Everything a rule needs is there; every policy compiles; and every example,
+ * asked of the compiled policy itself, gives the answer its author said it
+ * should.
+ */
+
+export interface Report {
+  problems: Problem[]
+  examples: ExampleResult[]
+  /** What the compiler would not have, if it would not: a fault of this service's rather than the author's. */
+  compiler: { message: string; policy?: Id } | null
+  /** Where the draft and what is in force now both changed the same thing. */
+  conflicts: string[]
+  /** The compiled policies, by their digest; null when there are none, or they did not compile. */
+  bundle: string | null
+  revision: string | null
+  /** The policies do as their examples say: enough to save a version. */
+  holds: boolean
+  /** And nothing else is wrong: enough to adopt it. */
+  passed: boolean
+}
+
+export interface Checked {
+  report: Report
+  compiled?: { archive: Uint8Array; digest: string; revision: string; rego: { path: string; text: string }[] }
+}
+
+/** Requirements that no example fails by alone: drop one, and nothing would notice. */
+const unshown = (handbook: Handbook, examples: ExampleResult[]): Problem[] =>
+  Object.values(handbook.policies).flatMap((policy) => {
+    // A parent's examples are its own to add to.
+    if (policy.kind !== 'permission' || holderOf(handbook, { kind: 'policies', id: policy.id })) return []
+    const alone = new Set(
+      examples.flatMap(({ policy: id, answer }) => {
+        const reasons = id === policy.id && answer?.kind === 'permission' ? Object.keys(answer.reasons) : []
+        return reasons.length === 1 ? reasons : []
+      })
+    )
+    return policy.requirements.flatMap(({ id }, index) =>
+      alone.has(id)
+        ? []
+        : [{ code: 'examples_skip_requirement', level: 'advice', about: { kind: 'policy', id: policy.id }, what: String(index + 1) } as const]
+    )
+  })
+
+export const check = async (handbook: Handbook, { conflicts = [] }: { conflicts?: string[] } = {}): Promise<Checked> => {
+  const problems = problemsIn(handbook)
+  const report: Report = {
+    problems,
+    examples: [],
+    compiler: null,
+    conflicts,
+    bundle: null,
+    revision: null,
+    holds: false,
+    passed: false,
+  }
+  // A rule with a blank in it has nothing to run, and the reader has been told which it is.
+  const broken = (about: 'policy' | 'any') =>
+    problems.some((problem) => problem.level === 'error' && (about === 'any' || (problem.about.kind === 'policy' && problem.code !== 'policy_unplaced' && problem.code !== 'policy_placed_twice')))
+  if (broken('policy')) return { report }
+  if (Object.keys(handbook.policies).length === 0) {
+    report.holds = true
+    report.passed = !broken('any') && conflicts.length === 0
+    return { report }
+  }
+
+  let compiled
+  try {
+    compiled = await compileHandbook(handbook)
+  } catch (error) {
+    if (!(error instanceof CompileError)) throw error
+    console.error('[procedure] a policy would not compile', error)
+    report.compiler = { message: error.message, ...(error.policy ? { policy: error.policy } : {}) }
+    return { report }
+  }
+  if (!compiled.archive) return { report }
+
+  report.examples = await runExamples(await openBundle(compiled.archive), handbook)
+  problems.push(...unshown(handbook, report.examples))
+  report.bundle = compiled.digest
+  report.revision = compiled.revision
+  report.holds = report.examples.every(({ passed }) => passed)
+  report.passed = report.holds && !broken('any') && conflicts.length === 0
+  return { report, compiled }
+}

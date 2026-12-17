@@ -1,0 +1,27 @@
+# API
+
+Kubernetes-style resources at `/api/v1alpha1`, for what is in force. The
+OpenAPI document is at `/api/openapi/v3`.
+
+Send `FG_PROCEDURE_API_TOKEN` as a bearer token, or be signed in. An error is a
+`Status`, with a `code` and a `reason`.
+
+| | |
+| --- | --- |
+| `GET /policies`, `/policies/{name}` | Each policy: its data, its English, its Rego, and the procedures that use it |
+| `GET /procedures`, `/procedures/{name}` | Each procedure |
+| `GET /positions`, `/positions/{name}` | Each position there is to hold: what it does and what it sits on. Never who holds it |
+| `GET /committees`, `/committees/{name}` | Each committee: what it handles, the positions on it, and the chapters it looks after |
+| `GET /handbooks/{version}` | The documents whole, for another organization to [take over or follow](/overview/inheriting); `current` is the version now |
+| `GET /revisions`, `/revisions/{name}` | Every compiled policy that has been in force; `current` is the one now |
+| `GET /revisions/{name}/bundle` | The OPA bundle itself |
+| `POST /policyreviews` | [Ask a policy](/overview/compiled#asking) |
+| `POST /keyrotations` | Replace the keys it signs in with, with `FG_OPERATOR_TOKEN` |
+
+Drafts are not in the API: nothing should act on a rule nobody has adopted.
+
+## What a policy answers
+
+A permission answers `allow`, and for a no the `reasons`, each by its
+requirement. A choice answers `outcome`, and its `label` in words. Both say
+which facts were `missing`; with any, `allow` is false and `outcome` null.

@@ -1,0 +1,31 @@
+# Commands
+
+Run from the module, `apps/procedure`.
+
+```bash
+pnpm dev                           # http://localhost:3040
+pnpm build && pnpm start
+pnpm lint
+
+pnpm db:status
+pnpm db:migrate
+pnpm db:rollback [--steps N | --to TAG]
+pnpm db:generate --name NAME
+pnpm db:studio
+
+pnpm handbook export --out DIR [--tenant HOST]
+
+pnpm keys list [--tenant HOST]
+pnpm keys rotate [--retire] [--tenant HOST | --all-tenants]
+pnpm keys reseal                   # encrypt again what the FG_PROCEDURE_SECRET before this one did
+
+pnpm locales                       # write each _locales/index.ts and .ftl.d.ts
+pnpm locales:check
+
+pnpm test
+pnpm test:e2e
+```
+
+[`handbook export`](/overview/drafts#as-files)
+lists what it wrote in `handbook.json`, takes away only what is on that list,
+and refuses to write over a file that is not.

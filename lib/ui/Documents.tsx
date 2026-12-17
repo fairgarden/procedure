@@ -1,0 +1,302 @@
+import { boardName, hasBoard } from '@fairgarden/procedure/lib/handbook/bodies'
+import { shareName } from '@fairgarden/procedure/lib/handbook/english'
+import type { ReactNode } from 'react'
+import type from '@fairgarden/design/utils/type.module.css'
+import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
+import type { Handbook, Id, Policy } from '@fairgarden/procedure/lib/handbook/model'
+import { homesOf, type Home } from '@fairgarden/procedure/lib/handbook/placement'
+import { Link } from '@fairgarden/procedure/lib/link'
+import { Handles } from './Handles'
+import { PolicyText, Prose } from './PolicyText'
+import { Positions } from './Positions'
+import styles from './documents.module.css'
+
+/**
+ * The two documents, set out as documents: to read here, and to print. They
+ * are made from what is in force, or from a draft, whole, each time.
+ */
+
+export interface DocumentProps {
+  handbook: Handbook
+  /** Where a policy or procedure can be opened; none on paper. */
+  hrefOf?: (kind: 'policies' | 'procedures', id: Id) => string
+}
+
+function Titled({ href, children }: { href: string | undefined; children: ReactNode }) {
+  return href ? (
+    <Link href={href} className={styles.titleLink}>
+      {children}
+    </Link>
+  ) : (
+    children
+  )
+}
+
+/** "Section 2.3" for a policy in the bylaws, and "Policy 2.1" for one in the P&P. */
+export function Reference({ home }: { home: Home | undefined }) {
+  if (!home) return null
+  const [part, number] = home.number
+  return home.place === 'bylaws' ? (
+    <Locale.SectionNumber article={part} number={number} />
+  ) : (
+    <Locale.PolicyNumber chapter={part} number={number} />
+  )
+}
+
+/** Whose an article or a chapter was, or still is. */
+function From({ handbook, id }: { handbook: Handbook; id: Id | undefined }) {
+  const origin = id && Object.hasOwn(handbook.origins, id) ? handbook.origins[id] : undefined
+  if (!origin) return null
+  return (
+    <p className={`${type.typeSmall} ${styles.owner}`}>
+      {origin.kind === 'parent' ? <Locale.FromParent name={origin.name} /> : <Locale.FromPrevious name={origin.name} />}
+    </p>
+  )
+}
+
+const anchor = (kind: string, id: Id) => `${kind}-${id.replaceAll('_', '-')}`
+
+export function BylawsDocument({ handbook, hrefOf }: DocumentProps) {
+  const { articles, changes } = handbook.bylaws
+  const { currency } = handbook.organization
+  const { votes, quorum, noticeDays } = changes
+  const majority = !votes.atLeast && votes.numerator * 2 === votes.denominator
+  return (
+    <div className={styles.document}>
+      {articles.map((article, a) => (
+        <section key={article.id} id={anchor('article', article.id)} className={styles.part}>
+          <h2 className={type.typeH2}>
+            <span className={styles.number}>
+              <Locale.ArticleNumber number={a + 1} />
+            </span>{' '}
+            {article.title}
+          </h2>
+          <From handbook={handbook} id={article.from} />
+          {article.sections.map((section, s) => {
+            const policy = section.policy ? handbook.policies[section.policy] : undefined
+            return (
+              <section key={section.id} id={anchor(`article-${article.id}`, section.id)} className={styles.item}>
+                <h3 className={type.typeSubhead}>
+                  <span className={styles.number}>
+                    <Locale.SectionNumber article={a + 1} number={s + 1} />
+                  </span>{' '}
+                  <Titled href={policy && hrefOf?.('policies', policy.id)}>{section.title || policy?.title}</Titled>
+                </h3>
+                <Prose>{section.text}</Prose>
+                {policy ? <PolicyText policy={policy} currency={currency} /> : null}
+              </section>
+            )
+          })}
+        </section>
+      ))}
+      <section id="bylaws-change" className={styles.part}>
+        <h2 className={type.typeH2}>
+          <span className={styles.number}>
+            <Locale.ArticleNumber number={articles.length + 1} />
+          </span>{' '}
+          <Locale.HowBylawsChange />
+        </h2>
+        <p className={styles.prose}>
+          <Locale.BylawsChangeNotice days={noticeDays} />{' '}
+          {majority ? (
+            <Locale.BylawsChangeMajority />
+          ) : votes.atLeast ? (
+            <Locale.BylawsChangeAtLeast share={shareName(votes.numerator, votes.denominator)} />
+          ) : (
+            <Locale.BylawsChangeMoreThan share={shareName(votes.numerator, votes.denominator)} />
+          )}{' '}
+          {quorum ? (
+            <>
+              <Locale.BylawsChangeQuorum share={shareName(quorum.numerator, quorum.denominator)} />{' '}
+            </>
+          ) : null}
+          {changes.withoutNotice && noticeDays > 0 ? (
+            <>
+              <Locale.BylawsChangeUnannounced share={shareName(changes.withoutNotice.numerator, changes.withoutNotice.denominator)} />{' '}
+            </>
+          ) : null}
+          <Locale.BylawsChangeAbstain />
+        </p>
+      </section>
+    </div>
+  )
+}
+
+/** A procedure, as its steps: who does what, and what each turns on. */
+export function ProcedureSteps({ handbook, id, homes, hrefOf }: DocumentProps & { id: Id; homes: Map<Id, Home> }) {
+  const procedure = handbook.procedures[id]
+  const numbers = new Map(procedure.steps.map((step, index) => [step.id, index + 1]))
+  return (
+    <>
+      <Prose>{procedure.purpose}</Prose>
+      {procedure.trigger ? (
+        <p className={styles.prose}>
+          <strong>
+            <Locale.StartsWhen />
+          </strong>{' '}
+          {procedure.trigger}
+        </p>
+      ) : null}
+      <ol className={styles.steps}>
+        {procedure.steps.map((step) => (
+          <li key={step.id}>
+            <p className={styles.prose}>
+              <strong>{step.actor}</strong> {step.action}
+            </p>
+            <Prose>{step.details}</Prose>
+            {step.policies.map(({ policy: policyId, otherwise, goTo }) => {
+              const policy = handbook.policies[policyId] as Policy | undefined
+              if (!policy) return null
+              const number = goTo && goTo !== 'end' ? numbers.get(goTo) : undefined
+              return (
+                <div key={policyId} className={styles.turns}>
+                  <p className={styles.prose}>
+                    <Titled href={hrefOf?.('policies', policyId)}>
+                      <Reference home={homes.get(policyId)} /> · {policy.title}
+                    </Titled>
+                  </p>
+                  {otherwise || goTo ? (
+                    <p className={styles.prose}>
+                      <em>
+                        <Locale.IfNot />
+                      </em>{' '}
+                      {otherwise} {number ? <Locale.GoToStep number={number} /> : goTo === 'end' ? <Locale.StopsHere /> : null}
+                    </p>
+                  ) : null}
+                </div>
+              )
+            })}
+          </li>
+        ))}
+      </ol>
+      {procedure.outcome ? (
+        <p className={styles.prose}>
+          <strong>
+            <Locale.EndsWhen />
+          </strong>{' '}
+          {procedure.outcome}
+        </p>
+      ) : null}
+    </>
+  )
+}
+
+export function ProceduresDocument({ handbook, hrefOf }: DocumentProps) {
+  const homes = homesOf(handbook)
+  const { currency } = handbook.organization
+  const { chapters, changes } = handbook.pnp
+  const [positions, committees] = [Object.values(handbook.positions), Object.values(handbook.committees)]
+  return (
+    <div className={styles.document}>
+      {positions.length + committees.length > 0 ? (
+        <section id="who-does-what" className={styles.part}>
+          <h2 className={type.typeH2}>
+            <Locale.WhoDoesWhat />
+          </h2>
+          <Positions positions={positions} />
+          {committees.map((committee) => (
+            <section key={committee.id} className={styles.item}>
+              <h3 className={type.typeSubhead}>{committee.name}</h3>
+              {committee.of ? (
+                <p className={type.typeSmall}>
+                  <Locale.OfTheBoard name={boardName(handbook.organization)} />
+                </p>
+              ) : null}
+              <Prose>{committee.purpose}</Prose>
+              <Handles committee={committee} />
+            </section>
+          ))}
+        </section>
+      ) : null}
+      {chapters.map((chapter, c) => {
+        const looksAfter = (chapter.owner && handbook.committees[chapter.owner]?.name) || (hasBoard(handbook.organization) ? boardName(handbook.organization) : handbook.organization.executive)
+        return (
+          <section key={chapter.id} id={anchor('chapter', chapter.id)} className={styles.part}>
+            <h2 className={type.typeH2}>
+              <span className={styles.number}>
+                <Locale.ChapterNumber number={c + 1} />
+              </span>{' '}
+              {chapter.title}
+            </h2>
+            <From handbook={handbook} id={chapter.from} />
+            {/* A parent's chapter is looked after there. */}
+            <p hidden={Boolean(chapter.from) && handbook.origins[chapter.from!]?.kind === 'parent'} className={`${type.typeSmall} ${styles.owner}`}>
+              {looksAfter ? <Locale.LookedAfterBy committee={looksAfter} /> : <Locale.NobodyLooksAfter />}
+            </p>
+            <Prose>{chapter.intro}</Prose>
+            {chapter.procedures.map((id, p) =>
+              handbook.procedures[id] ? (
+                <section key={id} id={anchor('procedure', id)} className={styles.item}>
+                  <h3 className={type.typeSubhead}>
+                    <span className={styles.number}>
+                      <Locale.ProcedureNumber chapter={c + 1} number={p + 1} />
+                    </span>{' '}
+                    {handbook.procedures[id].title}
+                  </h3>
+                  <ProcedureSteps handbook={handbook} id={id} homes={homes} hrefOf={hrefOf} />
+                </section>
+              ) : null
+            )}
+            {chapter.policies.map((id, p) =>
+              handbook.policies[id] ? (
+                <section key={id} id={anchor('policy', id)} className={styles.item}>
+                  <h3 className={type.typeSubhead}>
+                    <span className={styles.number}>
+                      <Locale.PolicyNumber chapter={c + 1} number={p + 1} />
+                    </span>{' '}
+                    <Titled href={hrefOf?.('policies', id)}>{handbook.policies[id].title}</Titled>
+                  </h3>
+                  <PolicyText policy={handbook.policies[id]} currency={currency} />
+                </section>
+              ) : null
+            )}
+          </section>
+        )
+      })}
+      <section id="pnp-change" className={styles.part}>
+        <h2 className={type.typeH2}>
+          <Locale.HowPnpChanges />
+        </h2>
+        <p className={styles.prose}>
+          <Locale.PnpChangeApprovals count={changes.approvals} /> <Locale.PnpUnderBylaws />
+        </p>
+      </section>
+    </div>
+  )
+}
+
+/** Every article, or every chapter and what is in it, to go to. */
+export function Contents({ handbook, document }: { handbook: Handbook; document: 'bylaws' | 'procedures' }) {
+  if ((document === 'bylaws' ? handbook.bylaws.articles : handbook.pnp.chapters).length === 0) return null
+  return (
+    <nav className={styles.contents}>
+      <h2 className={type.typeFieldLabel}>
+        <Locale.Contents />
+      </h2>
+      <ol>
+        {document === 'bylaws'
+          ? handbook.bylaws.articles.map((article, a) => (
+              <li key={article.id}>
+                <a href={`#${anchor('article', article.id)}`}>
+                  <Locale.ArticleNumber number={a + 1} /> {article.title}
+                </a>
+              </li>
+            ))
+          : handbook.pnp.chapters.map((chapter, c) => (
+              <li key={chapter.id}>
+                <a href={`#${anchor('chapter', chapter.id)}`}>
+                  <Locale.ChapterNumber number={c + 1} /> {chapter.title}
+                </a>
+                <ol>
+                  {chapter.procedures.map((id) => (
+                    <li key={id}>
+                      <a href={`#${anchor('procedure', id)}`}>{handbook.procedures[id]?.title}</a>
+                    </li>
+                  ))}
+                </ol>
+              </li>
+            ))}
+      </ol>
+    </nav>
+  )
+}

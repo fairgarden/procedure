@@ -1,0 +1,33 @@
+import type { Metadata } from 'next'
+import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
+import { BackToDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BackToDraft'
+import { LocalEditor } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/LocalEditor'
+import { saveLocal } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
+import { editorOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
+import { holderOf } from '@fairgarden/procedure/lib/handbook/inherit'
+import { STARTERS } from '@fairgarden/procedure/lib/handbook/starters'
+import { Page } from '@fairgarden/procedure/lib/ui/Page'
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: await LocaleDrafts.Local.text() }
+}
+
+/** The checklist an organization gives the groups that follow it. */
+export default async function LocalPage({ params }: { params: Promise<DraftParams> }) {
+  const { place, draft, handbook } = await editorOf(params, '/local')
+  // Its own rules first, since those are what it knows; a parent's are not its to pass on.
+  const own = (['procedures', 'policies'] as const).flatMap((kind) =>
+    Object.values(handbook[kind])
+      .filter(({ id }) => !holderOf(handbook, { kind, id }))
+      .map(({ id, title }) => ({ value: `${kind === 'procedures' ? 'procedure' : 'policy'}:${id}`, title }))
+  )
+  const examples = await Promise.all([
+    ...own.map(async ({ value, title }) => ({ value, label: await LocaleDrafts.LocalExampleOurs.text({ title }) })),
+    ...STARTERS.map(async ({ id, title }) => ({ value: `starter:${id}`, label: await LocaleDrafts.LocalExampleLibrary.text({ title }) })),
+  ])
+  return (
+    <Page eyebrow={<BackToDraft draft={draft} />} title={<LocaleDrafts.Local />} lede={<LocaleDrafts.LocalLede />}>
+      <LocalEditor local={handbook.checklist?.local ?? []} examples={examples} action={saveLocal.bind(null, place, draft.id)} />
+    </Page>
+  )
+}

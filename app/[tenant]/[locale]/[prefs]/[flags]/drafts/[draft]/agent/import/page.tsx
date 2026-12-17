@@ -1,0 +1,22 @@
+import type { Metadata } from 'next'
+import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
+import { AgentSteps } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/AgentSteps'
+import { BackToDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BackToDraft'
+import { draftOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
+import { Page } from '@fairgarden/procedure/lib/ui/Page'
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: await LocaleDrafts.AgentImport.text() }
+}
+
+/** Bringing in what a group has on paper, with an AI agent: as rules that can be asked, and not only as words. */
+export default async function AgentImportPage({ params }: { params: Promise<DraftParams> }) {
+  const { place, standing, draft } = await draftOf(params, '/agent/import', { editing: true })
+  return (
+    <Page eyebrow={<BackToDraft draft={draft} />} title={<LocaleDrafts.AgentImport />} lede={<LocaleDrafts.AgentImportLede />}>
+      <AgentSteps place={place} draft={draft} person={standing.sub} prompt={`/drafts/${draft.id}/agent/import/prompt`} copied={<LocaleDrafts.AgentImportCopied />} note={<LocaleDrafts.AgentImportNote />} talk={<LocaleDrafts.AgentImportStep />}>
+        <LocaleDrafts.AgentImportStepNote />
+      </AgentSteps>
+    </Page>
+  )
+}

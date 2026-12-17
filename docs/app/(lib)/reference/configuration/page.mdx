@@ -1,0 +1,27 @@
+# Configuration
+
+Every environment variable the service reads.
+
+| Variable | |
+| --- | --- |
+| `FG_TENANT` | Serve this one site on every host; read when building. Without it, many. |
+| `FG_PROCEDURE_URL` | The public URL. Default: the Vercel deployment's domain, else `http://localhost:3040`. |
+| `FG_PROCEDURE_ID_URL` | The id service's issuer. Mounted beside it in a monolith, worked out. Otherwise required anywhere but localhost, and when building too, which is when the logo's way there is fixed. |
+| `FG_PROCEDURE_CLIENT_ID` | As enrolled at the id service. Default `procedure`. |
+| `FG_PROCEDURE_SECRET` | Encrypts the session cookie, and the keys this signs in to the id service with. Required anywhere but localhost. Rotated, it is `FG_PROCEDURE_SECRET_A` to `_C`, with `FG_PROCEDURE_ROTATION` naming the one that encrypts. |
+| `FG_PROCEDURE_OFFICERS` | [The first officers](/overview/groups#the-first-officers): verified email addresses, with commas between. |
+| `FG_PROCEDURE_API_TOKEN` | What another service sends to ask a policy. Without it, only someone signed in can. |
+| `BLOB_READ_WRITE_TOKEN` or `BLOB_STORE_ID` | Set by Vercel when a Blob store is connected: compiled policies are kept there. |
+| `FG_PROCEDURE_S3_BUCKET` | Otherwise, a bucket for them. |
+| `FG_PROCEDURE_S3_REGION` | Default `AWS_REGION`, else `us-east-1`. |
+| `FG_PROCEDURE_S3_ACCESS_KEY_ID`, `FG_PROCEDURE_S3_SECRET_ACCESS_KEY` | Default AWS's own variables. |
+| `FG_PROCEDURE_S3_ENDPOINT` | For anything that speaks S3 and is not AWS. |
+| `FG_PROCEDURE_DATABASE_URL` | Any Postgres; `DATABASE_URL`, then `POSTGRES_URL`, when not set. |
+| `FG_PROCEDURE_DATA_DIR` | The embedded database and storage. Default `.data/procedure`. |
+| `FG_PROCEDURE_EMBEDDED_DATABASE_PORT` | Default 54330. |
+| `FG_PROCEDURE_EMBEDDED_S3_PORT` | Default 54331. |
+| `FG_PROCEDURE_DATABASE_POOL_SIZE` | Connections to a real Postgres. Default 5. |
+| `FG_PROCEDURE_MIGRATIONS_DIR` | Where the migrations are, when not beside the module. |
+| `FG_OPERATOR_TOKEN` | Has the service replace its keys, once, for whoever sends it. |
+| `FG_BRAND_DIR`, `FG_ID_NAME` | Read when building: the site's logos and name, as for members. |
+| `OPA` | The opa CLI to compile with, rather than the one the build brought. |

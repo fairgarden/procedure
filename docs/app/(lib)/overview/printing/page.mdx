@@ -1,0 +1,21 @@
+# Printing
+
+*Print* on the bylaws, the P&P, a past version or a draft opens it set out for
+paper, and the browser prints it or saves it as a PDF.
+
+| | |
+| --- | --- |
+| `/print/bylaws` | The bylaws |
+| `/print/procedures` | The P&P |
+| `/print/all` | Both, each starting on a page of its own |
+| `?version=3` | As they were in version 3 |
+| `?draft=…` | As a draft has them |
+
+Every copy says under its title which version it is and since when, or that it
+is a draft and not in force. They are the same components as the pages that are
+read on screen (`lib/ui/Documents.tsx`), with the design system's print styles.
+
+The P&P starts with who does what: the positions, and what each committee
+handles. Articles, sections, chapters, procedures and policies are numbered by where
+they are, so a step refers to *Policy 2.1* or *Section 3.2*. A policy is printed
+in full once, in its own place.

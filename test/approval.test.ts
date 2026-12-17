@@ -1,0 +1,173 @@
+import { describe, expect, it } from 'vitest'
+import { carries, isQuorate, needsOf, type Need, type Roster } from '@fairgarden/procedure/lib/handbook/approval'
+import { touchedBy } from '@fairgarden/procedure/lib/handbook/changes'
+import { dayOf } from '@fairgarden/procedure/lib/handbook/dates'
+import { emptyHandbook, type Handbook } from '@fairgarden/procedure/lib/handbook/model'
+
+const handbook = (): Handbook => ({
+  ...emptyHandbook('Maple Street Garden'),
+  bylaws: {
+    articles: [{ id: 'members', title: 'Members', sections: [{ id: 'who', title: 'Who may join', policy: 'joining' }] }],
+    changes: { noticeDays: 14, votes: { numerator: 2, denominator: 3, atLeast: true }, quorum: { numerator: 1, denominator: 10 } },
+  },
+  pnp: {
+    changes: { approvals: 1 },
+    chapters: [
+      { id: 'money', title: 'Money', owner: 'finance', procedures: [], policies: ['spending'] },
+      { id: 'tools', title: 'Tools', procedures: [], policies: ['borrowing'] },
+    ],
+  },
+  policies: {
+    joining: { id: 'joining', title: 'Who may join', topic: 'membership', kind: 'statement', text: 'Anyone nearby.' },
+    spending: { id: 'spending', title: 'Spending', topic: 'money', kind: 'statement', text: 'Ask first.' },
+    borrowing: { id: 'borrowing', title: 'Borrowing', topic: 'spaces', kind: 'statement', text: 'Bring it back.' },
+  },
+  committees: { finance: { id: 'finance', name: 'Finance Committee' }, garden: { id: 'garden', name: 'Garden Committee' } },
+})
+const after = (change: (next: Handbook) => void) => {
+  const next = handbook()
+  change(next)
+  return next
+}
+const say = (id: string, text: string) => (next: Handbook) => {
+  next.policies[id] = { ...next.policies[id], kind: 'statement', text } as Handbook['policies'][string]
+}
+
+describe('what a draft touches', () => {
+  it('is the bylaws, the committee that looks after it, or the executive committee', () => {
+    expect(touchedBy(handbook(), handbook())).toEqual({ bylaws: false, committees: [], lead: false, chapters: [] })
+    expect(touchedBy(handbook(), after(say('joining', 'Anyone.')))).toMatchObject({ bylaws: true, committees: [], lead: false })
+    expect(touchedBy(handbook(), after(say('spending', 'Go ahead.')))).toMatchObject({ bylaws: false, committees: ['finance'], lead: false })
+    expect(touchedBy(handbook(), after(say('borrowing', 'Keep it.')))).toMatchObject({ bylaws: false, committees: [], lead: true })
+  })
+
+  it('is both committees, and the executive committee, when a chapter changes hands', () => {
+    const next = after((changed) => void (changed.pnp.chapters[0].owner = 'garden'))
+    expect(touchedBy(handbook(), next)).toMatchObject({ committees: ['finance', 'garden'], lead: true })
+  })
+
+  it('is the bylaws, for a rule taken out of them too', () => {
+    const next = after((changed) => {
+      changed.bylaws.articles[0].sections = []
+      changed.pnp.chapters[1].policies.push('joining')
+    })
+    expect(touchedBy(handbook(), next)).toMatchObject({ bylaws: true, lead: true })
+  })
+})
+
+const now = new Date('2026-06-30T12:00:00Z')
+const roster: Roster = { lead: new Set(['ana', 'sam']), seats: new Map([['finance', new Set(['lee', 'kim'])]]) }
+const needs = (next: Handbook, given: Partial<Parameters<typeof needsOf>[0]> = {}) =>
+  needsOf({
+    inForce: handbook(),
+    touched: touchedBy(handbook(), next),
+    authors: new Set(['ana']),
+    roster,
+    reviews: [],
+    vote: undefined,
+    noticeFrom: new Date('2026-06-01T09:00:00Z'),
+    now,
+    ...given,
+  })
+const find = <K extends Need['kind']>(all: Need[], kind: K) => all.find((need): need is Extract<Need, { kind: K }> => need.kind === kind)!
+const approve = (person: string, at = now) => ({ person, verdict: 'approve' as const, at })
+
+describe('what adopting it takes', () => {
+  it('is an approval from whoever looks after it, and not from anybody else', () => {
+    const next = after(say('spending', 'Go ahead.'))
+    expect(find(needs(next), 'approvals')).toMatchObject({ from: 'finance', needed: 1, met: false })
+    expect(find(needs(next, { reviews: [approve('sam')] }), 'approvals').met).toBe(false)
+    expect(find(needs(next, { reviews: [approve('lee')] }), 'approvals')).toMatchObject({ met: true, given: ['lee'] })
+  })
+
+  it('is never its authors own approval, unless there is nobody else', () => {
+    const next = after(say('spending', 'Go ahead.'))
+    const authors = new Set(['lee'])
+    expect(find(needs(next, { authors, reviews: [approve('lee')] }), 'approvals').met).toBe(false)
+    const alone: Roster = { lead: new Set(['ana']), seats: new Map() }
+    expect(find(needs(next, { roster: alone, reviews: [approve('ana')] }), 'approvals')).toMatchObject({ met: true, alone: true })
+  })
+
+  it('goes by the last thing each person said, and waits for whoever asked for changes', () => {
+    const next = after(say('spending', 'Go ahead.'))
+    const [before, later] = [new Date('2026-06-10'), new Date('2026-06-11')]
+    const changes = { person: 'lee', verdict: 'changes' as const, at: later }
+    const refused = needs(next, { reviews: [approve('lee', before), changes] })
+    expect(find(refused, 'approvals').met).toBe(false)
+    expect(find(refused, 'no_objections')).toEqual({ kind: 'no_objections', by: ['lee'], met: false })
+    const comment = { person: 'lee', verdict: 'comment' as const, at: now }
+    expect(find(needs(next, { reviews: [approve('lee', before), comment] }), 'approvals').met).toBe(true)
+  })
+
+  const vote = { heldOn: '2026-06-20', inFavor: 8, against: 4, abstained: 0, entitled: 40 }
+  it('is notice and a vote for the bylaws', () => {
+    const next = after(say('joining', 'Anyone.'))
+    expect(find(needs(next), 'vote')).toMatchObject({ vote: null, met: false })
+    expect(find(needs(next, { vote }), 'vote')).toMatchObject({ passed: true, quorate: true, afterNotice: true, met: true })
+    expect(find(needs(next, { vote: { ...vote, heldOn: '2026-06-10' } }), 'vote')).toMatchObject({ afterNotice: false, met: false })
+    expect(find(needs(next, { vote: { ...vote, against: 5 } }), 'vote')).toMatchObject({ passed: false, met: false })
+    expect(find(needs(next, { vote: { ...vote, entitled: 200 } }), 'vote')).toMatchObject({ quorate: false, met: false })
+    expect(find(needs(next, { vote, noticeFrom: null }), 'vote').met).toBe(false)
+    expect(needs(next, { vote, reviews: [approve('sam')] }).some(({ kind }) => kind === 'approvals')).toBe(false)
+  })
+
+  it('goes by the calendar of wherever the members meet', () => {
+    // Eight in the evening in New York on the 16th, which is the 17th already in UTC.
+    const evening = new Date('2026-12-17T01:00:00Z')
+    const inForce = { ...handbook(), organization: { ...handbook().organization, timeZone: 'America/New_York' } }
+    const at = (heldOn: string) => find(needs(after(say('joining', 'Anyone.')), { inForce, now: evening, vote: { ...vote, heldOn } }), 'vote').afterNotice
+    expect(dayOf(inForce.organization, evening)).toBe('2026-12-16')
+    expect(at('2026-12-16')).toBe(true)
+    // Not one that has not been held yet.
+    expect(at('2026-12-17')).toBe(false)
+  })
+
+  it('takes no notice where enough of all the members vote for it, if the bylaws have that', () => {
+    const next = after(say('joining', 'Anyone.'))
+    const inForce = handbook()
+    inForce.bylaws.changes = { ...inForce.bylaws.changes, withoutNotice: { numerator: 1, denominator: 2 } }
+    // Announced today, and voted on today: 21 of all 40, which is less than two-thirds of those who voted.
+    const today = { heldOn: dayOf(inForce.organization, now), inFavor: 21, against: 15, abstained: 0, entitled: 40 }
+    const all = needs(next, { inForce, noticeFrom: now, vote: today })
+    expect(find(all, 'notice')).toMatchObject({ waived: true, met: true })
+    expect(find(all, 'vote')).toMatchObject({ passed: true, afterNotice: true, met: true })
+    // Exactly half is not more than half; and without the rule, it is only a vote held too soon.
+    expect(find(needs(next, { inForce, noticeFrom: now, vote: { ...today, inFavor: 20 } }), 'notice')).toMatchObject({ waived: false, met: false })
+    expect(find(needs(next, { noticeFrom: now, vote: today }), 'vote')).toMatchObject({ met: false })
+    // It is still put in front of them first.
+    expect(find(needs(next, { inForce, noticeFrom: null, vote: today }), 'vote').met).toBe(false)
+  })
+
+  it('waits for the day it says it takes effect', () => {
+    const next = after(say('joining', 'Anyone.'))
+    const day = dayOf(handbook().organization, now)
+    expect(needs(next).some(({ kind }) => kind === 'effective')).toBe(false)
+    expect(find(needs(next, { effectiveOn: '2099-01-01' }), 'effective')).toEqual({ kind: 'effective', on: '2099-01-01', met: false })
+    expect(find(needs(next, { effectiveOn: day }), 'effective').met).toBe(true)
+  })
+
+  it('is what is in force now, for a draft that would make it easier', () => {
+    const next = after((changed) => void (changed.bylaws.changes = { noticeDays: 0, votes: { numerator: 1, denominator: 2, atLeast: false } }))
+    expect(find(needs(next), 'notice')).toMatchObject({ days: 14 })
+    expect(find(needs(next, { vote: { ...vote, inFavor: 6, against: 5 } }), 'vote').met).toBe(false)
+  })
+})
+
+describe('a vote', () => {
+  const twoThirds = { numerator: 2, denominator: 3, atLeast: true }
+  const majority = { numerator: 1, denominator: 2, atLeast: false }
+  const cast = (inFavor: number, against: number, abstained = 0, entitled = 100) => ({ heldOn: '2026-06-20', inFavor, against, abstained, entitled })
+  it('is counted in whole votes', () => {
+    expect(carries(cast(6, 3), twoThirds)).toBe(true)
+    expect(carries(cast(5, 3), twoThirds)).toBe(false)
+    expect(carries(cast(5, 5), majority)).toBe(false)
+    expect(carries(cast(6, 5), majority)).toBe(true)
+    // Nobody for or against is nobody saying yes.
+    expect(carries(cast(0, 0, 50), twoThirds)).toBe(false)
+  })
+  it('has a quorum by who took part, abstaining or not', () => {
+    expect(isQuorate(cast(5, 0, 5), { numerator: 1, denominator: 10 })).toBe(true)
+    expect(isQuorate(cast(5, 0, 4), { numerator: 1, denominator: 10 })).toBe(false)
+    expect(isQuorate(cast(1, 0), undefined)).toBe(true)
+  })
+})
