@@ -22,7 +22,8 @@ import { Link } from '@fairgarden/procedure/lib/link'
 import { namesOf, adHocGroupsOf } from '@fairgarden/procedure/lib/people'
 import { Checks } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Checks'
 import { DraftDetails } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/DraftDetails'
-import { CatchUp, NewProcedure, OneButton, ReviewForm, SaveVersion, VoteForm } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/DraftForms'
+import { CatchUp, NewProcedure, ReviewForm, SaveVersion, VoteForm } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/DraftForms'
+import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
 import { Problems } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Problems'
 import { DraftState } from '@fairgarden/procedure/lib/ui/DraftState'
 import { GroupName, groupInSentence, groupsIn } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Groups'
@@ -32,6 +33,8 @@ import { Prose } from '@fairgarden/procedure/lib/ui/PolicyText'
 import { Checklist } from '@fairgarden/procedure/lib/ui/Checklist'
 import { Item, Items } from '@fairgarden/procedure/lib/ui/Items'
 import { siteOf } from '@fairgarden/procedure/lib/site-request'
+import { countOf, updatesIn } from '@fairgarden/procedure/lib/handbook/updates'
+import { keptIn } from '@fairgarden/procedure/lib/kept'
 import { LocaleDrafts } from '../_locales'
 import { catchUp, moveDraft, saveDetails, saveReview, saveScope, saveVersion, saveVote, writeProcedure } from '../actions'
 import { settlingOf } from './settling'
@@ -194,12 +197,15 @@ const REVIEWED = {
  */
 export default async function DraftPage({ params }: Props) {
   const { site, place, standing, draft, editable } = await draftOf(params)
-  const [handbook, progress, history, adHoc] = await Promise.all([
+  const [handbook, progress, history, adHoc, kept] = await Promise.all([
     draftHandbook(draft),
     progressOf(draft),
     historyOf(draft),
     adHocGroupsOf(site.tenant),
+    keptIn(site.tenant),
   ])
+  // What it was written from that has been improved since, for whoever is writing it.
+  const improved = editable && draft.state === 'open' ? countOf(updatesIn(handbook, kept)) : 0
   const { checks, conflicts, needs, reviews, vote, changed, touched } = progress
   const names = await namesOf(site.tenant, [
     draft.author,
@@ -325,6 +331,19 @@ export default async function DraftPage({ params }: Props) {
           {editable ? (
             <CatchUp action={catchUp.bind(null, place, draft.id)} conflicts={settlingOf(conflicts, progress.merged, progress.current)} />
           ) : null}
+        </Section>
+      ) : null}
+
+      {improved > 0 ? (
+        <Section title={<LocaleDrafts.UpdatesWaiting count={improved} />}>
+          <Note>
+            <LocaleDrafts.UpdatesWaitingNote />
+          </Note>
+          <Stack row>
+            <Button render={<Link href={`/drafts/${draft.id}/updates`} />} nativeButton={false}>
+              <LocaleDrafts.UpdatesSee />
+            </Button>
+          </Stack>
         </Section>
       ) : null}
 

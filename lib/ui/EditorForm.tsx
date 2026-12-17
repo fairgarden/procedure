@@ -6,7 +6,7 @@ import { Alert } from '@fairgarden/design/feedback/alert'
 import { useToastManager } from '@fairgarden/design/feedback/toast'
 import { Form } from '@fairgarden/design/forms/form'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
-import type { ActionState, EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
+import type { ActionState, EditorAction, Unread } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { CopyButton } from './CopyButton'
 import styles from './editor-form.module.css'
@@ -25,10 +25,17 @@ const ERRORS: Record<NonNullable<ActionState['error']>, ReactNode> = {
   needs_not_met: <Locale.ErrorNeedsNotMet />,
   session_ended: <Locale.ErrorSessionEnded />,
   incomplete: <Locale.ErrorIncomplete />,
+  numbers: <Locale.ErrorNumbers />,
   unreadable: <Locale.ErrorUnreadable />,
   unfit: <Locale.ErrorUnfit />,
   held: <Locale.ErrorHeld />,
   unknown: <Locale.ErrorUnknown />,
+}
+
+/** What a number that could not be read had to be. */
+function Wanted({ label, min, max, whole }: Unread) {
+  if (max === undefined) return <Locale.ErrorNumber label={label} min={min} />
+  return whole ? <Locale.ErrorNumberWhole label={label} min={min} max={max} /> : <Locale.ErrorNumberAmount label={label} min={min} max={max} />
 }
 
 /**
@@ -90,6 +97,16 @@ export function EditorForm({
         {state.error ? (
           <Alert status="danger" statusLabel={<Locale.StatusError />} title={<Locale.Failed />}>
             {ERRORS[state.error]}
+            {state.numbers && state.numbers.length > 0 ? (
+              <ul className={styles.fix}>
+                {state.numbers.map((wanted, index) => (
+                  // Two rules can each have a box called the same.
+                  <li key={index}>
+                    <Wanted {...wanted} />
+                  </li>
+                ))}
+              </ul>
+            ) : null}
             {state.fix && state.fix.length > 0 ? (
               <ul className={styles.fix}>
                 {state.fix.map(({ title, href }) => (

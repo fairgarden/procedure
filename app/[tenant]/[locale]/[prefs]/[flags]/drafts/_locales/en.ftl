@@ -715,6 +715,7 @@ starters-others-note = Each asks a few questions, and writes it the way you do i
 # { $count } examples that a group comes to need later on.
 starters-later = { $count } more, for when you need them
 add-starter = Add It to the Draft
+question-new = New
 use-starter-instead = Use It Instead
 starter-added = In this draft
 
@@ -748,6 +749,22 @@ problem-inherited-changed = “{ $what }” is theirs, and has been changed here
 problem-belongs-in-bylaws = It looks like one for the bylaws.
 problem-belongs-in-pnp = It may be better in the policies and procedures.
 problem-votes-outside-meeting = It has people voting outside of a meeting, where both sides have not been heard. Only the bylaws can allow that. If it is a few people saying yes to something, say that they agree to it or approve it.
+draft-updates = What has been improved
+draft-updates-lede = Some of what this draft was written from would be written differently now. Use what is better, and keep what is not. Using one changes this draft, like any other change.
+updates-waiting = { $count ->
+    [one] One update to look over
+   *[other] { $count } updates to look over
+}
+updates-waiting-note = Some of what this draft was written from has been improved since.
+updates-see = See What Changed
+amending-differs-title = This and the bylaws say different things about changing them
+amending-differs-note = A change to the bylaws is held to what “How the bylaws change” says. Choose which is right, and the other will say the same.
+amending-bylaws-say = How the bylaws change:
+amending-rule-says = This rule:
+amending-use-bylaws = Use What the Bylaws Say
+amending-use-rule = Use What This Rule Says
+problem-bylaws-changes-differ = It does not say what “How the bylaws change” does, and a change to the bylaws is held to that. Change the numbers here, or those in the bylaws, so the two say the same.
+problem-bylaws-changes-unread = Its numbers cannot be read from how it is written, and a change to the bylaws is held to what “How the bylaws change” says. Make sure the two say the same.
 problem-bylaws-long = have { $count } sections, which few will read and nobody can easily change. What is only how things are done can go in the policies and procedures.
 problem-procedure-untitled = It needs a title.
 problem-procedure-unplaced = It is in no chapter.

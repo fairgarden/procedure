@@ -1,3 +1,4 @@
+import { policiesOf } from './authority.ts'
 import { CompileError, compileHandbook } from './compile.ts'
 import { openBundle } from './evaluate.ts'
 import { runExamples, type ExampleResult } from './examples.ts'
@@ -67,7 +68,8 @@ export const check = async (handbook: Handbook, { conflicts = [] }: { conflicts?
   const broken = (about: 'policy' | 'any') =>
     problems.some((problem) => problem.level === 'error' && (about === 'any' || (problem.about.kind === 'policy' && problem.code !== 'policy_unplaced' && problem.code !== 'policy_placed_twice')))
   if (broken('policy')) return { report }
-  if (Object.keys(handbook.policies).length === 0) {
+  // What is put together from the rest, such as whose each task is, is asked like any other: it is compiled with them, and alone.
+  if (Object.keys(policiesOf(handbook)).length === 0) {
     report.holds = true
     report.passed = !broken('any') && conflicts.length === 0
     return { report }

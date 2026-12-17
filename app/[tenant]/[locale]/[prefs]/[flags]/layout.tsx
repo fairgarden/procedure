@@ -8,7 +8,9 @@ import { DocumentHead } from '@fairgarden/design/utils/document'
 import { GROUND, SCALES } from '@fairgarden/procedure/lib/ground'
 import { href, idHref, type Place } from '@fairgarden/procedure/lib/href'
 import { indicators } from '@fairgarden/procedure/lib/indicators'
+import { countOf } from '@fairgarden/procedure/lib/handbook/updates'
 import { brandOf } from '@fairgarden/procedure/lib/site-brand'
+import { updatesNow } from '@fairgarden/procedure/lib/updates-page'
 import { Frame } from '@fairgarden/procedure/lib/ui/Frame'
 import { viewerOf } from '@fairgarden/procedure/lib/viewer'
 
@@ -55,7 +57,9 @@ export const dynamic = 'force-dynamic'
  */
 export default indicators.layout(async ({ children, params, locale, prefs }) => {
   const place: Place = { tenant: String(params.tenant), locale }
-  const { site, session } = await viewerOf(place.tenant)
+  const { site, session, standing } = await viewerOf(place.tenant)
+  // For whoever can change the documents: what is there to look over of what they were written from.
+  const updates = standing?.drafts ? countOf((await updatesNow(site.tenant, standing)).updates) : undefined
   return (
     // The ground is on <html> too, for what is outside the body: the gutter
     // the scrollbar has to itself, and past the end of the page.
@@ -67,6 +71,7 @@ export default indicators.layout(async ({ children, params, locale, prefs }) => 
       <Ground preset={GROUND} {...SCALES} render={<body />}>
         <ClientProvider locale={locale}>
           <Frame
+            updates={updates}
             brand={await brandOf(site, place)}
             account={
               session

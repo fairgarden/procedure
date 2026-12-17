@@ -64,6 +64,10 @@ function Said({ problem: { code, what = '' } }: { problem: Problem }): ReactNode
       return <Words.ProblemBelongsInPnp />
     case 'votes_outside_meeting':
       return <Words.ProblemVotesOutsideMeeting />
+    case 'bylaws_changes_differ':
+      return <Words.ProblemBylawsChangesDiffer />
+    case 'bylaws_changes_unread':
+      return <Words.ProblemBylawsChangesUnread />
     case 'bylaws_long':
       return <Words.ProblemBylawsLong count={Number(what)} />
     case 'procedure_untitled':

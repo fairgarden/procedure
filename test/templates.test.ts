@@ -162,7 +162,10 @@ describe('a first draft', () => {
     expect(BASICS.filter((basic) => standingIn(handbook, basic) === 'settled').map(({ id }) => id)).toEqual([...FIRST_ITEMS])
     expect(handbook.organization).toMatchObject({ name: 'Maple Street Garden', timeZone: 'America/New_York' })
     expect(handbook.bylaws.changes).toMatchObject({ noticeDays: 14, votes: { numerator: 2, denominator: 3 } })
-    // Nothing that was not asked: no hours, no age, no limit on terms.
+    // Nothing that was not asked: no hours, no age, no limit on terms. What the bylaws cannot do without, and Robert's Rules has no answer to, is asked.
+    for (const id of ['meeting_notice', 'special', 'dues_set_by', 'vacancy', 'executive_meets', 'change_notice', 'change_votes']) {
+      expect(FIRST_QUESTIONS.find((question) => question.id === id), id).toMatchObject({ more: true })
+    }
     const { becoming_a_member: joining, member_in_good_standing: standing, who_may_serve: serving } = handbook.policies
     expect([joining, standing, serving].map((policy) => (policy.kind === 'permission' ? policy.requirements.map(({ id }) => id) : []))).toEqual([['welcomed'], ['dues'], ['good_standing', 'one_office']])
     await adoptable(handbook, 'a first draft')

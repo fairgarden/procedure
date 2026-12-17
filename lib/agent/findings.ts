@@ -34,6 +34,7 @@ const ERRORS: Record<ErrorCode, (what: string) => string> = {
   examples_need_yes: () => 'None of its examples expects yes. Add one that does.',
   examples_need_no: () => 'None of its examples expects no. Add one that does.',
   examples_need_outcome: (what) => `None of its examples expects the outcome "${what}". Add one that does.`,
+  bylaws_changes_differ: () => 'Its numbers are not those in "bylaws/changes.json", which are what a change to the bylaws is held to. Make the two say the same: the notice, the share of the votes, any quorum, and any share of everyone that does without notice.',
   inherited_changed: (what) => `"${what}" is the parent organization's, and is not as it came. Leave it out of what you give back.`,
   procedure_untitled: () => 'It has no "title".',
   procedure_unplaced: () => 'It is in no chapter. Put its id in the "procedures" of one.',

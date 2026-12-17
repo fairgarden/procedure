@@ -20,6 +20,12 @@ export interface Touched {
 
 const differs = (a: unknown, b: unknown) => canonical(a ?? null) !== canonical(b ?? null)
 
+/** The organizations whose rules bind this one: the parents it follows. */
+const parentsOf = ({ origins }: Handbook): Id[] =>
+  Object.values(origins)
+    .flatMap(({ id, kind }) => (kind === 'parent' ? [id] : []))
+    .sort()
+
 export const touchedBy = (before: Handbook, after: Handbook): Touched => {
   const policies = [...new Set([...Object.keys(before.policies), ...Object.keys(after.policies)])].filter((id) =>
     differs(before.policies[id], after.policies[id])
@@ -41,8 +47,9 @@ export const touchedBy = (before: Handbook, after: Handbook): Touched => {
   // In them before or after: taking a rule out of the bylaws is an amendment as much as putting one in.
   const bylaws =
     differs(before.bylaws, after.bylaws) ||
-    // Who acts for the members is theirs to say.
+    // Who acts for the members is theirs to say; and so is whose rules bind them, beside their own.
     differs(before.organization.leads, after.organization.leads) ||
+    differs(parentsOf(before), parentsOf(after)) ||
     policies.some((id) => homes.some((home) => home.get(id)?.place === 'bylaws')) ||
     positions.some(isOffice)
 
@@ -54,6 +61,8 @@ export const touchedBy = (before: Handbook, after: Handbook): Touched => {
     positions.some((id) => !isOffice(id)) ||
     differs(before.pnp.changes, after.pnp.changes) ||
     differs(before.checklist, after.checklist) ||
+    // Where the documents came from, and what of a parent's is held as it came: what the checks go by.
+    differs(before.origins, after.origins) ||
     // Which chapters there are, and in what order.
     differs(before.pnp.chapters.map(({ id }) => id), after.pnp.chapters.map(({ id }) => id))
 

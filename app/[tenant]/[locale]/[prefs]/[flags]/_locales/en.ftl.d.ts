@@ -237,6 +237,139 @@ export interface Messages {
   NavStructure: Message<Record<never, never>>
   /**
    * ```ftl
+   * nav-updates = Updates
+   * ```
+   */
+  NavUpdates: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * updates-count = { $count ->
+   *     [one] { $count } update to look over
+   *    *[other] { $count } updates to look over
+   * }
+   * ```
+   */
+  UpdatesCount: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * updates-title = Improvements to the questions and examples you used
+   * ```
+   */
+  UpdatesTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * updates-lede = The questions and the examples your documents were written from are improved now and then. Here is what each would write now, beside what you have. Keep yours, or look them over in a draft: only a draft your group agrees to changes what is in force.
+   * ```
+   */
+  UpdatesLede: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * updates-start = Look Them Over in a Draft
+   * ```
+   */
+  UpdatesStart: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * updates-draft-title = Improvements to the questions and examples we used
+   * ```
+   */
+  UpdatesDraftTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * updates-underway = They are being looked over in the draft “{ $title }”.
+   * ```
+   */
+  UpdatesUnderway: Message<{
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * updates-underway-see = See the Draft
+   * ```
+   */
+  UpdatesUnderwaySee: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * updates-reading-note = An officer, or anyone on a committee or in another group, can look these over.
+   * ```
+   */
+  UpdatesReadingNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * updates-none = Nothing your documents were written from has been improved since.
+   * ```
+   */
+  UpdatesNone: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * update-untouched = Nobody here has changed it since it was written.
+   * ```
+   */
+  UpdateUntouched: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * update-edited = Your group has changed it since it was written. Using the new one undoes that change.
+   * ```
+   */
+  UpdateEdited: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * update-maybe-edited = It may have been changed here since it was written. Using the new one undoes any such change.
+   * ```
+   */
+  UpdateMaybeEdited: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * update-now = Now
+   * ```
+   */
+  UpdateNow: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * update-new = New
+   * ```
+   */
+  UpdateNew: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * update-take = Use the New One
+   * ```
+   */
+  UpdateTake: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * update-keep = Keep Ours
+   * ```
+   */
+  UpdateKeep: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * update-questions = It asks something now that it did not when your group answered it:
+   * ```
+   */
+  UpdateQuestions: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * update-keep-usual = Keep the Usual Answers
+   * ```
+   */
+  UpdateKeepUsual: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * update-answer = Answer Them
+   * ```
+   */
+  UpdateAnswer: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * update-answer-again = Answer Its Questions Again
+   * ```
+   */
+  UpdateAnswerAgain: Message<Record<never, never>>
+  /**
+   * ```ftl
    * nav-versions = Past versions
    * ```
    */
@@ -409,6 +542,41 @@ export interface Messages {
    * ```
    */
   ErrorIncomplete: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * error-numbers = Nothing has been changed: these need a number it can read.
+   * ```
+   */
+  ErrorNumbers: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * error-number-whole = “{ $label }”: a whole number from { $min } to { $max }.
+   * ```
+   */
+  ErrorNumberWhole: Message<{
+    label: string | number | NumberValue | Date | DateValue
+    max: string | number | NumberValue | Date | DateValue
+    min: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * error-number-amount = “{ $label }”: a number from { $min } to { $max }.
+   * ```
+   */
+  ErrorNumberAmount: Message<{
+    label: string | number | NumberValue | Date | DateValue
+    max: string | number | NumberValue | Date | DateValue
+    min: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * error-number = “{ $label }”: a number, { $min } or more.
+   * ```
+   */
+  ErrorNumber: Message<{
+    label: string | number | NumberValue | Date | DateValue
+    min: string | number | NumberValue | Date | DateValue
+  }>
   /**
    * Under a field that was left empty, and cannot be.
    *

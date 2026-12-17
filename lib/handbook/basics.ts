@@ -3,6 +3,7 @@ import { articleFor } from './articles.ts'
 import { drop } from './starters.ts'
 import { BASICS } from './basics/index.ts'
 import { holderOf } from './inherit.ts'
+import { noteWritten } from './written.ts'
 import { inTheirWords, officerSeats, seatOfficers, setLeads, type Leads } from './bodies.ts'
 import { remember, type Answers, type Question } from './questions.ts'
 import { idFrom, type BylawsChanges, type Handbook, type Id, type Organization, type Policy, type Position, type Procedure, type Section } from './model.ts'
@@ -143,6 +144,7 @@ export const buildBasic = (handbook: Handbook, basic: Basic, answers: Answers): 
   const loose = policies.filter(({ id }) => !inBylaws.has(id) && !handbook.pnp.chapters.some((chapter) => chapter.policies.includes(id)))
   const fresh = procedures.filter(({ id }) => !handbook.pnp.chapters.some((chapter) => chapter.procedures.includes(id)))
   for (const procedure of procedures) handbook.procedures[procedure.id] = procedure
+  noteWritten(handbook, `basic:${basic.id}`, { policies, procedures })
   if (loose.length + fresh.length === 0) return
   const into = handbook.pnp.chapters.find((chapter) => chapter.title === (name ?? title)) ?? addChapter(handbook, name ?? title)
   for (const { id } of fresh) into.procedures.push(id)

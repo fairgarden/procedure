@@ -21,17 +21,21 @@ import {
 } from '@fairgarden/procedure/lib/forms/outline'
 import { putExample, readExample, readPolicy } from '@fairgarden/procedure/lib/forms/policy'
 import { pathOf } from '@fairgarden/procedure/lib/handbook/files'
-import { keepInStep } from '@fairgarden/procedure/lib/handbook/in-step'
+import { bylawsAsRule, ruleAsBylaws } from '@fairgarden/procedure/lib/handbook/in-step'
+import { keysToKeep, takeUpdate, updatesIn } from '@fairgarden/procedure/lib/handbook/updates'
+import { keep, keptIn } from '@fairgarden/procedure/lib/kept'
+import { standingOf } from '@fairgarden/procedure/lib/people'
+import { updatesNow, updatingOf } from '@fairgarden/procedure/lib/updates-page'
 import { decides, emptyHandbook, Id, isRefusal, type Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import { chapterOf, homesOf } from '@fairgarden/procedure/lib/handbook/placement'
-import { agree, setTerms, takeOut, turn } from '@fairgarden/procedure/lib/handbook/adjust'
+import { agree, setTerms, takeOut, turn, unreadIn } from '@fairgarden/procedure/lib/handbook/adjust'
 import { setUnneeded } from '@fairgarden/procedure/lib/handbook/basics'
 import { tellAgent } from '@fairgarden/procedure/lib/agent/findings'
 import { readReply, ReplyError } from '@fairgarden/procedure/lib/agent/reply'
 import { addBlank, BLANKS } from '@fairgarden/procedure/lib/handbook/blanks'
 import { blankCandidates, candidatesIn, copyTheirs, formFor, itemIn, settleWith, writeItem } from '@fairgarden/procedure/lib/handbook/checklist'
 import { FIRST_QUESTIONS, writeFirst } from '@fairgarden/procedure/lib/handbook/first'
-import { readAnswers, unanswered, type Answers, type Question } from '@fairgarden/procedure/lib/handbook/questions'
+import { readAnswers, unanswered, unreadable, type Answers, type Question } from '@fairgarden/procedure/lib/handbook/questions'
 import { tryOut } from '@fairgarden/procedure/lib/handbook/trial'
 import { follow, holderOf, makeOwn, readPasted, readSent, stopFollowing, takeOver, UnreadableError } from '@fairgarden/procedure/lib/handbook/inherit'
 import { addStarter, STARTERS } from '@fairgarden/procedure/lib/handbook/starters'
@@ -49,8 +53,18 @@ import { siteOf } from '@fairgarden/procedure/lib/site-request'
  * it gets nowhere.
  */
 
+/** A number that was typed and could not be used: what it was for, and what it takes. */
+export interface Unread {
+  label: string
+  min: number
+  /** None, where it takes any number from `min` up. */
+  max?: number
+  /** Whole numbers only. */
+  whole: boolean
+}
+
 export interface ActionState {
-  error?: DraftErrorCode | 'session_ended' | 'incomplete' | 'unreadable' | 'unfit' | 'held' | 'unknown'
+  error?: DraftErrorCode | 'session_ended' | 'incomplete' | 'numbers' | 'unreadable' | 'unfit' | 'held' | 'unknown'
   /** When it was answered, so the same answer twice is two. */
   at?: number
   /** The list a row was added to, to go on in. */
@@ -59,6 +73,8 @@ export interface ActionState {
   fix?: { title: string; href: string }[]
   /** What an AI agent has to be told, for what it gave back to be any use. */
   tell?: string
+  /** The numbers that could not be read, for `numbers`. */
+  numbers?: Unread[]
 }
 
 export type EditorAction = (state: ActionState, form: FormData) => Promise<ActionState>
@@ -86,6 +102,7 @@ const act = async (place: Place, work: (who: Who) => Promise<{ to?: string; adde
     if (error instanceof ReplyError) return { error: 'unfit', at: Date.now(), tell: tellAgent(error.findings) }
     if (error instanceof UnreadableError) return { error: 'unreadable', at: Date.now() }
     if (error instanceof HeldError) return { error: 'held', at: Date.now() }
+    if (error instanceof NumbersError) return { error: 'numbers', at: Date.now(), numbers: error.numbers }
     if (error instanceof IncompleteError || isRefusal(error)) return { error: 'incomplete', at: Date.now() }
     console.error('[procedure] an action failed', error)
     return { error: 'unknown', at: Date.now() }
@@ -97,6 +114,16 @@ const act = async (place: Place, work: (who: Who) => Promise<{ to?: string; adde
 
 /** It is a parent organization's, and not this one's to change. */
 class HeldError extends Error {}
+
+/** Numbers were typed that cannot be used as they are: nothing is changed, rather than any of them made into another. */
+class NumbersError extends Error {
+  readonly numbers: Unread[]
+
+  constructor(numbers: Unread[]) {
+    super('Some numbers could not be read')
+    this.numbers = numbers
+  }
+}
 
 /** The checks do not pass, and these are the rules that they stop at. */
 class StoppedError extends Error {
@@ -152,6 +179,8 @@ export async function startDraft(place: Place, _state: ActionState, form: FormDa
 /** What a form answered to some questions. Throws for one there is nothing to write without. */
 const answersIn = (questions: readonly Question[], form: FormData): Answers => {
   const given = row(fieldsOf(form).answers)
+  const wrong = unreadable(questions, (question) => given[question])
+  if (wrong.length > 0) throw new NumbersError(wrong.map(({ label, min, max, money }) => ({ label, min, max, whole: !money })))
   const answers = readAnswers(questions, (question) => given[question])
   if (unanswered(questions, answers).length > 0) throw new IncompleteError()
   return answers
@@ -374,10 +403,11 @@ export async function savePolicy(place: Place, draft: string, id: string, named:
 export async function adjustPolicy(place: Place, draft: string, id: string, _state: ActionState, form: FormData): Promise<ActionState> {
   return act(place, async ({ tenant, sub }) => {
     const { verb, path } = intentOf(form)
+    const turned = new Map([...form].flatMap(([name, value]) => (name.startsWith('turn:') ? [[name.slice('turn:'.length), String(value)] as const] : [])))
     const numbers = new Map(
-      [...form].flatMap(([name, value]) => {
-        const typed = name.startsWith('turn:') ? number(String(value)) : undefined
-        return typed === undefined ? [] : [[name.slice('turn:'.length), typed] as const]
+      [...turned].flatMap(([at, typed]) => {
+        const read = number(typed)
+        return read === undefined ? [] : [[at, read] as const]
       })
     )
     // Compiled before it is changed: that takes a moment, and the draft is held while it is.
@@ -393,6 +423,8 @@ export async function adjustPolicy(place: Place, draft: string, id: string, _sta
       (documents) => {
         const before = own(documents.policies, id)
         refuseHeld(documents, 'policies', id)
+        const unread = unreadIn(before, turned, set)
+        if (unread.length > 0) throw new NumbersError(unread.map((label) => ({ label, min: 0, whole: false })))
         if (!decides(before)) {
           documents.policies[id] = setTerms(before, set)
           return
@@ -403,6 +435,19 @@ export async function adjustPolicy(place: Place, draft: string, id: string, _sta
       },
       seenIn(form, pathOf('policies', id))
     )
+  })
+}
+
+/**
+ * Where the rule for changing the bylaws and the numbers kept with them say
+ * different things, make them say the same: `match:bylaws` has the rule say
+ * what the bylaws do, `match:rule` the bylaws what the rule does.
+ */
+export async function matchAmending(place: Place, draft: string, _state: ActionState, form: FormData): Promise<ActionState> {
+  return act(place, async ({ tenant, sub }) => {
+    const { verb, path } = intentOf(form)
+    if (verb !== 'match') throw new DraftError('not_found')
+    await drafts.editDraft(tenant, draft, sub, (handbook) => (path[0] === 'rule' ? bylawsAsRule(handbook) : ruleAsBylaws(handbook)))
   })
 }
 
@@ -451,10 +496,9 @@ export async function saveBylaws(place: Place, draft: string, _state: ActionStat
         const theirs = handbook.bylaws.articles.filter(({ id }) => holderOf(handbook, { kind: 'articles', id }))
         const ours = handbook.bylaws.articles.filter((article) => !theirs.includes(article))
         const read = readBylaws({ ...handbook.bylaws, articles: ours }, fields, intent)
-        const was = handbook.bylaws.changes
+        // The rule that says how they change, in their words, is kept in step by `editDraft`.
         handbook.bylaws = { ...read, articles: [...theirs, ...read.articles] }
         keepPlaced(handbook, before)
-        keepInStep(handbook, was)
         if (intent.verb !== 'write') return undefined
         const wanted = row(fields.write)
         const article = read.articles.find(({ id }) => id === text(wanted.article)) ?? read.articles[0]
@@ -640,6 +684,44 @@ export async function writeStarter(place: Place, draft: string, id: string, _sta
     if (!questions) throw new DraftError('not_found')
     const answers = answersIn(questions.questions, form)
     await drafts.editDraft(tenant, draft, sub, (handbook) => questions.build(handbook, answers))
+  })
+}
+
+/**
+ * Look over what has been improved in a basic of the bylaws or an example.
+ * `take <path>` puts it in the draft, as any change. `keep <path>`, and
+ * `usual <source>` for the new questions of one, keep what there is: no
+ * change to any rule, and so for the site and without a draft. `draft` is null
+ * on the page of what is in force, where there is only keeping.
+ */
+export async function settleUpdate(place: Place, draft: string | null, _state: ActionState, form: FormData): Promise<ActionState> {
+  return act(place, async ({ tenant, sub }) => {
+    const words = String(form.get('intent') ?? '').split(' ')
+    if (words[0] === 'take') {
+      if (draft === null) throw new DraftError('not_found')
+      await drafts.editDraft(tenant, draft, sub, (handbook) => {
+        if (!takeUpdate(handbook, words[1] ?? '')) throw new DraftError('changed_meanwhile')
+      })
+      return
+    }
+    const standing = await standingOf(tenant, sub)
+    if (!standing.drafts) throw new DraftError('not_allowed')
+    const found = draft === null ? undefined : await drafts.findDraft(tenant, draft)
+    if (draft !== null && !found) throw new DraftError('not_found')
+    const handbook = found ? await drafts.draftHandbook(found) : (await updatesNow(tenant, standing)).handbook
+    // Only what is offered now: what somebody else kept, or took, meanwhile is not.
+    const keys = keysToKeep(updatesIn(handbook, await keptIn(tenant)), words)
+    if (keys.length === 0) throw new DraftError('changed_meanwhile')
+    await keep(tenant, sub, keys)
+  })
+}
+
+/** The draft to look over what has been improved in, for what is in force: the one open for that, or a new one called `title`. */
+export async function startUpdating(place: Place, title: string, _state: ActionState, _form: FormData): Promise<ActionState> {
+  return act(place, async ({ tenant, sub }) => {
+    const open = updatingOf(await drafts.draftsOf(tenant))
+    const draft = open ?? (await drafts.createDraft(tenant, sub, { title, kind: 'updates' }))
+    return { to: `/drafts/${draft.id}/updates` }
   })
 }
 

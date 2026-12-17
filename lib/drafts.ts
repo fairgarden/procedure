@@ -7,11 +7,12 @@ import { needsOf, type Need } from './handbook/approval.ts'
 import { touchedBy, type Touched } from './handbook/changes.ts'
 import { check, type Checked, type Report } from './handbook/checks.ts'
 import { changedFiles, digestOf, filesOf, handbookOf, sameTree, treeOf, type ChangeKind, type Files, type Tree } from './handbook/files.ts'
+import { keepInStep, stepOf } from './handbook/in-step.ts'
 import { mergeHandbooks, type Conflict, type Side } from './handbook/merge.ts'
 import { emptyHandbook, type Handbook } from './handbook/model.ts'
 import type { GroupRef } from './groups.ts'
 import { rosterOf, standingOf, worksOn, type Standing } from './people.ts'
-import { adoptions, checkRuns, commits, drafts, objects, reviews, votes, type Draft, type DraftState, type Verdict } from './schema.ts'
+import { adoptions, checkRuns, commits, drafts, objects, reviews, votes, type Draft, type DraftKind, type DraftState, type Verdict } from './schema.ts'
 
 /**
  * How the documents change, the way a team using git would have it, in words
@@ -121,14 +122,14 @@ const draftId = () => randomBytes(5).toString('hex')
 export const createDraft = async (
   tenant: string,
   author: string,
-  { title, summary, groups = [] }: { title: string; summary?: string | null; groups?: GroupRef[] }
+  { title, summary, groups = [], kind }: { title: string; summary?: string | null; groups?: GroupRef[]; kind?: DraftKind }
 ): Promise<Draft> => {
   if (!(await standingOf(tenant, author)).drafts) throw new DraftError('not_allowed')
   const database = await db()
   const base = (await latestAdoption(database, tenant))?.commit ?? null
   const [draft] = await database
     .insert(drafts)
-    .values({ tenant, id: draftId(), title, summary: summary ?? null, author, groups, head: base, base })
+    .values({ tenant, id: draftId(), title, summary: summary ?? null, author, groups, head: base, base, ...(kind ? { kind } : {}) })
     .returning()
   return draft
 }
@@ -213,7 +214,10 @@ export const editDraft = async <T>(
       const now = filesOf(handbook)[seen.path]
       if (now === undefined || digestOf(now) !== seen.digest) throw new DraftError('changed_meanwhile')
     }
+    const before = stepOf(handbook)
     const result = change(handbook)
+    // How the bylaws change is said twice: whichever was changed, the other says the same.
+    keepInStep(handbook, before)
     // Read back as it will be: what does not fit the model is refused here rather than kept.
     const tree = await writeFiles(tx, tenant, filesOf(handbookOf(filesOf(handbook))))
     const unchanged = sameTree(tree, saved ?? treeOf(filesOf(emptyHandbook())))

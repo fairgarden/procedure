@@ -3829,6 +3829,12 @@ export interface Messages {
   AddStarter: Message<Record<never, never>>
   /**
    * ```ftl
+   * question-new = New
+   * ```
+   */
+  QuestionNew: Message<Record<never, never>>
+  /**
+   * ```ftl
    * use-starter-instead = Use It Instead
    * ```
    */
@@ -4021,6 +4027,89 @@ export interface Messages {
    * ```
    */
   ProblemVotesOutsideMeeting: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * draft-updates = What has been improved
+   * ```
+   */
+  DraftUpdates: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * draft-updates-lede = Some of what this draft was written from would be written differently now. Use what is better, and keep what is not. Using one changes this draft, like any other change.
+   * ```
+   */
+  DraftUpdatesLede: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * updates-waiting = { $count ->
+   *     [one] One update to look over
+   *    *[other] { $count } updates to look over
+   * }
+   * ```
+   */
+  UpdatesWaiting: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * updates-waiting-note = Some of what this draft was written from has been improved since.
+   * ```
+   */
+  UpdatesWaitingNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * updates-see = See What Changed
+   * ```
+   */
+  UpdatesSee: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * amending-differs-title = This and the bylaws say different things about changing them
+   * ```
+   */
+  AmendingDiffersTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * amending-differs-note = A change to the bylaws is held to what “How the bylaws change” says. Choose which is right, and the other will say the same.
+   * ```
+   */
+  AmendingDiffersNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * amending-bylaws-say = How the bylaws change:
+   * ```
+   */
+  AmendingBylawsSay: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * amending-rule-says = This rule:
+   * ```
+   */
+  AmendingRuleSays: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * amending-use-bylaws = Use What the Bylaws Say
+   * ```
+   */
+  AmendingUseBylaws: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * amending-use-rule = Use What This Rule Says
+   * ```
+   */
+  AmendingUseRule: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * problem-bylaws-changes-differ = It does not say what “How the bylaws change” does, and a change to the bylaws is held to that. Change the numbers here, or those in the bylaws, so the two say the same.
+   * ```
+   */
+  ProblemBylawsChangesDiffer: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * problem-bylaws-changes-unread = Its numbers cannot be read from how it is written, and a change to the bylaws is held to what “How the bylaws change” says. Make sure the two say the same.
+   * ```
+   */
+  ProblemBylawsChangesUnread: Message<Record<never, never>>
   /**
    * ```ftl
    * problem-bylaws-long = have { $count } sections, which few will read and nobody can easily change. What is only how things are done can go in the policies and procedures.

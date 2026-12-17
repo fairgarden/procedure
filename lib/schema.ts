@@ -128,6 +128,8 @@ export const bundles = pgTable(
 export const DRAFT_STATES = ['open', 'review', 'adopted', 'closed'] as const
 export type DraftState = (typeof DRAFT_STATES)[number]
 
+export type DraftKind = 'updates'
+
 /** A proposed change: a branch off the version in force. */
 export const drafts = pgTable(
   'procedure_drafts',
@@ -161,6 +163,8 @@ export const drafts = pgTable(
     scopeBy: text('scope_by'),
     /** The day it takes effect, if it says one: it is put into force no sooner. */
     effectiveOn: date('effective_on', { mode: 'string' }),
+    /** What it was started for, where the app started it for something: `updates`, to take in what has been improved in the questions and examples. */
+    kind: text('kind').$type<DraftKind>(),
     createdAt: created(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -187,6 +191,24 @@ export const agentReplies = pgTable(
     createdAt: created(),
   },
   (table) => [primaryKey({ columns: [table.tenant, table.draft, table.person] })]
+)
+
+/**
+ * What has been improved in a basic of the bylaws or an example, that a group
+ * chose not to have: so that it is not offered again, until there is something
+ * newer still. A note about what to show, and no change to any rule, so it is
+ * the site's and kept here rather than in the documents. See `updates.ts`.
+ */
+export const keptUpdates = pgTable(
+  'procedure_kept_updates',
+  {
+    tenant: tenant(),
+    /** What was offered, by `keyOf`: where it is and what it would have been, or which question. */
+    key: text('key').notNull(),
+    keptBy: text('kept_by').notNull(),
+    createdAt: created(),
+  },
+  (table) => [primaryKey({ columns: [table.tenant, table.key] })]
 )
 
 /** The versions in force, one after another: the last is the one now. */

@@ -58,12 +58,27 @@ export const row = (value: FieldValue | undefined): Fields =>
   value && typeof value === 'object' && !Array.isArray(value) ? value : {}
 export const list = (value: FieldValue | undefined): string[] =>
   typeof value === 'string' ? (value ? [value] : []) : Array.isArray(value) ? value.filter((item) => typeof item === 'string') : []
-/** A number as somebody may type one: "1,500". Undefined when it is none. */
-export const number = (value: FieldValue | undefined): number | undefined => {
-  const typed = text(value).replace(/[,\s]/g, '')
-  if (!/^-?\d+(\.\d+)?$/.test(typed)) return undefined
-  return Number(typed)
+/** Digits, with commas between thousands where there are any: "1500", "1,500", "12.5". */
+const DIGITS = /^-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?$/
+
+/**
+ * A number as somebody may type one: "1,500", "$250.50", "500 USD", "12 days".
+ * What goes before or after it, a sign for money or a unit, is let be. A comma
+ * that does not part thousands is no number at all, rather than a guess:
+ * "1,5" is undefined, and never 15. `whole` refuses a part of one.
+ */
+export const readNumber = (typed: string, { whole = false } = {}): number | undefined => {
+  const bare = typed
+    .replace(/\s+/g, '')
+    .replace(/^[^\d.-]+/, '')
+    .replace(/[^\d.]+$/, '')
+  if (!DIGITS.test(bare)) return undefined
+  const number = Number(bare.replaceAll(',', ''))
+  return Number.isFinite(number) && (!whole || Number.isInteger(number)) ? number : undefined
 }
+
+/** A number in a field, as `readNumber` reads one. Undefined when it is none. */
+export const number = (value: FieldValue | undefined): number | undefined => readNumber(text(value))
 export const oneOf = <T extends string>(value: FieldValue | undefined, values: readonly T[], otherwise: T): T =>
   values.find((candidate) => candidate === value) ?? otherwise
 

@@ -19,7 +19,7 @@ const FIRST_BLANK = 3
 type Rows = Extract<Question, { kind: 'rows' }>
 
 /** A short list of things, with a blank line to add another in. */
-function RowsField({ name, question: { label, note, value, columns, most } }: { name: string; question: Rows }) {
+function RowsField({ name, label, question: { note, value, columns, most } }: { name: string; label: ReactNode; question: Rows }) {
   const [blank, setBlank] = useState(value.length > 0 ? BLANK : FIRST_BLANK)
   const rows = [...value, ...Array.from({ length: Math.max(0, Math.min(blank, most - value.length)) }, () => ({}) as Record<string, string>)]
   return (
@@ -46,12 +46,23 @@ function RowsField({ name, question: { label, note, value, columns, most } }: { 
 
 function Answer({ question, currency, onPick }: { question: Question; currency: string; onPick: (value: string) => void }) {
   const name = `answers.${question.id}`
-  const { label, note } = question
+  const { note } = question
+  // One asked since the group last answered says so.
+  const label = question.fresh ? (
+    <>
+      {question.label}{' '}
+      <Badge variant="static">
+        <LocaleDrafts.QuestionNew />
+      </Badge>
+    </>
+  ) : (
+    question.label
+  )
   switch (question.kind) {
     case 'choice': {
       // A long list of plain things, such as the months, is picked from rather than read down.
       if (question.options.length > 6) {
-        return <SelectField name={name} label={label} note={note} items={question.options.map(({ value, label }) => ({ value, label }))} defaultValue={question.value} />
+        return <SelectField name={name} label={label} note={note} items={question.options.map((option) => ({ value: option.value, label: option.label }))} defaultValue={question.value} />
       }
       const items = question.options.map((option) => ({
         value: option.value,
@@ -90,7 +101,7 @@ function Answer({ question, currency, onPick }: { question: Question; currency: 
         />
       )
     case 'rows':
-      return <RowsField name={name} question={question} />
+      return <RowsField name={name} question={question} label={label} />
   }
 }
 
@@ -124,7 +135,8 @@ export function BasicForm({
   const show = (question: Question) => (
     <Answer key={question.id} question={question} currency={currency} onPick={(value) => setPicked((before) => ({ ...before, [question.id]: value }))} />
   )
-  const [first, more] = [asked.filter((question) => !question.more), asked.filter((question) => question.more)]
+  // What is new to them is in view, folded away or not.
+  const [first, more] = [asked.filter((question) => !question.more || question.fresh), asked.filter((question) => question.more && !question.fresh)]
   const book = (
     <p className={styles.note}>
       <LocaleDrafts.RobertsRulesNote />

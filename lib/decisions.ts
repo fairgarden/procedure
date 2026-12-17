@@ -1,4 +1,6 @@
 import { adoptedBundles, evaluatorFor, type AdoptedBundle } from './bundles.ts'
+import { db } from './db.ts'
+import { latestAdoption } from './documents.ts'
 import { reach, type Reached } from './handbook/links.ts'
 import type { Id } from './handbook/model.ts'
 
@@ -18,12 +20,18 @@ export class UnknownPolicyError extends Error {
   }
 }
 
-/** The compiled policies that have been in force, by revision, or the ones now. */
+/**
+ * The compiled policies that have been in force, by revision, or the ones now.
+ * Now is the last version adopted, whatever came before it: one with nothing
+ * to run has nothing to answer, and a version before it is not asked instead.
+ */
 export const bundleFor = async (tenant: string, revision?: string): Promise<AdoptedBundle> => {
-  const adopted = await adoptedBundles(tenant)
+  const [adopted, latest] = await Promise.all([adoptedBundles(tenant), revision === undefined ? db().then((database) => latestAdoption(database, tenant)) : undefined])
   if (revision === undefined) {
-    if (!adopted[0]) throw new UnknownPolicyError('nothing')
-    return adopted[0]
+    // Newest first: the last adoption's own, if it has one.
+    const now = adopted[0]
+    if (!latest || now?.version !== latest.number) throw new UnknownPolicyError('nothing')
+    return now
   }
   const found = adopted.find((bundle) => bundle.revision === revision)
   if (!found) throw new UnknownPolicyError('revision')

@@ -1,3 +1,5 @@
+import { readNumber } from '../forms/fields.ts'
+import { limitInEnglish } from './english.ts'
 import { coverage, suggestExamples } from './examples.ts'
 import { decides, idFrom, type Answer, type Condition, type DecidingPolicy, type Example, type Fact, type FactValue, type Id, type Policy, type Term, type Test } from './model.ts'
 
@@ -134,8 +136,8 @@ export const setTerms = <P extends Policy>(policy: P, values: ReadonlyMap<Id, st
       switch (term.type) {
         case 'number':
         case 'money': {
-          const number = value === '' ? Number.NaN : Number(value.replaceAll(',', ''))
-          return Number.isFinite(number) && number >= 0 ? { ...term, value: number } : term
+          const number = readNumber(value)
+          return number !== undefined && number >= 0 ? { ...term, value: number } : term
         }
         case 'yes_no':
           return value === 'yes' || value === 'no' ? { ...term, value: value === 'yes' } : term
@@ -149,6 +151,31 @@ export const setTerms = <P extends Policy>(policy: P, values: ReadonlyMap<Id, st
       }
     }),
   }
+}
+
+const isAmount = (typed: string) => (readNumber(typed) ?? -1) >= 0
+
+/**
+ * The boxes where something was typed that is no number a rule can hold, by
+ * their labels: its numbers, and the values its words are written with. A form
+ * with any of these is refused whole, rather than that box left as it was
+ * without a word.
+ */
+export const unreadIn = (policy: Policy, turned: ReadonlyMap<string, string>, values: ReadonlyMap<Id, string>): string[] => {
+  const labels: string[] = []
+  if (decides(policy)) {
+    rulesOf(policy).forEach((_, index) => {
+      for (const { at, fact, compare } of knobsIn(policy, index)) {
+        const typed = turned.get(at)
+        if (typed !== undefined && !isAmount(typed)) labels.push(limitInEnglish(fact, compare))
+      }
+    })
+  }
+  for (const term of policy.terms ?? []) {
+    const typed = values.get(term.id)
+    if ((term.type === 'number' || term.type === 'money') && typed !== undefined && !isAmount(typed)) labels.push(term.label)
+  }
+  return labels
 }
 
 /** The values there are to change by themselves: not a list, nor one with nothing else to pick. */

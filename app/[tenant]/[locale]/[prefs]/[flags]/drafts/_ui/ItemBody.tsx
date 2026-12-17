@@ -11,7 +11,7 @@ import { Item as Listed, Items } from '@fairgarden/procedure/lib/ui/Items'
 import { Note, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
 import { PolicyText, Prose } from '@fairgarden/procedure/lib/ui/PolicyText'
 import { BasicForm, HaveForm } from './BasicForm'
-import { OneButton } from './DraftForms'
+import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
 
 /** A rule as it reads. */
 function Rule({ handbook, policy }: { handbook: Handbook; policy: Policy }) {

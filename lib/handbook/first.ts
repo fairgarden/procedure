@@ -7,8 +7,10 @@ import { readAnswers, type Answers, type Question } from './questions.ts'
  * A first draft: the least a group needs to have bylaws at all, from one page
  * of questions. What it does not ask is written the way Robert's Rules has it,
  * or with no rule at all, so that nobody finds a rule in their bylaws that
- * they were never asked about. Everything past that is on the checklist, one
- * thing at a time.
+ * they were never asked about. Where those bylaws need a number or a choice
+ * Robert's Rules has no answer to, such as how many days' notice, it is asked
+ * here, folded away with the answer most groups give. Everything past that is
+ * on the checklist, one thing at a time.
  */
 
 const questionOf = (basic: Id, id: Id): Question => BASICS.find((candidate) => candidate.id === basic)!.questions.find((question) => question.id === id)!
@@ -31,8 +33,11 @@ export const FIRST_QUESTIONS: readonly Question[] = [
     value: 'welcomed',
   },
   { id: 'dues', kind: 'choice', label: 'Do members pay dues?', note: 'Not how much: that can change every year, so it goes somewhere easier to change.', options: options({ yes: 'Yes, once a year', no: 'No' }), value: 'yes' },
+  { ...questionOf('good_standing', 'dues_set_by'), more: true, when: { question: 'dues', is: ['yes'] } },
   { ...questionOf('meetings', 'often'), label: 'How often do the members meet?' },
   { ...questionOf('meetings', 'day'), note: 'In the first week of the month.' },
+  { ...questionOf('meetings', 'notice'), id: 'meeting_notice', more: true },
+  { ...questionOf('meetings', 'special'), more: true },
   {
     id: 'officers',
     kind: 'several',
@@ -42,6 +47,8 @@ export const FIRST_QUESTIONS: readonly Question[] = [
     value: Object.keys(OFFICERS),
   },
   questionOf('electing', 'month'),
+  { ...questionOf('electing', 'vacancy'), more: true },
+  { ...questionOf('leading', 'meets'), id: 'executive_meets', more: true, label: 'How often do the officers meet as the executive committee?', note: 'They can always be called together in between.' },
   {
     id: 'quorum',
     more: true,
@@ -57,6 +64,8 @@ export const FIRST_QUESTIONS: readonly Question[] = [
     value: 'majority',
   },
   { ...questionOf('officers', 'term'), label: 'How long does an officer serve?', more: true },
+  { ...questionOf('changing_the_bylaws', 'notice'), id: 'change_notice', more: true, label: 'How long before the meeting do members see a change to the bylaws, word for word?' },
+  { ...questionOf('changing_the_bylaws', 'votes'), id: 'change_votes', more: true, label: 'How many of the votes does a change to the bylaws take?' },
 ]
 
 /** What each item it settles was answered, where that is not what most groups say. */
@@ -64,18 +73,18 @@ const answersFrom = (answers: Answers): Record<Id, Said> => ({
   name_and_purpose: { name: answers.text('name'), purpose: answers.text('purpose'), serves: '' },
   // Asked nothing that was not said here: what somebody does before they join is on the checklist.
   who_belongs: { age: '0', hours: '0', first: [], decides: answers.choice('joining') === 'anyone' ? 'nobody' : 'members' },
-  good_standing: { dues: answers.choice('dues'), hours: '0', waivable: 'no' },
+  good_standing: { dues: answers.choice('dues'), dues_set_by: answers.choice('dues_set_by'), hours: '0', waivable: 'no' },
   officers: {
     offices: Object.entries(OFFICERS).flatMap(([value, office]) => (answers.several('officers').includes(value) ? [{ ...office }] : [])),
     term: String(answers.number('term')),
     in_a_row: '0',
   },
-  electing: { month: answers.choice('month') },
-  meetings: { often: answers.choice('often'), day: answers.choice('day') },
+  electing: { month: answers.choice('month'), vacancy: answers.choice('vacancy') },
+  meetings: { often: answers.choice('often'), day: answers.choice('day'), notice: String(answers.number('meeting_notice')), special: String(answers.number('special')) },
   deciding: { rule: answers.choice('quorum') },
-  leading: { seated: [] },
+  leading: { seated: [], meets: answers.choice('executive_meets') },
   rules_of_order: {},
-  changing_the_bylaws: {},
+  changing_the_bylaws: { notice: String(answers.number('change_notice')), votes: answers.choice('change_votes') },
 })
 
 /** The items of the checklist it settles. */

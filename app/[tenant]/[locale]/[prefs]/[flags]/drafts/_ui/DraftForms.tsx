@@ -10,39 +10,6 @@ import styles from '@fairgarden/procedure/lib/ui/editor.module.css'
 
 /** The forms on a draft's page. Each is small enough that what it posts can be read here. */
 
-/**
- * A form that is one button. What goes `beside` it is in the form's own row: a
- * form is as wide as it is given, and what it says when it is refused goes
- * over all of them, so it is never itself one of several in a row.
- */
-export function OneButton({
-  action,
-  intent,
-  solid = false,
-  destructive = false,
-  beside,
-  children,
-}: {
-  action: EditorAction
-  intent: string
-  solid?: boolean
-  destructive?: boolean
-  /** Other buttons, after it. */
-  beside?: ReactNode
-  children: ReactNode
-}) {
-  return (
-    <EditorForm action={action} quiet>
-      <div className={styles.buttons}>
-        <IntentButton intent={intent} variant={solid ? 'solid' : undefined} destructive={destructive} size={beside ? 'md' : 'sm'}>
-          {children}
-        </IntentButton>
-        {beside}
-      </div>
-    </EditorForm>
-  )
-}
-
 export function SaveVersion({ action, groups }: { action: EditorAction; groups: readonly { value: string; label: ReactNode }[] }) {
   return (
     <EditorForm action={action}>

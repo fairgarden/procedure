@@ -1,3 +1,4 @@
+import { readNumber } from '../forms/fields.ts'
 import type { Handbook, Id, Said } from './model.ts'
 
 /**
@@ -25,6 +26,8 @@ interface Asked {
   when?: { question: Id; is: readonly string[] }
   /** Answered well enough for most groups as it is, so it is out of the way until somebody wants it. */
   more?: true
+  /** Asked since the group last answered the rest: it has the usual answer, which nobody here has given yet. */
+  fresh?: true
 }
 
 /** A question, with the answer most groups would give as its `value`. */
@@ -46,6 +49,12 @@ export interface Answers {
   rows(id: Id): Record<string, string>[]
 }
 
+type NumberQuestion = Extract<Question, { kind: 'number' }>
+
+/** What was sent for a number, read as somebody types one; undefined where it is no number of the kind it asks. An amount can have cents. */
+const numberIn = ({ money }: NumberQuestion, sent: unknown): number | undefined =>
+  typeof sent === 'string' ? readNumber(sent.slice(0, 40), { whole: !money }) : undefined
+
 /** What each question was answered, whatever was sent: one that does not fit is the one that was already picked. */
 export const readAnswers = (questions: readonly Question[], given: (id: Id) => unknown): Answers => {
   const of = <K extends Question['kind']>(id: Id, kind: K) => {
@@ -65,10 +74,9 @@ export const readAnswers = (questions: readonly Question[], given: (id: Id) => u
       return options.filter((option) => picked.includes(option.value)).map((option) => option.value)
     },
     number(id) {
-      const { min, max, value } = of(id, 'number')
-      const typed = line(given(id), 12)
-      const number = /^\d+$/.test(typed) ? Number(typed) : value
-      return Math.min(max, Math.max(min, number))
+      const question = of(id, 'number')
+      // A form that sent one it cannot use is refused first, by `unreadable`: what is kept may be from before.
+      return Math.min(question.max, Math.max(question.min, numberIn(question, given(id)) ?? question.value))
     },
     text(id) {
       const { optional, value, lines } = of(id, 'text')
@@ -87,6 +95,22 @@ export const readAnswers = (questions: readonly Question[], given: (id: Id) => u
     },
   }
 }
+
+/**
+ * The numbers that were sent and cannot be used as they are: no number, a part
+ * of one where it takes whole ones, or past what it takes. Anything sent is
+ * either used or refused, and never quietly made into something else. One
+ * that was not sent at all, as one that hangs on another's answer, is answered
+ * the usual way.
+ */
+export const unreadable = (questions: readonly Question[], given: (id: Id) => unknown): NumberQuestion[] =>
+  questions.flatMap((question) => {
+    if (question.kind !== 'number') return []
+    const sent = given(question.id)
+    if (sent === undefined) return []
+    const number = numberIn(question, sent)
+    return number !== undefined && number >= question.min && number <= question.max ? [] : [question]
+  })
 
 /** The ones there is nothing to write without, and that were left empty. */
 export const unanswered = (questions: readonly Question[], answers: Answers): Id[] =>
@@ -123,24 +147,41 @@ export const remember = (handbook: Handbook, id: Id, questions: readonly Questio
 /** What was answered for it before, where it was. */
 export const saidFor = ({ answers }: Pick<Handbook, 'answers'>, id: Id): Said | undefined => (answers && Object.hasOwn(answers, id) ? answers[id] : undefined)
 
-/** The questions, answered already as `said` has them: the rest, and any answer there no longer is, the usual way. */
+/**
+ * Those asked since the group last answered: none of theirs is kept, and it is
+ * asked with what they did answer, rather than hanging on an answer they did
+ * not give.
+ */
+export const freshIn = (questions: readonly Question[], said: Said | undefined): Question[] =>
+  said
+    ? questions.filter(({ id, when }) => {
+        if (Object.hasOwn(said, id)) return false
+        if (!when) return true
+        const answered = Object.hasOwn(said, when.question) ? said[when.question] : questions.find((question) => question.id === when.question)?.value
+        return typeof answered === 'string' && when.is.includes(answered)
+      })
+    : []
+
+/** The questions, answered already as `said` has them: the rest, and any answer there no longer is, the usual way, and marked as new. */
 export const answeredAs = (questions: readonly Question[], said: Said | undefined): Question[] => {
   if (!said) return [...questions]
   const usual = usualAnswers(questions)
   const given = readAnswers(questions, (id) => said[id])
+  const fresh = new Set(freshIn(questions, said).map(({ id }) => id))
   return questions.map((question): Question => {
     const answers = Object.hasOwn(said, question.id) ? given : usual
+    const marked = fresh.has(question.id) ? { fresh: true as const } : {}
     switch (question.kind) {
       case 'choice':
-        return { ...question, value: answers.choice(question.id) }
+        return { ...question, ...marked, value: answers.choice(question.id) }
       case 'several':
-        return { ...question, value: answers.several(question.id) }
+        return { ...question, ...marked, value: answers.several(question.id) }
       case 'number':
-        return { ...question, value: answers.number(question.id) }
+        return { ...question, ...marked, value: answers.number(question.id) }
       case 'text':
-        return { ...question, value: answers.text(question.id) }
+        return { ...question, ...marked, value: answers.text(question.id) }
       case 'rows':
-        return { ...question, value: answers.rows(question.id) }
+        return { ...question, ...marked, value: answers.rows(question.id) }
     }
   })
 }

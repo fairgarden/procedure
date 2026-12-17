@@ -3,7 +3,7 @@ import { shareName } from '@fairgarden/procedure/lib/handbook/english'
 import type { ReactNode } from 'react'
 import type from '@fairgarden/design/utils/type.module.css'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
-import type { Handbook, Id, Policy } from '@fairgarden/procedure/lib/handbook/model'
+import type { BylawsChanges, Handbook, Id, Policy } from '@fairgarden/procedure/lib/handbook/model'
 import { homesOf, type Home } from '@fairgarden/procedure/lib/handbook/placement'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { Handles } from './Handles'
@@ -56,11 +56,37 @@ function From({ handbook, id }: { handbook: Handbook; id: Id | undefined }) {
 
 const anchor = (kind: string, id: Id) => `${kind}-${id.replaceAll('_', '-')}`
 
+/** What it takes to change the bylaws, as they say it. */
+export function ChangesInWords({ changes }: { changes: BylawsChanges }) {
+  const { votes, quorum, noticeDays } = changes
+  const majority = !votes.atLeast && votes.numerator * 2 === votes.denominator
+  return (
+    <>
+      <Locale.BylawsChangeNotice days={noticeDays} />{' '}
+      {majority ? (
+        <Locale.BylawsChangeMajority />
+      ) : votes.atLeast ? (
+        <Locale.BylawsChangeAtLeast share={shareName(votes.numerator, votes.denominator)} />
+      ) : (
+        <Locale.BylawsChangeMoreThan share={shareName(votes.numerator, votes.denominator)} />
+      )}{' '}
+      {quorum ? (
+        <>
+          <Locale.BylawsChangeQuorum share={shareName(quorum.numerator, quorum.denominator)} />{' '}
+        </>
+      ) : null}
+      {changes.withoutNotice && noticeDays > 0 ? (
+        <>
+          <Locale.BylawsChangeUnannounced share={shareName(changes.withoutNotice.numerator, changes.withoutNotice.denominator)} />{' '}
+        </>
+      ) : null}
+    </>
+  )
+}
+
 export function BylawsDocument({ handbook, hrefOf }: DocumentProps) {
   const { articles, changes } = handbook.bylaws
   const { currency } = handbook.organization
-  const { votes, quorum, noticeDays } = changes
-  const majority = !votes.atLeast && votes.numerator * 2 === votes.denominator
   return (
     <div className={styles.document}>
       {articles.map((article, a) => (
@@ -97,24 +123,7 @@ export function BylawsDocument({ handbook, hrefOf }: DocumentProps) {
           <Locale.HowBylawsChange />
         </h2>
         <p className={styles.prose}>
-          <Locale.BylawsChangeNotice days={noticeDays} />{' '}
-          {majority ? (
-            <Locale.BylawsChangeMajority />
-          ) : votes.atLeast ? (
-            <Locale.BylawsChangeAtLeast share={shareName(votes.numerator, votes.denominator)} />
-          ) : (
-            <Locale.BylawsChangeMoreThan share={shareName(votes.numerator, votes.denominator)} />
-          )}{' '}
-          {quorum ? (
-            <>
-              <Locale.BylawsChangeQuorum share={shareName(quorum.numerator, quorum.denominator)} />{' '}
-            </>
-          ) : null}
-          {changes.withoutNotice && noticeDays > 0 ? (
-            <>
-              <Locale.BylawsChangeUnannounced share={shareName(changes.withoutNotice.numerator, changes.withoutNotice.denominator)} />{' '}
-            </>
-          ) : null}
+          <ChangesInWords changes={changes} />
           <Locale.BylawsChangeAbstain />
         </p>
       </section>

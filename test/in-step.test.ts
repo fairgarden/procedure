@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest'
+import { knobsIn, turn } from '@fairgarden/procedure/lib/handbook/adjust'
+import { AMENDING, changesSaidBy, sameChanges } from '@fairgarden/procedure/lib/handbook/amending'
+import { buildBasic, usualAnswers } from '@fairgarden/procedure/lib/handbook/basics'
+import { CHANGING_THE_BYLAWS_BASIC } from '@fairgarden/procedure/lib/handbook/basics/documents'
+import { bylawsAsRule, keepInStep, ruleAsBylaws, stepOf } from '@fairgarden/procedure/lib/handbook/in-step'
+import { emptyHandbook, type BylawsChanges, type Handbook, type PermissionPolicy } from '@fairgarden/procedure/lib/handbook/model'
+import { problemsIn } from '@fairgarden/procedure/lib/handbook/structure'
+import { check } from '@fairgarden/procedure/lib/handbook/checks'
+
+/** What it takes to change the bylaws is kept with them as numbers, and in their words as a rule: the two never say different things. */
+
+const handbook = (): Handbook => {
+  const written = emptyHandbook('Maple Street Garden')
+  buildBasic(written, CHANGING_THE_BYLAWS_BASIC, usualAnswers(CHANGING_THE_BYLAWS_BASIC.questions))
+  return written
+}
+const rule = (written: Handbook) => written.policies[AMENDING] as PermissionPolicy
+const amendingProblems = (written: Handbook) => problemsIn(written).filter(({ code }) => code.startsWith('bylaws_changes'))
+
+/** Change it as an editor does, with the two kept in step after. */
+const edit = (written: Handbook, change: (handbook: Handbook) => void) => {
+  const before = stepOf(written)
+  change(written)
+  keepInStep(written, before)
+  return written
+}
+
+describe('the numbers a rule for changing the bylaws holds', () => {
+  it('are read from the rule the template writes, and are those kept with the bylaws', () => {
+    const written = handbook()
+    expect(changesSaidBy(rule(written))).toEqual(written.bylaws.changes)
+    expect(amendingProblems(written)).toEqual([])
+  })
+
+  it('are the same however a share is written, and without notice is nothing where none is asked', () => {
+    const changes: BylawsChanges = { noticeDays: 0, votes: { numerator: 2, denominator: 3, atLeast: true } }
+    expect(sameChanges(changes, { ...changes, votes: { numerator: 4, denominator: 6, atLeast: true } })).toBe(true)
+    expect(sameChanges(changes, { ...changes, withoutNotice: { numerator: 1, denominator: 2 } })).toBe(true)
+    expect(sameChanges({ ...changes, noticeDays: 14 }, { ...changes, noticeDays: 14, withoutNotice: { numerator: 1, denominator: 2 } })).toBe(false)
+    expect(sameChanges(changes, { ...changes, votes: { numerator: 2, denominator: 3, atLeast: false } })).toBe(false)
+  })
+})
+
+describe('keeping the two in step', () => {
+  it('writes the rule again when the numbers kept with the bylaws change, keeping what the group put in its own words', () => {
+    const written = handbook()
+    rule(written).purpose = 'Our own reason.'
+    edit(written, (changed) => void (changed.bylaws.changes = { ...changed.bylaws.changes, noticeDays: 30, quorum: { numerator: 1, denominator: 4 } }))
+    expect(changesSaidBy(rule(written))).toMatchObject({ noticeDays: 30, quorum: { numerator: 1, denominator: 4 } })
+    expect(rule(written).purpose).toBe('Our own reason.')
+    expect(amendingProblems(written)).toEqual([])
+  })
+
+  it('keeps the numbers with the bylaws to what the rule says, once its numbers are changed in it', () => {
+    const written = handbook()
+    const notice = rule(written).requirements.findIndex(({ id }) => id === 'notice')
+    const [{ at }] = knobsIn(rule(written), notice)
+    edit(written, (changed) => void (changed.policies[AMENDING] = turn(rule(changed), new Map([[at, 7]]))))
+    expect(written.bylaws.changes.noticeDays).toBe(7)
+    expect(amendingProblems(written)).toEqual([])
+  })
+
+  it('lets both be where both were changed, and the checks refuse them while they differ', () => {
+    const written = handbook()
+    const notice = rule(written).requirements.findIndex(({ id }) => id === 'notice')
+    const [{ at }] = knobsIn(rule(written), notice)
+    edit(written, (changed) => {
+      changed.policies[AMENDING] = turn(rule(changed), new Map([[at, 7]]))
+      changed.bylaws.changes = { ...changed.bylaws.changes, noticeDays: 21 }
+    })
+    expect(written.bylaws.changes.noticeDays).toBe(21)
+    expect(amendingProblems(written)).toEqual([expect.objectContaining({ code: 'bylaws_changes_differ', level: 'error', about: { kind: 'policy', id: AMENDING } })])
+  })
+
+  it('leaves a rule written in a way its numbers cannot be read from, and says so', () => {
+    const written = handbook()
+    edit(written, (changed) => void (changed.policies[AMENDING] = { id: AMENDING, title: 'Changing the bylaws', topic: 'amendments', kind: 'statement', text: 'Two-thirds, after notice.' }))
+    edit(written, (changed) => void (changed.bylaws.changes = { ...changed.bylaws.changes, noticeDays: 30 }))
+    expect(written.policies[AMENDING]).toMatchObject({ kind: 'statement' })
+    expect(amendingProblems(written)).toEqual([expect.objectContaining({ code: 'bylaws_changes_unread', level: 'advice' })])
+  })
+
+  it('does not write over a rule that asks more of its own beside the numbers', () => {
+    const written = handbook()
+    rule(written).requirements.push({ id: 'in_writing', condition: { match: 'all', tests: [{ fact: 'change_notice', compare: 'at_least', to: { number: 0 } }] } })
+    edit(written, (changed) => void (changed.bylaws.changes = { ...changed.bylaws.changes, noticeDays: 30 }))
+    expect(rule(written).requirements.map(({ id }) => id)).toContain('in_writing')
+    expect(amendingProblems(written)).toEqual([expect.objectContaining({ code: 'bylaws_changes_differ' })])
+  })
+})
+
+describe('choosing, where the two say different things', () => {
+  /** Notice of 7 days in the rule, and 21 with the bylaws. */
+  const differing = () => {
+    const written = handbook()
+    const notice = rule(written).requirements.findIndex(({ id }) => id === 'notice')
+    const [{ at }] = knobsIn(rule(written), notice)
+    written.policies[AMENDING] = turn(rule(written), new Map([[at, 7]]))
+    written.bylaws.changes = { ...written.bylaws.changes, noticeDays: 21 }
+    expect(amendingProblems(written)).toHaveLength(1)
+    return written
+  }
+
+  it('has the rule say what the bylaws do', async () => {
+    const written = differing()
+    ruleAsBylaws(written)
+    expect(changesSaidBy(rule(written))).toMatchObject({ noticeDays: 21 })
+    expect(written.bylaws.changes.noticeDays).toBe(21)
+    expect(amendingProblems(written)).toEqual([])
+    const { report } = await check(written)
+    expect(report.examples.filter(({ passed }) => !passed)).toEqual([])
+  })
+
+  it('has the bylaws say what the rule does', () => {
+    const written = differing()
+    bylawsAsRule(written)
+    expect(written.bylaws.changes.noticeDays).toBe(7)
+    expect(amendingProblems(written)).toEqual([])
+  })
+
+  it('keeps what the rule asks of its own, met in the new examples as in its own yes', async () => {
+    const written = differing()
+    const own = rule(written)
+    own.facts.push({ id: 'in_writing', type: 'yes_no', label: 'the change was proposed in writing', negative: 'the change was not proposed in writing' })
+    own.requirements.push({ id: 'in_writing', condition: { match: 'all', tests: [{ fact: 'in_writing', is: true }] } })
+    for (const example of own.examples) example.facts.in_writing = true
+    ruleAsBylaws(written)
+    expect(rule(written).requirements.map(({ id }) => id)).toContain('in_writing')
+    expect(rule(written).examples.every(({ facts }) => facts.in_writing === true)).toBe(true)
+    expect(amendingProblems(written)).toEqual([])
+    const { report } = await check(written)
+    expect(report.examples.filter(({ passed }) => !passed)).toEqual([])
+  })
+})

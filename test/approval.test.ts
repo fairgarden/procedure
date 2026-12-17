@@ -46,6 +46,18 @@ describe('what a draft touches', () => {
     expect(touchedBy(handbook(), next)).toMatchObject({ committees: ['finance', 'garden'], lead: true })
   })
 
+  it('is whoever leads, for where the documents came from; and the bylaws, to follow a parent or stop', () => {
+    const parent = { id: 'city', name: 'City Gardens', kind: 'parent' as const, holds: {} }
+    const following = after((changed) => void (changed.origins.city = parent))
+    expect(touchedBy(handbook(), following)).toMatchObject({ bylaws: true, lead: true })
+    expect(touchedBy(following, handbook())).toMatchObject({ bylaws: true, lead: true })
+    // A rule of theirs, said to be held as it came, when it is not.
+    const held = after((changed) => void (changed.origins.city = { ...parent, holds: { 'policies/spending': 'not what it was' } }))
+    expect(touchedBy(following, held)).toEqual({ bylaws: false, committees: [], lead: true, chapters: [] })
+    const previous = after((changed) => void (changed.origins.old = { id: 'old', name: 'The Old Garden', kind: 'previous' }))
+    expect(touchedBy(handbook(), previous)).toEqual({ bylaws: false, committees: [], lead: true, chapters: [] })
+  })
+
   it('is the bylaws, for a rule taken out of them too', () => {
     const next = after((changed) => {
       changed.bylaws.articles[0].sections = []

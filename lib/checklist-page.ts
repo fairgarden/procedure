@@ -19,6 +19,12 @@ export interface Listed {
 export const listedIn = (handbook: Handbook, draft: string): Listed[] =>
   checklistOf(handbook).map((item) => ({ item, standing: standingOfItem(handbook, item), href: `/drafts/${draft}/checklist/${item.id}` }))
 
+/** While nothing is in force: the draft somebody is writing, their own first, or one of their group's. */
+export const writingOf = (drafts: readonly Draft[], person: Person): Draft | undefined => {
+  const theirs = drafts.filter((draft) => worksOn(person, draft))
+  return theirs.find(({ author }) => author === person.sub) ?? theirs[0]
+}
+
 /** More than these under way at once, and the rest are found on the page of drafts. */
 const READ = 10
 
@@ -37,8 +43,7 @@ export interface ChecklistNow extends InForce {
  */
 export const checklistNow = async (tenant: string, person: Person): Promise<ChecklistNow> => {
   const [now, drafts] = await Promise.all([inForce(tenant), draftsOf(tenant)])
-  const theirs = now.adoption ? [] : drafts.filter((draft) => worksOn(person, draft))
-  const writing = theirs.find(({ author }) => author === person.sub) ?? theirs[0]
+  const writing = now.adoption ? undefined : writingOf(drafts, person)
   if (writing) return { ...now, drafts, writing, listed: listedIn(await draftHandbook(writing), writing.id) }
   const open = checklistOf(now.handbook).map((item) => ({ item, standing: standingOfItem(now.handbook, item) }))
   const underway = open.some(({ standing }) => isOpen(standing))
