@@ -129,11 +129,6 @@
         "example": "https://id.example.org",
         "unlessMounted": "@fairgarden/id"
       },
-      "FG_PROCEDURE_OFFICERS": {
-        "description": "The first officers, by their verified email addresses, separated by commas: for before there are positions for another service to assign.",
-        "required": "deployed",
-        "example": "ana@example.org,sam@example.org"
-      },
       "FG_PROCEDURE_API_TOKEN": {
         "description": "What a service sends, as a bearer token, to ask a policy something. Without it only someone signed in can.",
         "generate": "secret"

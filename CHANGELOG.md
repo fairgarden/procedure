@@ -27,3 +27,4 @@
 - The rule for changing the bylaws and the numbers kept with them always say the same, or the rule says where they differ and asks which to keep ([#1](https://github.com/fairgarden/procedure/pull/1))
 - The first draft asks every rule it writes that Robert's Rules leaves open, with the answer most groups give ([#1](https://github.com/fairgarden/procedure/pull/1))
 - What has been improved in the questions and examples a group used is counted under Updates, shown beside what it has, and used in a draft or kept ([#1](https://github.com/fairgarden/procedure/pull/1))
+- The first officers are whoever the members service gives an `officers` role, as it says who holds each position after that: there is no setting for them ([#1](https://github.com/fairgarden/procedure/pull/1))

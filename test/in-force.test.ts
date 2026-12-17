@@ -18,7 +18,6 @@ let on: Modules
 
 beforeAll(async () => {
   for (const name of ['BLOB_READ_WRITE_TOKEN', 'BLOB_STORE_ID', 'FG_PROCEDURE_S3_BUCKET', 'VERCEL']) vi.stubEnv(name, '')
-  vi.stubEnv('FG_PROCEDURE_OFFICERS', 'ana@example.com')
   // Below the ports the system hands out for connections (32768 and up), which another test's database can be given.
   vi.stubEnv('FG_PROCEDURE_EMBEDDED_S3_PORT', String(31000 + (process.pid % 1000)))
   on = {
@@ -27,7 +26,8 @@ beforeAll(async () => {
     decisions: await import('@fairgarden/procedure/lib/decisions'),
     outline: await import('@fairgarden/procedure/lib/forms/outline'),
   }
-  await on.people.rememberSignIn(TENANT, { sub: 'ana', email: 'ana@example.com', emailVerified: true, name: 'Ana', member: true })
+  // The first officer, as the members service says.
+  await on.people.rememberSignIn(TENANT, { sub: 'ana', email: 'ana@example.com', emailVerified: true, name: 'Ana', member: true, roles: ['officers'] })
 })
 
 const borrowing: PermissionPolicy = {

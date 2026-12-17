@@ -1,5 +1,5 @@
-import { hasExecutive, bodyExists } from './bodies.ts'
-import { adHocRef, committeeRef, EXECUTIVE, MEMBERSHIP, OFFICERS, type GroupRef } from '../groups.ts'
+import { boardName, bodyExists, executiveName, hasBoard, hasExecutive } from './bodies.ts'
+import { adHocRef, BOARD, committeeRef, EXECUTIVE, MEMBERSHIP, OFFICERS, type GroupRef } from '../groups.ts'
 import { idFrom, type BodyRef, type Handbook, type Id, type Position } from './model.ts'
 
 /**
@@ -22,14 +22,19 @@ export const bodiesOf = (
   handbook: Pick<Handbook, 'organization' | 'positions' | 'committees'>,
   /** Every group in no document that is still going, by its id. */
   adHoc: readonly { id: string; createdBy: string }[],
-  { sub, roles, member, officer }: { sub: string; roles: readonly string[]; member: boolean; officer: boolean }
+  { sub, roles, member }: { sub: string; roles: readonly string[]; member: boolean }
 ): GroupRef[] => {
   const names = new Set(roles.map(nameOf))
   const bodies = new Set<GroupRef>(positionsHeld(handbook, roles).flatMap(({ on }) => on.filter((body) => bodyExists(handbook, body))))
   for (const id of Object.keys(handbook.committees)) if (names.has(id)) bodies.add(committeeRef(id))
   // Whoever brought a group together is in it, before anybody has been assigned to it.
   for (const { id, createdBy } of adHoc) if (names.has(id) || createdBy === sub) bodies.add(adHocRef(id))
-  if (officer) bodies.add(OFFICERS)
+  // A body itself, for somebody on it in no position: the first officers, before
+  // the documents have any positions to assign, are an `officers` role.
+  const { organization } = handbook
+  if (names.has('officers') || names.has('officer')) bodies.add(OFFICERS)
+  if (hasBoard(organization) && (names.has('board') || names.has(nameOf(boardName(organization))))) bodies.add(BOARD)
+  if (hasExecutive(organization) && (names.has('executive') || names.has(nameOf(executiveName(organization))))) bodies.add(EXECUTIVE)
   // The officers are on the executive committee, whatever else sits on it. A board's directors are its own.
   if (bodies.has(OFFICERS) && hasExecutive(handbook.organization)) bodies.add(EXECUTIVE)
   if (member) bodies.add(MEMBERSHIP)

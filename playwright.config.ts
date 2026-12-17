@@ -40,7 +40,6 @@ export default defineConfig({
         FG_PROCEDURE_ID_URL: MOCK_ID,
         FG_PROCEDURE_URL: PROCEDURE,
         FG_PROCEDURE_SECRET: 'e2e-session-secret',
-        FG_PROCEDURE_OFFICERS: 'ana-1@example.com,sam-1@example.com',
         FG_PROCEDURE_API_TOKEN: 'e2e-api-token',
         FG_PROCEDURE_DATA_DIR: 'e2e/.data',
         FG_PROCEDURE_EMBEDDED_DATABASE_PORT: '54430',

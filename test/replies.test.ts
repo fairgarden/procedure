@@ -18,13 +18,13 @@ const refused = (code: string) => expect.objectContaining({ name: 'DraftError', 
 
 beforeAll(async () => {
   for (const name of ['BLOB_READ_WRITE_TOKEN', 'BLOB_STORE_ID', 'FG_PROCEDURE_S3_BUCKET', 'VERCEL']) vi.stubEnv(name, '')
-  vi.stubEnv('FG_PROCEDURE_OFFICERS', 'ana@example.com, sam@example.com')
   on = {
     drafts: await import('@fairgarden/procedure/lib/drafts'),
     people: await import('@fairgarden/procedure/lib/people'),
     replies: await import('@fairgarden/procedure/lib/replies'),
   }
-  for (const sub of ['ana', 'sam', 'lee']) await on.people.rememberSignIn(TENANT, { sub, email: `${sub}@example.com`, emailVerified: true, name: sub, member: true })
+  // Ana and Sam are the first officers, as the members service says.
+  for (const sub of ['ana', 'sam', 'lee']) await on.people.rememberSignIn(TENANT, { sub, email: `${sub}@example.com`, emailVerified: true, name: sub, member: true, roles: sub === 'lee' ? [] : ['officers'] })
 })
 
 /** A draft of ana's, as an agent is about to see it. */

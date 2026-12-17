@@ -11,7 +11,7 @@ const handbook: Handbook = {
   },
 }
 const bodies = (roles: string[], rest: Partial<Parameters<typeof bodiesOf>[2]> = {}) =>
-  bodiesOf(handbook, [{ id: 'compost', createdBy: 'lee' }], { sub: 'ana', roles, member: false, officer: false, ...rest }).sort()
+  bodiesOf(handbook, [{ id: 'compost', createdBy: 'lee' }], { sub: 'ana', roles, member: false, ...rest }).sort()
 
 describe('roles another service assigns', () => {
   it('are positions by their id or their title, however they are written', () => {
@@ -22,13 +22,22 @@ describe('roles another service assigns', () => {
     expect(bodies(['secretary'])).toEqual(['executive', 'officers'])
     expect(bodies(['Head of Tools'])).toEqual(['committee:tool_committee', 'executive'])
     expect(bodies(['Tool Committee'], { member: true })).toEqual(['committee:tool_committee', 'membership'])
-    expect(bodies([], { officer: true })).toEqual(['executive', 'officers'])
     expect(bodies([])).toEqual([])
     expect(positionsOn(handbook, 'executive').map(({ id }) => id)).toEqual(['secretary', 'head'])
   })
-  it('never name a body outright that only a position sits on', () => {
-    // Nobody is an officer for being called one: there has to be such a position.
-    expect(bodies(['officers', 'executive', 'membership'])).toEqual([])
+  it('name a body outright, as the first officers are before there are positions', () => {
+    for (const role of ['officers', 'Officer', 'the officers']) expect(bodies([role])).toEqual(['executive', 'officers'])
+    expect(bodies(['executive'])).toEqual(['executive'])
+    expect(bodies(['Executive Committee'])).toEqual(['executive'])
+    // Only one there is: this organization has no board.
+    expect(bodies(['board'])).toEqual([])
+    const boarded: Handbook = { ...handbook, organization: { ...handbook.organization, leads: 'board', board: 'Board of Trustees' } }
+    expect(bodiesOf(boarded, [], { sub: 'ana', roles: ['Board of Trustees'], member: false })).toEqual(['board'])
+    expect(bodiesOf(boarded, [], { sub: 'ana', roles: ['board'], member: false })).toEqual(['board'])
+  })
+
+  it('never make somebody one of the membership: only the members service says who is', () => {
+    expect(bodies(['membership', 'members'])).toEqual([])
   })
   it('put somebody in a group, as starting it does', () => {
     expect(bodies(['Compost'])).toEqual(['group:compost'])

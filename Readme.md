@@ -21,8 +21,9 @@ pnpm dev            # http://localhost:3040, with apps/id on 3010
 
 `.env.development` points at the id service, and says how to enrol this one
 there. Without a database URL an embedded Postgres starts in `.data/procedure`,
-with an S3 of its own beside it for compiled policies. Everyone who signs in is
-an officer, on localhost only.
+with an S3 of its own beside it for compiled policies. Who is an officer is the
+members service's to say: an `officers` role, or a position the documents in
+force have.
 
 ## Documentation
 
