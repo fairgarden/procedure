@@ -21,3 +21,9 @@
 - Past versions, with what each one changed from the one before
 - The bylaws and the P&P, for print
 - Prompts to take to an AI agent, with everything in the documents: to ask about what is in force or about a draft, to work out a change, or to bring in bylaws on paper as policies. What it gives back is checked, shown beside the draft, and put in by hand
+- Numbers typed the way people write them, such as "1,500" or "$250.50", are read as meant; one that cannot be is refused by name, never replaced or capped ([#1](https://github.com/fairgarden/procedure/pull/1))
+- The API answers by what is in force now, and never by a version before it; whose each task is can be asked wherever it is listed ([#1](https://github.com/fairgarden/procedure/pull/1))
+- Following a parent organization, or changing what came from one, takes approval like any other change ([#1](https://github.com/fairgarden/procedure/pull/1))
+- The rule for changing the bylaws and the numbers kept with them always say the same, or the rule says where they differ and asks which to keep ([#1](https://github.com/fairgarden/procedure/pull/1))
+- The first draft asks every rule it writes that Robert's Rules leaves open, with the answer most groups give ([#1](https://github.com/fairgarden/procedure/pull/1))
+- What has been improved in the questions and examples a group used is counted under Updates, shown beside what it has, and used in a draft or kept ([#1](https://github.com/fairgarden/procedure/pull/1))
