@@ -71,6 +71,11 @@ const PROCEDURES: readonly { id: Id; title: string; asks: string; starter: Id; p
   { id: 'looking-after-the-space', title: 'Looking after the space', asks: 'What has to be done again and again, how often, and who sees that it is?', starter: 'the-space', prompts: ['What has to be done every day, or every week?', 'In which months?', 'Who asks people to do it, and finds someone when they cannot?', 'How does the next person know when it was last done?'] },
   { id: 'keeping-records', title: 'Keeping records', asks: 'What is kept, for how long, and where?', starter: 'records', prompts: ['Who keeps the minutes and the accounts?', 'How long is each kept?', 'Who can see what is about a person?'] },
   { id: 'starting-a-committee', title: 'Starting a committee', asks: 'How does a piece of the work get people of its own?', starter: 'committees', prompts: ['Who can propose one?', 'How is its head chosen?', 'How does it report?'] },
+  { id: 'sharing-things-out', title: 'Sharing things out', asks: 'Who gets what the group has only so many of, and what keeping one asks?', starter: 'sharing-a-resource', prompts: ['What is shared out: plots, beds, lockers?', 'Who can have one, and in what order?', 'What does keeping one ask, and when does it go back?'] },
+  { id: 'each-members-share', title: 'Each member’s share', asks: 'What does each member give the group in a year?', starter: 'doing-ones-share', prompts: ['How many hours, and of what?', 'How many meetings?', 'Who keeps count, and reminds people?'] },
+  { id: 'when-rules-are-broken', title: 'When rules are broken', asks: 'What happens when a member breaks a rule, the first time and after?', starter: 'steps-of-discipline', prompts: ['Who gives a warning?', 'When is there a fine, or a suspension?', 'How can a member appeal?'] },
+  { id: 'opening-and-closing', title: 'Opening and closing', asks: 'When is the space open, when does it go quiet, and when is it locked?', starter: 'closing-time', prompts: ['When does music stop?', 'When does everyone leave?', 'Who locks up?'] },
+  { id: 'taking-on-projects', title: 'Taking on projects', asks: 'How does something new for the space get proposed, paid for and built?', starter: 'projects', prompts: ['What goes in a proposal?', 'Who approves it?', 'Who sees it through?'] },
 ]
 
 const DEFAULT: readonly Item[] = [

@@ -39,7 +39,7 @@ describe('a standard policy', () => {
   it('is named the same everywhere, and filled by what the checklist’s templates write', () => {
     expect(STANDARDS.map(({ name }) => name)).toContain('membership.fairgarden.org/policies/good-standing')
     // Each module's, as the service that asks it.
-    expect(new Set(STANDARDS.map(({ name }) => name.split('.')[0]))).toEqual(new Set(['membership', 'growth', 'documents', 'www', 'procedure', 'finances', 'donations', 'meetings', 'events', 'operations', 'authorities']))
+    expect(new Set(STANDARDS.map(({ name }) => name.split('.')[0]))).toEqual(new Set(['membership', 'growth', 'documents', 'www', 'procedure', 'finances', 'donations', 'meetings', 'events', 'operations', 'projects', 'authorities']))
     const filled = standardsIn(written())
     expect(Object.fromEntries([...filled].map(([standard, policy]) => [standard, policy.id]))).toMatchObject({
       'membership.fairgarden.org/policies/joining': 'becoming-a-member',

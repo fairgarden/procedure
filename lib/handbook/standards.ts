@@ -252,6 +252,40 @@ export const STANDARDS: readonly Standard[] = [
   standard('membership', 'grievances', 'Hearing a member’s grievance', 'permission', { 'brought-to-committee': yes, 'president-told': yes, 'president-referred': yes, 'votes-to-hear': number, 'votes-cast': number }),
   standard('membership', 'renewal', 'Renewing a member’s agreement', 'permission', { 'days-before-expiry': number }),
   standard('membership', 'non-discrimination', 'Treating everyone fairly', 'permission', { 'protected-grounds': yes }),
+  // What each member gives, how a newcomer joins on trial, and what happens when a rule is broken.
+  standard('membership', 'contribution', 'A member’s share of the work', 'permission', { 'scheduled-hours': number, 'work-hours': number, 'meetings-attended': number, 'meetings-held': number, 'on-a-committee': yes }, { usual: 'a-members-share' }),
+  standard(
+    'membership',
+    'trial-membership',
+    'Finishing a trial membership',
+    'permission',
+    { 'months-on-trial': number, 'hours-volunteered': number, trained: yes, 'sponsor-reported': yes, 'members-approved': yes, 'meetings-attended': number },
+    { usual: 'finishing-a-trial' }
+  ),
+  standard('membership', 'discipline', 'The next step of discipline', 'choice', { severity: choice, 'last-step': choice }, { usual: 'the-next-step' }),
+  standard('growth', 'member-limit', 'Room for another member', 'permission', { members: number }),
+  // Events and projects: what goes beyond the everyday, and who says yes to it.
+  standard(
+    'events',
+    'event-approval',
+    'Holding an event',
+    'permission',
+    {
+      'event-endorsed': yes,
+      'days-until-event': number,
+      'person-in-charge': yes,
+      'costs-approved': yes,
+      'invited-guests': number,
+      'regular-activity': yes,
+      'charges-entry': yes,
+      alcohol: yes,
+      'amplified-sound': yes,
+      'sound-permit': yes,
+    },
+    { usual: 'holding-an-event' }
+  ),
+  standard('projects', 'project-approval', 'Taking on a project', 'permission', { 'regular-upkeep': yes, 'proposal-complete': yes, 'steward-named': yes, funded: yes, 'project-approved': yes }, { usual: 'taking-on-a-project' }),
+  standard('meetings', 'agenda', 'Adding to an agenda', 'permission', { 'days-before-meeting': number, urgent: yes, 'members-agreed': yes }, { usual: 'adding-to-the-agenda' }),
 
   // Money any nonprofit handles.
   standard('finances', 'compensation', 'Paying directors and officers', 'permission', { 'reasonable-expense': yes, 'board-approved': yes }),
@@ -266,6 +300,19 @@ export const STANDARDS: readonly Standard[] = [
   standard('donations', 'board-giving', 'The board’s own giving', 'permission', { 'gave-this-year': yes, 'gave-in-window': yes }),
   standard('operations', 'upkeep', 'Keeping a space up', 'permission', { 'kept-clean': yes, 'plants-cared-for': yes, 'repairs-reported': yes }),
   standard('operations', 'insurance', 'Helping with the insurance', 'permission', { 'forms-assisted': yes }),
+  // Shared resources: whatever a group shares out and lends, as garden plots, beds, lockers or tools, and what having one asks.
+  standard('operations', 'resource-allocation', 'Sharing out a resource', 'permission', { 'eligible-for-it': yes, 'holds-one-already': yes, 'next-in-line': yes, 'resource-approved': yes }, { usual: 'assigning-a-shared-resource' }),
+  standard('operations', 'resource-keeping', 'Keeping a shared resource', 'permission', { 'kept-up': yes, 'notified-in-writing': yes, 'days-since-notice': number }, { usual: 'keeping-a-shared-resource' }),
+  standard(
+    'operations',
+    'resource-lending',
+    'Borrowing something the group shares',
+    'permission',
+    { 'in-good-standing': yes, 'tools-out': number, 'shown-how': yes, 'tool-kind': choice, 'leaves-the-space': yes, cleared: yes },
+    { usual: 'borrowing-a-tool' }
+  ),
+  // When the space is used, and how loudly.
+  standard('operations', 'hours-of-use', 'Being in the space at an hour', 'permission', { hour: number, 'weekend-night': yes, 'making-noise': yes, 'is-member': yes, 'with-a-member': yes }, { usual: 'using-the-space-at-a-time' }),
   // Routines: whether one is due, by how often the policy that sets it says. Who sees that it is done is the authorities standard's, with the routine as the task.
   standard('operations', 'routines', 'Whether a routine is due', 'choice', { routine: choice, 'days-since': number, month: choice }, { usual: 'when-routines-are-done' }),
   standard(
