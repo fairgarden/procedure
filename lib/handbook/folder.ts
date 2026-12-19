@@ -364,7 +364,11 @@ export const handbookFromFolder = (folder: Folder): Handbook => {
   const templates = folder.has(TEMPLATES) ? recordIn(folder, TEMPLATES, 'templates') : undefined
   let structure: ReturnType<typeof structureFromPages>
   try {
-    structure = structureFromPages(folder, { organization: organization as Handbook['organization'], committees: committees as Handbook['committees'] })
+    structure = structureFromPages(folder, {
+      organization: organization as Handbook['organization'],
+      committees: committees as Handbook['committees'],
+      origins: Object.fromEntries(origins.map((origin) => [origin.id, origin])) as Handbook['origins'],
+    })
   } catch (error) {
     if (error instanceof PageError) throw new FolderError(error.message.slice(error.file.length + 2), { file: error.file, cause: error })
     throw error

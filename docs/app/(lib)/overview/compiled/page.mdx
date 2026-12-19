@@ -197,6 +197,24 @@ are built beneath the garden's, which are in a namespace of their own. Each it
 follows is one of its origins, as a parent, by the namespace it keeps its
 documents under.
 
+The garden's words can link to the land trust's. Its origin says where the land
+trust's documents are, from the garden's, as `folder`, and which of the
+garden's words mean which of them, as `links`:
+
+```rego
+#     origins:
+#       - id: "mlt"
+#         name: "The Manhattan Land Trust"
+#         kind: "parent"
+#         folder: "../parents/manhattanlandtrust/org/policies"
+#         links:
+#           "MLT license agreement": "membership/license-agreement"
+```
+
+Wherever the garden's documents say one of those, the page links it to the
+land trust's page, as it links a reference. The words read back without the
+link, so they stay exactly as adopted.
+
 What the land trust's documents say for itself, as its own board's rules, binds
 nobody else. A policy that binds the organizations that follow it says so, as
 `bindsFollowers`, as a land trust's policy on its gardens' budgets does; every

@@ -404,7 +404,8 @@ const procedurePages = (handbook: Handbook, placing: Placing, procedure: Procedu
  */
 export const pagesOf = (handbook: Handbook, placing: Placing = placingOf(handbook), options: WordsOptions = { currency: handbook.organization.currency }): Map<string, string> => {
   const labels = labelsIn(writePages(handbook, placing, options))
-  return writePages(handbook, placing, options, (file) => referrer(labels, file))
+  const parents = parentLinksOf(handbook)
+  return writePages(handbook, placing, options, (file) => referrer(labels, file, parents))
 }
 
 /** Each heading as the documents print it, by the label a reference uses, where it is: everywhere, or in its own document. */
@@ -455,28 +456,44 @@ const labelsIn = (pages: ReadonlyMap<string, string>): Labels => {
  * heading it means, where the documents have one: never inside a link,
  * code, or an autolink, and never to the page it is on.
  */
-const referrer = (labels: Labels, file: string): Refer => {
+/** What the documents link to in a parent's, kept beside them as files: each phrase, longest first, and the page it means, from the documents' folder. */
+type ParentLinks = Array<{ phrase: string; page: string }>
+const parentLinksOf = (handbook: Pick<Handbook, 'origins'>): ParentLinks =>
+  Object.values(handbook.origins)
+    .flatMap((origin) => (origin.kind === 'parent' && origin.folder ? Object.entries(origin.links ?? {}).map(([phrase, folder]) => ({ phrase, page: `${origin.folder}/${folder}/page.md` })) : []))
+    .sort((a, b) => b.phrase.length - a.phrase.length)
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+const referrer = (labels: Labels, file: string, parents: ParentLinks = []): Refer => {
   const scope = file.startsWith(`${BYLAWS}/`) ? BYLAWS : [...labels.within.keys()].filter((folder) => file.startsWith(`${folder}/`)).sort((a, b) => b.length - a.length)[0]
   const own = scope ? labels.within.get(scope) : undefined
   const pageOf = (kind: string, number: string, of?: 'bylaws') => {
     const label = `${kind.replace('\\&', '&')} ${number}`
     return of ? labels.within.get(BYLAWS)?.get(label) : (own?.get(label) ?? labels.everywhere.get(label))
   }
+  // A phrase that means a parent's document, as a whole word.
+  const phrases = parents.length > 0 ? new RegExp(`(?<![\\w\\]\\[])(${parents.map(({ phrase }) => escapeRegExp(phrase)).join('|')})(?![\\w\\]])`) : undefined
+  const parentPage = new Map(parents.map(({ phrase, page }) => [phrase, page]))
+  const linked = (piece: string) =>
+    phrases
+      ? piece
+          .split(phrases)
+          .map((part, index) => (index % 2 === 1 ? `[${part}](${linkFrom(file, parentPage.get(part)!)})` : references(part)))
+          .join('')
+      : references(piece)
+  const references = (piece: string) =>
+    piece.replace(REFERENCE, (said: string, kind: string, number: string, offset: number) => {
+      // Of the bylaws, it is theirs; of something else, as Article 6 of a state's law, that one's.
+      const after = piece.slice(offset + said.length)
+      const ofBylaws = /^\s+of\s+(?:the|these)\s+bylaws\b/i.test(after)
+      if (!ofBylaws && /^\s+of\s+(?!th(?:ese|is)\b)/.test(after)) return said
+      const page = pageOf(kind, number, ofBylaws ? 'bylaws' : undefined)
+      return page && page !== file ? `[${said}](${linkFrom(file, page)})` : said
+    })
   return (line) =>
     line
       .split(/(\[(?:\\.|[^\]\\])*\]\([^)\s]*\)|`[^`]*`|<[^>\s]+>)/)
-      .map((piece, index) =>
-        index % 2 === 1
-          ? piece
-          : piece.replace(REFERENCE, (said: string, kind: string, number: string, offset: number) => {
-              // Of the bylaws, it is theirs; of something else, as Article 6 of a state's law, that one's.
-              const after = piece.slice(offset + said.length)
-              const ofBylaws = /^\s+of\s+(?:the|these)\s+bylaws\b/i.test(after)
-              if (!ofBylaws && /^\s+of\s+(?!th(?:ese|is)\b)/.test(after)) return said
-              const page = pageOf(kind, number, ofBylaws ? 'bylaws' : undefined)
-              return page && page !== file ? `[${said}](${linkFrom(file, page)})` : said
-            })
-      )
+      .map((piece, index) => (index % 2 === 1 ? piece : linked(piece)))
       .join('')
 }
 
@@ -822,7 +839,30 @@ const pageOf = (raw: string, file: string, kind: string, title: RegExp, shape: s
 }
 
 /** The articles and chapters, read back from their pages: their order, words, and what is said of each. */
-export const structureFromPages = (folder: ReadonlyMap<string, string>, handbook: Pick<Handbook, 'organization' | 'committees'>): { title?: string; articles: Article[]; chapters: Chapter[] } => {
+/**
+ * A page's text with each link into a parent's documents, as the words that
+ * mean them are written, back as those words: see `parentLinksOf`. Any other
+ * link is the words' own.
+ */
+const withoutParentLinks = (handbook: Partial<Pick<Handbook, 'origins'>>) => {
+  const folders = Object.values(handbook.origins ?? {}).flatMap((origin) => (origin.kind === 'parent' && origin.folder ? [origin.folder] : []))
+  return (text: string, file: string): string => {
+    let read = text
+    for (const folder of folders) {
+      const to = escapeRegExp(path.posix.relative(path.posix.dirname(file), folder))
+      read = read.replace(new RegExp(`\\[((?:\\\\.|[^\\]\\\\])+)\\]\\(${to}/[^)\\s]*page\\.md(?:#[a-z0-9-]+)?\\)`, 'g'), '$1')
+    }
+    return read
+  }
+}
+
+export const structureFromPages = (
+  given: ReadonlyMap<string, string>,
+  handbook: Pick<Handbook, 'organization' | 'committees'> & Partial<Pick<Handbook, 'origins'>>
+): { title?: string; articles: Article[]; chapters: Chapter[] } => {
+  // Each page as its words read, links into a parent's documents and all.
+  const unlinked = withoutParentLinks(handbook)
+  const folder = new Map([...given].map(([file, text]) => [file, file.endsWith(`/${PAGE}`) || file === PAGE ? unlinked(text, file) : text]))
   const pageAt = (file: string, from: string, id: Id) => {
     const text = folder.get(file)
     if (text === undefined) throw new PageError(from, `It lists ${id}, which has no ${file}.`)

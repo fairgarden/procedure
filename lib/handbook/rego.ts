@@ -10,6 +10,8 @@ import {
   Id,
   field,
   namespaceOf,
+  isNamespace,
+  type Namespace,
   termValue,
   type ChoicePolicy,
   type Condition,
@@ -66,12 +68,12 @@ const UNNAMED = 'organization'
 export { field }
 /** An id as a name of Rego's own, as a rule's or an import's is: `days_since`, from `days-since`. */
 export const ident = (id: Id): string => name(id).replaceAll('-', '_')
-export const packageFor = (namespace: Id, id: Id) => `handbook${field(namespace)}.policies${field(id)}`
-const testPackageFor = (namespace: Id, id: Id) => `handbook${field(namespace)}.tests${field(`${id}_test`)}`
+export const packageFor = (namespace: Namespace, id: Id) => `handbook${field(namespace)}.policies${field(id)}`
+const testPackageFor = (namespace: Namespace, id: Id) => `handbook${field(namespace)}.tests${field(`${id}_test`)}`
 export const policyPath = (id: Id) => `handbook/policies/${id}.rego`
 export const testPath = (id: Id) => `handbook/tests/${id}_test.rego`
 /** What a policy is asked as, in a bundle compiled to WebAssembly. */
-export const entrypointFor = (namespace: Id, id: Id) => `handbook/${namespace}/policies/${id}/decision`
+export const entrypointFor = (namespace: Namespace, id: Id) => `handbook/${namespace}/policies/${id}/decision`
 
 /*
  * Words from strangers, made safe for where they go.
@@ -557,6 +559,11 @@ const name = (id: Id) => {
   if (!isId(id)) throw new Error(`${JSON.stringify(String(id))} is not a name`)
   return id
 }
+/** A namespace, as a package keeps it: an id, or a domain, as `11th.garden`. */
+const namespaceName = (namespace: Namespace) => {
+  if (!isNamespace(namespace)) throw new Error(`${JSON.stringify(String(namespace))} is not a namespace`)
+  return namespace
+}
 
 /*
  * The rules.
@@ -705,7 +712,7 @@ const linkedIn = (policy: DecidingPolicy, options: RegoOptions): Id[] => [
 
 /** `import data.handbook.policies.<id>`, for each policy it goes by. */
 const importsOf = (policy: DecidingPolicy, options: RegoOptions): string[] =>
-  linkedIn(policy, options).map((id) => `import data.${packageFor(name(options.namespace ?? UNNAMED), name(id))}${importedAs(id) === id ? '' : ` as ${importedAs(id)}`}`)
+  linkedIn(policy, options).map((id) => `import data.${packageFor(namespaceName(options.namespace ?? UNNAMED), name(id))}${importedAs(id) === id ? '' : ` as ${importedAs(id)}`}`)
 
 const typeCheck = (fact: Fact): string[] => {
   const value = `input.facts${field(name(fact.id))}`
@@ -831,7 +838,7 @@ export const sortedImports = (lines: string[]): string[] => {
 const header = (policy: Policy, options: RegoOptions): string[][] => {
   const kept = options.own ? (Object.hasOwn(options.own, policy.id) ? options.own[policy.id] : undefined) : policy
   return [
-    [...metadata({ title: policy.title || policy.id, description: policy.purpose }), ...(kept ? sourceLines(kept) : []), `package ${packageFor(name(options.namespace ?? UNNAMED), name(policy.id))}`],
+    [...metadata({ title: policy.title || policy.id, description: policy.purpose }), ...(kept ? sourceLines(kept) : []), `package ${packageFor(namespaceName(options.namespace ?? UNNAMED), name(policy.id))}`],
     sortedImports(['import rego.v1', ...(decides(policy) ? importsOf(policy, options) : [])]),
   ]
 }
@@ -1145,7 +1152,7 @@ export const policyTestRego = (policy: Policy, options: RegoOptions): string | u
           ? `The examples of ${policy.title || id}, as tests: opa test shows whether the rules give the answers the organization says they should.`
           : `What ${policy.title || id} settles, as tests: opa test shows it still stands where it is asked.`
       ),
-      `package ${testPackageFor(name(options.namespace ?? UNNAMED), id)}`,
+      `package ${testPackageFor(namespaceName(options.namespace ?? UNNAMED), id)}`,
     ],
   ]
   // Imported once the tests are written: only what they ask.
@@ -1250,7 +1257,7 @@ export const policyTestRego = (policy: Policy, options: RegoOptions): string | u
     importsAt,
     0,
     sortedImports([
-      ...(deciding && deciding.examples.length > 0 ? [`import data.${packageFor(name(options.namespace ?? UNNAMED), id)} as policy`] : []),
+      ...(deciding && deciding.examples.length > 0 ? [`import data.${packageFor(namespaceName(options.namespace ?? UNNAMED), id)} as policy`] : []),
       ...elsewhere.filter(({ alias }) => asked.has(alias)).map(({ alias, pkg }) => `import data.${pkg} as ${alias}`),
       'import rego.v1',
     ])

@@ -41,6 +41,21 @@ export const Id = z
   .refine((id) => !RESERVED.has(id))
 export type Id = z.infer<typeof Id>
 
+/**
+ * What an organization's rules are kept under, as `handbook.<namespace>`: an
+ * id, or a domain the organization goes by, as `11th.garden`, which is always
+ * in brackets, `handbook["11th.garden"]`. Its parts are lower case, and may
+ * start with a digit.
+ */
+export const NAMESPACE_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)*$/
+export const Namespace = z
+  .string()
+  .max(100)
+  .regex(NAMESPACE_PATTERN)
+  .refine((namespace) => !RESERVED.has(namespace))
+export type Namespace = z.infer<typeof Namespace>
+export const isNamespace = (value: unknown): value is Namespace => Namespace.safeParse(value).success
+
 /** A name made from a title, and not one of those `taken`. */
 export const idFrom = (title: string, taken: Iterable<string> = [], fallback = 'untitled'): Id => {
   const used = new Set(taken)
@@ -740,7 +755,7 @@ export const Organization = z.object({
    * that follows it knows it by, as its origin's id. Made from its name when
    * left out: see `namespaceOf`.
    */
-  namespace: Id.optional(),
+  namespace: Namespace.optional(),
   /** ISO 4217. */
   currency: z.string().regex(/^[A-Z]{3}$/),
   /** Who acts between the members' meetings: see `bodies.ts`. An executive committee when left out. */
@@ -763,8 +778,22 @@ export const Organization = z.object({
 })
 export type Organization = z.infer<typeof Organization>
 
-/** What an organization's rules are kept under: its own namespace, or one made from its name. */
-export const namespaceOf = (organization: Pick<Organization, 'name' | 'namespace'>): Id => organization.namespace ?? idFrom(organization.name, [], 'organization')
+/**
+ * What an organization's rules are kept under: its own namespace, or one made
+ * from its name, which keeps its digits: `11th-street-community-garden`.
+ */
+export const namespaceOf = (organization: Pick<Organization, 'name' | 'namespace'>): Namespace => {
+  if (organization.namespace) return organization.namespace
+  const made = organization.name
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f'’]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 100)
+    .replace(/-+$/, '')
+  return made && isNamespace(made) ? made : 'organization'
+}
 
 /**
  * Something an organization asks its local groups to settle, each in its own
@@ -797,8 +826,12 @@ export type Checklist = z.infer<typeof Checklist>
  * were taken over and are this one's now; or a parent, whose rules this one
  * follows and leaves as they are.
  */
+/** Where a parent's documents are, as files, from an organization's own: up out of them, and down into the parent's. */
+const PARENT_FOLDER = /^(?:\.\.\/)+[a-z0-9._-]+(?:\/[a-z0-9._-]+)*$/
+
 export const Origin = z.object({
-  id: Id,
+  /** A parent's namespace, as its documents keep it; a previous organization's id. */
+  id: Namespace,
   name: line(),
   kind: z.enum(['previous', 'parent']),
   /** Which version of theirs it was, where they number them. */
@@ -810,6 +843,17 @@ export const Origin = z.object({
   holds: z.record(z.string(), z.string()).optional(),
   /** For a parent: what it asks of the groups that follow it. */
   asks: z.array(Ask).max(60).optional(),
+  /**
+   * For a parent whose documents are kept beside these as files, as a
+   * submodule: where they are, from these: `../parents/manhattanlandtrust/org/policies`.
+   */
+  folder: z.string().max(400).regex(PARENT_FOLDER).optional(),
+  /**
+   * For a parent kept as files: the words here that mean one of its
+   * documents, each linked to that document's folder there, wherever these
+   * documents say them: `{"MLT license agreement": "membership/license-agreement"}`.
+   */
+  links: z.record(z.string().min(1).max(200), z.string().max(400).regex(/^[a-z0-9._-]+(?:\/[a-z0-9._-]+)*$/)).optional(),
 })
 export type Origin = z.infer<typeof Origin>
 

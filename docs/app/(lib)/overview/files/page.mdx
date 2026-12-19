@@ -257,6 +257,8 @@ The Rego is named from the ids:
 A test file keeps Regal's `_test`, with an underscore, whatever the id. The
 namespace is `namespace` in `organization.rego`, so that the documents of an
 organization it follows, or that follows it, are never in the same packages.
+It can be a domain the organization goes by, as `11th.garden`, which goes in
+brackets: `handbook["11th.garden"].policies["closing-time"]`.
 procedure ships Regal rules that check every name, which
 `pnpm dist policy setup` copies into the repository's `.regal/rules/procedure/`:
 that each package is kept in the file named for it, that its own id is an id

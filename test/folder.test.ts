@@ -9,7 +9,7 @@ import { commentsOf, escapeMarkdown, policyComments, policyWords, unescapeMarkdo
 import { markdownOf } from '@fairgarden/procedure/lib/handbook/mdast'
 import { bylawsMarkdown, documentMarkdown, referenceTo } from '@fairgarden/procedure/lib/handbook/pages'
 import { policyTestRego, policyToRego, regoOptions } from '@fairgarden/procedure/lib/handbook/rego'
-import { emptyHandbook, type Handbook } from '@fairgarden/procedure/lib/handbook/model'
+import { emptyHandbook, namespaceOf, type Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import { spawnSync } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -169,6 +169,41 @@ describe('the documents as a folder', () => {
     expect(canonical(filesOf(handbookFromFolder(folder)))).toBe(canonical(filesOf(handbook)))
     expect(staleIn(folder)).toEqual([])
     expect(ownedIn(folder).filter((file) => file.startsWith('fairgarden/') || ['package.json', 'Readme.md'].includes(file))).toEqual([])
+  })
+
+  it('keeps an organization’s domain as its namespace, in brackets, and compiles it', async () => {
+    const handbook = written()
+    handbook.organization.namespace = '11th.garden'
+    const folder = folderOf(handbook)
+    const [policy] = Object.keys(handbook.policies)
+    const rego = [...folder].find(([file]) => file.endsWith(`/${policy}.rego`))![1]
+    expect(rego).toContain(`\npackage handbook["11th.garden"].policies${policy.includes('-') ? `["${policy}"]` : `.${policy}`}\n`)
+    expect(folder.get('organization.rego')).toContain('\npackage handbook["11th.garden"].organization\n')
+    expect(canonical(filesOf(handbookFromFolder(folder)))).toBe(canonical(filesOf(handbook)))
+    const compiled = await compileHandbook(handbook)
+    expect(compiled.entrypoints.every((entrypoint) => entrypoint.startsWith('handbook/11th.garden/policies/'))).toBe(true)
+    // Made from a name, it keeps the digits a name starts with.
+    expect(namespaceOf({ name: '11th Street Community Garden' })).toBe('11th-street-community-garden')
+  })
+
+  it('links the words that mean a parent’s document to its page, kept beside these as files, and reads them back as words', () => {
+    const handbook = written()
+    handbook.origins.trust = {
+      id: 'trust',
+      name: 'The Land Trust',
+      kind: 'parent',
+      folder: '../parents/trust/org/policies',
+      links: { 'license agreement': 'membership/license-agreement', 'Land Trust license agreement': 'membership/license-agreement' },
+    }
+    const article = handbook.bylaws.articles[0]
+    article.sections[0] = { ...article.sections[0], text: 'Each member abides by the Land Trust license agreement, and by the license agreement’s rules.' }
+    const folder = folderOf(handbook)
+    const page = folder.get(`bylaws/${article.id}/${article.sections[0].id}/page.md`)!
+    // The longest phrase that fits, and each once: never a link inside a link.
+    expect(page).toMatch(/\[Land Trust\s+license agreement\]\(\.\.\/\.\.\/\.\.\/\.\.\/parents\/trust\/org\/policies\/membership\/license-agreement\/page\.md\)/)
+    expect(page).toContain('[license agreement](../../../../parents/trust/org/policies/membership/license-agreement/page.md)’s')
+    expect(page).not.toContain('[Land Trust [license agreement]')
+    expect(canonical(filesOf(handbookFromFolder(folder)))).toBe(canonical(filesOf(handbook)))
   })
 
   it('has a page for each heading, whose parent sets its order, with the words under it, read back from there', () => {
