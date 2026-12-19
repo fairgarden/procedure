@@ -1,4 +1,5 @@
 import { RESERVED } from '../handbook/model.ts'
+import { AGREEMENTS } from '../handbook/standards.ts'
 
 /**
  * How the documents are written, for an agent that has never seen them: the
@@ -7,15 +8,21 @@ import { RESERVED } from '../handbook/model.ts'
  * something the app would not take.
  */
 
-export const TYPES = `// Lowercase words joined by "_", such as who_may_vote. 60 letters at most, and
+export const TYPES = `// Lowercase words joined by "-", such as who-may-vote. 60 letters at most, and
 // none of these by itself: ${[...RESERVED].join(', ')}.
-// Never change the id of something that is there: other files refer to it.
+// Named for what it is or decides, and never for its number or where it is printed, so that a heading can
+// move without renaming what refers to it. Never change the id of something that is there: other files, other
+// services, and the groups that follow these documents refer to it.
 type Id = string
+
+// Words, as "text", "intro" or "closing": a paragraph to a line, however long, with an empty line between
+// paragraphs ("\\n\\n"), and a list an item to a line ("- ", or "1. "). The app breaks the lines. A line break
+// inside a paragraph is one the words have, as in an address.
 
 // bylaws/articles/{id}.json
 interface Article {
   id: Id
-  title: string
+  title: string // without its number: the app numbers articles and sections in order, as "Article 2: Members"
   sections: Section[]
   from?: Id // where it came from. Keep it as it is.
 }
@@ -23,8 +30,12 @@ interface Article {
 interface Section {
   id: Id
   title: string
-  text?: string // at most a line that leads up to the policy. Never a rule: no program can use it there.
+  // The group's own words, where it adopted some: exactly as adopted, mistakes and all, since they are what is
+  // binding, and every rule in them read by "policy" and "also". Where there are none, the policy's words are
+  // printed here: so for what is new, leave it out, or write at most a line that leads up to the policy.
+  text?: string
   policy?: Id // the policy printed here, in full. Every section you write has one.
+  also?: Id[] // more policies its words set, besides "policy": kept with it, and printed nowhere else
   covers?: Id // the checklist item it settles, only if it says what that asks. Several things can settle the same one.
 }
 // bylaws/order.json and pnp/order.json: every article's, or chapter's, id in order.
@@ -37,7 +48,11 @@ interface BylawsChanges {
   votes: { numerator: number; denominator: number; atLeast: boolean } // of the votes cast. More than it, or at least it.
   quorum?: { numerator: number; denominator: number } // of those entitled to vote
   withoutNotice?: { numerator: number; denominator: number } // more than this share of everyone, and no notice is needed
+  setIn?: SetIn // the section that says so, where the bylaws have one: then the app prints no article of its own for it
 }
+// Where in the documents something is set: the heading whose words set it, as "bylaws/officers/president"
+// (an article's id and a section's) or "pnp/fiscal-sponsorship-agreement/banking" (a chapter's and its parts').
+type SetIn = string
 // pnp/changes.json
 interface ProceduresChanges {
   approvals: number // how many people approve a change, for each part it touches
@@ -48,10 +63,31 @@ interface Chapter {
   id: Id
   title: string
   intro?: string
-  owner?: Id // the committee that looks after it, and approves changes to it, by its id alone: "tool_committee"
+  // A document adopted as it is written, such as an agreement the group signs with each member: its opening
+  // words in intro, each of its headings a part, and the words after the last, as where it is signed, in closing.
+  parts?: Part[]
+  closing?: string
+  policy?: Id // the policy read from its own opening and closing words, and any more in also
+  also?: Id[]
+  // The standard agreement it is, for the other services, where it is one: ${AGREEMENTS.map(({ name }) => `"${name}"`).join(' or ')}.
+  // Every policy read from its words is then one of its clauses.
+  standard?: string
+  owner?: Id // the committee that looks after it, and approves changes to it, by its id alone: "tool-committee"
+  adoptedBy?: 'membership' // the members adopted it, rather than the board or a committee
   procedures: Id[]
   policies: Id[] // the policies printed here, in full
   from?: Id
+}
+// A heading of a document, as deep as it goes, with the words under it as a section of the bylaws has them.
+interface Part {
+  id: Id
+  title: string // exactly as the document prints it, number and all: "Article II: Donations", "2.2.1 Checks"
+  text?: string // exactly as adopted
+  policy?: Id
+  also?: Id[]
+  covers?: Id
+  parts?: Part[]
+  closing?: string // its words after its own parts, as a note on all of them
 }
 
 // procedures/{id}.json: how something is done, step by step.
@@ -64,6 +100,12 @@ interface Procedure {
   steps: Step[]
   covers?: Id
   from?: Id
+  setIn?: SetIn // the words that set it, where a document has them: its steps are how a program reads them
+  // A routine it carries out: a schedule term of a policy, which says how often. It has no timing of its own, so
+  // that whoever adopted the policy sets how often, and whoever adopted this, how: leave trigger out.
+  // assignedBy is who asks somebody to do it each time, where this says: the head of the committee that sees it
+  // done does, where it does not.
+  carriesOut?: { policy: Id; term: Id; assignedBy?: string }
 }
 interface Step {
   id: Id
@@ -93,14 +135,27 @@ interface Described {
   terms?: Term[]
   covers?: Id
   from?: Id
+  // The standard policy it fills, for the other services that ask it. Keep it as it is, and never give a new one:
+  // a standard has names of its own for its facts, which the app's templates use.
+  standard?: string
+  // It binds each group that follows these documents too, as a land trust's rule on its gardens' budgets binds
+  // each garden, which can add to it and never take from it. Left out, it is this group's alone.
+  bindsFollowers?: true
+  // Where its words leave something for another to set, as "the Board may establish": the policies that set it.
+  // One nobody has set yet can be a permission with "always", in the chapter of whoever is to set it.
+  setBy?: Id[]
+  // A choice that says who approves what a committee spends from a line of the budget given to it, in place of
+  // its head: the committee's id. One for a committee, in its own chapter.
+  spendingOf?: Id
 }
 
 // May somebody do something? "{subject} may {action} only if…" every requirement is met.
-// With verb "is", whether something is so: "A member is in good standing only if…".
+// With verb "is", whether something is so: "A member is in good standing only if…"; "are" for a subject in the
+// plural: "A garden’s records are kept well only if…".
 interface PermissionPolicy extends Described {
   kind: 'permission'
   subject: string // "A neighbor"
-  verb?: 'may' | 'is'
+  verb?: 'may' | 'is' | 'are'
   action: string // "borrow a power tool"
   facts: Fact[]
   requirements: {
@@ -142,7 +197,7 @@ interface StatementPolicy extends Described {
 
 // What has to be known to decide. Labels go straight into sentences, with no capital.
 type Fact =
-  | { id: Id; type: 'yes_no'; label: string; negative: string; help?: string; policy?: Id }
+  | { id: Id; type: 'yes-no'; label: string; negative: string; help?: string; policy?: Id }
     // label "they have had the training", negative "they have not had the training".
     // policy: a permission that says whether it is so, such as who is in good standing.
   | { id: Id; type: 'number'; label: string; unit?: string; help?: string }
@@ -155,13 +210,14 @@ interface Condition {
   tests: Test[]
 }
 type Test =
-  | { fact: Id; is: boolean } // of a yes_no
-  | { fact: Id; compare: 'at_least' | 'more_than' | 'at_most' | 'less_than' | 'equals'; to: Quantity } // of a number or money
+  | { fact: Id; is: boolean } // of a yes-no
+  | { fact: Id; compare: 'at-least' | 'more-than' | 'at-most' | 'less-than' | 'equals'; to: Quantity } // of a number or money
   | { fact: Id; among: Id[]; not?: boolean } // of a choice: one of these, or none of them
 type Quantity =
   | { number: number }
   | { fact: Id } // another fact of the same type
   | { share: { numerator: number; denominator: number; of: Id } } // two thirds of the votes cast
+  | { less: { number: number; fact: Id } } // what is left: $400 less what has been spent
 
 // A value a rule settles, for other programs to read. Its words are written with it, as {id} in
 // "text" or "notes", so that the two cannot come to differ.
@@ -169,10 +225,35 @@ type Term =
   | { id: Id; label: string; type: 'number'; value: number; unit?: string } // {notice} reads "7 days"
   | { id: Id; label: string; type: 'money'; value: number }
   | { id: Id; label: string; type: 'share'; value: { numerator: number; denominator: number; atLeast: boolean } }
-  | { id: Id; label: string; type: 'yes_no'; value: boolean; yes: string; no: string } // reads as "yes" or as "no"
+  | { id: Id; label: string; type: 'yes-no'; value: boolean; yes: string; no: string } // reads as "yes" or as "no"
   | { id: Id; label: string; type: 'choice'; value: Id; choices: { id: Id; label: string }[] }
   | { id: Id; label: string; type: 'text'; value: string }
   | { id: Id; label: string; type: 'list'; value: { id: Id; label: string }[] }
+  // A routine: how often something is done, and who sees that it is. {watering} reads "every day from May to October".
+  // Its label says what is done: "Watering the beds". A procedure that says how names it in carriesOut.
+  | {
+      id: Id
+      label: string
+      type: 'schedule'
+      value: { every: number; unit: 'day' | 'week' | 'month' | 'year'; months?: Month[] }
+      by?: string // "the Grounds Committee"
+    }
+  // A line of a budget the members adopt, in the organization's currency. Its label names it: "The spring fair".
+  // {spring-fair} reads "The spring fair, for events: $400, which the Events Committee may spend." and its reason.
+  | {
+      id: Id
+      label: string
+      type: 'budget-line'
+      value: number // the amount
+      flow: 'income' | 'expense'
+      category?: string // "Events"
+      spentBy?: string // an expense given to somebody to spend, up to its amount: "the Events Committee"
+      reason?: string
+    }
+  // The fiscal year something is for, as a budget is, by its first day: "2024-05-01". It starts where the
+  // organization's fiscal year does. {fiscal-year} reads "from May 1, 2024 to April 30, 2025".
+  | { id: Id; label: string; type: 'fiscal-year'; value: string }
+type Month = 'january' | 'february' | 'march' | 'april' | 'may' | 'june' | 'july' | 'august' | 'september' | 'october' | 'november' | 'december'
 
 // positions/{id}.json: a part in running the group. Never who has it: people change, and another service keeps that.
 interface Position {
@@ -182,6 +263,7 @@ interface Position {
   chosen?: 'elected' | 'appointed' | 'volunteers' // who appoints them goes in duties
   on: ('officers' | 'board' | 'executive' | \`committee:\${string}\`)[]
   covers?: Id
+  setIn?: SetIn // the words that make it, as the bylaws' section on the officers
 }
 // committees/{id}.json
 interface Committee {
@@ -190,6 +272,9 @@ interface Committee {
   purpose?: string
   of?: 'board' // the board's own
   handles?: string[] // a line for each thing it does
+  head?: Id // the position on it that chairs its meetings, and keeps its minutes unless it has a secretary
+  secretary?: Id // another position on it, which a large committee names to keep its minutes
+  setIn?: SetIn // the words that make it
 }
 
 // organization.json. Leave leads, board, officersApart and executive as they are: every text that
@@ -215,8 +300,8 @@ export const EXAMPLE = {
   base: 'the base you were given',
   summary: 'Says who may borrow a power tool, who pays when one breaks and how it is done. New members need a training first.',
   put: {
-    'policies/who_may_borrow_a_power_tool.json': {
-      id: 'who_may_borrow_a_power_tool',
+    'policies/who-may-borrow-a-power-tool.json': {
+      id: 'who-may-borrow-a-power-tool',
       title: 'Who may borrow a power tool',
       topic: 'safety',
       purpose: 'Somebody was nearly hurt by a saw nobody had shown them.',
@@ -225,27 +310,27 @@ export const EXAMPLE = {
       action: 'borrow a power tool',
       facts: [
         { id: 'age', type: 'number', label: 'their age', unit: 'years' },
-        { id: 'trained', type: 'yes_no', label: 'they have had the training', negative: 'they have not had the training' },
-        { id: 'with_somebody_trained', type: 'yes_no', label: 'somebody who has had it is with them', negative: 'nobody who has had it is with them' },
+        { id: 'trained', type: 'yes-no', label: 'they have had the training', negative: 'they have not had the training' },
+        { id: 'with-somebody-trained', type: 'yes-no', label: 'somebody who has had it is with them', negative: 'nobody who has had it is with them' },
       ],
       requirements: [
-        { id: 'adult', condition: { match: 'all', tests: [{ fact: 'age', compare: 'at_least', to: { number: 18 } }] }, reason: 'Power tools are for adults. Ask for a hand tool, or bring an adult to use it.' },
+        { id: 'adult', condition: { match: 'all', tests: [{ fact: 'age', compare: 'at-least', to: { number: 18 } }] }, reason: 'Power tools are for adults. Ask for a hand tool, or bring an adult to use it.' },
         {
           id: 'training',
           condition: { match: 'all', tests: [{ fact: 'trained', is: true }] },
-          unless: { match: 'all', tests: [{ fact: 'with_somebody_trained', is: true }] },
+          unless: { match: 'all', tests: [{ fact: 'with-somebody-trained', is: true }] },
           reason: 'Come to a tool training first. There is one every month.',
         },
       ],
       examples: [
-        { id: 'trained_adult', title: 'An adult who has had the training', facts: { age: 18, trained: true, with_somebody_trained: false }, expect: { allow: true } },
-        { id: 'with_help', title: 'A new member, with somebody who knows how', facts: { age: 30, trained: false, with_somebody_trained: true }, expect: { allow: true } },
-        { id: 'untrained', title: 'A new member by themselves', facts: { age: 30, trained: false, with_somebody_trained: false }, expect: { allow: false, because: ['training'] } },
-        { id: 'young', title: 'A keen 17-year-old', facts: { age: 17, trained: true, with_somebody_trained: false }, expect: { allow: false, because: ['adult'] } },
+        { id: 'trained-adult', title: 'An adult who has had the training', facts: { age: 18, trained: true, 'with-somebody-trained': false }, expect: { allow: true } },
+        { id: 'with-help', title: 'A new member, with somebody who knows how', facts: { age: 30, trained: false, 'with-somebody-trained': true }, expect: { allow: true } },
+        { id: 'untrained', title: 'A new member by themselves', facts: { age: 30, trained: false, 'with-somebody-trained': false }, expect: { allow: false, because: ['training'] } },
+        { id: 'young', title: 'A keen 17-year-old', facts: { age: 17, trained: true, 'with-somebody-trained': false }, expect: { allow: false, because: ['adult'] } },
       ],
     },
-    'policies/who_pays_for_a_broken_tool.json': {
-      id: 'who_pays_for_a_broken_tool',
+    'policies/who-pays-for-a-broken-tool.json': {
+      id: 'who-pays-for-a-broken-tool',
       title: 'Who pays for a broken tool',
       topic: 'money',
       kind: 'choice',
@@ -255,33 +340,33 @@ export const EXAMPLE = {
         { id: 'borrower', label: 'whoever borrowed it' },
       ],
       cases: [
-        { id: 'worn_out', condition: { match: 'all', tests: [{ fact: 'how', among: ['worn_out'] }] }, outcome: 'group' },
-        { id: 'cheap', condition: { match: 'all', tests: [{ fact: 'cost', compare: 'at_most', to: { number: 25 } }] }, outcome: 'group' },
+        { id: 'worn-out', condition: { match: 'all', tests: [{ fact: 'how', among: ['worn-out'] }] }, outcome: 'group' },
+        { id: 'cheap', condition: { match: 'all', tests: [{ fact: 'cost', compare: 'at-most', to: { number: 25 } }] }, outcome: 'group' },
       ],
       otherwise: 'borrower',
       facts: [
-        { id: 'how', type: 'choice', label: 'how it broke', choices: [{ id: 'worn_out', label: 'it was worn out' }, { id: 'misused', label: 'it was used for something it is not for' }] },
+        { id: 'how', type: 'choice', label: 'how it broke', choices: [{ id: 'worn-out', label: 'it was worn out' }, { id: 'misused', label: 'it was used for something it is not for' }] },
         { id: 'cost', type: 'money', label: 'the cost of another one' },
       ],
       examples: [
-        { id: 'old_drill', title: 'An old drill gives up', facts: { how: 'worn_out', cost: 120 }, expect: { outcome: 'group' } },
-        { id: 'hand_saw', title: 'A cheap saw, used on metal', facts: { how: 'misused', cost: 15 }, expect: { outcome: 'group' } },
+        { id: 'old-drill', title: 'An old drill gives up', facts: { how: 'worn-out', cost: 120 }, expect: { outcome: 'group' } },
+        { id: 'hand-saw', title: 'A cheap saw, used on metal', facts: { how: 'misused', cost: 15 }, expect: { outcome: 'group' } },
         { id: 'mixer', title: 'A mixer left full of concrete', facts: { how: 'misused', cost: 300 }, expect: { outcome: 'borrower' } },
       ],
     },
-    'policies/how_long_a_tool_is_lent.json': {
-      id: 'how_long_a_tool_is_lent',
+    'policies/how-long-a-tool-is-lent.json': {
+      id: 'how-long-a-tool-is-lent',
       title: 'How long a tool is lent',
       topic: 'spaces',
       kind: 'statement',
       text: 'A tool is lent for {loan}. {again}',
       terms: [
         { id: 'loan', label: 'How long a tool is lent', type: 'number', value: 7, unit: 'days' },
-        { id: 'again', label: 'It can be lent again at once', type: 'yes_no', value: true, yes: 'It can be lent again to the same person, if nobody else is waiting for it.', no: '' },
+        { id: 'again', label: 'It can be lent again at once', type: 'yes-no', value: true, yes: 'It can be lent again to the same person, if nobody else is waiting for it.', no: '' },
       ],
     },
-    'procedures/borrowing_a_power_tool.json': {
-      id: 'borrowing_a_power_tool',
+    'procedures/borrowing-a-power-tool.json': {
+      id: 'borrowing-a-power-tool',
       title: 'Borrowing a power tool',
       trigger: 'A member asks for one',
       outcome: 'The tool is back, and works',
@@ -290,17 +375,17 @@ export const EXAMPLE = {
           id: 'ask',
           actor: 'A member',
           action: 'says which tool they want, and what for',
-          policies: [{ policy: 'who_may_borrow_a_power_tool', otherwise: 'Tell them what stands in the way, and when the next training is.', goTo: 'end' }],
+          policies: [{ policy: 'who-may-borrow-a-power-tool', otherwise: 'Tell them what stands in the way, and when the next training is.', goTo: 'end' }],
         },
-        { id: 'lend', actor: 'Whoever is at the shed', action: 'writes down who has it, and when it is due', policies: [{ policy: 'how_long_a_tool_is_lent' }] },
-        { id: 'return', actor: 'The member', action: 'brings it back, and says if anything is wrong with it', policies: [{ policy: 'who_pays_for_a_broken_tool' }] },
+        { id: 'lend', actor: 'Whoever is at the shed', action: 'writes down who has it, and when it is due', policies: [{ policy: 'how-long-a-tool-is-lent' }] },
+        { id: 'return', actor: 'The member', action: 'brings it back, and says if anything is wrong with it', policies: [{ policy: 'who-pays-for-a-broken-tool' }] },
       ],
     },
-    'pnp/chapters/the_tool_shed.json': {
-      id: 'the_tool_shed',
+    'pnp/chapters/the-tool-shed.json': {
+      id: 'the-tool-shed',
       title: 'The tool shed',
-      procedures: ['borrowing_a_power_tool'],
-      policies: ['who_may_borrow_a_power_tool', 'how_long_a_tool_is_lent', 'who_pays_for_a_broken_tool'],
+      procedures: ['borrowing-a-power-tool'],
+      policies: ['who-may-borrow-a-power-tool', 'how-long-a-tool-is-lent', 'who-pays-for-a-broken-tool'],
     },
   },
   remove: [],

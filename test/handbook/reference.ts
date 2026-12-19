@@ -35,7 +35,7 @@ const order = (a: number, b: number) => {
 }
 
 const byOrder = (sign: number, comparison: Comparison) =>
-  ({ at_least: sign >= 0, more_than: sign > 0, at_most: sign <= 0, less_than: sign < 0, equals: sign === 0 })[comparison]
+  ({ 'at-least': sign >= 0, 'more-than': sign > 0, 'at-most': sign <= 0, 'less-than': sign < 0, equals: sign === 0 })[comparison]
 
 const hundredths = (value: number) => {
   const [numerator, denominator] = decimal(value)
@@ -49,7 +49,7 @@ const hundredths = (value: number) => {
 
 const valid = (fact: Fact, value: unknown) => {
   switch (fact.type) {
-    case 'yes_no':
+    case 'yes-no':
       return typeof value === 'boolean'
     case 'number':
     case 'money':
@@ -69,6 +69,10 @@ const passes = (test: Test, facts: Record<string, unknown>): boolean => {
   const to = test.to
   if ('number' in to) return byOrder(order(value as number, to.number), test.compare)
   if ('fact' in to) return byOrder(order(value as number, facts[to.fact] as number), test.compare)
+  if ('less' in to) {
+    const [left, right] = [hundredths(value as number), hundredths(to.less.number) - hundredths(facts[to.less.fact] as number)]
+    return byOrder(left < right ? -1 : left > right ? 1 : 0, test.compare)
+  }
   const left = hundredths(value as number) * BigInt(to.share.denominator)
   const right = BigInt(to.share.numerator) * hundredths(facts[to.share.of] as number)
   return byOrder(left < right ? -1 : left > right ? 1 : 0, test.compare)

@@ -41,7 +41,7 @@ export const people = pgTable(
     member: boolean('member').notNull().default(false),
     /**
      * The positions and groups another service says they have, as of their last
-     * sign-in and in its words: "Secretary", `tool_committee`. What each means
+     * sign-in and in its words: "Secretary", `tool-committee`. What each means
      * here is the documents' to say: see `positions.ts`.
      */
     roles: jsonb('roles').$type<string[]>().notNull().default([]),

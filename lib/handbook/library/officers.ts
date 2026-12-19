@@ -30,7 +30,7 @@ export interface Officers {
 const article = (title: string) => (/^[aeiou]/i.test(title) ? `an ${title}` : `a ${title}`)
 
 export const theOfficers = ({ offices, term, until, begins, limit, two }: Officers): StatementPolicy => ({
-  id: 'the_officers',
+  id: 'the-officers',
   title: 'The officers',
   topic: 'officers',
   kind: 'statement',
@@ -41,8 +41,8 @@ export const theOfficers = ({ offices, term, until, begins, limit, two }: Office
       : [
           `The group has ${inWords(offices.length)} officer${offices.length === 1 ? '' : 's'}: {offices}.`,
           'Each serves a term of {term} {until} until a successor is elected, from {begins}.',
-          limit > 0 ? 'Nobody serves more than {in_a_row} in a row in the same office, where more than half of a term counts as a whole one.' : '',
-          '{two_offices}',
+          limit > 0 ? 'Nobody serves more than {in-a-row} in a row in the same office, where more than half of a term counts as a whole one.' : '',
+          '{two-offices}',
         ]
           .filter(Boolean)
           .join(' '),
@@ -62,15 +62,15 @@ export const theOfficers = ({ offices, term, until, begins, limit, two }: Office
           numberOf('term', 'How long a term is', term, 'years'),
           oneOf('until', 'Whether an officer can be removed as any decision is made, or only for something they did', until, { or: 'or', and: 'and' }),
           oneOf('begins', 'When a new officer starts', begins, { close: 'the close of the meeting that elects them', once: 'the moment they are elected' }),
-          ...(limit > 0 ? [numberOf('in_a_row', 'How many terms somebody can serve in a row in one office', limit, 'terms')] : []),
-          either('two_offices', 'Whether one person can hold two offices at once', two, '', 'Nobody holds two offices at once.'),
+          ...(limit > 0 ? [numberOf('in-a-row', 'How many terms somebody can serve in a row in one office', limit, 'terms')] : []),
+          either('two-offices', 'Whether one person can hold two offices at once', two, '', 'Nobody holds two offices at once.'),
         ]),
   ],
 })
 
 export const OFFICES = [
   { id: 'president', title: 'President', duties: 'Runs the meetings, and speaks for the group.' },
-  { id: 'vice_president', title: 'Vice President', duties: 'Runs the meetings when the president is away, and becomes president if that office empties.' },
+  { id: 'vice-president', title: 'Vice President', duties: 'Runs the meetings when the president is away, and becomes president if that office empties.' },
   { id: 'secretary', title: 'Secretary', duties: 'Keeps the list of members and the minutes, and sends out notices.' },
   { id: 'treasurer', title: 'Treasurer', duties: 'Looks after the money, keeps the accounts, and pays the bills.' },
 ]
@@ -78,7 +78,7 @@ export const OFFICES = [
 export const THE_OFFICERS = theOfficers({ offices: OFFICES, term: 1, until: 'or', begins: 'close', limit: 2, two: false })
 
 export const WHO_MAY_SERVE: PermissionPolicy = {
-  id: 'who_may_serve',
+  id: 'who-may-serve',
   title: 'Who may serve as an officer',
   topic: 'officers',
   kind: 'permission',
@@ -90,58 +90,58 @@ export const WHO_MAY_SERVE: PermissionPolicy = {
     IN_GOOD_STANDING,
     TIME_SINCE_JOINED,
     yesNo(
-      'served_two_terms',
+      'served-two-terms',
       'the member has just served two terms in a row in this office',
       'the member has not just served two terms in a row in this office'
     ),
-    yesNo('holds_another_office', 'the member holds another office', 'the member holds no other office'),
+    yesNo('holds-another-office', 'the member holds another office', 'the member holds no other office'),
   ],
   requirements: [
-    { id: 'good_standing', condition: all(holds('in_good_standing')) },
-    { id: 'six_months', condition: all(atLeast('time_since_joined', 6)) },
+    { id: 'good-standing', condition: all(holds('in-good-standing')) },
+    { id: 'six-months', condition: all(atLeast('time-since-joined', 6)) },
     {
-      id: 'term_limit',
-      condition: all(fails('served_two_terms')),
+      id: 'term-limit',
+      condition: all(fails('served-two-terms')),
       reason: 'After two terms in a row, someone else gets a turn. You can stand again after a year, or for another office.',
     },
-    { id: 'one_office', condition: all(fails('holds_another_office')), reason: 'Officers hold one office at a time.' },
+    { id: 'one-office', condition: all(fails('holds-another-office')), reason: 'Officers hold one office at a time.' },
   ],
   examples: [
-    yes('two_years_in', 'A member of two years who has never held office', {
-      in_good_standing: true,
-      time_since_joined: 24,
-      served_two_terms: false,
-      holds_another_office: false,
+    yes('two-years-in', 'A member of two years who has never held office', {
+      'in-good-standing': true,
+      'time-since-joined': 24,
+      'served-two-terms': false,
+      'holds-another-office': false,
     }),
-    no('joined_in_spring', 'Joined three months ago', 'six_months', {
-      in_good_standing: true,
-      time_since_joined: 3,
-      served_two_terms: false,
-      holds_another_office: false,
+    no('joined-in-spring', 'Joined three months ago', 'six-months', {
+      'in-good-standing': true,
+      'time-since-joined': 3,
+      'served-two-terms': false,
+      'holds-another-office': false,
     }),
-    no('third_year', 'Has been treasurer two years running, and wants a third', 'term_limit', {
-      in_good_standing: true,
-      time_since_joined: 50,
-      served_two_terms: true,
-      holds_another_office: false,
+    no('third-year', 'Has been treasurer two years running, and wants a third', 'term-limit', {
+      'in-good-standing': true,
+      'time-since-joined': 50,
+      'served-two-terms': true,
+      'holds-another-office': false,
     }),
-    no('already_secretary', 'Already the secretary, and standing for president', 'one_office', {
-      in_good_standing: true,
-      time_since_joined: 33,
-      served_two_terms: false,
-      holds_another_office: true,
+    no('already-secretary', 'Already the secretary, and standing for president', 'one-office', {
+      'in-good-standing': true,
+      'time-since-joined': 33,
+      'served-two-terms': false,
+      'holds-another-office': true,
     }),
-    no('behind_on_dues', 'Behind on dues this year', 'good_standing', {
-      in_good_standing: false,
-      time_since_joined: 33,
-      served_two_terms: false,
-      holds_another_office: false,
+    no('behind-on-dues', 'Behind on dues this year', 'good-standing', {
+      'in-good-standing': false,
+      'time-since-joined': 33,
+      'served-two-terms': false,
+      'holds-another-office': false,
     }),
   ],
 }
 
 export const ELECTING_AN_OFFICER: PermissionPolicy = {
-  id: 'electing_an_officer',
+  id: 'electing-an-officer',
   title: 'Electing an officer',
   topic: 'officers',
   kind: 'permission',
@@ -149,27 +149,27 @@ export const ELECTING_AN_OFFICER: PermissionPolicy = {
   subject: 'A candidate',
   action: 'take office',
   facts: [
-    answeredBy('who_may_serve', yesNo('candidate_may_serve', 'the candidate may serve as an officer', 'the candidate may not serve as an officer')),
-    count('candidate_votes', 'the number of votes for the candidate'),
+    answeredBy('who-may-serve', yesNo('candidate-may-serve', 'the candidate may serve as an officer', 'the candidate may not serve as an officer')),
+    count('candidate-votes', 'the number of votes for the candidate'),
     VOTES_CAST,
   ],
   requirements: [
-    { id: 'may_serve', condition: all(holds('candidate_may_serve')) },
+    { id: 'may-serve', condition: all(holds('candidate-may-serve')) },
     {
       id: 'majority',
-      condition: all(share('candidate_votes', 'more_than', 1, 2, 'votes_cast')),
+      condition: all(share('candidate-votes', 'more-than', 1, 2, 'votes-cast')),
       reason: 'Nobody has more than 50% of the votes yet: vote again, with everyone still on the ballot.',
     },
   ],
   examples: [
-    yes('nine_of_fourteen', 'Wins 9 of the 14 votes cast', { candidate_may_serve: true, candidate_votes: 9, votes_cast: 14 }),
-    no('seven_of_fourteen', 'Wins exactly half of the votes, 7 of 14', 'majority', { candidate_may_serve: true, candidate_votes: 7, votes_cast: 14 }),
-    no('most_of_three', 'The most votes of three candidates, but only 6 of 14', 'majority', {
-      candidate_may_serve: true,
-      candidate_votes: 6,
-      votes_cast: 14,
+    yes('nine-of-fourteen', 'Wins 9 of the 14 votes cast', { 'candidate-may-serve': true, 'candidate-votes': 9, 'votes-cast': 14 }),
+    no('seven-of-fourteen', 'Wins exactly half of the votes, 7 of 14', 'majority', { 'candidate-may-serve': true, 'candidate-votes': 7, 'votes-cast': 14 }),
+    no('most-of-three', 'The most votes of three candidates, but only 6 of 14', 'majority', {
+      'candidate-may-serve': true,
+      'candidate-votes': 6,
+      'votes-cast': 14,
     }),
-    no('joined_last_month', 'Wins easily, but joined last month', 'may_serve', { candidate_may_serve: false, candidate_votes: 10, votes_cast: 14 }),
+    no('joined-last-month', 'Wins easily, but joined last month', 'may-serve', { 'candidate-may-serve': false, 'candidate-votes': 10, 'votes-cast': 14 }),
   ],
 }
 
@@ -193,7 +193,7 @@ const several = (who: string) => /s$|\b(two|three|four|people|members)\b/i.test(
 const electingOfficers = ({ list, counters, speak, chair, secretary, hands, seconded, runoff, declared }: Election): Procedure => {
   const [runs, writes] = [capitalize(phrase(chair)), capitalize(phrase(secretary))]
   return {
-    id: 'electing_officers',
+    id: 'electing-officers',
     title: 'Electing officers',
     purpose: 'So any member can stand, everyone knows in good time who is standing, and the result is clear.',
     trigger: 'The members’ meeting before the election',
@@ -210,7 +210,7 @@ const electingOfficers = ({ list, counters, speak, chair, secretary, hands, seco
         id: 'check',
         actor: writes,
         action: 'checks that each person nominated may serve',
-        policies: [{ policy: 'who_may_serve', otherwise: 'Thank them, and tell them why they cannot stand this time.' }],
+        policies: [{ policy: 'who-may-serve', otherwise: 'Thank them, and tell them why they cannot stand this time.' }],
       },
       { id: 'share', actor: writes, action: `sends every member the list of candidates at least ${days(list)} before the election`, policies: [] },
       {
@@ -233,7 +233,7 @@ const electingOfficers = ({ list, counters, speak, chair, secretary, hands, seco
         action: 'reads the count aloud, and says who is elected',
         policies: [
           {
-            policy: 'electing_an_officer',
+            policy: 'electing-an-officer',
             otherwise: runoff ? 'Nobody has won yet: vote again, between the two with the most votes.' : 'Nobody has won yet: vote again, with everyone still on the ballot.',
             goTo: 'vote',
           },
@@ -254,7 +254,7 @@ const HOLDING_AN_ELECTION: readonly Question[] = [
 ]
 
 export const TAKING_PART_IN_A_DECISION: PermissionPolicy = {
-  id: 'taking_part_in_a_decision',
+  id: 'taking-part-in-a-decision',
   title: 'Stepping back from a decision',
   topic: 'voting',
   kind: 'permission',
@@ -266,48 +266,48 @@ export const TAKING_PART_IN_A_DECISION: PermissionPolicy = {
   action: 'vote on a decision',
   facts: [
     yesNo(
-      'stands_to_gain',
+      'stands-to-gain',
       'the member, or someone close to them, stands to gain from the decision',
       'neither the member nor anyone close to them stands to gain from the decision'
     ),
-    yesNo('gains_like_everyone', 'the member would gain no more from it than any other member', 'the member would gain more from it than other members'),
+    yesNo('gains-like-everyone', 'the member would gain no more from it than any other member', 'the member would gain more from it than other members'),
     yesNo(
-      'told_the_meeting',
+      'told-the-meeting',
       'the member told the meeting first about anything that ties them to the decision',
       'the member did not tell the meeting first about something that ties them to the decision'
     ),
   ],
   requirements: [
     {
-      id: 'no_gain',
-      condition: all(fails('stands_to_gain')),
-      unless: all(holds('gains_like_everyone')),
+      id: 'no-gain',
+      condition: all(fails('stands-to-gain')),
+      unless: all(holds('gains-like-everyone')),
       reason: 'You, or someone close to you, stand to gain from this. Step out while it is decided.',
     },
     {
-      id: 'told_first',
-      condition: all(holds('told_the_meeting')),
+      id: 'told-first',
+      condition: all(holds('told-the-meeting')),
       reason: 'Say first what ties you to this decision; then the meeting can go on.',
     },
   ],
   examples: [
-    yes('nothing_to_gain', 'Nothing to gain either way', { stands_to_gain: false, gains_like_everyone: true, told_the_meeting: true }),
-    yes('tap_for_every_plot', 'A new tap beside every plot, theirs included', { stands_to_gain: true, gains_like_everyone: true, told_the_meeting: true }),
-    no('own_business', "The member's own business would be paid to do the work", 'no_gain', {
-      stands_to_gain: true,
-      gains_like_everyone: false,
-      told_the_meeting: true,
+    yes('nothing-to-gain', 'Nothing to gain either way', { 'stands-to-gain': false, 'gains-like-everyone': true, 'told-the-meeting': true }),
+    yes('tap-for-every-plot', 'A new tap beside every plot, theirs included', { 'stands-to-gain': true, 'gains-like-everyone': true, 'told-the-meeting': true }),
+    no('own-business', "The member's own business would be paid to do the work", 'no-gain', {
+      'stands-to-gain': true,
+      'gains-like-everyone': false,
+      'told-the-meeting': true,
     }),
-    no('did_not_say', 'Did not mention they once worked for the supplier', 'told_first', {
-      stands_to_gain: false,
-      gains_like_everyone: true,
-      told_the_meeting: false,
+    no('did-not-say', 'Did not mention they once worked for the supplier', 'told-first', {
+      'stands-to-gain': false,
+      'gains-like-everyone': true,
+      'told-the-meeting': false,
     }),
   ],
 }
 
 export const STEPPING_BACK: Procedure = {
-  id: 'stepping_back',
+  id: 'stepping-back',
   title: 'Stepping back from a decision',
   purpose: 'So nobody has to wonder whether a decision was made for the group.',
   trigger: 'Something on the agenda touches a member, their family, their work or their money',
@@ -316,12 +316,12 @@ export const STEPPING_BACK: Procedure = {
     { id: 'say', actor: 'The member', action: 'tells the meeting, in a sentence, what ties them to it, before it is discussed', policies: [] },
     { id: 'ask', actor: 'The president', action: 'asks whether they would gain more from it than any other member', policies: [] },
     {
-      id: 'step_back',
+      id: 'step-back',
       actor: 'The member',
       action: 'answers any questions, then votes or steps out as the policy says',
       policies: [
         {
-          policy: 'taking_part_in_a_decision',
+          policy: 'taking-part-in-a-decision',
           otherwise: 'The member steps out of the room while it is discussed and decided, and does not vote on it.',
         },
       ],
@@ -335,7 +335,7 @@ export const STEPPING_BACK: Procedure = {
  * the election as they would any decision.
  */
 export const REMOVING_AN_OFFICER: PermissionPolicy = {
-  id: 'removing_an_officer',
+  id: 'removing-an-officer',
   title: 'Removing an officer',
   topic: 'officers',
   kind: 'permission',
@@ -346,23 +346,23 @@ export const REMOVING_AN_OFFICER: PermissionPolicy = {
   action: 'remove an officer before the end of their term',
   ...GOING_BACK,
   examples: [
-    yes('accounts_not_kept', 'A treasurer who stopped keeping the accounts; everyone was told, and it is seven votes to five', {
-      members_told: true,
-      voting_members: 20,
-      votes_for: 7,
-      votes_against: 5,
-      votes_cast: 12,
+    yes('accounts-not-kept', 'A treasurer who stopped keeping the accounts; everyone was told, and it is seven votes to five', {
+      'members-told': true,
+      'voting-members': 20,
+      'votes-for': 7,
+      'votes-against': 5,
+      'votes-cast': 12,
     }),
-    yes('untold_two_thirds', 'Nobody was told, and it is eight votes to four', { members_told: false, voting_members: 20, votes_for: 8, votes_against: 4, votes_cast: 12 }),
-    yes('untold_most_of_all', 'Nobody was told, and 11 of all 20 members vote for it', { members_told: false, voting_members: 20, votes_for: 11, votes_against: 7, votes_cast: 18 }),
-    no('sprung_on_them', 'Nobody was told, and it is seven votes to five', 'told', { members_told: false, voting_members: 20, votes_for: 7, votes_against: 5, votes_cast: 12 }),
-    no('members_split', 'Everyone was told, and it is six votes to six', 'majority', { members_told: true, voting_members: 20, votes_for: 6, votes_against: 6, votes_cast: 12 }),
+    yes('untold-two-thirds', 'Nobody was told, and it is eight votes to four', { 'members-told': false, 'voting-members': 20, 'votes-for': 8, 'votes-against': 4, 'votes-cast': 12 }),
+    yes('untold-most-of-all', 'Nobody was told, and 11 of all 20 members vote for it', { 'members-told': false, 'voting-members': 20, 'votes-for': 11, 'votes-against': 7, 'votes-cast': 18 }),
+    no('sprung-on-them', 'Nobody was told, and it is seven votes to five', 'told', { 'members-told': false, 'voting-members': 20, 'votes-for': 7, 'votes-against': 5, 'votes-cast': 12 }),
+    no('members-split', 'Everyone was told, and it is six votes to six', 'majority', { 'members-told': true, 'voting-members': 20, 'votes-for': 6, 'votes-against': 6, 'votes-cast': 12 }),
   ],
 }
 
 /** An officer who serves "and until a successor is elected", or simply for a term: only for something they did, and after a hearing. */
 export const REMOVING_FOR_CAUSE: PermissionPolicy = {
-  id: 'removing_an_officer',
+  id: 'removing-an-officer',
   title: 'Removing an officer',
   topic: 'officers',
   kind: 'permission',
@@ -371,29 +371,29 @@ export const REMOVING_FOR_CAUSE: PermissionPolicy = {
   subject: 'The members',
   action: 'remove an officer before the end of their term',
   facts: [
-    duration('officer_notice', 'the notice the officer was given in writing of what they are said to have done', 'days'),
-    yesNo('officer_heard', 'the officer was offered a hearing first, to answer it', 'the officer was not offered a hearing first'),
-    yesNo('found_so', 'the members found at the hearing that the officer did it', 'the members did not find at the hearing that the officer did it'),
+    duration('officer-notice', 'the notice the officer was given in writing of what they are said to have done', 'days'),
+    yesNo('officer-heard', 'the officer was offered a hearing first, to answer it', 'the officer was not offered a hearing first'),
+    yesNo('found-so', 'the members found at the hearing that the officer did it', 'the members did not find at the hearing that the officer did it'),
     VOTES_FOR,
     VOTES_AGAINST,
   ],
   requirements: [
-    { id: 'notice', condition: all(atLeast('officer_notice', 30)) },
-    { id: 'heard', condition: all(holds('officer_heard')) },
-    { id: 'found', condition: all(holds('found_so')), reason: 'The members did not find that the officer did it, so the officer stays.' },
-    { id: 'majority', condition: all(moreThanFact('votes_for', 'votes_against')), reason: 'There are not more votes for it than against it.' },
+    { id: 'notice', condition: all(atLeast('officer-notice', 30)) },
+    { id: 'heard', condition: all(holds('officer-heard')) },
+    { id: 'found', condition: all(holds('found-so')), reason: 'The members did not find that the officer did it, so the officer stays.' },
+    { id: 'majority', condition: all(moreThanFact('votes-for', 'votes-against')), reason: 'There are not more votes for it than against it.' },
   ],
   examples: [
-    yes('accounts_not_kept', 'A treasurer who stopped keeping the accounts, told a month ahead and heard', { officer_notice: 30, officer_heard: true, found_so: true, votes_for: 9, votes_against: 3 }),
-    no('two_weeks', 'Told only two weeks ahead', 'notice', { officer_notice: 14, officer_heard: true, found_so: true, votes_for: 9, votes_against: 3 }),
-    no('never_asked', 'Never offered a hearing', 'heard', { officer_notice: 30, officer_heard: false, found_so: true, votes_for: 9, votes_against: 3 }),
-    no('not_shown', 'The hearing did not show that they did it', 'found', { officer_notice: 30, officer_heard: true, found_so: false, votes_for: 9, votes_against: 3 }),
-    no('members_split', 'The members are split, six votes to six', 'majority', { officer_notice: 30, officer_heard: true, found_so: true, votes_for: 6, votes_against: 6 }),
+    yes('accounts-not-kept', 'A treasurer who stopped keeping the accounts, told a month ahead and heard', { 'officer-notice': 30, 'officer-heard': true, 'found-so': true, 'votes-for': 9, 'votes-against': 3 }),
+    no('two-weeks', 'Told only two weeks ahead', 'notice', { 'officer-notice': 14, 'officer-heard': true, 'found-so': true, 'votes-for': 9, 'votes-against': 3 }),
+    no('never-asked', 'Never offered a hearing', 'heard', { 'officer-notice': 30, 'officer-heard': false, 'found-so': true, 'votes-for': 9, 'votes-against': 3 }),
+    no('not-shown', 'The hearing did not show that they did it', 'found', { 'officer-notice': 30, 'officer-heard': true, 'found-so': false, 'votes-for': 9, 'votes-against': 3 }),
+    no('members-split', 'The members are split, six votes to six', 'majority', { 'officer-notice': 30, 'officer-heard': true, 'found-so': true, 'votes-for': 6, 'votes-against': 6 }),
   ],
 }
 
 export const REPLACING_AN_OFFICER: Procedure = {
-  id: 'replacing_an_officer',
+  id: 'replacing-an-officer',
   title: 'Replacing an officer',
   purpose: 'So the work carries on, and nothing gets lost, when an officer leaves before their term is up.',
   trigger: 'An officer is leaving early, or the members want to remove one',
@@ -405,15 +405,15 @@ export const REPLACING_AN_OFFICER: Procedure = {
       actor: 'The members',
       action: 'decide at a meeting whether to remove an officer who will not step down, after hearing from them',
       details: 'Only when an officer is being removed. Most leave on their own, and this step is skipped.',
-      policies: [{ policy: 'removing_an_officer', otherwise: 'The officer keeps the office until the end of their term.', goTo: 'end' }],
+      policies: [{ policy: 'removing-an-officer', otherwise: 'The officer keeps the office until the end of their term.', goTo: 'end' }],
     },
-    { id: 'hand_over', actor: 'The officer who is leaving', action: 'hands over keys, passwords, records and money within a week', policies: [] },
+    { id: 'hand-over', actor: 'The officer who is leaving', action: 'hands over keys, passwords, records and money within a week', policies: [] },
     {
       id: 'ask',
       actor: 'The executive committee',
       action: 'chooses a member who may serve to take the office for the rest of the term',
       details: 'If it is the president who leaves, the vice president becomes president, and it is the vice presidency that is filled.',
-      policies: [{ policy: 'who_may_serve', otherwise: 'Choose someone else.' }],
+      policies: [{ policy: 'who-may-serve', otherwise: 'Choose someone else.' }],
     },
     { id: 'announce', actor: 'The secretary', action: 'tells every member who holds the office now', policies: [] },
   ],
@@ -421,7 +421,7 @@ export const REPLACING_AN_OFFICER: Procedure = {
 
 /** Who takes over an office that empties early. */
 export const fillingAnOffice = (by: 'executive' | 'members'): ChoicePolicy => ({
-  id: 'filling_an_office',
+  id: 'filling-an-office',
   title: 'When an office is empty',
   topic: 'officers',
   kind: 'choice',
@@ -429,26 +429,26 @@ export const fillingAnOffice = (by: 'executive' | 'members'): ChoicePolicy => ({
   notes: `Whoever fills it is a member who may serve, and does so for the rest of the term. ${by === 'members' ? 'The members are told beforehand that they will choose.' : 'Every member is told.'}`,
   lead: 'An office that empties before the term ends is filled by',
   outcomes: [
-    { id: 'vice_president', label: 'the vice president' },
-    by === 'members' ? { id: 'members', label: 'the members at their next meeting' } : { id: 'executive_committee', label: 'the executive committee' },
+    { id: 'vice-president', label: 'the vice president' },
+    by === 'members' ? { id: 'members', label: 'the members at their next meeting' } : { id: 'executive-committee', label: 'the executive committee' },
   ],
-  cases: [{ id: 'the_presidency', condition: all(holds('is_presidency'), holds('has_vice_president')), outcome: 'vice_president' }],
-  otherwise: by === 'members' ? 'members' : 'executive_committee',
+  cases: [{ id: 'the-presidency', condition: all(holds('is-presidency'), holds('has-vice-president')), outcome: 'vice-president' }],
+  otherwise: by === 'members' ? 'members' : 'executive-committee',
   facts: [
-    yesNo('is_presidency', 'it is the president’s office that is empty', 'it is not the president’s office that is empty'),
-    yesNo('has_vice_president', 'there is a vice president', 'there is no vice president'),
+    yesNo('is-presidency', 'it is the president’s office that is empty', 'it is not the president’s office that is empty'),
+    yesNo('has-vice-president', 'there is a vice president', 'there is no vice president'),
   ],
   examples: [
-    answer('president_moves', 'The president moves away in June', 'vice_president', { is_presidency: true, has_vice_president: true }),
-    answer('treasurer_leaves', 'The treasurer steps down', by === 'members' ? 'members' : 'executive_committee', { is_presidency: false, has_vice_president: true }),
-    answer('no_vice', 'The president leaves, and there is no vice president', by === 'members' ? 'members' : 'executive_committee', { is_presidency: true, has_vice_president: false }),
+    answer('president-moves', 'The president moves away in June', 'vice-president', { 'is-presidency': true, 'has-vice-president': true }),
+    answer('treasurer-leaves', 'The treasurer steps down', by === 'members' ? 'members' : 'executive-committee', { 'is-presidency': false, 'has-vice-president': true }),
+    answer('no-vice', 'The president leaves, and there is no vice president', by === 'members' ? 'members' : 'executive-committee', { 'is-presidency': true, 'has-vice-president': false }),
   ],
 })
 export const FILLING_AN_OFFICE = fillingAnOffice('executive')
 
 const ACTING_BETWEEN_MEETINGS = actingBetweenMeetings(USUAL_BETWEEN)
 
-const WHO_MAY_SERVE_SECTION: Section = { id: 'who_may_serve', title: 'Who may serve as an officer', policy: 'who_may_serve' }
+const WHO_MAY_SERVE_SECTION: Section = { id: 'who-may-serve', title: 'Who may serve as an officer', policy: 'who-may-serve' }
 
 export const OFFICERS_STARTERS: Starter[] = [
   asked({
@@ -479,16 +479,16 @@ export const OFFICERS_STARTERS: Starter[] = [
         bylaws: {
           article: 'Officers',
           sections: [
-            { id: 'the_officers', title: 'The officers', policy: 'the_officers' },
+            { id: 'the-officers', title: 'The officers', policy: 'the-officers' },
             WHO_MAY_SERVE_SECTION,
-            { id: 'electing_an_officer', title: 'Electing an officer', policy: 'electing_an_officer' },
+            { id: 'electing-an-officer', title: 'Electing an officer', policy: 'electing-an-officer' },
           ],
         },
       }
     },
   }),
   {
-    id: 'an_executive_committee',
+    id: 'an-executive-committee',
     stage: 'officers',
     title: 'An executive committee',
     description: 'The officers and the heads of the committees, who look after things between the members’ meetings: what they may decide, and that they never go against the members.',
@@ -498,7 +498,7 @@ export const OFFICERS_STARTERS: Starter[] = [
     bylaws: { article: 'Between the members’ meetings', sections: [{ id: ACTING_BETWEEN_MEETINGS.id, title: ACTING_BETWEEN_MEETINGS.title, policy: ACTING_BETWEEN_MEETINGS.id }] },
   },
   {
-    id: 'conflicts_of_interest',
+    id: 'conflicts-of-interest',
     stage: 'officers',
     title: 'Stepping back from a decision',
     description: 'When a member stands to gain from a decision, they say so and step out. Stricter than Robert’s Rules, which ask a member not to vote and leave it to them.',
@@ -508,11 +508,11 @@ export const OFFICERS_STARTERS: Starter[] = [
     policies: [TAKING_PART_IN_A_DECISION],
     bylaws: {
       article: 'Meetings',
-      sections: [{ id: 'taking_part_in_a_decision', title: 'Stepping back from a decision', policy: 'taking_part_in_a_decision' }],
+      sections: [{ id: 'taking-part-in-a-decision', title: 'Stepping back from a decision', policy: 'taking-part-in-a-decision' }],
     },
   },
   {
-    id: 'an_officer_leaves',
+    id: 'an-officer-leaves',
     stage: 'officers',
     title: 'Replacing an officer',
     description: 'What happens when an officer leaves early, or has to be removed: how the members decide it, and who carries on the work.',
@@ -524,8 +524,8 @@ export const OFFICERS_STARTERS: Starter[] = [
       article: 'Officers',
       sections: [
         WHO_MAY_SERVE_SECTION,
-        { id: 'removing_an_officer', title: 'Removing an officer', policy: 'removing_an_officer' },
-        { id: 'filling_an_office', title: 'When an office is empty', policy: 'filling_an_office' },
+        { id: 'removing-an-officer', title: 'Removing an officer', policy: 'removing-an-officer' },
+        { id: 'filling-an-office', title: 'When an office is empty', policy: 'filling-an-office' },
       ],
     },
   },

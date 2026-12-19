@@ -1,58 +1,67 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { filesOf } from './handbook/files.ts'
+import { folderOf, MANIFEST, ownedIn } from './handbook/folder.ts'
 import type { Handbook } from './handbook/model.ts'
-import { handbookToRego } from './handbook/rego.ts'
 
 /**
- * The documents as files, one for each policy and procedure, with the Rego
- * beside them: for an organization that keeps its records in git. The same
+ * The documents as files, a folder for each part and each policy, with their
+ * Rego beside their words (see `handbook/folder.ts`): for an organization that
+ * keeps its records in git, and compiles them when it is built. The same
  * documents always write the same files, so a commit shows what changed.
  *
- * `handbook.json` beside them lists what was written. A file that is gone from
- * the documents is taken away by that list and nothing else is ever touched:
- * the folder may well be a repository, with a `policies/` of its own.
+ * What is the documents' own in the folder is told from the folder itself,
+ * by `ownedIn`: their pages, and Rego of their own packages. Of those, what
+ * is gone from the documents is taken away, and nothing else is ever touched:
+ * the folder may well be a distribution's `policies/`, with its own rules.
  */
-
-const LIST = 'handbook.json'
 
 /** There is something there already that this did not write. */
 export class NotOursError extends Error {
   constructor(file: string) {
-    super(`${file} is there already, and was not written by an export. Choose another folder.`)
+    super(`${file} is there already, and is not one of the documents' files. Choose another folder.`)
     this.name = 'NotOursError'
   }
 }
 
-const written = (out: string): string[] => {
-  if (!existsSync(path.join(out, LIST))) return []
-  const { files } = JSON.parse(readFileSync(path.join(out, LIST), 'utf8')) as { files?: unknown }
-  if (!Array.isArray(files)) throw new NotOursError(LIST)
-  // Only ever below the folder, whatever somebody has put in the list.
-  return files.filter((file): file is string => typeof file === 'string' && path.resolve(out, file).startsWith(path.resolve(out) + path.sep))
-}
-
-export const exportHandbook = (handbook: Handbook, version: number, out: string): string[] => {
-  const files = new Map<string, string>([
-    ...Object.entries(filesOf(handbook)).map(([file, content]) => [file, `${JSON.stringify(content, null, 2)}\n`] as const),
-    ...handbookToRego(handbook).map(({ path: file, text }) => [`rego/${file}`, text] as const),
-  ])
-  const before = new Set(written(out))
+/** Write the documents to `out`. Returns the files written. */
+export const exportHandbook = (handbook: Handbook, out: string): string[] => {
+  // The folder's manifest gains what the documents need, and keeps the rest.
+  const manifest = existsSync(path.join(out, MANIFEST)) ? readFileSync(path.join(out, MANIFEST), 'utf8') : undefined
+  const there = existsSync(out) ? readFolder(out) : new Map<string, string>()
+  // Words that are there already keep the line breaks they have.
+  const files = folderOf(handbook, { manifest, existing: there })
+  const before = new Set(ownedIn(there))
   // Before anything is changed, so it is all or nothing.
-  for (const file of [...files.keys(), LIST]) {
-    if (existsSync(path.join(out, file)) && !before.has(file) && file !== LIST) throw new NotOursError(file)
+  for (const file of files.keys()) {
+    if (existsSync(path.join(out, file)) && !before.has(file)) throw new NotOursError(file)
   }
   for (const file of before) {
     if (files.has(file)) continue
     rmSync(path.join(out, file), { force: true })
-    const folder = path.dirname(path.join(out, file))
-    if (folder !== path.resolve(out) && existsSync(folder) && readdirSync(folder).length === 0) rmdirSync(folder)
+    for (let folder = path.dirname(path.join(out, file)); folder !== path.resolve(out) && existsSync(folder) && readdirSync(folder).length === 0; folder = path.dirname(folder)) rmdirSync(folder)
   }
   for (const [file, text] of files) {
     mkdirSync(path.dirname(path.join(out, file)), { recursive: true })
     writeFileSync(path.join(out, file), text)
   }
-  const list = [...files.keys()].sort()
-  writeFileSync(path.join(out, LIST), `${JSON.stringify({ version, files: list }, null, 2)}\n`)
-  return list
+  return [...files.keys()].sort()
+}
+
+/**
+ * Every file in a folder of documents that could be one of theirs, by its
+ * path inside it: Rego, Markdown, JSON and `.manifest`, and nothing installed,
+ * built or hidden. A distribution's `policies/` has its own besides.
+ */
+export const readFolder = (dir: string): Map<string, string> => {
+  const files = new Map<string, string>()
+  const walk = (relative: string) => {
+    for (const entry of readdirSync(path.join(dir, relative), { withFileTypes: true })) {
+      const file = relative ? `${relative}/${entry.name}` : entry.name
+      if (entry.name === 'node_modules' || (!relative && entry.name === 'dist') || (entry.name.startsWith('.') && entry.name !== '.manifest')) continue
+      if (entry.isDirectory()) walk(file)
+      else if (entry.isFile() && (file === '.manifest' || /\.(rego|md|json)$/.test(entry.name))) files.set(file, readFileSync(path.join(dir, file), 'utf8'))
+    }
+  }
+  walk('')
+  return files
 }

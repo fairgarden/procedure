@@ -14,7 +14,7 @@ import './handbook/fixtures.ts'
  */
 
 /** What a group still has to say for itself: which committee looks after each chapter, and its time zone. */
-const ALLOWED_ADVICE = new Set(['chapter_unowned', 'organization_without_time_zone'])
+const ALLOWED_ADVICE = new Set(['chapter-unowned', 'organization-without-time-zone'])
 
 type Given = Record<string, unknown>
 
@@ -42,7 +42,7 @@ const verify = async (handbook: Handbook, built: readonly Basic[], what: string)
   expect(report.passed, what).toBe(true)
   for (const policy of Object.values(handbook.policies)) {
     // Whether anybody may is what this one is for, and it is in the bylaws.
-    if (policy.id !== 'meeting_from_elsewhere') expect(votesOutsideMeeting(policy), `${what}: ${policy.id}`).toBe(false)
+    if (policy.id !== 'meeting-from-elsewhere') expect(votesOutsideMeeting(policy), `${what}: ${policy.id}`).toBe(false)
   }
   for (const basic of built) expect(standingIn(handbook, basic), `${what}: ${basic.id}`).toBe('settled')
 }
@@ -178,7 +178,7 @@ describe('the basics', () => {
     ])
     // One of the group's own stays where the group put it.
     const own = emptyHandbook('Test')
-    own.bylaws.articles.push({ id: 'our_story', title: 'Our story', sections: [] })
+    own.bylaws.articles.push({ id: 'our-story', title: 'Our story', sections: [] })
     buildAll({}, own)
     expect(titles(own)[0]).toBe('Our story')
   })
@@ -187,7 +187,7 @@ describe('the basics', () => {
     const [officers, leading] = ['officers', 'leading'].map((id) => BASICS.find((basic) => basic.id === id)!)
     const handbook = emptyHandbook('Test')
     buildBasic(handbook, officers, answersFor(officers))
-    expect(Object.keys(handbook.positions).sort()).toEqual(['president', 'secretary', 'treasurer', 'vice_president'])
+    expect(Object.keys(handbook.positions).sort()).toEqual(['president', 'secretary', 'treasurer', 'vice-president'])
     expect(handbook.positions.secretary).toMatchObject({ title: 'Secretary', chosen: 'elected', on: ['officers', 'executive'], covers: 'officers' })
 
     buildBasic(
@@ -201,14 +201,14 @@ describe('the basics', () => {
         ],
       })
     )
-    buildBasic(handbook, leading, answersFor(leading, { seated: ['at_large'], executive: 'Council' }))
-    expect(Object.keys(handbook.positions).sort()).toEqual(['coordinator', 'member_at_large', 'outreach_lead', 'treasurer'])
-    expect(handbook.positions.member_at_large).toMatchObject({ on: ['executive'], chosen: 'elected' })
+    buildBasic(handbook, leading, answersFor(leading, { seated: ['at-large'], executive: 'Council' }))
+    expect(Object.keys(handbook.positions).sort()).toEqual(['coordinator', 'member-at-large', 'outreach-lead', 'treasurer'])
+    expect(handbook.positions['member-at-large']).toMatchObject({ on: ['executive'], chosen: 'elected' })
     expect(handbook.positions.treasurer.duties).toBe('Keeps the books.')
     expect(handbook.organization.executive).toBe('Council')
-    const acting = handbook.policies.acting_between_meetings
+    const acting = handbook.policies['acting-between-meetings']
     expect(acting.kind === 'statement' && acting.text).toMatch(/are the Council\./)
-    expect(JSON.stringify(handbook.policies.the_officers)).not.toMatch(/President/)
+    expect(JSON.stringify(handbook.policies['the-officers'])).not.toMatch(/President/)
 
     buildBasic(handbook, officers, answersFor(officers, { offices: [] }))
     buildBasic(handbook, leading, answersFor(leading, { seated: [] }))
@@ -217,16 +217,16 @@ describe('the basics', () => {
   })
 
   it('take away a rule another answer wrote, unless a procedure turns on it', () => {
-    const conflicts = BASICS.find(({ id }) => id === 'conflicts_of_interest')!
+    const conflicts = BASICS.find(({ id }) => id === 'conflicts-of-interest')!
     const handbook = emptyHandbook('Test')
     buildBasic(handbook, conflicts, answersFor(conflicts, { step: 'leave' }))
-    expect(handbook.policies).toHaveProperty('taking_part_in_a_decision')
+    expect(handbook.policies).toHaveProperty('taking-part-in-a-decision')
     buildBasic(handbook, conflicts, answersFor(conflicts))
-    expect(handbook.policies).not.toHaveProperty('taking_part_in_a_decision')
-    expect(handbook.bylaws.articles[0].sections.map(({ id }) => id)).toEqual(['conflicts_of_interest'])
-    addStarter(handbook, 'conflicts_of_interest')
+    expect(handbook.policies).not.toHaveProperty('taking-part-in-a-decision')
+    expect(handbook.bylaws.articles[0].sections.map(({ id }) => id)).toEqual(['conflicts-of-interest'])
+    addStarter(handbook, 'conflicts-of-interest')
     buildBasic(handbook, conflicts, answersFor(conflicts))
-    expect(handbook.policies).toHaveProperty('taking_part_in_a_decision')
+    expect(handbook.policies).toHaveProperty('taking-part-in-a-decision')
   })
 
   it('answered again, replace what they wrote rather than adding to it', async () => {

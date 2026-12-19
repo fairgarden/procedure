@@ -12,10 +12,10 @@ const joining = (): PermissionPolicy => ({
   action: 'become a member',
   facts: [
     { id: 'age', type: 'number', label: "the applicant's age", unit: 'years' },
-    { id: 'referred', type: 'yes_no', label: 'a member referred them', negative: 'no member referred them' },
+    { id: 'referred', type: 'yes-no', label: 'a member referred them', negative: 'no member referred them' },
   ],
   requirements: [
-    { id: 'old_enough', condition: { match: 'all', tests: [{ fact: 'age', compare: 'at_least', to: { number: 18 } }] } },
+    { id: 'old-enough', condition: { match: 'all', tests: [{ fact: 'age', compare: 'at-least', to: { number: 18 } }] } },
     { id: 'vouched', condition: { match: 'all', tests: [{ fact: 'referred', is: true }] } },
   ],
   examples: [],
@@ -79,17 +79,17 @@ describe('merging', () => {
     expect(conflicts).toEqual([])
     expect(handbook.procedures.apply.steps.map(({ id }) => id)).toEqual(['ask', 'meet', 'decide', 'welcome'])
     expect(policy(handbook).title).toBe('Joining us')
-    expect(policy(handbook).requirements.map(({ id }) => id)).toEqual(['old_enough', 'vouched', 'paid'])
+    expect(policy(handbook).requirements.map(({ id }) => id)).toEqual(['old-enough', 'vouched', 'paid'])
   })
 
   it('never puts a condition together out of two', () => {
     const mine = changed((handbook) => {
-      policy(handbook).requirements[0].condition = { match: 'any', tests: [{ fact: 'age', compare: 'at_least', to: { number: 18 } }, { fact: 'referred', is: true }] }
+      policy(handbook).requirements[0].condition = { match: 'any', tests: [{ fact: 'age', compare: 'at-least', to: { number: 18 } }, { fact: 'referred', is: true }] }
     })
     const theirs = changed((handbook) => {
-      policy(handbook).requirements[0].condition = { match: 'all', tests: [{ fact: 'age', compare: 'at_least', to: { number: 21 } }] }
+      policy(handbook).requirements[0].condition = { match: 'all', tests: [{ fact: 'age', compare: 'at-least', to: { number: 21 } }] }
     })
-    const at = 'policies/joining.json/requirements/old_enough/condition'
+    const at = 'policies/joining.json/requirements/old-enough/condition'
     const { handbook, conflicts } = mergeHandbooks(start(), mine, theirs)
     expect(conflicts.map((conflict) => conflict.at)).toEqual([at])
     // Mine until somebody says, and a conflict until then.

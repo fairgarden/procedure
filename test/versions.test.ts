@@ -17,18 +17,18 @@ const write = (handbook: Handbook, ids: readonly string[]) => {
 }
 
 describe('what changed between two versions', () => {
-  const before = write(emptyHandbook('Test'), ['meetings', 'deciding', 'spending_money'])
+  const before = write(emptyHandbook('Test'), ['meetings', 'deciding', 'spending-money'])
 
   it('is the bylaws first, then how things are done, and never what was answered', () => {
     const after = write(structuredClone(before), ['grievances', 'tools'])
     const paths = changesBetween(before, after).map(({ path, change }) => `${change} ${path}`)
     expect(paths).toEqual([
       'changed bylaws/articles.json',
-      'added policies/hearing_a_complaint.json',
-      'added policies/the_right_to_be_heard.json',
-      'added procedures/a_complaint_between_members.json',
-      'added procedures/lending_a_tool.json',
-      'added policies/borrowing_a_tool.json',
+      'added policies/hearing-a-complaint.json',
+      'added policies/the-right-to-be-heard.json',
+      'added procedures/a-complaint-between-members.json',
+      'added procedures/lending-a-tool.json',
+      'added policies/borrowing-a-tool.json',
       'changed pnp/chapters.json',
     ])
   })
@@ -44,10 +44,10 @@ describe('what changed between two versions', () => {
 
   it('shows a rule whole, with the one number that changed in its place', () => {
     const after = structuredClone(before)
-    const policy = after.policies.who_approves_spending
-    if (policy.kind === 'choice') policy.cases[0].condition.tests[0] = { fact: 'expense_cost', compare: 'at_most', to: { number: 400 } }
-    const sides = sidesOf(before, after, 'policies/who_approves_spending.json')
+    const policy = after.policies['who-approves-spending']
+    if (policy.kind === 'choice') policy.cases[0].condition.tests[0] = { fact: 'expense-cost', compare: 'at-most', to: { number: 400 } }
+    const sides = sidesOf(before, after, 'policies/who-approves-spending.json')
     expect(sides.before.replace('$250', '$400')).toBe(sides.after)
-    expect(changesBetween(before, after)).toEqual([{ path: 'policies/who_approves_spending.json', change: 'changed' }])
+    expect(changesBetween(before, after)).toEqual([{ path: 'policies/who-approves-spending.json', change: 'changed' }])
   })
 })

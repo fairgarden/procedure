@@ -24,7 +24,7 @@ const garden = (leads: 'executive' | 'board' | 'both', given: Record<string, unk
   return handbook
 }
 const on = (handbook: Handbook, role: string) => bodiesOf(handbook, [], { sub: 'a', roles: [role], member: false }).sort()
-const says = (handbook: Handbook) => policyText(handbook.policies.acting_between_meetings, { currency: 'USD' })
+const says = (handbook: Handbook) => policyText(handbook.policies['acting-between-meetings'], { currency: 'USD' })
 
 describe('a board, and an executive committee', () => {
   it('are two bodies, and an organization has either or both', () => {
@@ -44,7 +44,7 @@ describe('a board, and an executive committee', () => {
     expect(says(board)).not.toMatch(/executive committee/i)
     expect(says(board)).toContain('The members elect the Board of Directors, of 5 directors, the officers among them.')
 
-    const both = garden('both', { board: 'Board of Trustees', officers_direct: 'no', seated: [] })
+    const both = garden('both', { board: 'Board of Trustees', 'officers-direct': 'no', seated: [] })
     expect(on(both, 'Director')).toEqual(['board'])
     expect(on(both, 'Secretary')).toEqual(['executive', 'officers'])
     expect(says(both)).toContain('which acts for the Board of Trustees between the board’s own meetings')
@@ -94,9 +94,9 @@ describe('a board, and an executive committee', () => {
     readStructure(handbook, { positions: positions(), organization: { leads: 'both', board: 'Trustees', executive: 'Steering Committee' }, wanted: { committee: 'Audit Committee' } }, { verb: 'add', path: ['committees'] })
     expect(handbook.organization).toMatchObject({ board: 'Trustees', executive: 'Steering Committee' })
     // Its head is not on the executive committee for that alone, which here is the board's.
-    expect(handbook.positions.audit_committee_head.on).toEqual(['committee:audit_committee'])
-    readStructure(handbook, { positions: positions(), committees: [{ id: 'audit_committee', name: 'Audit Committee', of: 'board' }], organization: { leads: 'both' } }, { verb: 'save', path: [] })
-    expect(handbook.committees.audit_committee.of).toBe('board')
+    expect(handbook.positions['audit-committee-head'].on).toEqual(['committee:audit-committee'])
+    readStructure(handbook, { positions: positions(), committees: [{ id: 'audit-committee', name: 'Audit Committee', of: 'board' }], organization: { leads: 'both' } }, { verb: 'save', path: [] })
+    expect(handbook.committees['audit-committee'].of).toBe('board')
     expect(handbook.organization).toMatchObject({ board: 'Trustees', executive: 'Steering Committee' })
   })
 })

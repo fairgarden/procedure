@@ -12,7 +12,7 @@ import { always, SHARES, days, enough, factIn, inWords, months, options, permiss
  */
 
 export const NAME_AND_PURPOSE_BASIC: Basic = {
-  id: 'name_and_purpose',
+  id: 'name-and-purpose',
   title: 'Name and purpose',
   asks: 'What is the group called, what is it for, and who does it serve?',
   why: 'A group that has not written down what it is for drifts, and ends up arguing over whether something is any of its business.',
@@ -38,7 +38,7 @@ export const NAME_AND_PURPOSE_BASIC: Basic = {
   build(answers) {
     const name = answers.text('name')
     const policy: StatementPolicy = {
-      id: 'name_and_purpose',
+      id: 'name-and-purpose',
       title: 'Name and purpose',
       topic: 'membership',
       kind: 'statement',
@@ -59,12 +59,12 @@ export const NAME_AND_PURPOSE_BASIC: Basic = {
     }
     return {
       article: 'Name and purpose',
-      sections: [{ id: 'name_and_purpose', title: 'Name and purpose', policy: 'name_and_purpose' }],
+      sections: [{ id: 'name-and-purpose', title: 'Name and purpose', policy: 'name-and-purpose' }],
       policies: [policy],
       ...(name ? { organization: { name } } : {}),
     }
   },
-  policies: ['name_and_purpose'],
+  policies: ['name-and-purpose'],
   prompts: [
     'Its name, exactly as on anything it has signed or filed',
     'What it is for, in a sentence or two',
@@ -74,14 +74,14 @@ export const NAME_AND_PURPOSE_BASIC: Basic = {
   ],
 }
 
-const VOUCHED = yesNo('vouched_by_member', 'a member has vouched for the applicant', 'no member has vouched for the applicant')
+const VOUCHED = yesNo('vouched-by-member', 'a member has vouched for the applicant', 'no member has vouched for the applicant')
 const WELCOMED_AT_A_MEETING = yesNo(
-  'welcomed_at_a_meeting',
+  'welcomed-at-a-meeting',
   'the members have agreed at a meeting to welcome the applicant',
   'the members have not agreed at a meeting to welcome the applicant'
 )
 const COMMITTEE_WELCOMED = yesNo(
-  'committee_welcomed',
+  'committee-welcomed',
   'the membership committee has agreed to welcome the applicant',
   'the membership committee has not agreed to welcome the applicant'
 )
@@ -89,7 +89,7 @@ const COMMITTEE_WELCOMED = yesNo(
 const reasonOf = (policy: PermissionPolicy, id: string) => policy.requirements.find((requirement) => requirement.id === id)?.reason
 
 export const WHO_BELONGS_BASIC: Basic = {
-  id: 'who_belongs',
+  id: 'who-belongs',
   title: 'Who belongs',
   asks: 'Who can become a member, and who says yes?',
   why: 'Without it, membership is whatever whoever is there that day thinks it is, and someone is always turned away, or let in, unfairly.',
@@ -147,74 +147,74 @@ export const WHO_BELONGS_BASIC: Basic = {
     if (age > 0) {
       parts.push({
         requirement: {
-          id: 'old_enough',
-          condition: all(atLeast('applicant_age', age)),
-          unless: all(holds('guardian_is_member')),
-          reason: reasonOf(BECOMING_A_MEMBER, 'old_enough'),
+          id: 'old-enough',
+          condition: all(atLeast('applicant-age', age)),
+          unless: all(holds('guardian-is-member')),
+          reason: reasonOf(BECOMING_A_MEMBER, 'old-enough'),
         },
-        facts: [factIn(BECOMING_A_MEMBER, 'applicant_age'), factIn(BECOMING_A_MEMBER, 'guardian_is_member')],
-        met: { applicant_age: age + 16, guardian_is_member: false },
+        facts: [factIn(BECOMING_A_MEMBER, 'applicant-age'), factIn(BECOMING_A_MEMBER, 'guardian-is-member')],
+        met: { 'applicant-age': age + 16, 'guardian-is-member': false },
         yes: [
-          { id: 'just_old_enough', title: `An applicant who turned ${age} last week`, facts: { applicant_age: age } },
-          { id: 'with_a_parent', title: `An applicant of ${age - 1} whose parent is a member`, facts: { applicant_age: age - 1, guardian_is_member: true } },
+          { id: 'just-old-enough', title: `An applicant who turned ${age} last week`, facts: { 'applicant-age': age } },
+          { id: 'with-a-parent', title: `An applicant of ${age - 1} whose parent is a member`, facts: { 'applicant-age': age - 1, 'guardian-is-member': true } },
         ],
-        no: [{ id: 'turns_tomorrow', title: `An applicant who turns ${age} tomorrow`, facts: { applicant_age: age - 1 } }],
+        no: [{ id: 'turns-tomorrow', title: `An applicant who turns ${age} tomorrow`, facts: { 'applicant-age': age - 1 } }],
       })
     }
     if (hours > 0) {
       parts.push({
-        requirement: { id: 'volunteered', condition: all(atLeast('applicant_hours', hours)), reason: reasonOf(BECOMING_A_MEMBER, 'volunteered') },
-        facts: [factIn(BECOMING_A_MEMBER, 'applicant_hours')],
-        met: { applicant_hours: hours * 2 },
-        yes: [{ id: 'hours_done', title: `Has volunteered exactly ${hours} hours`, facts: { applicant_hours: hours } }],
-        no: [{ id: 'hours_short', title: `Keen, but ${hours - 1} hours in`, facts: { applicant_hours: hours - 1 } }],
+        requirement: { id: 'volunteered', condition: all(atLeast('applicant-hours', hours)), reason: reasonOf(BECOMING_A_MEMBER, 'volunteered') },
+        facts: [factIn(BECOMING_A_MEMBER, 'applicant-hours')],
+        met: { 'applicant-hours': hours * 2 },
+        yes: [{ id: 'hours-done', title: `Has volunteered exactly ${hours} hours`, facts: { 'applicant-hours': hours } }],
+        no: [{ id: 'hours-short', title: `Keen, but ${hours - 1} hours in`, facts: { 'applicant-hours': hours - 1 } }],
       })
     }
     if (first.includes('mentor')) {
       parts.push({
-        requirement: { id: 'mentor', condition: all(holds('talked_with_mentor')), reason: reasonOf(BECOMING_A_MEMBER, 'mentor') },
-        facts: [factIn(BECOMING_A_MEMBER, 'talked_with_mentor')],
-        met: { talked_with_mentor: true },
-        no: [{ id: 'no_mentor_yet', title: 'Has not had the talk with a mentor yet', facts: { talked_with_mentor: false } }],
+        requirement: { id: 'mentor', condition: all(holds('talked-with-mentor')), reason: reasonOf(BECOMING_A_MEMBER, 'mentor') },
+        facts: [factIn(BECOMING_A_MEMBER, 'talked-with-mentor')],
+        met: { 'talked-with-mentor': true },
+        no: [{ id: 'no-mentor-yet', title: 'Has not had the talk with a mentor yet', facts: { 'talked-with-mentor': false } }],
       })
     }
     if (first.includes('orientation')) {
       parts.push({
-        requirement: { id: 'orientation', condition: all(holds('went_to_orientation')), reason: 'Come to an orientation first.' },
-        facts: [factIn(BECOMING_A_MEMBER, 'went_to_orientation')],
-        met: { went_to_orientation: true },
-        no: [{ id: 'missed_orientation', title: 'Missed the orientation', facts: { went_to_orientation: false } }],
+        requirement: { id: 'orientation', condition: all(holds('went-to-orientation')), reason: 'Come to an orientation first.' },
+        facts: [factIn(BECOMING_A_MEMBER, 'went-to-orientation')],
+        met: { 'went-to-orientation': true },
+        no: [{ id: 'missed-orientation', title: 'Missed the orientation', facts: { 'went-to-orientation': false } }],
       })
     }
     if (first.includes('vouched')) {
       parts.push({
-        requirement: { id: 'vouched', condition: all(holds('vouched_by_member')), reason: 'Ask a member who knows you to vouch for you.' },
+        requirement: { id: 'vouched', condition: all(holds('vouched-by-member')), reason: 'Ask a member who knows you to vouch for you.' },
         facts: [VOUCHED],
-        met: { vouched_by_member: true },
-        no: [{ id: 'nobody_vouches', title: 'New to the area, and nobody knows them yet', facts: { vouched_by_member: false } }],
+        met: { 'vouched-by-member': true },
+        no: [{ id: 'nobody-vouches', title: 'New to the area, and nobody knows them yet', facts: { 'vouched-by-member': false } }],
       })
     }
     if (decides === 'members') {
       parts.push({
         requirement: {
           id: 'welcomed',
-          condition: all(holds('welcomed_at_a_meeting')),
+          condition: all(holds('welcomed-at-a-meeting')),
           reason: 'The members have not welcomed you at a meeting yet. You are on the agenda of the next one.',
         },
         facts: [WELCOMED_AT_A_MEETING],
-        met: { welcomed_at_a_meeting: true },
-        no: [{ id: 'meeting_next_week', title: 'Ready, but the meeting is next week', facts: { welcomed_at_a_meeting: false } }],
+        met: { 'welcomed-at-a-meeting': true },
+        no: [{ id: 'meeting-next-week', title: 'Ready, but the meeting is next week', facts: { 'welcomed-at-a-meeting': false } }],
       })
     } else if (decides === 'committee') {
       parts.push({
-        requirement: { id: 'welcomed', condition: all(holds('committee_welcomed')), reason: 'The membership committee has not met you yet.' },
+        requirement: { id: 'welcomed', condition: all(holds('committee-welcomed')), reason: 'The membership committee has not met you yet.' },
         facts: [COMMITTEE_WELCOMED],
-        met: { committee_welcomed: true },
-        no: [{ id: 'committee_next_week', title: 'Ready, but the membership committee meets next week', facts: { committee_welcomed: false } }],
+        met: { 'committee-welcomed': true },
+        no: [{ id: 'committee-next-week', title: 'Ready, but the membership committee meets next week', facts: { 'committee-welcomed': false } }],
       })
     }
     const described = {
-      id: 'becoming_a_member',
+      id: 'becoming-a-member',
       title: 'Becoming a member',
       topic: 'membership' as const,
       purpose: 'Members decide together how the group is run, so the group should know them, and they the group, before they join.',
@@ -229,11 +229,11 @@ export const WHO_BELONGS_BASIC: Basic = {
           })
     return {
       article: 'Membership',
-      sections: [{ id: 'becoming_a_member', title: 'Becoming a member', policy: 'becoming_a_member' }],
+      sections: [{ id: 'becoming-a-member', title: 'Becoming a member', policy: 'becoming-a-member' }],
       policies: [policy],
     }
   },
-  policies: ['becoming_a_member'],
+  policies: ['becoming-a-member'],
   prompts: [
     'Whether there is an age to join, and how a younger person can',
     'What someone does before they join: volunteering, an orientation, a talk',
@@ -244,14 +244,14 @@ export const WHO_BELONGS_BASIC: Basic = {
 }
 
 export const GOOD_STANDING_BASIC: Basic = {
-  id: 'good_standing',
+  id: 'good-standing',
   title: 'Good standing and voting',
   asks: 'What does a member keep up, and when may they vote?',
   why: 'Without it, nobody can say who may vote, and a close vote ends in an argument about who should have been counted.',
   questions: [
     { id: 'dues', kind: 'choice', label: 'Do members pay dues?', note: 'With dues, a member who is behind on them cannot vote. Robert’s Rules lets them, unless the bylaws say otherwise, as these then will.', options: options({ yes: 'Yes, once a year', no: 'No dues' }), value: 'yes' },
     {
-      id: 'dues_set_by',
+      id: 'dues-set-by',
       more: true,
       kind: 'choice',
       label: 'Who sets the dues?',
@@ -291,15 +291,15 @@ export const GOOD_STANDING_BASIC: Basic = {
   ],
   build(answers) {
     const dues = answers.choice('dues') === 'yes'
-    const byMembers = answers.choice('dues_set_by') === 'members'
+    const byMembers = answers.choice('dues-set-by') === 'members'
     const waivable = answers.choice('waivable') === 'yes'
     const hours = answers.number('hours')
     const wait = answers.number('wait')
 
     const waived = byMembers
-      ? factIn(MEMBER_IN_GOOD_STANDING, 'dues_waived')
+      ? factIn(MEMBER_IN_GOOD_STANDING, 'dues-waived')
       : yesNo(
-          'dues_waived_by_executive',
+          'dues-waived-by-executive',
           "the executive committee waived this year's dues for the member",
           "the executive committee did not waive this year's dues for the member"
         )
@@ -308,27 +308,27 @@ export const GOOD_STANDING_BASIC: Basic = {
       standing.push({
         requirement: {
           id: 'dues',
-          condition: all(holds('dues_paid')),
+          condition: all(holds('dues-paid')),
           ...(waivable ? { unless: all(holds(waived.id)) } : {}),
           reason: waivable ? "This year's dues are not paid yet. If they are hard to pay, ask: they can be waived, and nobody has to say why." : "This year's dues are not paid yet.",
         },
-        facts: [factIn(MEMBER_IN_GOOD_STANDING, 'dues_paid'), ...(waivable ? [waived] : [])],
-        met: { dues_paid: true, ...(waivable ? { [waived.id]: false } : {}) },
-        yes: waivable ? [{ id: 'waived_this_year', title: 'Could not afford the dues this year, and had them waived', facts: { dues_paid: false, [waived.id]: true } }] : [],
-        no: [{ id: 'forgot_dues', title: 'Forgot to pay this year', facts: { dues_paid: false } }],
+        facts: [factIn(MEMBER_IN_GOOD_STANDING, 'dues-paid'), ...(waivable ? [waived] : [])],
+        met: { 'dues-paid': true, ...(waivable ? { [waived.id]: false } : {}) },
+        yes: waivable ? [{ id: 'waived-this-year', title: 'Could not afford the dues this year, and had them waived', facts: { 'dues-paid': false, [waived.id]: true } }] : [],
+        no: [{ id: 'forgot-dues', title: 'Forgot to pay this year', facts: { 'dues-paid': false } }],
       })
     }
     if (hours > 0) {
       standing.push({
-        requirement: { id: 'hours', condition: all(atLeast('member_hours', hours)), reason: 'Volunteer a little more this year. Any task counts: ask what needs doing.' },
-        facts: [factIn(MEMBER_IN_GOOD_STANDING, 'member_hours')],
-        met: { member_hours: hours + 20 },
-        yes: [{ id: 'exactly_enough', title: `Exactly ${hours} hours this year`, facts: { member_hours: hours } }],
-        no: [{ id: 'busy_year', title: `A busy year: ${hours - 1} hours`, facts: { member_hours: hours - 1 } }],
+        requirement: { id: 'hours', condition: all(atLeast('member-hours', hours)), reason: 'Volunteer a little more this year. Any task counts: ask what needs doing.' },
+        facts: [factIn(MEMBER_IN_GOOD_STANDING, 'member-hours')],
+        met: { 'member-hours': hours + 20 },
+        yes: [{ id: 'exactly-enough', title: `Exactly ${hours} hours this year`, facts: { 'member-hours': hours } }],
+        no: [{ id: 'busy-year', title: `A busy year: ${hours - 1} hours`, facts: { 'member-hours': hours - 1 } }],
       })
     }
     const describedStanding = {
-      id: 'member_in_good_standing',
+      id: 'member-in-good-standing',
       title: 'A member in good standing',
       topic: 'membership' as const,
       purpose: MEMBER_IN_GOOD_STANDING.purpose,
@@ -337,7 +337,7 @@ export const GOOD_STANDING_BASIC: Basic = {
       standing.length === 0
         ? always({ ...describedStanding, subject: 'Every member', verb: 'is', action: 'in good standing' })
         : permission({ ...describedStanding, subject: 'A member', verb: 'is', action: 'in good standing' }, standing, {
-            id: 'keeping_up',
+            id: 'keeping-up',
             title: 'Keeping up with everything',
           })
 
@@ -345,48 +345,48 @@ export const GOOD_STANDING_BASIC: Basic = {
 
     const voting: Part[] = [
       {
-        requirement: { id: 'good_standing', condition: all(holds('in_good_standing')), reason: reasonOf(WHO_MAY_VOTE, 'good_standing') },
+        requirement: { id: 'good-standing', condition: all(holds('in-good-standing')), reason: reasonOf(WHO_MAY_VOTE, 'good-standing') },
         facts: [IN_GOOD_STANDING],
-        met: { in_good_standing: true },
-        no: [{ id: 'lapsed', title: 'A long-time member who has let things lapse this year', facts: { in_good_standing: false } }],
+        met: { 'in-good-standing': true },
+        no: [{ id: 'lapsed', title: 'A long-time member who has let things lapse this year', facts: { 'in-good-standing': false } }],
       },
     ]
     if (wait > 0) {
       voting.push({
         requirement: {
-          id: 'been_a_member',
-          condition: all(atLeast('time_since_joined', wait)),
+          id: 'been-a-member',
+          condition: all(atLeast('time-since-joined', wait)),
           reason: `New members vote once they have been members for ${months(wait)}.`,
         },
         facts: [TIME_SINCE_JOINED],
-        met: { time_since_joined: wait + 36 },
-        yes: [{ id: 'just_long_enough', title: `Joined exactly ${months(wait)} ago`, facts: { time_since_joined: wait } }],
+        met: { 'time-since-joined': wait + 36 },
+        yes: [{ id: 'just-long-enough', title: `Joined exactly ${months(wait)} ago`, facts: { 'time-since-joined': wait } }],
         no: [
           {
-            id: 'just_joined',
+            id: 'just-joined',
             title: wait > 1 ? `Joined ${months(wait - 1)} and two weeks ago` : 'Joined two weeks ago',
-            facts: { time_since_joined: wait - 0.5 },
+            facts: { 'time-since-joined': wait - 0.5 },
           },
         ],
       })
     }
     const mayVote = permission(
-      { id: 'who_may_vote', title: 'Who may vote', topic: 'voting', purpose: WHO_MAY_VOTE.purpose, subject: 'A member', action: 'vote at a meeting' },
+      { id: 'who-may-vote', title: 'Who may vote', topic: 'voting', purpose: WHO_MAY_VOTE.purpose, subject: 'A member', action: 'vote at a meeting' },
       voting,
-      { id: 'long_time_member', title: 'A member of three years, in good standing' }
+      { id: 'long-time-member', title: 'A member of three years, in good standing' }
     )
 
     return {
       article: 'Membership',
       sections: [
-        { id: 'member_in_good_standing', title: 'A member in good standing', policy: 'member_in_good_standing' },
-        { id: 'who_sets_the_dues', title: 'Who sets the dues', policy: 'who_sets_the_dues' },
-        { id: 'who_may_vote', title: 'Who may vote', policy: 'who_may_vote' },
+        { id: 'member-in-good-standing', title: 'A member in good standing', policy: 'member-in-good-standing' },
+        { id: 'who-sets-the-dues', title: 'Who sets the dues', policy: 'who-sets-the-dues' },
+        { id: 'who-may-vote', title: 'Who may vote', policy: 'who-may-vote' },
       ],
       policies: [goodStanding, whoSets, mayVote],
     }
   },
-  policies: ['member_in_good_standing', 'who_may_vote', 'who_sets_the_dues'],
+  policies: ['member-in-good-standing', 'who-may-vote', 'who-sets-the-dues'],
   prompts: [
     'Whether members pay dues, and who sets them',
     'What happens when someone cannot afford them',
@@ -397,7 +397,7 @@ export const GOOD_STANDING_BASIC: Basic = {
 }
 
 export const MEMBERSHIP_ENDS_BASIC: Basic = {
-  id: 'membership_ends',
+  id: 'membership-ends',
   title: 'When membership ends',
   asks: 'How does someone stop being a member, and how can the members end it?',
   why: 'Ending someone’s membership is the hardest thing a group does. Deciding how in the middle of a falling-out makes it unfair, or makes it look so.',
@@ -443,8 +443,8 @@ export const MEMBERSHIP_ENDS_BASIC: Basic = {
       id: 'share',
       kind: 'choice',
       label: 'How many of the votes does it take?',
-      options: options({ majority: SHARES.majority.label, two_thirds: SHARES.two_thirds.label, three_quarters: SHARES.three_quarters.label }, 'two_thirds'),
-      value: 'two_thirds',
+      options: options({ majority: SHARES.majority.label, 'two-thirds': SHARES['two-thirds'].label, 'three-quarters': SHARES['three-quarters'].label }, 'two-thirds'),
+      value: 'two-thirds',
     },
   ],
   build(answers) {
@@ -459,31 +459,31 @@ export const MEMBERSHIP_ENDS_BASIC: Basic = {
     const parts: Part[] = []
     if (notice > 0) {
       parts.push({
-        requirement: { id: 'notice', condition: all(atLeast('notice_given', notice)) },
-        facts: [factIn(ENDING_A_MEMBERSHIP, 'notice_given')],
-        met: { notice_given: notice + 14 },
-        yes: [{ id: 'notice_on_time', title: `Told exactly ${days(notice)} ahead`, facts: { notice_given: notice } }],
-        no: [{ id: 'notice_late', title: `Told only ${days(notice - 1)} ahead`, facts: { notice_given: notice - 1 } }],
+        requirement: { id: 'notice', condition: all(atLeast('notice-given', notice)) },
+        facts: [factIn(ENDING_A_MEMBERSHIP, 'notice-given')],
+        met: { 'notice-given': notice + 14 },
+        yes: [{ id: 'notice-on-time', title: `Told exactly ${days(notice)} ahead`, facts: { 'notice-given': notice } }],
+        no: [{ id: 'notice-late', title: `Told only ${days(notice - 1)} ahead`, facts: { 'notice-given': notice - 1 } }],
       })
     }
     if (hearing) {
       parts.push({
-        requirement: { id: 'hearing', condition: all(holds('offered_hearing')) },
-        facts: [factIn(ENDING_A_MEMBERSHIP, 'offered_hearing')],
-        met: { offered_hearing: true },
-        no: [{ id: 'no_hearing', title: 'Never offered a hearing', facts: { offered_hearing: false } }],
+        requirement: { id: 'hearing', condition: all(holds('offered-hearing')) },
+        facts: [factIn(ENDING_A_MEMBERSHIP, 'offered-hearing')],
+        met: { 'offered-hearing': true },
+        no: [{ id: 'no-hearing', title: 'Never offered a hearing', facts: { 'offered-hearing': false } }],
       })
     }
     parts.push({
-      requirement: { id: 'votes', condition: all(shareTest('votes_for', share, 'votes_cast')) },
+      requirement: { id: 'votes', condition: all(shareTest('votes-for', share, 'votes-cast')) },
       facts: [VOTES_FOR, VOTES_CAST],
-      met: { votes_for: cast, votes_cast: cast },
-      yes: [{ id: 'just_enough', title: `${needed} of ${cast} agree`, facts: { votes_for: needed } }],
-      no: [{ id: 'not_enough', title: `${needed - 1} of ${cast} agree`, facts: { votes_for: needed - 1 } }],
+      met: { 'votes-for': cast, 'votes-cast': cast },
+      yes: [{ id: 'just-enough', title: `${needed} of ${cast} agree`, facts: { 'votes-for': needed } }],
+      no: [{ id: 'not-enough', title: `${needed - 1} of ${cast} agree`, facts: { 'votes-for': needed - 1 } }],
     })
     const ending = permission(
       {
-        id: 'ending_a_membership',
+        id: 'ending-a-membership',
         title: 'Ending a membership',
         topic: 'membership',
         purpose: ENDING_A_MEMBERSHIP.purpose,
@@ -492,20 +492,20 @@ export const MEMBERSHIP_ENDS_BASIC: Basic = {
         action: "end someone's membership",
       },
       parts,
-      { id: 'everyone_agrees', title: `Every one of the ${inWords(cast)} who vote agrees` }
+      { id: 'everyone-agrees', title: `Every one of the ${inWords(cast)} who vote agrees` }
     )
     return {
       article: 'Membership',
       sections: [
         { id: 'leaving', title: 'Leaving', policy: 'leaving' },
-        { id: 'a_fair_hearing', title: 'A fair hearing', policy: 'a_fair_hearing' },
-        { id: 'ending_a_membership', title: 'Ending a membership', policy: 'ending_a_membership' },
+        { id: 'a-fair-hearing', title: 'A fair hearing', policy: 'a-fair-hearing' },
+        { id: 'ending-a-membership', title: 'Ending a membership', policy: 'ending-a-membership' },
       ],
       policies: [leaving(lapse), aFairHearing({ hearing, secret }), ending],
     }
   },
-  policies: ['ending_a_membership'],
-  more: ['leaving', 'a_fair_hearing'],
+  policies: ['ending-a-membership'],
+  more: ['leaving', 'a-fair-hearing'],
   prompts: [
     'How a member leaves',
     'Whether a membership ends on its own when someone stops keeping up',

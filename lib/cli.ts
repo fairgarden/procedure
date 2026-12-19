@@ -1,12 +1,14 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { describeKeys, replaceKeys, resealKeys } from './client-keys.ts'
 import { connection, openConnection, type Connection } from './db.ts'
 import { declaredMigrations, migrate, readMigrations, rollback, status } from '@fairgarden/distribution/migrations'
 import { inForce } from './drafts.ts'
-import { exportHandbook } from './export.ts'
+import { BUILT, findFolder, FOLDER } from './built.ts'
+import { handbookFromFolder, staleIn } from './handbook/folder.ts'
+import { exportHandbook, readFolder } from './export.ts'
 
 /**
  * `pnpm db:*`, run by Node itself (it strips the types), so everything this
@@ -57,8 +59,19 @@ const USAGE = `Usage:
                                      Happens by itself as people sign in; needs both secrets
 
   pnpm handbook export --out DIR [--tenant HOST]
-                                     write what is in force as files: the documents as JSON, and the Rego
-                                     made from them, for keeping in git
+                                     write what is in force as files, for keeping in git: a folder for
+                                     each heading, its words in page.md, comments on them in comments.md,
+                                     and the Rego and tests of each policy read from them
+  pnpm handbook write DIR            write a folder's pages and Rego again from what its Rego and words
+                                     say, after somebody changed one by hand
+  pnpm handbook check DIR            whether a folder's documents can be read, say what their Rego
+                                     says, and pass the checks a draft has to: for CI
+  pnpm handbook print [DIR] [CHAPTER]
+                                     the bylaws as they are printed, or a chapter of the P&P, from a
+                                     folder's pages, as Markdown
+  pnpm handbook build [DIR] [--out OUT]
+                                     compile a folder's documents for the service to run (OUT: .handbook).
+                                     The build does it by itself for the policies/ above it
 `
 
 /** `--tenant`, or the one tenant `FG_TENANT` names; read once the env files are loaded. */
@@ -180,9 +193,66 @@ Object.assign(commands, {
     const out = path.resolve(values.out)
     const { adoption, handbook } = await inForce(tenant)
     if (!adoption) throw new Error(`Nothing has been adopted on ${tenant} yet.`)
-    const files = exportHandbook(handbook, adoption.number, out)
+    const files = exportHandbook(handbook, out)
     console.log(`Wrote version ${adoption.number} of ${tenant}, ${files.length} files, to ${out}`)
     await (await connection()).close()
+  },
+
+  /** A folder written again from its own front matter. */
+  async 'handbook write'([dir]: string[]) {
+    if (!dir) throw new Error('Which folder? Pass DIR.')
+    const out = path.resolve(dir)
+    const folder = readFolder(out)
+    const handbook = handbookFromFolder(folder)
+    // Its own policies' files, wherever they were: a policy moved is written where it is now.
+    const stale = staleIn(folder, handbook)
+    const files = exportHandbook(handbook, out)
+    console.log(stale.length ? `Wrote ${stale.length} of ${files.length} files again: ${stale.join(', ')}` : `All ${files.length} files say what they should.`)
+  },
+
+  async 'handbook check'([dir]: string[]) {
+    if (!dir) throw new Error('Which folder? Pass DIR.')
+    const folder = readFolder(path.resolve(dir))
+    const handbook = handbookFromFolder(folder)
+    const stale = staleIn(folder, handbook)
+    const { check } = await import('./handbook/checks.ts')
+    const { report } = await check(handbook)
+    const errors = report.problems.filter(({ level }) => level === 'error')
+    const failed = report.examples.filter(({ passed }) => !passed)
+    for (const file of stale) console.log(`${file}: not what its policy writes; run pnpm handbook write ${dir}`)
+    for (const { code, about } of errors) console.log(`${about.kind} ${'id' in about ? about.id : ''}: ${code}`)
+    for (const { policy, example, difference } of failed) console.log(`${policy}, example ${example}: ${difference ?? 'another answer'}`)
+    if (report.compiler) console.log(`The rules would not compile: ${report.compiler.message}`)
+    const policies = Object.keys(handbook.policies).length
+    if (stale.length + errors.length + failed.length > 0 || report.compiler) process.exit(1)
+    console.log(`${policies} policies, ${report.examples.length} examples: all as they should be.`)
+  },
+
+  /** The binding bylaws, or a document in the P&P, read from a folder's pages: the same headings, numbers and words the app prints. */
+  async 'handbook print'([dir, chapter]: string[]) {
+    const folder = dir ?? findFolder(process.cwd())
+    if (!folder) throw new Error(`Which folder? Pass DIR: there is no ${FOLDER} above here.`)
+    const { bylawsMarkdown, documentMarkdown } = await import('./handbook/pages.ts')
+    const handbook = handbookFromFolder(readFolder(path.resolve(folder)))
+    process.stdout.write(chapter ? documentMarkdown(handbook, chapter) : bylawsMarkdown(handbook))
+  },
+
+  /** Compiled when the service is built: see `bundles.ts`, which runs it rather than fetching the same from storage. */
+  async 'handbook build'(args: string[]) {
+    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { out: { type: 'string' } } })
+    const dir = positionals[0] ?? findFolder(process.cwd())
+    if (!dir) throw new Error(`Which folder? Pass DIR: there is no ${FOLDER} above here.`)
+    const handbook = handbookFromFolder(readFolder(path.resolve(dir)))
+    const { compileHandbook } = await import('./handbook/compile.ts')
+    const compiled = await compileHandbook(handbook)
+    if (!compiled.archive) {
+      console.log('Nothing in it decides anything: there is nothing to compile.')
+      return
+    }
+    const out = path.resolve(values.out ?? BUILT)
+    mkdirSync(out, { recursive: true })
+    writeFileSync(path.join(out, `${compiled.digest}.tar.gz`), compiled.archive)
+    console.log(`Compiled revision ${compiled.revision} to ${path.join(out, `${compiled.digest}.tar.gz`)}`)
   },
 })
 

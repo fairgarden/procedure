@@ -16,7 +16,7 @@ const handbook = (): Handbook => {
   return written
 }
 const rule = (written: Handbook) => written.policies[AMENDING] as PermissionPolicy
-const amendingProblems = (written: Handbook) => problemsIn(written).filter(({ code }) => code.startsWith('bylaws_changes'))
+const amendingProblems = (written: Handbook) => problemsIn(written).filter(({ code }) => code.startsWith('bylaws-changes'))
 
 /** Change it as an editor does, with the two kept in step after. */
 const edit = (written: Handbook, change: (handbook: Handbook) => void) => {
@@ -70,7 +70,7 @@ describe('keeping the two in step', () => {
       changed.bylaws.changes = { ...changed.bylaws.changes, noticeDays: 21 }
     })
     expect(written.bylaws.changes.noticeDays).toBe(21)
-    expect(amendingProblems(written)).toEqual([expect.objectContaining({ code: 'bylaws_changes_differ', level: 'error', about: { kind: 'policy', id: AMENDING } })])
+    expect(amendingProblems(written)).toEqual([expect.objectContaining({ code: 'bylaws-changes-differ', level: 'error', about: { kind: 'policy', id: AMENDING } })])
   })
 
   it('leaves a rule written in a way its numbers cannot be read from, and says so', () => {
@@ -78,7 +78,7 @@ describe('keeping the two in step', () => {
     edit(written, (changed) => void (changed.policies[AMENDING] = { id: AMENDING, title: 'Changing the bylaws', topic: 'amendments', kind: 'statement', text: 'Two-thirds, after notice.' }))
     edit(written, (changed) => void (changed.bylaws.changes = { ...changed.bylaws.changes, noticeDays: 30 }))
     expect(written.policies[AMENDING]).toMatchObject({ kind: 'statement' })
-    expect(amendingProblems(written)).toEqual([expect.objectContaining({ code: 'bylaws_changes_unread', level: 'advice' })])
+    expect(amendingProblems(written)).toEqual([expect.objectContaining({ code: 'bylaws-changes-unread', level: 'advice' })])
   })
 
   it('keeps the words the group gave each reason, fact and example, and only those', () => {
@@ -86,12 +86,12 @@ describe('keeping the two in step', () => {
     const own = rule(written)
     const votes = own.requirements.find(({ id }) => id === 'votes')!
     votes.reason = 'Two thirds of us have to want it.'
-    const fact = own.facts.find(({ id }) => id === 'votes_for')!
+    const fact = own.facts.find(({ id }) => id === 'votes-for')!
     fact.label = 'hands raised for it'
     own.examples[0].title = 'Our usual meeting'
     edit(written, (changed) => void (changed.bylaws.changes = { ...changed.bylaws.changes, noticeDays: 30 }))
     expect(rule(written).requirements.find(({ id }) => id === 'votes')?.reason).toBe('Two thirds of us have to want it.')
-    expect(rule(written).facts.find(({ id }) => id === 'votes_for')?.label).toBe('hands raised for it')
+    expect(rule(written).facts.find(({ id }) => id === 'votes-for')?.label).toBe('hands raised for it')
     expect(rule(written).examples[0].title).toBe('Our usual meeting')
     // What the group never changed comes with the new numbers.
     expect(rule(written).examples[1].title).toBe('Sent out exactly 30 days ahead')
@@ -101,10 +101,10 @@ describe('keeping the two in step', () => {
 
   it('does not write over a rule that asks more of its own beside the numbers', () => {
     const written = handbook()
-    rule(written).requirements.push({ id: 'in_writing', condition: { match: 'all', tests: [{ fact: 'change_notice', compare: 'at_least', to: { number: 0 } }] } })
+    rule(written).requirements.push({ id: 'in-writing', condition: { match: 'all', tests: [{ fact: 'change-notice', compare: 'at-least', to: { number: 0 } }] } })
     edit(written, (changed) => void (changed.bylaws.changes = { ...changed.bylaws.changes, noticeDays: 30 }))
-    expect(rule(written).requirements.map(({ id }) => id)).toContain('in_writing')
-    expect(amendingProblems(written)).toEqual([expect.objectContaining({ code: 'bylaws_changes_differ' })])
+    expect(rule(written).requirements.map(({ id }) => id)).toContain('in-writing')
+    expect(amendingProblems(written)).toEqual([expect.objectContaining({ code: 'bylaws-changes-differ' })])
   })
 })
 
@@ -140,7 +140,7 @@ describe('a rule whose numbers the bylaws could not keep', () => {
     const [test] = (condition as { tests: { to: { share: { numerator: number } } }[] }).tests
     test.to.share.numerator = 1.5
     expect(changesSaidBy(rule(written))).toBeUndefined()
-    expect(amendingProblems(written)).toEqual([expect.objectContaining({ code: 'bylaws_changes_differ', level: 'error' })])
+    expect(amendingProblems(written)).toEqual([expect.objectContaining({ code: 'bylaws-changes-differ', level: 'error' })])
   })
 
   it('or notice longer than a year', () => {
@@ -148,7 +148,7 @@ describe('a rule whose numbers the bylaws could not keep', () => {
     const notice = rule(written).requirements.findIndex(({ id }) => id === 'notice')
     const [{ at }] = knobsIn(rule(written), notice)
     written.policies[AMENDING] = turn(rule(written), new Map([[at, 400]]))
-    expect(amendingProblems(written)).toEqual([expect.objectContaining({ code: 'bylaws_changes_differ', level: 'error' })])
+    expect(amendingProblems(written)).toEqual([expect.objectContaining({ code: 'bylaws-changes-differ', level: 'error' })])
   })
 })
 
@@ -184,12 +184,12 @@ describe('choosing, where the two say different things', () => {
   it('keeps what the rule asks of its own, met in the new examples as in its own yes', async () => {
     const written = differing()
     const own = rule(written)
-    own.facts.push({ id: 'in_writing', type: 'yes_no', label: 'the change was proposed in writing', negative: 'the change was not proposed in writing' })
-    own.requirements.push({ id: 'in_writing', condition: { match: 'all', tests: [{ fact: 'in_writing', is: true }] } })
-    for (const example of own.examples) example.facts.in_writing = true
+    own.facts.push({ id: 'in-writing', type: 'yes-no', label: 'the change was proposed in writing', negative: 'the change was not proposed in writing' })
+    own.requirements.push({ id: 'in-writing', condition: { match: 'all', tests: [{ fact: 'in-writing', is: true }] } })
+    for (const example of own.examples) example.facts['in-writing'] = true
     ruleAsBylaws(written)
-    expect(rule(written).requirements.map(({ id }) => id)).toContain('in_writing')
-    expect(rule(written).examples.every(({ facts }) => facts.in_writing === true)).toBe(true)
+    expect(rule(written).requirements.map(({ id }) => id)).toContain('in-writing')
+    expect(rule(written).examples.every(({ facts }) => facts['in-writing'] === true)).toBe(true)
     expect(amendingProblems(written)).toEqual([])
     const { report } = await check(written)
     expect(report.examples.filter(({ passed }) => !passed)).toEqual([])

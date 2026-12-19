@@ -203,7 +203,7 @@ export function FactFields({
         const name = `${prefix}.${fact.id}`
         const label = asLabel(fact.label)
         const value = values[fact.id]
-        if (fact.type === 'yes_no') {
+        if (fact.type === 'yes-no') {
           return (
             <RadioField
               key={fact.id}

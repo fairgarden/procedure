@@ -5,13 +5,13 @@ import { getConfig } from './config.ts'
 import { ask, bundleFor, UnknownPolicyError } from './decisions.ts'
 import { inForce, versionOf, type InForce } from './documents.ts'
 import { policyText } from './handbook/english.ts'
-import { EvaluationError } from './handbook/evaluate.ts'
+import { EvaluationError, STANDARD_NAME } from './handbook/evaluate.ts'
 import { isWorkedOut, policiesOf } from './handbook/authority.ts'
 import { linksIn, needsFor } from './handbook/links.ts'
-import { Id, idFrom, termValue, type Answer, type Committee, type Policy, type Position, type Procedure } from './handbook/model.ts'
+import { Id, idFrom, namespaceOf, termValue, type Answer, type Committee, type Policy, type Position, type Procedure } from './handbook/model.ts'
 import { homesOf, usesOf } from './handbook/placement.ts'
 import { positionsOn } from './handbook/positions.ts'
-import { policyToRego } from './handbook/rego.ts'
+import { entrypointFor, policyToRego, regoOptions } from './handbook/rego.ts'
 import { currentSession } from './session.ts'
 import { resolveSite, type Site } from './site.ts'
 
@@ -89,8 +89,8 @@ const policyObject = (current: InForce, { links }: Pick<ReturnType<typeof compil
     status: {
       /** What it says, in the words people adopted. */
       text: policyText(policy, { currency }),
-      rego: policyToRego(policy, { currency }),
-      decision: `handbook/policies/${policy.id}/decision`,
+      rego: policyToRego(policy, regoOptions(handbook)),
+      decision: entrypointFor(namespaceOf(handbook.organization), policy.id),
       /** Everything that has to be known for an answer, for it and for every policy it goes by. */
       ...needsFor(links, policy.id),
       /** What it settles, by name. */
@@ -255,8 +255,8 @@ export const PolicyReview = z.object({
   apiVersion: z.literal(API_VERSION),
   kind: z.literal('PolicyReview'),
   spec: z.strictObject({
-    /** The policy's id. */
-    policy: Id,
+    /** The policy's id, or the name of a standard policy, which the policy that fills it answers. */
+    policy: z.union([Id, z.string().max(200).regex(STANDARD_NAME)]),
     /** What it has to be told, by each fact's id. */
     facts: z.record(z.string(), z.union([z.boolean(), z.number(), z.string()])),
     /** One that has been in force, rather than the one that is now. */

@@ -37,6 +37,7 @@ export const isBeside = (path: string): boolean => BESIDE.has(path) || [...BESID
 
 export const filesOf = (handbook: Handbook): Files => ({
   'organization.json': handbook.organization,
+  ...(handbook.bylaws.title !== undefined ? { 'bylaws/title.json': handbook.bylaws.title } : {}),
   'bylaws/articles.json': handbook.bylaws.articles,
   'bylaws/changes.json': handbook.bylaws.changes,
   ...(handbook.checklist ? { 'checklist.json': handbook.checklist } : {}),
@@ -62,6 +63,7 @@ export const handbookOf = (files: Files): Handbook => {
   return Handbook.parse({
     organization: files['organization.json'],
     bylaws: {
+      ...(files['bylaws/title.json'] !== undefined ? { title: files['bylaws/title.json'] } : {}),
       articles: files['bylaws/articles.json'],
       changes: files['bylaws/changes.json'],
     },

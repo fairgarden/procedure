@@ -1,6 +1,7 @@
 import { placedIn } from '../handbook/english.ts'
 import {
   COMPARISONS,
+  factOfQuantity,
   Id,
   idFrom,
   TOPICS,
@@ -22,10 +23,10 @@ import { list, nextId, number, oneOf, optional, rearrange, row, rows, text, type
  * checks say what is missing, and nothing typed is lost for it.
  */
 
-const FACT_TYPES: readonly FactType[] = ['yes_no', 'number', 'money', 'choice']
+const FACT_TYPES: readonly FactType[] = ['yes-no', 'number', 'money', 'choice']
 
 /** Names given as a row is added, until it has words to take a better one from. */
-const PLACEHOLDER = /^(fact|choice|outcome)_\d+$/
+const PLACEHOLDER = /^(fact|choice|outcome)-\d+$/
 
 export const newPolicy = (id: Id, title: string, kind: PolicyKind, topic: Policy['topic'] = 'other'): Policy => {
   const described = { id, title, topic }
@@ -35,9 +36,9 @@ export const newPolicy = (id: Id, title: string, kind: PolicyKind, topic: Policy
       ...described,
       kind,
       lead: '',
-      outcomes: [{ id: 'outcome_1', label: '' }, { id: 'outcome_2', label: '' }],
+      outcomes: [{ id: 'outcome-1', label: '' }, { id: 'outcome-2', label: '' }],
       cases: [],
-      otherwise: 'outcome_2',
+      otherwise: 'outcome-2',
       facts: [],
       examples: [],
     }
@@ -47,15 +48,15 @@ export const newPolicy = (id: Id, title: string, kind: PolicyKind, topic: Policy
 
 /** The plainest thing to ask of a fact. Undefined for a choice with nothing to choose from yet. */
 export const firstTest = (fact: Fact): Test | undefined => {
-  if (fact.type === 'yes_no') return { fact: fact.id, is: true }
+  if (fact.type === 'yes-no') return { fact: fact.id, is: true }
   if (fact.type === 'choice') return fact.choices[0] && { fact: fact.id, among: [fact.choices[0].id] }
-  return { fact: fact.id, compare: 'at_least', to: { number: 0 } }
+  return { fact: fact.id, compare: 'at-least', to: { number: 0 } }
 }
 
 const readFact = (fields: Fields, index: number): Fact => {
-  const described = { id: text(fields.id) || `fact_${index + 1}`, label: text(fields.label), help: optional(fields.help) }
-  const type = oneOf(fields.type, FACT_TYPES, 'yes_no')
-  if (type === 'yes_no') {
+  const described = { id: text(fields.id) || `fact-${index + 1}`, label: text(fields.label), help: optional(fields.help) }
+  const type = oneOf(fields.type, FACT_TYPES, 'yes-no')
+  if (type === 'yes-no') {
     const policy = Id.safeParse(text(fields.policy))
     return { ...described, type, negative: text(fields.negative), ...(policy.success ? { policy: policy.data } : {}) }
   }
@@ -64,7 +65,7 @@ const readFact = (fields: Fields, index: number): Fact => {
   return {
     ...described,
     type,
-    choices: rows(fields.choices).map((choice, at) => ({ id: text(choice.id) || `choice_${at + 1}`, label: text(choice.label) })),
+    choices: rows(fields.choices).map((choice, at) => ({ id: text(choice.id) || `choice-${at + 1}`, label: text(choice.label) })),
   }
 }
 
@@ -86,7 +87,7 @@ const readTest = (fields: Fields, facts: Fact[]): Test | undefined => {
   if (!fact) return undefined
   // As it was when the page was drawn: another fact, or one of another type, starts over.
   if (text(fields.was) !== `${fact.id}:${fact.type}`) return firstTest(fact)
-  if (fact.type === 'yes_no') return { fact: fact.id, is: text(fields.is) !== 'no' }
+  if (fact.type === 'yes-no') return { fact: fact.id, is: text(fields.is) !== 'no' }
   if (fact.type === 'choice') {
     const among = list(fields.among).filter((id) => fact.choices.some((choice) => choice.id === id))
     if (among.length === 0) return firstTest(fact)
@@ -94,7 +95,7 @@ const readTest = (fields: Fields, facts: Fact[]): Test | undefined => {
   }
   return {
     fact: fact.id,
-    compare: oneOf(fields.compare, COMPARISONS, 'at_least'),
+    compare: oneOf(fields.compare, COMPARISONS, 'at-least'),
     to: readQuantity(row(fields.to), fact, facts),
   }
 }
@@ -116,7 +117,9 @@ const rename = (policy: DecidingPolicy, from: Id, to: Id): void => {
           ? { fact: of(test.to.fact) }
           : 'share' in test.to
             ? { share: { ...test.to.share, of: of(test.to.share.of) } }
-            : test.to
+            : 'less' in test.to
+              ? { less: { ...test.to.less, fact: of(test.to.less.fact) } }
+              : test.to
       return { ...test, fact: of(test.fact), to: quantity }
     }),
   })
@@ -135,7 +138,7 @@ const rename = (policy: DecidingPolicy, from: Id, to: Id): void => {
   }
 }
 
-/** "the applicant's age" is `applicants_age`. */
+/** "the applicant's age" is `applicants-age`. */
 const nameFor = (label: string, taken: Iterable<Id>, fallback: string) =>
   idFrom(label.replace(/^(the|a|an)\s+/i, ''), taken, fallback)
 
@@ -181,7 +184,7 @@ const withoutFact = (condition: Condition, gone: Id): Condition => ({
   tests: condition.tests.filter(
     (test) =>
       test.fact !== gone &&
-      !('to' in test && (('fact' in test.to && test.to.fact === gone) || ('share' in test.to && test.to.share.of === gone)))
+      !('to' in test && factOfQuantity(test.to) === gone)
   ),
 })
 
@@ -197,13 +200,13 @@ const apply = (policy: DecidingPolicy, { verb, path }: Intent): void => {
       return
     }
     if (verb === 'add') {
-      const type = oneOf(path[1], FACT_TYPES, 'yes_no')
+      const type = oneOf(path[1], FACT_TYPES, 'yes-no')
       const described = { id: nextId('fact', policy.facts), label: '' }
       policy.facts.push(
-        type === 'yes_no'
+        type === 'yes-no'
           ? { ...described, type, negative: '' }
           : type === 'choice'
-            ? { ...described, type, choices: [{ id: 'choice_1', label: '' }, { id: 'choice_2', label: '' }] }
+            ? { ...described, type, choices: [{ id: 'choice-1', label: '' }, { id: 'choice-2', label: '' }] }
             : { ...described, type }
       )
       return
@@ -296,13 +299,13 @@ export const readPolicy = (before: Policy, fields: Fields, intent: Intent): Poli
           ...settled,
           kind: 'permission',
           subject: text(fields.subject),
-          ...(text(fields.verb) === 'is' ? { verb: 'is' as const } : {}),
+          ...(text(fields.verb) === 'is' || text(fields.verb) === 'are' ? { verb: text(fields.verb) as 'is' | 'are' } : {}),
           action: text(fields.action),
           facts,
           requirements: rules.map((rule, index) => {
             const unless = rule.unless === undefined ? undefined : readCondition(row(rule.unless), facts)
             return {
-              id: text(rule.id) || `requirement_${index + 1}`,
+              id: text(rule.id) || `requirement-${index + 1}`,
               condition: readCondition(row(rule.condition), facts),
               ...(unless && unless.tests.length > 0 ? { unless } : {}),
               reason: optional(rule.reason),
@@ -316,11 +319,11 @@ export const readPolicy = (before: Policy, fields: Fields, intent: Intent): Poli
           kind: 'choice',
           lead: text(fields.lead),
           outcomes: rows(fields.outcomes).map((outcome, index) => ({
-            id: text(outcome.id) || `outcome_${index + 1}`,
+            id: text(outcome.id) || `outcome-${index + 1}`,
             label: text(outcome.label),
           })),
           cases: rules.map((rule, index) => ({
-            id: text(rule.id) || `case_${index + 1}`,
+            id: text(rule.id) || `case-${index + 1}`,
             condition: readCondition(row(rule.condition), facts),
             outcome: text(rule.outcome),
           })),
@@ -337,7 +340,7 @@ export const readPolicy = (before: Policy, fields: Fields, intent: Intent): Poli
 
 /** What somebody says a fact is, in a form: undefined until they do. */
 export const readFactValue = (fact: Fact, value: FieldValue | undefined): FactValue | undefined => {
-  if (fact.type === 'yes_no') return text(value) === 'yes' ? true : text(value) === 'no' ? false : undefined
+  if (fact.type === 'yes-no') return text(value) === 'yes' ? true : text(value) === 'no' ? false : undefined
   if (fact.type === 'choice') return fact.choices.find(({ id }) => id === text(value))?.id
   return number(value)
 }

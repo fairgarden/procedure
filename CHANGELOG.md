@@ -2,6 +2,8 @@
 
 ## 0.1.0-alpha.2
 
+- The documents are kept as files: each heading's words in `page.md`, comments on them in `comments.md`, each policy's Rego and tests beside the words it is read from, and positions, committees and procedures beside the words that set them. `pnpm handbook export`, `write`, `check`, `print` and `build` work on the folder, and the build compiles `policies/` for the service. A document adopted as written is a chapter with parts. Policies can bind the organizations that follow these documents, answer FairGarden's standards, set routines and spend from a budget, and every committee has a head. Two Regal rules ship in `regal/` ([#4](https://github.com/fairgarden/procedure/pull/4))
+
 ## 0.1.0-alpha.1
 
 ## 0.1.0-alpha.0

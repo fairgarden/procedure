@@ -17,34 +17,28 @@ const saying = (...ids: string[]): Handbook => ({
 
 describe('exporting', () => {
   it('writes the same files for the same documents, and takes away what is gone from them', () => {
-    const files = exportHandbook(saying('gates', 'compost'), 1, out)
-    expect(files).toContain('policies/compost.json')
-    const before = read('rego/handbook/policies/compost.rego')
-    exportHandbook(saying('compost'), 2, out)
-    expect(existsSync(path.join(out, 'policies/gates.json'))).toBe(false)
-    expect(existsSync(path.join(out, 'rego/handbook/policies/gates.rego'))).toBe(false)
-    expect(read('rego/handbook/policies/compost.rego')).toBe(before)
-    expect(JSON.parse(read('handbook.json'))).toMatchObject({ version: 2 })
+    const files = exportHandbook(saying('gates', 'compost'), out)
+    expect(files).toEqual(expect.arrayContaining(['executive/compost/page.md', 'executive/compost/compost.rego', '.manifest']))
+    const before = read('executive/compost/compost.rego')
+    exportHandbook(saying('compost'), out)
+    expect(existsSync(path.join(out, 'executive/gates/page.md'))).toBe(false)
+    expect(existsSync(path.join(out, 'executive/gates/gates.rego'))).toBe(false)
+    expect(read('executive/compost/compost.rego')).toBe(before)
+    // Nothing kept as JSON, and no list of what was written: what is the documents' own is told from the folder.
+    expect(existsSync(path.join(out, 'handbook.json'))).toBe(false)
   })
 
   it('touches nothing it did not write', () => {
-    mkdirSync(path.join(out, 'policies'))
-    writeFileSync(path.join(out, 'policies/ours.rego'), 'package ours')
-    exportHandbook(saying('compost'), 1, out)
-    exportHandbook(emptyHandbook('Maple Street Garden'), 2, out)
-    expect(read('policies/ours.rego')).toBe('package ours')
+    mkdirSync(path.join(out, 'executive'))
+    writeFileSync(path.join(out, 'executive/ours.rego'), 'package ours')
+    exportHandbook(saying('compost'), out)
+    exportHandbook(emptyHandbook('Maple Street Garden'), out)
+    expect(read('executive/ours.rego')).toBe('package ours')
 
-    writeFileSync(path.join(out, 'policies/gates.json'), '"mine"')
-    expect(() => exportHandbook(saying('gates'), 3, out)).toThrow('policies/gates.json is there already')
-    expect(read('policies/gates.json')).toBe('"mine"')
-  })
-
-  it('never reaches outside its folder, whatever the list says', () => {
-    const elsewhere = mkdtempSync(path.join(tmpdir(), 'fg-procedure-elsewhere-'))
-    writeFileSync(path.join(elsewhere, 'kept'), 'kept')
-    writeFileSync(path.join(out, 'handbook.json'), JSON.stringify({ files: [`../${path.basename(elsewhere)}/kept`] }))
-    exportHandbook(saying('gates'), 1, out)
-    expect(readFileSync(path.join(elsewhere, 'kept'), 'utf8')).toBe('kept')
-    rmSync(elsewhere, { recursive: true })
+    // Rules of somebody else's where a policy would go are never written over.
+    mkdirSync(path.join(out, 'executive/gates'), { recursive: true })
+    writeFileSync(path.join(out, 'executive/gates/gates.rego'), 'package fairgarden.gates')
+    expect(() => exportHandbook(saying('gates'), out)).toThrow('executive/gates/gates.rego is there already')
+    expect(read('executive/gates/gates.rego')).toBe('package fairgarden.gates')
   })
 })

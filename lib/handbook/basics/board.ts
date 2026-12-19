@@ -35,7 +35,7 @@ export const LEADING_BASIC: Basic = {
     { id: 'board', kind: 'text', label: 'What is the board called?', when: WITH_BOARD, value: USUAL_BOARD },
     { id: 'directors', kind: 'number', label: 'How many directors are on it?', when: WITH_BOARD, min: 1, max: 25, value: 5 },
     {
-      id: 'officers_direct',
+      id: 'officers-direct',
       more: true,
       kind: 'choice',
       label: 'Are the officers on the board?',
@@ -50,7 +50,7 @@ export const LEADING_BASIC: Basic = {
       label: 'Who sits on the executive committee besides the officers?',
       when: WITH_EXECUTIVE,
       note: 'With nobody, it is the officers alone.',
-      options: options({ heads: 'The head of each committee', at_large: 'Members elected to it at large' }),
+      options: options({ heads: 'The head of each committee', 'at-large': 'Members elected to it at large' }),
       value: ['heads'],
     },
     {
@@ -81,11 +81,11 @@ export const LEADING_BASIC: Basic = {
       leads,
       board: bare(answers.text('board')) || USUAL_BOARD,
       directors: answers.number('directors'),
-      direct: answers.choice('officers_direct') === 'yes',
+      direct: answers.choice('officers-direct') === 'yes',
       // As everything else says it, unless it has a name of its own.
       executive: named.toLowerCase() === USUAL_EXECUTIVE ? USUAL_EXECUTIVE : named,
       heads: seated.includes('heads'),
-      atLarge: seated.includes('at_large'),
+      atLarge: seated.includes('at-large'),
       meets: answers.choice('meets') as Between['meets'],
       full: answers.choice('limits') === 'full',
     }
@@ -95,7 +95,7 @@ export const LEADING_BASIC: Basic = {
       positions.push({ id: 'director', title: 'Director', duties: `Sits on the ${choices.board}, and decides with the others what is best for the organization.`, chosen: 'elected', on: ['board'] })
     }
     if (choices.atLarge) {
-      positions.push({ id: 'member_at_large', title: 'Member at large', duties: `Sits on the ${choices.executive} for the members, and brings their view.`, chosen: 'elected', on: ['executive'] })
+      positions.push({ id: 'member-at-large', title: 'Member at large', duties: `Sits on the ${choices.executive} for the members, and brings their view.`, chosen: 'elected', on: ['executive'] })
     }
     return {
       article: 'Between the members’ meetings',
@@ -105,7 +105,7 @@ export const LEADING_BASIC: Basic = {
       leads: { leads, board: choices.board, executive: choices.executive, officersApart: withBoard && !choices.direct },
     }
   },
-  policies: ['acting_between_meetings'],
+  policies: ['acting-between-meetings'],
   prompts: [
     'Who acts between the members’ meetings: an executive committee, a board of directors, or both',
     'Who sits on it, and how they come to',
@@ -129,7 +129,7 @@ export const answerAsLed = (handbook: Handbook): void => {
     [LEADING_BASIC.id]: {
       ...said,
       leads: organization.leads ?? 'executive',
-      ...(hasBoard(organization) ? { board: boardName(organization), officers_direct: organization.officersApart ? 'no' : 'yes' } : {}),
+      ...(hasBoard(organization) ? { board: boardName(organization), 'officers-direct': organization.officersApart ? 'no' : 'yes' } : {}),
       ...(hasExecutive(organization) ? { executive: organization.executive ?? CALLED } : {}),
     },
   }

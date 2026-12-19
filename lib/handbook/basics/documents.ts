@@ -15,12 +15,12 @@ import { phrase, SHARES, enough, factIn, options, permission, shareTest, type Pa
 
 const VOTE_SHARES: Record<ShareName, BylawsChanges['votes']> = {
   majority: { numerator: 1, denominator: 2, atLeast: false },
-  two_thirds: { numerator: 2, denominator: 3, atLeast: true },
-  three_quarters: { numerator: 3, denominator: 4, atLeast: true },
+  'two-thirds': { numerator: 2, denominator: 3, atLeast: true },
+  'three-quarters': { numerator: 3, denominator: 4, atLeast: true },
 }
 
 export const CHANGING_THE_BYLAWS_BASIC: Basic = {
-  id: 'changing_the_bylaws',
+  id: 'changing-the-bylaws',
   title: 'Changing the bylaws',
   asks: 'What does it take to change the bylaws?',
   why: 'Bylaws that are too easy to change protect nobody; bylaws nobody can change stop being followed.',
@@ -38,8 +38,8 @@ export const CHANGING_THE_BYLAWS_BASIC: Basic = {
       id: 'votes',
       kind: 'choice',
       label: 'How many of the votes does a change take?',
-      options: options({ majority: SHARES.majority.label, two_thirds: SHARES.two_thirds.label, three_quarters: SHARES.three_quarters.label }, 'two_thirds'),
-      value: 'two_thirds',
+      options: options({ majority: SHARES.majority.label, 'two-thirds': SHARES['two-thirds'].label, 'three-quarters': SHARES['three-quarters'].label }, 'two-thirds'),
+      value: 'two-thirds',
     },
     {
       id: 'quorum',
@@ -54,7 +54,7 @@ export const CHANGING_THE_BYLAWS_BASIC: Basic = {
       value: 'none',
     },
     {
-      id: 'without_notice',
+      id: 'without-notice',
       more: true,
       kind: 'choice',
       label: 'Can it ever be done without that notice?',
@@ -69,7 +69,7 @@ export const CHANGING_THE_BYLAWS_BASIC: Basic = {
     const notice = answers.number('notice')
     const votes = answers.choice('votes') as ShareName
     const quorum = answers.choice('quorum')
-    const without = notice > 0 && answers.choice('without_notice') === 'most'
+    const without = notice > 0 && answers.choice('without-notice') === 'most'
     const changes: BylawsChanges = {
       noticeDays: notice,
       votes: VOTE_SHARES[votes],
@@ -78,12 +78,12 @@ export const CHANGING_THE_BYLAWS_BASIC: Basic = {
     }
     return {
       article: 'About these bylaws',
-      sections: [{ id: 'changing_the_bylaws', title: 'Changing the bylaws', policy: 'changing_the_bylaws' }],
+      sections: [{ id: 'changing-the-bylaws', title: 'Changing the bylaws', policy: 'changing-the-bylaws' }],
       policies: [changingTheBylaws(changes)],
       changes,
     }
   },
-  policies: ['changing_the_bylaws'],
+  policies: ['changing-the-bylaws'],
   prompts: [
     'How a change is proposed, and by whom',
     'How long members have to read it first',
@@ -94,7 +94,7 @@ export const CHANGING_THE_BYLAWS_BASIC: Basic = {
 }
 
 export const RULES_OF_ORDER_BASIC: Basic = {
-  id: 'rules_of_order',
+  id: 'rules-of-order',
   title: 'Rules of order',
   asks: 'Which rules do our meetings go by, where these bylaws do not say?',
   why: 'Bylaws cannot say everything about how a meeting runs. Naming a book that does settles an argument before there is one.',
@@ -138,7 +138,7 @@ export const RULES_OF_ORDER_BASIC: Basic = {
       value: 'more',
     },
     {
-      id: 'run_by',
+      id: 'run-by',
       more: true,
       kind: 'text',
       label: 'Who has the last word at a meeting on what the rules say?',
@@ -149,12 +149,12 @@ export const RULES_OF_ORDER_BASIC: Basic = {
   build(answers) {
     const roberts = answers.choice('book') === 'roberts'
     const more = answers.choice('own') === 'more'
-    const rules = rulesOfOrder({ roberts, small: roberts && answers.choice('small') === 'yes', runBy: phrase(answers.text('run_by')) })
+    const rules = rulesOfOrder({ roberts, small: roberts && answers.choice('small') === 'yes', runBy: phrase(answers.text('run-by')) })
     return {
       article: 'Rules of order',
       sections: [
-        { id: 'rules_of_order', title: rules.title, policy: 'rules_of_order' },
-        ...(more ? [{ id: 'making_a_rule_of_order', title: MAKING_A_RULE_OF_ORDER.title, policy: 'making_a_rule_of_order' }] : []),
+        { id: 'rules-of-order', title: rules.title, policy: 'rules-of-order' },
+        ...(more ? [{ id: 'making-a-rule-of-order', title: MAKING_A_RULE_OF_ORDER.title, policy: 'making-a-rule-of-order' }] : []),
       ],
       policies: [
         rules,
@@ -162,8 +162,8 @@ export const RULES_OF_ORDER_BASIC: Basic = {
       ],
     }
   },
-  policies: ['rules_of_order'],
-  more: ['making_a_rule_of_order'],
+  policies: ['rules-of-order'],
+  more: ['making-a-rule-of-order'],
   prompts: [
     'Which book the meetings go by, if any',
     'That the law and these bylaws come before it',
@@ -173,10 +173,10 @@ export const RULES_OF_ORDER_BASIC: Basic = {
   ],
 }
 
-const INTEREST_MEMBERS = count('interest_members', 'the number of active members who share the interest')
+const INTEREST_MEMBERS = count('interest-members', 'the number of active members who share the interest')
 
 export const ENDING_OR_DIVIDING_BASIC: Basic = {
-  id: 'ending_or_dividing',
+  id: 'ending-or-dividing',
   title: 'Dividing or ending the group',
   asks: 'What happens if the group grows too big, or comes to an end?',
   why: 'Groups that never decided this split in anger, or end with nobody knowing whose the tools and the money are.',
@@ -207,7 +207,7 @@ export const ENDING_OR_DIVIDING_BASIC: Basic = {
       more: true,
       kind: 'choice',
       label: 'How often are the members asked?',
-      options: options({ yearly: 'Once a year', every_two_years: 'Every two years' }),
+      options: options({ yearly: 'Once a year', 'every-two-years': 'Every two years' }),
       value: 'yearly',
     },
     {
@@ -217,53 +217,53 @@ export const ENDING_OR_DIVIDING_BASIC: Basic = {
       note: 'The law often says, especially for a group that is a registered non-profit. Check what applies where you are.',
       options: options({
         nonprofit: 'To another non-profit with a purpose like its own, chosen by the members',
-        members_decide: 'Where the members decide, as the law allows, and never to the members themselves',
+        'members-decide': 'Where the members decide, as the law allows, and never to the members themselves',
       }),
       value: 'nonprofit',
     },
     {
-      id: 'end_votes',
+      id: 'end-votes',
       more: true,
       kind: 'choice',
       label: 'How many of the votes does it take to end the group?',
-      options: options({ two_thirds: SHARES.two_thirds.label, three_quarters: SHARES.three_quarters.label }, 'two_thirds'),
-      value: 'two_thirds',
+      options: options({ 'two-thirds': SHARES['two-thirds'].label, 'three-quarters': SHARES['three-quarters'].label }, 'two-thirds'),
+      value: 'two-thirds',
     },
   ],
   build(answers) {
     const byPlace = answers.choice('by') === 'place'
     const total = answers.number('total')
     const part = answers.number('part')
-    const endVotes = answers.choice('end_votes') as ShareName
+    const endVotes = answers.choice('end-votes') as ShareName
     const shared = byPlace ? 'a place' : 'an interest'
 
-    const local = byPlace ? factIn(FORMING_A_LOCAL_GROUP, 'local_members') : INTEREST_MEMBERS
+    const local = byPlace ? factIn(FORMING_A_LOCAL_GROUP, 'local-members') : INTEREST_MEMBERS
     const cast = 24
-    const needed = enough('two_thirds', cast)
+    const needed = enough('two-thirds', cast)
     const parts: Part[] = [
       {
-        requirement: { id: 'enough_locally', condition: all(atLeast(local.id, part)) },
+        requirement: { id: 'enough-locally', condition: all(atLeast(local.id, part)) },
         facts: [local],
         met: { [local.id]: part },
-        no: [{ id: 'one_too_few', title: `${part - 1} members share ${shared}`, facts: { [local.id]: part - 1 } }],
+        no: [{ id: 'one-too-few', title: `${part - 1} members share ${shared}`, facts: { [local.id]: part - 1 } }],
       },
       {
-        requirement: { id: 'big_enough', condition: all(atLeast('active_members', total)) },
-        facts: [factIn(FORMING_A_LOCAL_GROUP, 'active_members')],
-        met: { active_members: Math.max(total, part) },
-        no: [{ id: 'whole_too_small', title: `${total - 1} active members in all`, facts: { active_members: total - 1 } }],
+        requirement: { id: 'big-enough', condition: all(atLeast('active-members', total)) },
+        facts: [factIn(FORMING_A_LOCAL_GROUP, 'active-members')],
+        met: { 'active-members': Math.max(total, part) },
+        no: [{ id: 'whole-too-small', title: `${total - 1} active members in all`, facts: { 'active-members': total - 1 } }],
       },
       {
-        requirement: { id: 'two_thirds', condition: all(share('votes_for', 'at_least', 2, 3, 'votes_cast')) },
+        requirement: { id: 'two-thirds', condition: all(share('votes-for', 'at-least', 2, 3, 'votes-cast')) },
         facts: [VOTES_FOR, VOTES_CAST],
-        met: { votes_for: cast, votes_cast: cast },
-        yes: [{ id: 'just_enough_agree', title: `The members agree, ${needed} votes to ${cast - needed}`, facts: { votes_for: needed } }],
-        no: [{ id: 'members_split', title: `The members are split, ${needed - 1} votes to ${cast - needed + 1}`, facts: { votes_for: needed - 1 } }],
+        met: { 'votes-for': cast, 'votes-cast': cast },
+        yes: [{ id: 'just-enough-agree', title: `The members agree, ${needed} votes to ${cast - needed}`, facts: { 'votes-for': needed } }],
+        no: [{ id: 'members-split', title: `The members are split, ${needed - 1} votes to ${cast - needed + 1}`, facts: { 'votes-for': needed - 1 } }],
       },
     ]
     const forming = permission(
       {
-        id: 'forming_a_local_group',
+        id: 'forming-a-local-group',
         title: FORMING_A_LOCAL_GROUP.title,
         topic: 'membership',
         purpose: `It makes sense to divide once the group is big enough to stay strong without the part that goes, and that part is big enough to run itself: about ${total} active members, ${part} of whom share ${shared}.`,
@@ -271,21 +271,21 @@ export const ENDING_OR_DIVIDING_BASIC: Basic = {
         action: 'form a group of their own',
       },
       parts,
-      { id: 'ready_to_divide', title: `Exactly ${part} members share ${shared}, and every vote is for it` }
+      { id: 'ready-to-divide', title: `Exactly ${part} members share ${shared}, and every vote is for it` }
     )
 
     const ending = permission(
       {
-        id: 'ending_the_group',
+        id: 'ending-the-group',
         title: 'Ending the group',
         topic: 'membership',
         purpose: 'So that if the group ever ends, it ends by the members’ choice, and what it built goes on doing good.',
         notes:
           'Its debts are paid first. What is left goes {assets}.\n\nHow a group may end, and where what it owns must go, is often set by law, especially for a registered non-profit. Check what applies where you are.',
         terms: [
-          oneOf('assets', 'Where what the group owns goes', answers.choice('assets') as 'nonprofit' | 'members_decide', {
+          oneOf('assets', 'Where what the group owns goes', answers.choice('assets') as 'nonprofit' | 'members-decide', {
             nonprofit: 'to another non-profit with a purpose like its own, chosen by the members',
-            members_decide: 'where the members decide, as the law allows, and never to the members themselves',
+            'members-decide': 'where the members decide, as the law allows, and never to the members themselves',
           }),
         ],
         subject: 'The members',
@@ -293,32 +293,32 @@ export const ENDING_OR_DIVIDING_BASIC: Basic = {
       },
       [
         {
-          requirement: { id: 'called', condition: all(holds('called_for_it')), reason: 'It takes a meeting called for this, with the same notice as a change to the bylaws.' },
-          facts: [yesNo('called_for_it', 'the meeting was called for this, with the same notice as a change to the bylaws', 'the meeting was not called for this with the same notice as a change to the bylaws')],
-          met: { called_for_it: true },
-          no: [{ id: 'came_up', title: 'It came up at the end of an ordinary meeting', facts: { called_for_it: false } }],
+          requirement: { id: 'called', condition: all(holds('called-for-it')), reason: 'It takes a meeting called for this, with the same notice as a change to the bylaws.' },
+          facts: [yesNo('called-for-it', 'the meeting was called for this, with the same notice as a change to the bylaws', 'the meeting was not called for this with the same notice as a change to the bylaws')],
+          met: { 'called-for-it': true },
+          no: [{ id: 'came-up', title: 'It came up at the end of an ordinary meeting', facts: { 'called-for-it': false } }],
         },
         {
-          requirement: { id: 'votes', condition: all(shareTest('votes_for', endVotes, 'votes_cast')) },
+          requirement: { id: 'votes', condition: all(shareTest('votes-for', endVotes, 'votes-cast')) },
           facts: [VOTES_FOR, VOTES_CAST],
-          met: { votes_for: cast, votes_cast: cast },
-          yes: [{ id: 'just_enough', title: `${enough(endVotes, cast)} of ${cast} vote for it`, facts: { votes_for: enough(endVotes, cast) } }],
-          no: [{ id: 'not_enough', title: `${enough(endVotes, cast) - 1} of ${cast} vote for it`, facts: { votes_for: enough(endVotes, cast) - 1 } }],
+          met: { 'votes-for': cast, 'votes-cast': cast },
+          yes: [{ id: 'just-enough', title: `${enough(endVotes, cast)} of ${cast} vote for it`, facts: { 'votes-for': enough(endVotes, cast) } }],
+          no: [{ id: 'not-enough', title: `${enough(endVotes, cast) - 1} of ${cast} vote for it`, facts: { 'votes-for': enough(endVotes, cast) - 1 } }],
         },
       ],
-      { id: 'nobody_left', title: 'Nobody is left to run it, and everyone agrees' }
+      { id: 'nobody-left', title: 'Nobody is left to run it, and everyone agrees' }
     )
     return {
       article: 'Dividing or ending the group',
       sections: [
-        { id: 'dividing_into_local_groups', title: 'Dividing into local groups', policy: 'dividing_into_local_groups' },
-        { id: 'forming_a_local_group', title: 'Forming a local group', policy: 'forming_a_local_group' },
-        { id: 'ending_the_group', title: 'Ending the group', policy: 'ending_the_group' },
+        { id: 'dividing-into-local-groups', title: 'Dividing into local groups', policy: 'dividing-into-local-groups' },
+        { id: 'forming-a-local-group', title: 'Forming a local group', policy: 'forming-a-local-group' },
+        { id: 'ending-the-group', title: 'Ending the group', policy: 'ending-the-group' },
       ],
-      policies: [dividing({ by: byPlace ? 'place' : 'interest', often: answers.choice('often') as 'yearly' | 'every_two_years', total }), forming, ending],
+      policies: [dividing({ by: byPlace ? 'place' : 'interest', often: answers.choice('often') as 'yearly' | 'every-two-years', total }), forming, ending],
     }
   },
-  policies: ['dividing_into_local_groups', 'forming_a_local_group', 'ending_the_group'],
+  policies: ['dividing-into-local-groups', 'forming-a-local-group', 'ending-the-group'],
   prompts: [
     'Whether the group divides by place or by interest',
     'When the members are asked whether to',

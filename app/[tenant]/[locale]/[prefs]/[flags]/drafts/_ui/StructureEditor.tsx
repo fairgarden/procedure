@@ -6,11 +6,28 @@ import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs
 import { LocaleDrafts as LocaleDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { boardName, hasBoard, hasExecutive } from '@fairgarden/procedure/lib/handbook/bodies'
-import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
+import type { Committee, Handbook, Position } from '@fairgarden/procedure/lib/handbook/model'
 import { EditorForm, IntentButton, RowControls, SaveButton } from '@fairgarden/procedure/lib/ui/EditorForm'
 import { ChecksField, RadioField, SelectField, TextField } from '@fairgarden/procedure/lib/ui/fields'
 import styles from '@fairgarden/procedure/lib/ui/editor.module.css'
 import { Part } from './PolicyEditor'
+
+/** Which of the positions on a committee heads it, and which keeps its minutes, where another does. */
+function CommitteeRoles({ committee, index, positions, none }: { committee: Committee; index: number; positions: readonly Position[]; none: { head: string; secretary: string } }) {
+  const on = positions.filter((position) => position.on.includes(`committee:${committee.id}`)).map(({ id, title }) => ({ value: id, label: title || id }))
+  return (
+    <div className={styles.columns}>
+      <SelectField name={`committees.${index}.head`} label={<LocaleDraft.CommitteeHead />} note={<LocaleDraft.CommitteeHeadNote />} items={[{ value: '', label: none.head }, ...on]} defaultValue={committee.head ?? ''} />
+      <SelectField
+        name={`committees.${index}.secretary`}
+        label={<LocaleDraft.CommitteeSecretary />}
+        note={<LocaleDraft.CommitteeSecretaryNote />}
+        items={[{ value: '', label: none.secretary }, ...on]}
+        defaultValue={committee.secretary ?? ''}
+      />
+    </div>
+  )
+}
 
 /** The positions there are, what each does and sits on, and the committees. There is nowhere in it to say who. */
 export function StructureEditor({ handbook, action, seen }: { handbook: Handbook; action: EditorAction; seen: string }) {
@@ -19,6 +36,8 @@ export function StructureEditor({ handbook, action, seen }: { handbook: Handbook
     committee: useText(LocaleDraft.NewCommitteeExample),
     executive: useText(LocaleDrafts.GroupExecutive),
     steering: useText(LocaleDraft.ExecutiveNameExample),
+    noHead: useText(LocaleDraft.CommitteeHeadNone),
+    noSecretary: useText(LocaleDraft.CommitteeSecretaryNone),
   }
   const ways = [
     { value: '', label: useText(LocaleDraft.ChosenUnsaid) },
@@ -101,6 +120,7 @@ export function StructureEditor({ handbook, action, seen }: { handbook: Handbook
                 lines={4}
                 defaultValue={committee.handles?.join('\n')}
               />
+              <CommitteeRoles committee={committee} index={index} positions={positions} none={{ head: words.noHead, secretary: words.noSecretary }} />
               <RowControls path="committees" index={index} count={1} />
             </li>
           ))}

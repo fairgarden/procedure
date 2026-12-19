@@ -10,6 +10,7 @@ import { Note, Section } from './Page'
 
 const FILES: Record<string, ReactNode> = {
   'organization.json': <Locale.TheOrganization />,
+  'bylaws/title.json': <Locale.TheBylawsTitle />,
   'bylaws/articles.json': <Locale.TheArticles />,
   'bylaws/changes.json': <Locale.TheBylawsChanges />,
   'checklist.json': <Locale.TheChecklist />,

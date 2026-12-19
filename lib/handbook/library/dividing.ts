@@ -9,8 +9,8 @@ import { all, atLeast, count, duration, no, share, yes } from './helpers.ts'
  * so people keep knowing each other. And passing a good rule back up.
  */
 
-export const dividing = ({ by, often, total }: { by: 'place' | 'interest'; often: 'yearly' | 'every_two_years'; total: number }): StatementPolicy => ({
-  id: 'dividing_into_local_groups',
+export const dividing = ({ by, often, total }: { by: 'place' | 'interest'; often: 'yearly' | 'every-two-years'; total: number }): StatementPolicy => ({
+  id: 'dividing-into-local-groups',
   title: 'Dividing into local groups',
   topic: 'membership',
   kind: 'statement',
@@ -23,14 +23,14 @@ export const dividing = ({ by, often, total }: { by: 'place' | 'interest'; often
       place: 'The group divides by place: members who live or meet near each other can form a local group of their own.',
       interest: 'The group divides by interest: members who share a purpose within the group’s can form a group of their own.',
     }),
-    oneOf('often', 'How often the members are asked', often, { yearly: 'Once a year', every_two_years: 'Every two years' }),
+    oneOf('often', 'How often the members are asked', often, { yearly: 'Once a year', 'every-two-years': 'Every two years' }),
     numberOf('total', 'How large the group is before they are', total, 'active members'),
   ],
 })
 export const DIVIDING_INTO_LOCAL_GROUPS = dividing({ by: 'place', often: 'yearly', total: 50 })
 
 export const FORMING_A_LOCAL_GROUP: PermissionPolicy = {
-  id: 'forming_a_local_group',
+  id: 'forming-a-local-group',
   title: 'Forming a local group',
   topic: 'membership',
   kind: 'permission',
@@ -39,31 +39,31 @@ export const FORMING_A_LOCAL_GROUP: PermissionPolicy = {
   subject: 'Members who share a place',
   action: 'form a local group of their own',
   facts: [
-    count('local_members', 'the number of active members who share the place'),
-    count('active_members', 'the number of active members in the whole group'),
+    count('local-members', 'the number of active members who share the place'),
+    count('active-members', 'the number of active members in the whole group'),
     VOTES_FOR,
     VOTES_CAST,
   ],
   requirements: [
-    { id: 'enough_locally', condition: all(atLeast('local_members', 30)) },
-    { id: 'big_enough', condition: all(atLeast('active_members', 50)) },
-    { id: 'two_thirds', condition: all(share('votes_for', 'at_least', 2, 3, 'votes_cast')) },
+    { id: 'enough-locally', condition: all(atLeast('local-members', 30)) },
+    { id: 'big-enough', condition: all(atLeast('active-members', 50)) },
+    { id: 'two-thirds', condition: all(share('votes-for', 'at-least', 2, 3, 'votes-cast')) },
   ],
   examples: [
-    yes('north_side', 'Thirty of 52 members garden on the north side, and the members agree, 20 votes to 4', {
-      local_members: 30,
-      active_members: 52,
-      votes_for: 20,
-      votes_cast: 24,
+    yes('north-side', 'Thirty of 52 members garden on the north side, and the members agree, 20 votes to 4', {
+      'local-members': 30,
+      'active-members': 52,
+      'votes-for': 20,
+      'votes-cast': 24,
     }),
-    no('twenty_nearby', 'Only 20 members share the place', 'enough_locally', { local_members: 20, active_members: 52, votes_for: 20, votes_cast: 24 }),
-    no('forty_in_all', 'Thirty of 40 members share the place', 'big_enough', { local_members: 30, active_members: 40, votes_for: 20, votes_cast: 24 }),
-    no('split_meeting', 'The members are split, 13 votes to 11', 'two_thirds', { local_members: 30, active_members: 52, votes_for: 13, votes_cast: 24 }),
+    no('twenty-nearby', 'Only 20 members share the place', 'enough-locally', { 'local-members': 20, 'active-members': 52, 'votes-for': 20, 'votes-cast': 24 }),
+    no('forty-in-all', 'Thirty of 40 members share the place', 'big-enough', { 'local-members': 30, 'active-members': 40, 'votes-for': 20, 'votes-cast': 24 }),
+    no('split-meeting', 'The members are split, 13 votes to 11', 'two-thirds', { 'local-members': 30, 'active-members': 52, 'votes-for': 13, 'votes-cast': 24 }),
   ],
 }
 
 export const ASKING_WHETHER_TO_DIVIDE: Procedure = {
-  id: 'asking_whether_to_divide',
+  id: 'asking-whether-to-divide',
   title: 'Asking whether to divide',
   purpose: 'So the question is asked every year, before the group grows too big for people to know each other.',
   trigger: 'Once a year, at the January meeting',
@@ -80,7 +80,7 @@ export const ASKING_WHETHER_TO_DIVIDE: Procedure = {
       id: 'decide',
       actor: 'The members',
       action: 'decide whether the local group forms',
-      policies: [{ policy: 'forming_a_local_group', otherwise: 'The group stays as it is. Ask again next year.' }],
+      policies: [{ policy: 'forming-a-local-group', otherwise: 'The group stays as it is. Ask again next year.' }],
     },
     { id: 'officers', actor: 'The members of the new local group', action: 'elect their officers at their first meeting, under these bylaws', policies: [] },
     { id: 'list', actor: 'The secretary of the whole group', action: 'keeps a list of the local groups and their officers', policies: [] },
@@ -88,7 +88,7 @@ export const ASKING_WHETHER_TO_DIVIDE: Procedure = {
 }
 
 export const SENDING_A_RULE_UP: PermissionPolicy = {
-  id: 'sending_a_rule_up',
+  id: 'sending-a-rule-up',
   title: 'Passing a rule up',
   topic: 'amendments',
   kind: 'permission',
@@ -96,20 +96,20 @@ export const SENDING_A_RULE_UP: PermissionPolicy = {
     'A rule that works well in one local group may be good for all of them. Sending it up lets the whole group adopt it, change it or decline it, so good ideas spread without anyone imposing them.',
   subject: 'A local group',
   action: 'send one of its rules to the whole group',
-  facts: [duration('months_in_use', 'the time the rule has been in use in the local group', 'months'), VOTES_FOR, VOTES_CAST],
+  facts: [duration('months-in-use', 'the time the rule has been in use in the local group', 'months'), VOTES_FOR, VOTES_CAST],
   requirements: [
-    { id: 'tried', condition: all(atLeast('months_in_use', 3)), reason: 'Try the rule locally for a while first, so you can say how it worked.' },
-    { id: 'majority', condition: all(share('votes_for', 'more_than', 1, 2, 'votes_cast')) },
+    { id: 'tried', condition: all(atLeast('months-in-use', 3)), reason: 'Try the rule locally for a while first, so you can say how it worked.' },
+    { id: 'majority', condition: all(share('votes-for', 'more-than', 1, 2, 'votes-cast')) },
   ],
   examples: [
-    yes('a_year_in', 'A watering rule in use for a year, agreed 15 votes to 4', { months_in_use: 12, votes_for: 15, votes_cast: 19 }),
-    no('last_month', 'A rule made last month', 'tried', { months_in_use: 1, votes_for: 15, votes_cast: 19 }),
-    no('ten_to_ten', 'Ten votes to ten', 'majority', { months_in_use: 6, votes_for: 10, votes_cast: 20 }),
+    yes('a-year-in', 'A watering rule in use for a year, agreed 15 votes to 4', { 'months-in-use': 12, 'votes-for': 15, 'votes-cast': 19 }),
+    no('last-month', 'A rule made last month', 'tried', { 'months-in-use': 1, 'votes-for': 15, 'votes-cast': 19 }),
+    no('ten-to-ten', 'Ten votes to ten', 'majority', { 'months-in-use': 6, 'votes-for': 10, 'votes-cast': 20 }),
   ],
 }
 
 export const DUES_AT_EACH_LEVEL: StatementPolicy = {
-  id: 'dues_at_each_level',
+  id: 'dues-at-each-level',
   title: 'Dues at each level',
   topic: 'money',
   kind: 'statement',
@@ -119,7 +119,7 @@ export const DUES_AT_EACH_LEVEL: StatementPolicy = {
 }
 
 export const PASSING_A_RULE_UP: Procedure = {
-  id: 'passing_a_rule_up',
+  id: 'passing-a-rule-up',
   title: 'Passing a rule up to the whole group',
   purpose: 'So a rule that works well in one local group can be offered to all of them.',
   trigger: 'A rule works well in a local group, and its members think the others could use it',
@@ -130,7 +130,7 @@ export const PASSING_A_RULE_UP: Procedure = {
       id: 'decide',
       actor: 'The members of the local group',
       action: 'decide at a meeting whether to send it',
-      policies: [{ policy: 'sending_a_rule_up', otherwise: 'It stays a local rule. It can be sent later.' }],
+      policies: [{ policy: 'sending-a-rule-up', otherwise: 'It stays a local rule. It can be sent later.' }],
     },
     { id: 'send', actor: 'The secretary of the local group', action: 'sends it to the secretary of the whole group', policies: [] },
     {
@@ -157,13 +157,13 @@ export const DIVIDING_STARTERS: Starter[] = [
     bylaws: {
       article: 'Dividing or ending the group',
       sections: [
-        { id: 'dividing_into_local_groups', title: 'Dividing into local groups', policy: 'dividing_into_local_groups' },
-        { id: 'forming_a_local_group', title: 'Forming a local group', policy: 'forming_a_local_group' },
+        { id: 'dividing-into-local-groups', title: 'Dividing into local groups', policy: 'dividing-into-local-groups' },
+        { id: 'forming-a-local-group', title: 'Forming a local group', policy: 'forming-a-local-group' },
       ],
     },
   },
   {
-    id: 'rules_and_dues_across_levels',
+    id: 'rules-and-dues-across-levels',
     stage: 'dividing',
     title: 'Passing a rule up',
     description:
@@ -172,6 +172,6 @@ export const DIVIDING_STARTERS: Starter[] = [
     chapter: 'Local groups',
     procedures: [PASSING_A_RULE_UP],
     policies: [SENDING_A_RULE_UP, DUES_AT_EACH_LEVEL],
-    bylaws: { article: 'Dividing or ending the group', sections: [{ id: 'sending_a_rule_up', title: 'Passing a rule up', policy: 'sending_a_rule_up' }] },
+    bylaws: { article: 'Dividing or ending the group', sections: [{ id: 'sending-a-rule-up', title: 'Passing a rule up', policy: 'sending-a-rule-up' }] },
   },
 ]

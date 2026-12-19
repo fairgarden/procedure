@@ -27,7 +27,7 @@ const parent = () => {
   const [procedure] = Object.keys(handbook.procedures)
   handbook.checklist = {
     local: [
-      { id: 'spring_cleanup', title: 'Spring cleanup', asks: 'When do you clean up, and who brings what?', place: 'pnp', procedure },
+      { id: 'spring-cleanup', title: 'Spring cleanup', asks: 'When do you clean up, and who brings what?', place: 'pnp', procedure },
       { id: 'officers', title: 'Who speaks for the garden', place: 'bylaws' },
     ],
   }
@@ -56,8 +56,8 @@ describe('the checklist', () => {
 
   test('is not checked off by a rule that is only a part of it', () => {
     const handbook = blank()
-    addStarter(handbook, 'undoing_a_decision')
-    addStarter(handbook, 'an_officer_leaves')
+    addStarter(handbook, 'undoing-a-decision')
+    addStarter(handbook, 'an-officer-leaves')
     for (const id of ['deciding', 'officers', 'electing']) expect(standing(handbook, id), id).toBe('open')
   })
 
@@ -74,12 +74,12 @@ describe('the checklist', () => {
 
     // A procedure of their own, which does what the item asks for.
     addStarter(handbook, 'tools')
-    const item = itemIn(handbook, 'keeping_records')!
+    const item = itemIn(handbook, 'keeping-records')!
     const [first] = couldSettle(handbook, item)
     settleWith(handbook, item, first.value)
-    expect(standing(handbook, 'keeping_records')).toBe('settled')
+    expect(standing(handbook, 'keeping-records')).toBe('settled')
     expect(couldSettle(handbook, item).map(({ value }) => value)).not.toContain(first.value)
-    settleWith(handbook, itemIn(handbook, 'spending')!, 'procedures/nothing_like_it')
+    settleWith(handbook, itemIn(handbook, 'spending')!, 'procedures/nothing-like-it')
     expect(standing(handbook, 'spending')).toBe('open')
   })
 
@@ -101,21 +101,21 @@ describe('the checklist', () => {
     const handbook = blank()
     // Written before it had a name, and after.
     settle(handbook, 'electing')
-    expect(handbook.policies.filling_an_office).toMatchObject({ outcomes: [{ label: 'the vice president' }, { label: 'the executive committee' }] })
+    expect(handbook.policies['filling-an-office']).toMatchObject({ outcomes: [{ label: 'the vice president' }, { label: 'the executive committee' }] })
     setLeads(handbook, { leads: 'executive', executive: 'The Council' })
     expect(handbook.organization.executive).toBe('Council')
     addStarter(handbook, 'committees')
     expect(JSON.stringify(handbook)).not.toMatch(/the executive committee/i)
-    expect(handbook.policies.filling_an_office).toMatchObject({ outcomes: [{ label: 'the vice president' }, { label: 'the Council' }] })
+    expect(handbook.policies['filling-an-office']).toMatchObject({ outcomes: [{ label: 'the vice president' }, { label: 'the Council' }] })
     expect(JSON.stringify(checklistOf(handbook).map(({ basic }) => basic?.questions))).not.toMatch(/the executive committee/i)
     setLeads(handbook, { leads: 'executive', executive: 'Executive Committee' })
     expect(handbook.organization).not.toHaveProperty('executive')
     expect(JSON.stringify(handbook)).not.toMatch(/council/i)
     // A board in its place does what it did; with one of its own, the committee goes on doing it.
     setLeads(handbook, { leads: 'board' })
-    expect(handbook.policies.filling_an_office).toMatchObject({ outcomes: [{ label: 'the vice president' }, { label: 'the Board of Directors' }] })
+    expect(handbook.policies['filling-an-office']).toMatchObject({ outcomes: [{ label: 'the vice president' }, { label: 'the Board of Directors' }] })
     setLeads(handbook, { leads: 'both', board: 'Board of Trustees' })
-    expect(handbook.policies.filling_an_office).toMatchObject({ outcomes: [{ label: 'the vice president' }, { label: 'the executive committee' }] })
+    expect(handbook.policies['filling-an-office']).toMatchObject({ outcomes: [{ label: 'the vice president' }, { label: 'the executive committee' }] })
   })
 })
 
@@ -149,7 +149,7 @@ describe('what a parent asks', () => {
     const theirs = parent()
     follow(handbook, { name: 'Regional Gardens', version: 3, handbook: theirs })
     copyTheirs(handbook, checklistOf(handbook)[0])
-    theirs.checklist!.local!.push({ id: 'open_days', title: 'Open days', place: 'pnp', policy: Object.keys(theirs.policies)[0] })
+    theirs.checklist!.local!.push({ id: 'open-days', title: 'Open days', place: 'pnp', policy: Object.keys(theirs.policies)[0] })
     follow(handbook, { name: 'Regional Gardens', version: 4, handbook: theirs })
     const asked = checklistOf(handbook).filter(({ from }) => from)
     expect(asked.map((item) => standingOfItem(handbook, item))).toEqual(['settled', 'open', 'open'])
@@ -177,14 +177,14 @@ describe('what a parent asks', () => {
     const [first] = handbook.checklist!.local!
     readLocal(
       handbook,
-      { local: [{ id: first.id, title: 'Cleanup day', asks: '', place: 'bylaws', example: 'policy:nothing' }, { id: 'made_up', title: 'x', place: 'pnp' }], wanted: { local: 'Open days' } },
+      { local: [{ id: first.id, title: 'Cleanup day', asks: '', place: 'bylaws', example: 'policy:nothing' }, { id: 'made-up', title: 'x', place: 'pnp' }], wanted: { local: 'Open days' } },
       { verb: 'add', path: ['local'] }
     )
     expect(handbook.checklist!.local).toEqual([
-      { id: 'spring_cleanup', title: 'Cleanup day', asks: undefined, place: 'bylaws' },
-      { id: 'open_days', title: 'Open days', place: 'pnp' },
+      { id: 'spring-cleanup', title: 'Cleanup day', asks: undefined, place: 'bylaws' },
+      { id: 'open-days', title: 'Open days', place: 'pnp' },
     ])
-    readLocal(handbook, { local: [{ id: 'spring_cleanup', title: 'Cleanup day', place: 'pnp', example: 'starter:tools' }] }, { verb: 'remove', path: ['local', '0'] })
+    readLocal(handbook, { local: [{ id: 'spring-cleanup', title: 'Cleanup day', place: 'pnp', example: 'starter:tools' }] }, { verb: 'remove', path: ['local', '0'] })
     expect(handbook.checklist).toBeUndefined()
   })
 })

@@ -24,7 +24,7 @@ export const MEETINGS_BASIC: Basic = {
       id: 'often',
       kind: 'choice',
       label: 'How often do the members meet?',
-      options: options({ monthly: 'Every month', every_two_months: 'Every two months', quarterly: 'Four times a year', yearly: 'Once a year' }),
+      options: options({ monthly: 'Every month', 'every-two-months': 'Every two months', quarterly: 'Four times a year', yearly: 'Once a year' }),
       value: 'monthly',
     },
     {
@@ -72,11 +72,11 @@ export const MEETINGS_BASIC: Basic = {
     })
     return {
       article: 'Meetings',
-      sections: [{ id: 'monthly_meeting_day', title: 'When the members meet', policy: 'monthly_meeting_day' }],
+      sections: [{ id: 'monthly-meeting-day', title: 'When the members meet', policy: 'monthly-meeting-day' }],
       policies: [policy],
     }
   },
-  policies: ['monthly_meeting_day'],
+  policies: ['monthly-meeting-day'],
   prompts: [
     'How often the members meet, on a fixed weekday',
     'How much notice members get, and of what',
@@ -87,70 +87,70 @@ export const MEETINGS_BASIC: Basic = {
 }
 
 const QUORUMS = {
-  tenth: { numerator: 1, denominator: 10, compare: 'at_least' },
-  fifth: { numerator: 1, denominator: 5, compare: 'at_least' },
-  quarter: { numerator: 1, denominator: 4, compare: 'at_least' },
-  third: { numerator: 1, denominator: 3, compare: 'at_least' },
-  two_fifths: { numerator: 2, denominator: 5, compare: 'at_least' },
-  half: { numerator: 1, denominator: 2, compare: 'more_than' },
-  three_fifths: { numerator: 3, denominator: 5, compare: 'at_least' },
-  two_thirds: { numerator: 2, denominator: 3, compare: 'at_least' },
+  tenth: { numerator: 1, denominator: 10, compare: 'at-least' },
+  fifth: { numerator: 1, denominator: 5, compare: 'at-least' },
+  quarter: { numerator: 1, denominator: 4, compare: 'at-least' },
+  third: { numerator: 1, denominator: 3, compare: 'at-least' },
+  'two-fifths': { numerator: 2, denominator: 5, compare: 'at-least' },
+  half: { numerator: 1, denominator: 2, compare: 'more-than' },
+  'three-fifths': { numerator: 3, denominator: 5, compare: 'at-least' },
+  'two-thirds': { numerator: 2, denominator: 3, compare: 'at-least' },
 } as const
 
 const MEMBERS = 14
 
 /** Percentages of a group's own choosing: so many there, and so many of the votes. */
-const ownRule = (quorumName: keyof typeof QUORUMS, votes: 'majority' | 'two_thirds' | 'three_quarters'): PermissionPolicy => {
+const ownRule = (quorumName: keyof typeof QUORUMS, votes: 'majority' | 'two-thirds' | 'three-quarters'): PermissionPolicy => {
   const quorum = QUORUMS[quorumName]
   const needed = wholeFor(quorum, MEMBERS)!
-  const facts = { voting_members: MEMBERS, members_present: MEMBERS, votes_for: 12, ...(votes === 'majority' ? { votes_against: 2 } : { votes_cast: 14 }) }
+  const facts = { 'voting-members': MEMBERS, 'members-present': MEMBERS, 'votes-for': 12, ...(votes === 'majority' ? { 'votes-against': 2 } : { 'votes-cast': 14 }) }
   const parts: Part[] = [
     {
       requirement: {
         id: 'quorum',
-        condition: all(share('members_present', quorum.compare, quorum.numerator, quorum.denominator, 'voting_members')),
+        condition: all(share('members-present', quorum.compare, quorum.numerator, quorum.denominator, 'voting-members')),
         reason: 'Too few of the members are here, so the meeting cannot decide anything today. It can only set another time to meet, take a break to find more members, or close.',
       },
       facts: [VOTING_MEMBERS, MEMBERS_PRESENT],
       met: {},
       yes: [
         {
-          id: 'just_enough_come',
+          id: 'just-enough-come',
           title: `${needed} of ${MEMBERS} members come, and all of them vote for it`,
-          facts: { members_present: needed, votes_for: needed, ...(votes === 'majority' ? { votes_against: 0 } : { votes_cast: needed }) },
+          facts: { 'members-present': needed, 'votes-for': needed, ...(votes === 'majority' ? { 'votes-against': 0 } : { 'votes-cast': needed }) },
         },
       ],
       no: [
         {
-          id: 'too_few_come',
+          id: 'too-few-come',
           title: `Only ${needed - 1} of ${MEMBERS} come, and all of them vote for it`,
-          facts: { members_present: needed - 1, votes_for: needed - 1, ...(votes === 'majority' ? { votes_against: 0 } : { votes_cast: needed - 1 }) },
+          facts: { 'members-present': needed - 1, 'votes-for': needed - 1, ...(votes === 'majority' ? { 'votes-against': 0 } : { 'votes-cast': needed - 1 }) },
         },
       ],
     },
   ]
   if (votes === 'majority') {
     parts.push({
-      requirement: { id: 'majority', condition: all(moreThanFact('votes_for', 'votes_against')), reason: 'There are not more votes for it than against it.' },
+      requirement: { id: 'majority', condition: all(moreThanFact('votes-for', 'votes-against')), reason: 'There are not more votes for it than against it.' },
       facts: [VOTES_FOR, VOTES_AGAINST],
       met: {},
-      yes: [{ id: 'by_one_vote', title: `All ${MEMBERS} come, and it passes by one vote`, facts: { votes_for: 7, votes_against: 6 } }],
-      no: [{ id: 'tie', title: `All ${MEMBERS} come, and it is a tie`, facts: { votes_for: 7, votes_against: 7 } }],
+      yes: [{ id: 'by-one-vote', title: `All ${MEMBERS} come, and it passes by one vote`, facts: { 'votes-for': 7, 'votes-against': 6 } }],
+      no: [{ id: 'tie', title: `All ${MEMBERS} come, and it is a tie`, facts: { 'votes-for': 7, 'votes-against': 7 } }],
     })
   } else {
     const share = votes as ShareName
     const most = enough(share, MEMBERS)
     parts.push({
-      requirement: { id: 'enough_votes', condition: all(shareTest('votes_for', share, 'votes_cast')) },
+      requirement: { id: 'enough-votes', condition: all(shareTest('votes-for', share, 'votes-cast')) },
       facts: [VOTES_FOR, VOTES_CAST],
       met: {},
-      yes: [{ id: 'just_enough_votes', title: `All ${MEMBERS} come, and ${most} vote for it`, facts: { votes_for: most } }],
-      no: [{ id: 'one_vote_short', title: `All ${MEMBERS} come, and ${most - 1} vote for it`, facts: { votes_for: most - 1 } }],
+      yes: [{ id: 'just-enough-votes', title: `All ${MEMBERS} come, and ${most} vote for it`, facts: { 'votes-for': most } }],
+      no: [{ id: 'one-vote-short', title: `All ${MEMBERS} come, and ${most - 1} vote for it`, facts: { 'votes-for': most - 1 } }],
     })
   }
   return permission(
     {
-      id: 'deciding_at_a_meeting',
+      id: 'deciding-at-a-meeting',
       title: DECIDING_AT_A_MEETING.title,
       topic: 'voting',
       purpose:
@@ -160,7 +160,7 @@ const ownRule = (quorumName: keyof typeof QUORUMS, votes: 'majority' | 'two_thir
       action: 'pass a motion at a meeting',
     },
     parts,
-    { id: 'most_agree', title: `All ${MEMBERS} come, and 12 vote for it`, facts }
+    { id: 'most-agree', title: `All ${MEMBERS} come, and 12 vote for it`, facts }
   )
 }
 
@@ -189,7 +189,7 @@ export const DECIDING_BASIC: Basic = {
       value: 'majority',
     },
     {
-      id: 'own_quorum',
+      id: 'own-quorum',
       kind: 'choice',
       label: 'How many of the members have to be there?',
       when: { question: 'rule', is: ['own'] },
@@ -198,23 +198,23 @@ export const DECIDING_BASIC: Basic = {
         fifth: '20%',
         quarter: '25%',
         third: 'A third (about 33%)',
-        two_fifths: '40%',
+        'two-fifths': '40%',
         half: 'More than 50%',
-        three_fifths: '60%',
-        two_thirds: 'Two-thirds (about 67%)',
+        'three-fifths': '60%',
+        'two-thirds': 'Two-thirds (about 67%)',
       }),
       value: 'third',
     },
     {
-      id: 'own_votes',
+      id: 'own-votes',
       kind: 'choice',
       label: 'How many of the votes does it take?',
       when: { question: 'rule', is: ['own'] },
-      options: options({ majority: 'More votes for than against', two_thirds: 'Two-thirds (about 67%) of the votes cast', three_quarters: '75% of the votes cast' }, 'majority'),
+      options: options({ majority: 'More votes for than against', 'two-thirds': 'Two-thirds (about 67%) of the votes cast', 'three-quarters': '75% of the votes cast' }, 'majority'),
       value: 'majority',
     },
     {
-      id: 'going_back',
+      id: 'going-back',
       more: true,
       kind: 'choice',
       label: 'What does it take to change something already decided?',
@@ -230,26 +230,26 @@ export const DECIDING_BASIC: Basic = {
   ],
   build(answers) {
     const rule = answers.choice('rule')
-    const more = answers.choice('going_back') === 'more'
+    const more = answers.choice('going-back') === 'more'
     const policy =
       rule === 'majority'
         ? DECIDING_AT_A_MEETING
         : rule === 'committee'
           ? DECIDING_WITH_THE_COMMITTEE
           : rule === 'own'
-            ? ownRule(answers.choice('own_quorum') as keyof typeof QUORUMS, answers.choice('own_votes') as 'majority' | ShareName)
+            ? ownRule(answers.choice('own-quorum') as keyof typeof QUORUMS, answers.choice('own-votes') as 'majority' | ShareName)
             : DECIDING_WITH_FEWER
     return {
       article: 'Meetings',
       sections: [
-        { id: 'deciding_at_a_meeting', title: 'What it takes to decide something', policy: 'deciding_at_a_meeting' },
-        ...(more ? [{ id: 'changing_a_decision', title: CHANGING_A_DECISION.title, policy: 'changing_a_decision' }] : []),
+        { id: 'deciding-at-a-meeting', title: 'What it takes to decide something', policy: 'deciding-at-a-meeting' },
+        ...(more ? [{ id: 'changing-a-decision', title: CHANGING_A_DECISION.title, policy: 'changing-a-decision' }] : []),
       ],
       policies: [policy, ...(more ? [CHANGING_A_DECISION] : [])],
     }
   },
-  policies: ['deciding_at_a_meeting'],
-  more: ['changing_a_decision'],
+  policies: ['deciding-at-a-meeting'],
+  more: ['changing-a-decision'],
   prompts: [
     'How many members have to be there to decide anything',
     'How many of the votes it takes',
@@ -260,7 +260,7 @@ export const DECIDING_BASIC: Basic = {
 }
 
 export const FROM_ELSEWHERE_BASIC: Basic = {
-  id: 'from_elsewhere',
+  id: 'from-elsewhere',
   title: 'Online meetings and absent members',
   asks: 'Can the members meet online, or vote without being there?',
   why: 'Unless the bylaws allow it, what is decided at an online meeting, or with votes sent in, can be undone by anyone who points that out.',
@@ -272,21 +272,21 @@ export const FROM_ELSEWHERE_BASIC: Basic = {
       note: 'Only if everyone taking part can hear each other at the same time. A chat or a string of emails is not a meeting.',
       options: options(
         {
-          in_person: ['No, only in person', 'What Robert’s Rules goes by unless the bylaws say otherwise.'],
+          'in-person': ['No, only in person', 'What Robert’s Rules goes by unless the bylaws say otherwise.'],
           online: 'Yes, a meeting can be held that way',
           joining: 'Yes, and someone who cannot come can join a meeting in person that way',
         },
-        'in_person'
+        'in-person'
       ),
-      value: 'in_person',
+      value: 'in-person',
     },
     {
       id: 'bodies',
       more: true,
       kind: 'choice',
       label: 'Can the board, the executive committee and the committees?',
-      options: options({ in_person: 'No, only in person', online: 'Yes' }, 'in_person'),
-      value: 'in_person',
+      options: options({ 'in-person': 'No, only in person', online: 'Yes' }, 'in-person'),
+      value: 'in-person',
     },
     {
       id: 'absent',
@@ -320,10 +320,10 @@ export const FROM_ELSEWHERE_BASIC: Basic = {
     },
   ],
   build(answers) {
-    const members = answers.choice('members') as 'in_person' | 'online' | 'joining'
+    const members = answers.choice('members') as 'in-person' | 'online' | 'joining'
     const hear = 'as long as everyone taking part can hear each other at the same time'
     const policy: StatementPolicy = {
-      id: 'meeting_from_elsewhere',
+      id: 'meeting-from-elsewhere',
       title: 'Meeting and voting from elsewhere',
       topic: 'meetings',
       kind: 'statement',
@@ -332,12 +332,12 @@ export const FROM_ELSEWHERE_BASIC: Basic = {
       text: '{members} {bodies} {absent} {proxies} {email}',
       terms: [
         oneOf('members', 'Whether the members can meet from elsewhere', members, {
-          in_person: 'The members meet in person.',
+          'in-person': 'The members meet in person.',
           online: `The members can meet by video or phone, ${hear}.`,
           joining: `The members can meet by video or phone, and someone who cannot come to a meeting in person can join it that way, ${hear}. Whoever joins that way is there, and votes.`,
         }),
-        oneOf('bodies', 'Whether the board and the committees can', answers.choice('bodies') as 'in_person' | 'online', {
-          in_person: 'The board, the executive committee and the committees meet in person.',
+        oneOf('bodies', 'Whether the board and the committees can', answers.choice('bodies') as 'in-person' | 'online', {
+          'in-person': 'The board, the executive committee and the committees meet in person.',
           online: `The board, the executive committee and the committees can meet by video or phone, ${hear}.`,
         }),
         oneOf('absent', 'Whether a member can vote without being at the meeting', answers.choice('absent') as 'no' | 'ballot', {
@@ -358,7 +358,7 @@ export const FROM_ELSEWHERE_BASIC: Basic = {
       policies: [policy],
     }
   },
-  policies: ['meeting_from_elsewhere'],
+  policies: ['meeting-from-elsewhere'],
   prompts: [
     'Whether the members can meet by video or phone, and how',
     'Whether the board and the committees can',
@@ -368,8 +368,8 @@ export const FROM_ELSEWHERE_BASIC: Basic = {
   ],
 }
 
-const NO_GAIN = TAKING_PART_IN_A_DECISION.requirements.find(({ id }) => id === 'no_gain')!
-const TOLD_FIRST = TAKING_PART_IN_A_DECISION.requirements.find(({ id }) => id === 'told_first')!
+const NO_GAIN = TAKING_PART_IN_A_DECISION.requirements.find(({ id }) => id === 'no-gain')!
+const TOLD_FIRST = TAKING_PART_IN_A_DECISION.requirements.find(({ id }) => id === 'told-first')!
 
 /** What somebody who stands to gain does, after "what a member does is". */
 const STEPS = {
@@ -379,7 +379,7 @@ const STEPS = {
 } as const
 
 export const CONFLICTS_BASIC: Basic = {
-  id: 'conflicts_of_interest',
+  id: 'conflicts-of-interest',
   title: 'Conflicts of interest',
   asks: 'What does someone do when they stand to gain from a decision?',
   why: 'One decision that looks made for a friend costs a group more trust than a hundred good ones earn.',
@@ -401,7 +401,7 @@ export const CONFLICTS_BASIC: Basic = {
       value: 'wider',
     },
     {
-      id: 'like_everyone',
+      id: 'like-everyone',
       more: true,
       kind: 'choice',
       label: 'What if they would gain no more than anyone else?',
@@ -426,13 +426,13 @@ export const CONFLICTS_BASIC: Basic = {
   ],
   build(answers) {
     const officers = answers.choice('applies') === 'officers'
-    const fine = answers.choice('like_everyone') === 'fine'
+    const fine = answers.choice('like-everyone') === 'fine'
     const step = answers.choice('step') as keyof typeof STEPS
     const who = officers ? 'an officer or committee head' : 'a member'
-    const gain = factIn(TAKING_PART_IN_A_DECISION, 'stands_to_gain')
-    const like = factIn(TAKING_PART_IN_A_DECISION, 'gains_like_everyone')
+    const gain = factIn(TAKING_PART_IN_A_DECISION, 'stands-to-gain')
+    const like = factIn(TAKING_PART_IN_A_DECISION, 'gains-like-everyone')
     const says: ChoicePolicy = {
-      id: 'conflicts_of_interest',
+      id: 'conflicts-of-interest',
       title: 'Conflicts of interest',
       topic: 'voting',
       kind: 'choice',
@@ -447,42 +447,42 @@ export const CONFLICTS_BASIC: Basic = {
       lead: `What ${who} does when something is decided is`,
       outcomes: [
         { id: step, label: STEPS[step] },
-        { id: 'takes_part', label: 'to take part like anyone' },
+        { id: 'takes-part', label: 'to take part like anyone' },
       ],
-      cases: [{ id: 'gains_from_it', condition: fine ? all(holds('stands_to_gain'), fails('gains_like_everyone')) : all(holds('stands_to_gain')), outcome: step }],
-      otherwise: 'takes_part',
+      cases: [{ id: 'gains-from-it', condition: fine ? all(holds('stands-to-gain'), fails('gains-like-everyone')) : all(holds('stands-to-gain')), outcome: step }],
+      otherwise: 'takes-part',
       facts: [gain, ...(fine ? [like] : [])],
       examples: [
-        answer('own_business', 'Their own business would be paid to do the work', step, { stands_to_gain: true, ...(fine ? { gains_like_everyone: false } : {}) }),
-        answer('nothing_to_do_with_them', 'Nothing to do with them either way', 'takes_part', { stands_to_gain: false, ...(fine ? { gains_like_everyone: true } : {}) }),
-        ...(fine ? [answer('a_tap_for_all', 'A new tap beside every plot, theirs included', 'takes_part', { stands_to_gain: true, gains_like_everyone: true })] : []),
+        answer('own-business', 'Their own business would be paid to do the work', step, { 'stands-to-gain': true, ...(fine ? { 'gains-like-everyone': false } : {}) }),
+        answer('nothing-to-do-with-them', 'Nothing to do with them either way', 'takes-part', { 'stands-to-gain': false, ...(fine ? { 'gains-like-everyone': true } : {}) }),
+        ...(fine ? [answer('a-tap-for-all', 'A new tap beside every plot, theirs included', 'takes-part', { 'stands-to-gain': true, 'gains-like-everyone': true })] : []),
       ],
     }
-    const base = { stands_to_gain: false, gains_like_everyone: true, told_the_meeting: true }
+    const base = { 'stands-to-gain': false, 'gains-like-everyone': true, 'told-the-meeting': true }
     const parts: Part[] = [
       {
-        requirement: fine ? NO_GAIN : { id: 'no_gain', condition: all(fails('stands_to_gain')), reason: NO_GAIN.reason },
-        facts: [factIn(TAKING_PART_IN_A_DECISION, 'stands_to_gain'), ...(fine ? [factIn(TAKING_PART_IN_A_DECISION, 'gains_like_everyone')] : [])],
-        met: fine ? { stands_to_gain: false, gains_like_everyone: true } : { stands_to_gain: false },
-        yes: fine ? [{ id: 'tap_for_every_plot', title: 'A new tap beside every plot, theirs included', facts: { stands_to_gain: true } }] : [],
+        requirement: fine ? NO_GAIN : { id: 'no-gain', condition: all(fails('stands-to-gain')), reason: NO_GAIN.reason },
+        facts: [factIn(TAKING_PART_IN_A_DECISION, 'stands-to-gain'), ...(fine ? [factIn(TAKING_PART_IN_A_DECISION, 'gains-like-everyone')] : [])],
+        met: fine ? { 'stands-to-gain': false, 'gains-like-everyone': true } : { 'stands-to-gain': false },
+        yes: fine ? [{ id: 'tap-for-every-plot', title: 'A new tap beside every plot, theirs included', facts: { 'stands-to-gain': true } }] : [],
         no: [
           {
-            id: 'own_business',
+            id: 'own-business',
             title: "The member's own business would be paid to do the work",
-            facts: fine ? { stands_to_gain: true, gains_like_everyone: false } : { stands_to_gain: true },
+            facts: fine ? { 'stands-to-gain': true, 'gains-like-everyone': false } : { 'stands-to-gain': true },
           },
         ],
       },
       {
         requirement: TOLD_FIRST,
-        facts: [factIn(TAKING_PART_IN_A_DECISION, 'told_the_meeting')],
-        met: { told_the_meeting: true },
-        no: [{ id: 'did_not_say', title: 'Did not mention they once worked for the supplier', facts: { told_the_meeting: false } }],
+        facts: [factIn(TAKING_PART_IN_A_DECISION, 'told-the-meeting')],
+        met: { 'told-the-meeting': true },
+        no: [{ id: 'did-not-say', title: 'Did not mention they once worked for the supplier', facts: { 'told-the-meeting': false } }],
       },
     ]
     const policy = permission(
       {
-        id: 'taking_part_in_a_decision',
+        id: 'taking-part-in-a-decision',
         title: TAKING_PART_IN_A_DECISION.title,
         topic: 'voting',
         purpose: TAKING_PART_IN_A_DECISION.purpose,
@@ -491,20 +491,20 @@ export const CONFLICTS_BASIC: Basic = {
         action: 'vote on a decision',
       },
       parts,
-      { id: 'nothing_to_gain', title: 'Nothing to gain either way', facts: fine ? base : { stands_to_gain: false, told_the_meeting: true } }
+      { id: 'nothing-to-gain', title: 'Nothing to gain either way', facts: fine ? base : { 'stands-to-gain': false, 'told-the-meeting': true } }
     )
     // What somebody should do, and cannot be made to, is nothing to answer yes or no to.
     const must = step !== 'abstain'
     return {
       article: 'Meetings',
       sections: [
-        { id: 'conflicts_of_interest', title: 'Conflicts of interest', policy: 'conflicts_of_interest' },
-        ...(must ? [{ id: 'taking_part_in_a_decision', title: 'Stepping back from a decision', policy: 'taking_part_in_a_decision' }] : []),
+        { id: 'conflicts-of-interest', title: 'Conflicts of interest', policy: 'conflicts-of-interest' },
+        ...(must ? [{ id: 'taking-part-in-a-decision', title: 'Stepping back from a decision', policy: 'taking-part-in-a-decision' }] : []),
       ],
       policies: [says, ...(must ? [policy] : [])],
     }
   },
-  policies: ['taking_part_in_a_decision', 'conflicts_of_interest'],
+  policies: ['taking-part-in-a-decision', 'conflicts-of-interest'],
   prompts: [
     'Who it applies to',
     'Who counts as close to someone',

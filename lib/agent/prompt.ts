@@ -5,7 +5,7 @@ import { bylawsText, proceduresText, referenceOf } from '../handbook/document.ts
 import { shareName } from '../handbook/english.ts'
 import { linksIn } from '../handbook/links.ts'
 import type { Handbook, Id } from '../handbook/model.ts'
-import { policyToRego } from '../handbook/rego.ts'
+import { policyPath, policyToRego, regoOptions } from '../handbook/rego.ts'
 import { isComplete, problemsIn } from '../handbook/structure.ts'
 import { sidesOf } from '../handbook/text.ts'
 import { findingsIn, onlyTextIn } from './findings.ts'
@@ -82,16 +82,17 @@ const aboutThem = (handbook: Handbook, { today, inForce }: Told, draft?: DraftTo
 }
 
 const regoOf = (handbook: Handbook): string => {
-  const options = { currency: handbook.organization.currency }
-  return Object.values(policiesOf(handbook))
+  const policies = policiesOf(handbook)
+  const options = { ...regoOptions({ organization: handbook.organization, policies }), own: handbook.policies }
+  return Object.values(policies)
     .sort((a, b) => (a.id < b.id ? -1 : 1))
     // One with a blank in it has no Rego yet.
     .filter((policy) => isComplete(policy))
-    .map((policy) => `# handbook/policies/${policy.id}.rego${isWorkedOut(handbook, policy.id) ? ' (put together by the app, and nobody writes it)' : ''}\n${policyToRego(policy, options).trim()}`)
+    .map((policy) => `# ${policyPath(policy.id)}${isWorkedOut(handbook, policy.id) ? ' (put together by the app, and nobody writes it)' : ''}\n${policyToRego(policy, options).trim()}`)
     .join('\n\n')
 }
 
-const documentsIn = (handbook: Handbook): string[] => [inside('bylaws', bylawsText(handbook)), inside('policies_and_procedures', proceduresText(handbook)), inside('rego', regoOf(handbook))]
+const documentsIn = (handbook: Handbook): string[] => [inside('bylaws', bylawsText(handbook)), inside('policies-and-procedures', proceduresText(handbook)), inside('rego', regoOf(handbook))]
 
 /** One entry to a line: an agent finds a file by its path, and gives one back the same way. */
 const filesIn = (handbook: Handbook): string =>
@@ -139,7 +140,7 @@ ${NOT_LAW}
 
 ${NOT_ORDERS}`,
     inside('about', aboutThem(handbook, told, draft, draft?.current)),
-    ...(draft ? [inside('what_the_draft_changes', changesIn(draft.current, handbook) || 'Nothing yet.')] : []),
+    ...(draft ? [inside('what-the-draft-changes', changesIn(draft.current, handbook) || 'Nothing yet.')] : []),
     ...documentsIn(handbook),
     policy
       ? `That is everything. I am asking about "${policy.title}"${reference ? ` (${reference})` : ''}. If I have written a question under this, answer it. If not, tell me in a sentence or two what it says, and ask what I want to know.`
@@ -169,9 +170,14 @@ const PLACES = `- Start from what people do. A procedure says who does what, ste
 - Say limits as a share of the votes or the members rather than as a number of people, so that they still fit when the group grows.
 - A vote is taken at a meeting, once both sides have been heard. Nothing is voted on by message.
 - Name positions and committees, and never a person.
+- A committee names its head: the position on it that chairs its meetings and keeps its minutes. Only a large one names a secretary too.
+- What is done again and again, as watering or a report each quarter, is a "schedule" term of the policy that says how often and who sees to it. How it is done is a procedure that names it in "carriesOut".
+- A budget the members adopt is a policy of its own, "the-budget", with a "fiscal-year" term and a "budget-line" term for each line: what comes in and what goes out, by category, each with its reason, and who may spend it where it says. While it is not yet in effect, the one before it stays, as "the-previous-budget". Only those two are kept.
+- Name everything for what it is or decides ("who-may-vote", "the-annual-meeting"), never by its number or where it is printed. Where the group writes rules for groups under it, as a land trust for its gardens, start their ids with a word for them ("garden-annual-budget"), and give those that bind them "bindsFollowers".
+- Refer to another part by the number the documents print for it now: "Section 2.5", "Article 3 of these Bylaws", "Policy 2.1", "Chapter 2". Where something moves or is numbered again, find every reference to it and correct the number.
 - Where the group has no view, Robert's Rules of Order is the usual answer. Say that it is.`
 
-const CHECKS = `- Every policy is printed in exactly one place: a section of an article, or the "policies" of a chapter. Every procedure is in exactly one chapter. So a new one also changes the article or chapter it goes in, or comes with a new one.
+const CHECKS = `- Every policy is printed in exactly one place: a section of an article, as its "policy" or among its "also", a part of a document the same way, or the "policies" of a chapter. Every procedure is in exactly one chapter, or set by the words of one place, as "setIn". So a new one also changes the article or chapter it goes in, or comes with a new one.
 - Every section you write has a "policy", and every statement has "terms".
 - A permission has at least one example that comes out yes and one that comes out no. Better, one for each requirement where it alone stands in the way. A choice has an example for each outcome it can come to.
 - An example gives every fact, and its answer is the one we agreed should happen. Never work it out from the rule: it is there to check the rule.
@@ -181,7 +187,7 @@ const CHECKS = `- Every policy is printed in exactly one place: a section of an 
 
 const WORKING_ON_A_CHANGE = `1. Find out what I want before you write anything. If I have said it under this prompt, start from that. If not, ask.
 2. Ask one or two questions at a time, in plain words, with a few likely answers to pick from. I may never have written a rule, and I do not need to see JSON, Rego or ids before the end.
-3. Tell me what there is already that bears on it, with its number ("Section 2.3"). Change that, rather than writing a second rule beside it.
+3. Tell me what there is already that bears on it, with its number ("Section 2.3"). Change that, rather than writing a second rule beside it. Where it has the group's own words, change the words and the policies read from them together, so that the two never say different things, and keep every id as it is.
 4. Ask about what rules tend to leave out: who decides, up to how much, how soon, what happens when the answer is no, and who it would be unfair to. Try a few real situations on me, and ask what should happen. My answers are the examples.
 5. Do not fill a gap with a guess. If you have to suggest a number or a name, say that it is yours.
 6. Keep to what I asked for. If something else has to change to fit with it, tell me first.
@@ -189,13 +195,15 @@ const WORKING_ON_A_CHANGE = `1. Find out what I want before you write anything. 
 
 const BRINGING_IN = `1. I will give you what the group has: bylaws, policies, a handbook, minutes that decided something, pasted under this prompt or attached. If it is not there, ask me for it. If it turns out that we have nothing written down, go through the checklist with me instead, a question or two at a time, and we will write the least a group needs.
 2. Read all of it before you write anything. Tell me in a few sentences what is in it, and ask which counts where two of them disagree or one is older.
-3. Bring in what it says. Do not add a rule, leave one out, or make one stricter or looser. Keep the group's own words where you can. If you would change something, keep a list, and give it to me at the end.
-4. Make policies of it, and not a copy of its text. For each rule, find what somebody would have to know to apply it: those are its facts.
-5. Ask me about what cannot be applied as it is written: something that can be read two ways ("a majority": of the votes, of those there, or of all the members?), or that does not say what happens otherwise. One or two questions at a time, in plain words, with the likely answers to pick from, and what changes an outcome first. Do not fill a gap with a guess.
-6. For each permission and choice, tell me a few situations and how they come out by what is written, and ask if that is what we do. My answers are the examples.
-7. Where the app cannot hold something exactly as it is written, tell me what the nearest is and what would be different, and ask. Changing the bylaws is counted by the votes cast, for one: on paper it may be by the members there, or by all of them.
-8. Where it names a person, use their position, and tell me that you did.
-9. At the end, go down the original from top to bottom and tell me where each paragraph went, and what is not in it and why. Ask if that is right. Only then give me the JSON.
+3. Bring in what it says. Do not add a rule, leave one out, or make one stricter or looser. If you would change something, keep a list, and give it to me at the end.
+4. Keep the words exactly as they were adopted, in each section's "text": their spelling, their capitals, even a mistake. They are what is binding, and what the members voted for. The one thing to correct is a reference to another part whose number is not the one that part has, and that goes on your list.
+5. Then read policies from the words, so that a program can go by what a person reads: every rule in a section is a policy, its "policy" and any more in "also". For each rule, find what somebody would have to know to apply it: those are its facts. Where the words leave something for another to set ("the Board may establish"), the policy says which in "setBy".
+6. A document adopted as a whole, such as an agreement the group signs with each member or a set of financial controls, is a chapter with "parts": each heading exactly as it is printed, number and all, with the words under it, and its policies read from them the same way. A blank left for whoever signs, as [Garden Name], stays a blank. Words after a heading's own parts, as a form's note on all of its options, are that part's "closing". A form keeps its layout: each box to tick is a line of its own, "- [ ] Approved", under what it belongs to; a signature line is a paragraph of its own; a page break never splits a sentence; and the ﬁ and ﬂ a PDF puts for fi and fl are plain letters again.
+7. Ask me about what cannot be applied as it is written: something that can be read two ways ("a majority": of the votes, of those there, or of all the members?), or that does not say what happens otherwise. One or two questions at a time, in plain words, with the likely answers to pick from, and what changes an outcome first. Do not fill a gap with a guess.
+8. For each permission and choice, tell me a few situations and how they come out by what is written, and ask if that is what we do. My answers are the examples.
+9. Where the app cannot hold something exactly as it is written, tell me what the nearest is and what would be different, and ask. Changing the bylaws is counted by the votes cast, for one: on paper it may be by the members there, or by all of them.
+10. Where it names a person, use their position, and tell me that you did.
+11. At the end, go down the original from top to bottom and tell me where each paragraph went, and what is not in it and why. Ask if that is right. Only then give me the JSON.
 
 It may be too much for one answer. If it is, give it to me in parts, one at a time: the name of the group, its positions and its committees first, and then an article or a chapter in each, with every policy and procedure in it. Each part is a whole JSON object by itself, with only its own files, and comes after whatever it refers to. I put each in the draft, and then ask you for the next.`
 

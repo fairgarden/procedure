@@ -19,7 +19,7 @@ describe('compiling a handbook', () => {
     expect(result.revision).toMatch(/^[0-9a-f]{12}$/)
     expect(result.digest).toBe(createHash('sha256').update(result.archive).digest('hex'))
     // Each one, words alone too; and whose each task is, which is put together from them.
-    expect(result.entrypoints).toEqual(['becoming_a_member', 'conduct', 'purchases', 'who_does_what'].map((id) => `handbook/policies/${id}/decision`))
+    expect(result.entrypoints).toEqual(['becoming-a-member', 'conduct', 'purchases', 'who-does-what'].map((id) => `handbook/maple-street-community-garden/policies/${id}/decision`))
     expect(JSON.parse(result.rego.at(-1)!.text).revision).toBe(result.revision)
 
     const bundle = await readBundle(result.archive, { allowUnsigned: true })
@@ -45,18 +45,18 @@ describe('compiling a handbook', () => {
     const result = await compiled(handbookOf(membership(), statement()))
     const disclosure = disclose(await readBundle(result.archive, { allowUnsigned: true }))
     expect(disclosure.organization).toEqual({ organization: 'Maple Street Community Garden' })
-    expect(disclosure.packages.map(({ name }) => name)).toEqual(['handbook.policies.becoming_a_member', 'handbook.policies.conduct'])
+    expect(disclosure.packages.map(({ name }) => name)).toEqual(['handbook.maple-street-community-garden.policies.becoming-a-member', 'handbook.maple-street-community-garden.policies.conduct'])
     const [member, conduct] = disclosure.packages
     expect(member).toMatchObject({ title: 'Becoming a member', description: 'Members are neighbors, and adults.' })
     expect(member.decisions).toEqual([
       expect.objectContaining({
         name: 'decision',
-        path: 'handbook/policies/becoming_a_member/decision',
+        path: 'handbook/maple-street-community-garden/policies/becoming-a-member/decision',
         title: 'Becoming a member',
         description: expect.stringMatching(/^An applicant may become a member only if all of these are true:\n\(a\) /),
       }),
     ])
-    expect(member.sources).toEqual([{ path: 'handbook/policies/becoming_a_member.rego', text: result.rego[0].text }])
+    expect(member.sources).toEqual([{ path: 'handbook/policies/becoming-a-member.rego', text: result.rego[0].text }])
     expect(conduct).toMatchObject({ title: 'Conduct', decisions: [{ name: 'decision', description: statement().text }] })
   })
 
@@ -67,7 +67,7 @@ describe('compiling a handbook', () => {
     expect(Buffer.from(second.archive).equals(Buffer.from(first.archive))).toBe(true)
 
     const changed = membership()
-    changed.requirements[0].condition.tests[0] = { fact: 'age', compare: 'at_least', to: { number: 21 } }
+    changed.requirements[0].condition.tests[0] = { fact: 'age', compare: 'at-least', to: { number: 21 } }
     const third = await compiled(handbookOf(changed, purchases(), election()))
     expect(third.digest).not.toBe(first.digest)
     expect(third.revision).not.toBe(first.revision)
@@ -79,7 +79,7 @@ describe('compiling a handbook', () => {
     expect(result.revision).toMatch(/^[0-9a-f]{12}$/)
     expect(result.rego.at(-1)!.path).toBe('.manifest')
     // Words alone can be asked for.
-    expect(await compileHandbook(handbookOf(statement()))).toMatchObject({ entrypoints: ['handbook/policies/conduct/decision'] })
+    expect(await compileHandbook(handbookOf(statement()))).toMatchObject({ entrypoints: ['handbook/maple-street-community-garden/policies/conduct/decision'] })
   })
 
   it('says which policy cannot be written as rules', async () => {
@@ -90,15 +90,15 @@ describe('compiling a handbook', () => {
     expect(error).toMatchObject({ policy: 'purchases', message: expect.stringMatching(/^The purchases policy cannot be written as rules: .*"nobody"/) })
   })
 
-  it('compiles a policy whose name ends as a test’s does, though the disclosure does not show its Rego', async () => {
-    const policy = { ...membership(), id: 'background_test' }
+  it('compiles a policy whose name ends in test, and shows its Rego: no id ends as a test’s package does', async () => {
+    const policy = { ...membership(), id: 'background-test' }
     const result = await compiled(handbookOf(policy))
     const evaluator = await openBundle(result.archive)
-    expect(evaluator.evaluate('background_test', { age: 30, lives_nearby: true, works_nearby: false, student: false, dues: 20 })).toMatchObject({
+    expect(evaluator.evaluate('background-test', { age: 30, 'lives-nearby': true, 'works-nearby': false, student: false, dues: 20 })).toMatchObject({
       allow: true,
     })
     const [disclosed] = evaluator.disclosure.packages
     expect(disclosed.decisions).toHaveLength(1)
-    expect(disclosed.sources).toEqual([])
+    expect(disclosed.sources).toHaveLength(1)
   })
 })

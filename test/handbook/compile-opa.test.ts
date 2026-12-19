@@ -62,7 +62,7 @@ describe('opa, as the compiler runs it', () => {
       }
       const names = capabilities.builtins.map(({ name }) => name).sort()
       expect(names).toEqual(
-        ['assign', 'count', 'eq', 'equal', 'gt', 'gte', 'internal.member_2', 'internal.member_3', 'is_boolean', 'is_number', 'is_string', 'lt', 'lte', 'mul', 'round'].sort()
+        ['assign', 'count', 'eq', 'equal', 'gt', 'gte', 'internal.member_2', 'internal.member_3', 'is_boolean', 'is_number', 'is_string', 'lt', 'lte', 'minus', 'mul', 'neq', 'object.keys', 'rego.metadata.chain', 'rego.metadata.rule', 'round'].sort()
       )
       expect(capabilities.features).toEqual(['rego_v1'])
     }
@@ -75,8 +75,8 @@ describe('opa, as the compiler runs it', () => {
       'x := http.send({"method": "GET", "url": "https://example.org"})',
       'x := opa.runtime()',
       'x := time.now_ns()',
-      'x := rego.parse_module("x.rego", "package x")',
-      'x := net.lookup_ip_addr("example.org")',
+      'x := rego.parse-module("x.rego", "package x")',
+      'x := net.lookup-ip-addr("example.org")',
       'x := crypto.sha256("x")',
       'x := io.jwt.decode("x")',
       'x := $"{input.x}"',

@@ -1375,6 +1375,18 @@ export interface Messages {
   GoesBy: Message<Record<never, never>>
   /**
    * ```ftl
+   * spending-from-it = Spending from it
+   * ```
+   */
+  SpendingFromIt: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * spending-from-it-lede = Whether a cost fits what is left of a line, with what has been spent from it already.
+   * ```
+   */
+  SpendingFromItLede: Message<Record<never, never>>
+  /**
+   * ```ftl
    * ask = Ask the Policy
    * ```
    */
@@ -1638,6 +1650,12 @@ export interface Messages {
    * ```
    */
   TheOrganization: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * the-bylaws-title = The title of the bylaws
+   * ```
+   */
+  TheBylawsTitle: Message<Record<never, never>>
   /**
    * ```ftl
    * the-articles = The articles of the bylaws

@@ -13,10 +13,10 @@ import { either, oneOf, shareOf } from './terms.ts'
  * is approving, never voting.
  */
 
-const COMMITTEE_MEMBERS = count('committee_members', 'the number of members on the committee')
+const COMMITTEE_MEMBERS = count('committee-members', 'the number of members on the committee')
 
 export const STARTING_A_COMMITTEE: PermissionPolicy = {
-  id: 'starting_a_committee',
+  id: 'starting-a-committee',
   title: 'Starting a committee',
   topic: 'meetings',
   kind: 'permission',
@@ -25,25 +25,25 @@ export const STARTING_A_COMMITTEE: PermissionPolicy = {
   subject: 'The members',
   action: 'start a committee',
   facts: [
-    yesNo('purpose_written', 'what the committee will do is written down', 'what the committee will do is not written down'),
+    yesNo('purpose-written', 'what the committee will do is written down', 'what the committee will do is not written down'),
     COMMITTEE_MEMBERS,
-    yesNo('has_head', 'a member has agreed to head the committee', 'no member has agreed to head the committee'),
+    yesNo('has-head', 'a member has agreed to head the committee', 'no member has agreed to head the committee'),
   ],
   requirements: [
-    { id: 'purpose', condition: all(holds('purpose_written')), reason: 'Write down what the committee will do, in a sentence or two.' },
-    { id: 'people', condition: all(atLeast('committee_members', 2)) },
-    { id: 'head', condition: all(holds('has_head')), reason: 'Someone has to agree to head it.' },
+    { id: 'purpose', condition: all(holds('purpose-written')), reason: 'Write down what the committee will do, in a sentence or two.' },
+    { id: 'people', condition: all(atLeast('committee-members', 2)) },
+    { id: 'head', condition: all(holds('has-head')), reason: 'Someone has to agree to head it.' },
   ],
   examples: [
-    yes('tours', 'A garden tours committee, with three members and a head', { purpose_written: true, committee_members: 3, has_head: true }),
-    no('only_an_idea', 'Only an idea so far', 'purpose', { purpose_written: false, committee_members: 3, has_head: true }),
-    no('one_person', 'One member who would do it all', 'people', { purpose_written: true, committee_members: 1, has_head: true }),
-    no('nobody_to_lead', 'Four keen members, and nobody to lead', 'head', { purpose_written: true, committee_members: 4, has_head: false }),
+    yes('tours', 'A garden tours committee, with three members and a head', { 'purpose-written': true, 'committee-members': 3, 'has-head': true }),
+    no('only-an-idea', 'Only an idea so far', 'purpose', { 'purpose-written': false, 'committee-members': 3, 'has-head': true }),
+    no('one-person', 'One member who would do it all', 'people', { 'purpose-written': true, 'committee-members': 1, 'has-head': true }),
+    no('nobody-to-lead', 'Four keen members, and nobody to lead', 'head', { 'purpose-written': true, 'committee-members': 4, 'has-head': false }),
   ],
 }
 
 export const COMMITTEE_MEETINGS: PermissionPolicy = {
-  id: 'committee_meetings',
+  id: 'committee-meetings',
   title: 'When a committee meets on its own',
   topic: 'meetings',
   kind: 'permission',
@@ -53,46 +53,48 @@ export const COMMITTEE_MEETINGS: PermissionPolicy = {
   action: 'hold meetings of its own',
   facts: [
     COMMITTEE_MEMBERS,
-    yesNo('meetings_announced', 'every member is told when and where the committee meets', 'not every member is told when and where the committee meets'),
+    yesNo('meetings-announced', 'every member is told when and where the committee meets', 'not every member is told when and where the committee meets'),
   ],
   requirements: [
-    { id: 'four_or_more', condition: all(atLeast('committee_members', 4)) },
-    { id: 'announced', condition: all(holds('meetings_announced')), reason: 'Tell every member when and where the committee meets. Anyone may come.' },
+    { id: 'four-or-more', condition: all(atLeast('committee-members', 4)) },
+    { id: 'announced', condition: all(holds('meetings-announced')), reason: 'Tell every member when and where the committee meets. Anyone may come.' },
   ],
   examples: [
-    yes('four_announced', 'Four members, with their meetings on the notice board', { committee_members: 4, meetings_announced: true }),
-    no('three_members', 'A committee of three', 'four_or_more', { committee_members: 3, meetings_announced: true }),
-    no('quiet_meetings', 'Six members who meet without telling anyone', 'announced', { committee_members: 6, meetings_announced: false }),
+    yes('four-announced', 'Four members, with their meetings on the notice board', { 'committee-members': 4, 'meetings-announced': true }),
+    no('three-members', 'A committee of three', 'four-or-more', { 'committee-members': 3, 'meetings-announced': true }),
+    no('quiet-meetings', 'Six members who meet without telling anyone', 'announced', { 'committee-members': 6, 'meetings-announced': false }),
   ],
 }
 
 const ITS_OWN = {
-  own_work: 'how its own work is shared out',
+  'own-work': 'how its own work is shared out',
   spending: 'spending within its budget',
-  its_policies: 'a change to its part of the policies and procedures',
+  'its-policies': 'a change to its part of the policies and procedures',
 } as const
 
 export interface WhatCommitteesDecide {
   /** What a committee decides by itself. */
   may: readonly (keyof typeof ITS_OWN)[]
   head: 'committee' | 'elected' | 'appointed'
+  /** A large one can name a secretary of its own, to keep its minutes in its head's place. */
+  ownSecretary: boolean
   /** Whoever runs the members' meetings is on every one. */
   exOfficio: boolean
   ofBoard: boolean
 }
 
-export const whatCommitteesDecide = ({ may, head, exOfficio, ofBoard }: WhatCommitteesDecide): ChoicePolicy => {
+export const whatCommitteesDecide = ({ may, head, ownSecretary, exOfficio, ofBoard }: WhatCommitteesDecide): ChoicePolicy => {
   return {
-    id: 'what_committees_decide',
+    id: 'what-committees-decide',
     title: 'What committees decide',
     topic: 'amendments',
     kind: 'choice',
     purpose: 'The members’ meeting is for what matters to everyone. The details of a part of the work go better among the people who do it.',
     notes: [
-      'Each committee does a part of the group’s work, named when it is started: looking after the tool shed, say, putting on events, or keeping the books. A standing committee goes on until the members end it; a special one is for a single job, and is done once it has reported on it. It has a head, {head}.',
-      may.includes('its_policies') ? 'When it changes its part of the policies and procedures, it tells every member what changed, and any member can ask the next meeting to undo it.' : '',
-      'To decide anything, a committee takes {quorum} of its members being there. {ex_officio}',
-      'What it may not decide itself, it proposes. An argument about the details of its work goes to the committee first, not to the members’ meeting. {of_board}',
+      'Each committee does a part of the group’s work, named when it is started: looking after the tool shed, say, putting on events, or keeping the books. A standing committee goes on until the members end it; a special one is for a single job, and is done once it has reported on it. It has a head, {head}, who chairs its meetings and keeps its minutes. {own-secretary}',
+      may.includes('its-policies') ? 'When it changes its part of the policies and procedures, it tells every member what changed, and any member can ask the next meeting to undo it.' : '',
+      'To decide anything, a committee takes {quorum} of its members being there. {ex-officio}',
+      'What it may not decide itself, it proposes. An argument about the details of its work goes to the committee first, not to the members’ meeting. {of-board}',
     ]
       .filter(Boolean)
       .join(' '),
@@ -102,15 +104,21 @@ export const whatCommitteesDecide = ({ may, head, exOfficio, ofBoard }: WhatComm
         elected: 'elected by the members',
         appointed: 'appointed by the executive committee',
       }),
+      either(
+        'own-secretary',
+        'Whether a large committee can name a secretary of its own',
+        ownSecretary,
+        'A large committee can name one of its members its secretary, to keep the minutes instead.'
+      ),
       shareOf('quorum', 'How many of its members have to be there', 'majority'),
       either(
-        'ex_officio',
+        'ex-officio',
         'Whether whoever runs the members’ meetings is on every committee',
         exOfficio,
         'Whoever runs the members’ meetings is a member of every committee except a nominating committee, and is not counted among those who have to be there.'
       ),
       either(
-        'of_board',
+        'of-board',
         'Whether the board has committees of its own',
         ofBoard,
         'The board can have committees of its own besides, for a part of its work, such as finance or nominations. The board starts them and chooses who is on them, and they answer to the board.'
@@ -118,19 +126,19 @@ export const whatCommitteesDecide = ({ may, head, exOfficio, ofBoard }: WhatComm
     ],
     lead: 'Something that comes up in a committee is decided by',
     outcomes: [...(may.length > 0 ? [{ id: 'committee', label: 'the committee itself' }] : []), { id: 'members', label: 'the members at a meeting' }],
-    cases: may.length > 0 ? [{ id: 'its_own', condition: all(among('matter', ...may)), outcome: 'committee' }] : [],
+    cases: may.length > 0 ? [{ id: 'its-own', condition: all(among('matter', ...may)), outcome: 'committee' }] : [],
     otherwise: 'members',
-    facts: may.length > 0 ? [choice('matter', 'the matter', { ...ITS_OWN, anything_else: 'anything else' })] : [],
+    facts: may.length > 0 ? [choice('matter', 'the matter', { ...ITS_OWN, 'anything-else': 'anything else' })] : [],
     examples:
       may.length > 0
         ? [
-            ...may.map((matter) => answer(matter, { own_work: 'Who opens the tool shed on Saturday', spending: 'New hoses, out of its budget', its_policies: 'A new rule on lending tools' }[matter], 'committee', { matter })),
-            answer('anything_else', 'A new shed', 'members', { matter: 'anything_else' }),
+            ...may.map((matter) => answer(matter, { 'own-work': 'Who opens the tool shed on Saturday', spending: 'New hoses, out of its budget', 'its-policies': 'A new rule on lending tools' }[matter], 'committee', { matter })),
+            answer('anything-else', 'A new shed', 'members', { matter: 'anything-else' }),
           ]
         : [],
   }
 }
-export const WHAT_COMMITTEES_DECIDE = whatCommitteesDecide({ may: ['own_work', 'spending', 'its_policies'], head: 'committee', exOfficio: false, ofBoard: false })
+export const WHAT_COMMITTEES_DECIDE = whatCommitteesDecide({ may: ['own-work', 'spending', 'its-policies'], head: 'committee', ownSecretary: true, exOfficio: false, ofBoard: false })
 
 export interface Forming {
   reports: 'each' | 'quarterly' | 'yearly'
@@ -139,14 +147,16 @@ export interface Forming {
   /** Who starts one, and how its head is chosen, as the bylaws have it. */
   by: 'members' | 'executive'
   head: 'committee' | 'elected' | 'appointed'
+  /** A large one can name a secretary of its own, as the bylaws have it. */
+  ownSecretary: boolean
 }
 
 const REPORTS = { each: 'at each members’ meeting', quarterly: 'to the members four times a year', yearly: 'to the members once a year' } as const
 
-const formingACommittee = ({ reports, budget, secretary, by, head }: Forming): Procedure => {
+const formingACommittee = ({ reports, budget, secretary, by, head, ownSecretary }: Forming): Procedure => {
   const members = by === 'members'
   return {
-    id: 'forming_a_committee',
+    id: 'forming-a-committee',
     title: 'Forming a committee',
     purpose: 'So a committee starts with a job to do, people to do it, and someone to lead it.',
     trigger: 'A member thinks some part of the work needs a committee',
@@ -158,7 +168,7 @@ const formingACommittee = ({ reports, budget, secretary, by, head }: Forming): P
         id: 'decide',
         actor: members ? 'The members' : 'The executive committee',
         action: `${members ? 'decide' : 'decides'} whether to start it, and what work it does${budget ? ', and gives it a budget if it needs one' : ''}`,
-        policies: [{ policy: 'starting_a_committee', otherwise: 'Say what is missing. The proposal can come back once it is there.' }],
+        policies: [{ policy: 'starting-a-committee', otherwise: 'Say what is missing. The proposal can come back once it is there.' }],
       },
       ...(head === 'committee'
         ? []
@@ -166,8 +176,8 @@ const formingACommittee = ({ reports, budget, secretary, by, head }: Forming): P
       {
         id: 'meet',
         actor: 'The committee',
-        action: head === 'committee' ? 'chooses its head, and says when it will meet' : 'says when it will meet',
-        policies: [{ policy: 'committee_meetings', otherwise: 'It does not hold meetings of its own: its members agree things among themselves.' }],
+        action: `${head === 'committee' ? 'chooses its head, ' : ''}${ownSecretary ? 'names a secretary of its own if it is large, ' : ''}and says when it will meet`.replace(/^and /, ''),
+        policies: [{ policy: 'committee-meetings', otherwise: 'It does not hold meetings of its own: its members agree things among themselves.' }],
       },
       { id: 'list', actor: capitalize(phrase(secretary)), action: 'adds the committee, its head and its work to the list of committees', policies: [] },
       { id: 'report', actor: 'The head of the committee', action: `says what it has done ${REPORTS[reports]}`, policies: [] },
@@ -180,7 +190,7 @@ const formingACommittee = ({ reports, budget, secretary, by, head }: Forming): P
  */
 
 const URGENT: Starter = asked({
-  id: 'urgent_decisions',
+  id: 'urgent-decisions',
   stage: 'committees',
   title: 'Something urgent before the next meeting',
   description:
@@ -204,11 +214,11 @@ const URGENT: Starter = asked({
     const officers = answers.choice('by') === 'officers'
     const needed = officers ? 2 : answers.number('members')
     const holder = phrase(answers.text('holder'))
-    const approving = officers ? count('officers_approving', 'the number of officers who approve the expense') : count('members_approving', 'the number of members who approve the expense')
+    const approving = officers ? count('officers-approving', 'the number of officers who approve the expense') : count('members-approving', 'the number of members who approve the expense')
     return {
       procedures: [
         {
-          id: 'paying_for_something_urgent',
+          id: 'paying-for-something-urgent',
           title: 'Paying for something urgent',
           purpose: 'So something that cannot wait gets fixed, and everyone still hears what was spent and why.',
           trigger: 'Something breaks, or goes wrong, and cannot wait for the next members’ meeting',
@@ -219,7 +229,7 @@ const URGENT: Starter = asked({
               id: 'check',
               actor: capitalize(holder),
               action: 'checks it can be approved this way',
-              policies: [{ policy: 'urgent_spending', otherwise: 'It waits for the members’ meeting. If it is not safe to leave, close off whatever is broken until then.' }],
+              policies: [{ policy: 'urgent-spending', otherwise: 'It waits for the members’ meeting. If it is not safe to leave, close off whatever is broken until then.' }],
             },
             { id: 'pay', actor: 'The member', action: 'pays for it, and keeps the receipt', policies: [] },
             { id: 'report', actor: capitalize(holder), action: 'pays the member back, and tells the next members’ meeting what it was for and who approved it', policies: [] },
@@ -229,7 +239,7 @@ const URGENT: Starter = asked({
       policies: [
         permission(
           {
-            id: 'urgent_spending',
+            id: 'urgent-spending',
             title: 'Spending on something urgent',
             topic: 'money',
             purpose:
@@ -240,32 +250,32 @@ const URGENT: Starter = asked({
           },
           [
             {
-              requirement: { id: 'small', condition: all(atMost('expense_cost', most)), reason: 'This is too much to approve this way. Bring it to the members’ meeting.' },
+              requirement: { id: 'small', condition: all(atMost('expense-cost', most)), reason: 'This is too much to approve this way. Bring it to the members’ meeting.' },
               facts: [EXPENSE_COST],
-              met: { expense_cost: most / 2 },
-              yes: [{ id: 'just_small_enough', title: 'A part for the water pump, for exactly as much as that', facts: { expense_cost: most } }],
-              no: [{ id: 'too_much', title: 'A hose reel that costs a little more', facts: { expense_cost: most + 0.01 } }],
+              met: { 'expense-cost': most / 2 },
+              yes: [{ id: 'just-small-enough', title: 'A part for the water pump, for exactly as much as that', facts: { 'expense-cost': most } }],
+              no: [{ id: 'too-much', title: 'A hose reel that costs a little more', facts: { 'expense-cost': most + 0.01 } }],
             },
             {
-              requirement: { id: 'enough_approve', condition: all(atLeast(approving.id, needed)) },
+              requirement: { id: 'enough-approve', condition: all(atLeast(approving.id, needed)) },
               facts: [approving],
               met: { [approving.id]: needed },
-              no: [{ id: 'one_short', title: 'One too few could be reached', facts: { [approving.id]: needed - 1 } }],
+              no: [{ id: 'one-short', title: 'One too few could be reached', facts: { [approving.id]: needed - 1 } }],
             },
             {
-              requirement: { id: 'urgent', condition: all(holds('cannot_wait')), reason: 'It can wait, so it goes to the members’ meeting.' },
-              facts: [yesNo('cannot_wait', 'it cannot wait until the next members’ meeting', 'it can wait until the next members’ meeting')],
-              met: { cannot_wait: true },
-              no: [{ id: 'spring_seeds', title: 'Seeds for next spring', facts: { cannot_wait: false } }],
+              requirement: { id: 'urgent', condition: all(holds('cannot-wait')), reason: 'It can wait, so it goes to the members’ meeting.' },
+              facts: [yesNo('cannot-wait', 'it cannot wait until the next members’ meeting', 'it can wait until the next members’ meeting')],
+              met: { 'cannot-wait': true },
+              no: [{ id: 'spring-seeds', title: 'Seeds for next spring', facts: { 'cannot-wait': false } }],
             },
             {
-              requirement: { id: 'told', condition: all(holds('holder_told')), reason: `Tell ${holder} first.` },
-              facts: [yesNo('holder_told', `${holder} has been told`, `${holder} has not been told`)],
-              met: { holder_told: true },
-              no: [{ id: 'nobody_said', title: `Nobody told ${holder}`, facts: { holder_told: false } }],
+              requirement: { id: 'told', condition: all(holds('holder-told')), reason: `Tell ${holder} first.` },
+              facts: [yesNo('holder-told', `${holder} has been told`, `${holder} has not been told`)],
+              met: { 'holder-told': true },
+              no: [{ id: 'nobody-said', title: `Nobody told ${holder}`, facts: { 'holder-told': false } }],
             },
           ],
-          { id: 'broken_lock', title: 'A lock for the shed, the morning after a break-in' }
+          { id: 'broken-lock', title: 'A lock for the shed, the morning after a break-in' }
         ),
       ],
     }
@@ -294,17 +304,18 @@ export const COMMITTEES_STARTERS: readonly Starter[] = [
             reports: answers.choice('reports') as Forming['reports'],
             budget: answers.choice('budget') === 'yes',
             secretary: answers.text('secretary'),
-            by: said.started_by === 'executive' ? 'executive' : 'members',
+            by: said['started-by'] === 'executive' ? 'executive' : 'members',
             head: said.head === 'elected' || said.head === 'appointed' ? said.head : 'committee',
+            ownSecretary: said['own-secretary'] !== 'no',
           }),
         ],
         policies: [STARTING_A_COMMITTEE, COMMITTEE_MEETINGS, WHAT_COMMITTEES_DECIDE],
         bylaws: {
           article: 'Committees',
           sections: [
-            { id: 'starting_a_committee', title: 'Starting a committee', policy: 'starting_a_committee' },
-            { id: 'committee_meetings', title: 'When a committee meets on its own', policy: 'committee_meetings' },
-            { id: 'what_committees_decide', title: 'What committees decide', policy: 'what_committees_decide' },
+            { id: 'starting-a-committee', title: 'Starting a committee', policy: 'starting-a-committee' },
+            { id: 'committee-meetings', title: 'When a committee meets on its own', policy: 'committee-meetings' },
+            { id: 'what-committees-decide', title: 'What committees decide', policy: 'what-committees-decide' },
           ],
         },
       }

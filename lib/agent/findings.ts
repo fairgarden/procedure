@@ -15,41 +15,58 @@ import { partPath } from './parts.ts'
 type ErrorCode = { [Code in keyof typeof PROBLEMS]: (typeof PROBLEMS)[Code] extends 'error' ? Code : never }[keyof typeof PROBLEMS]
 
 const ERRORS: Record<ErrorCode, (what: string) => string> = {
-  organization_unnamed: () => 'The organization has no "name".',
-  policy_untitled: () => 'It has no "title".',
-  policy_unfinished_sentence: () => 'Its sentence is not finished: a permission needs "subject" and "action", and a choice needs "lead".',
-  policy_empty: () => 'A statement needs "text".',
-  policy_unplaced: () => 'It is printed nowhere. Put its id in the "policy" of one section of an article, or in the "policies" of one chapter.',
-  policy_placed_twice: () => 'It is printed in more than one place. Leave it in one section of an article, or in one chapter.',
-  fact_unlabelled: (what) => `A fact${what ? ` ("${what}")` : ''} has no "label", or is a yes_no with no "negative".`,
-  fact_without_choices: (what) => `The fact "${what}" needs two choices or more, each with a "label".`,
-  requirement_empty: () => 'One of its conditions has no "tests".',
-  condition_stale: () => 'A test is of a fact that is not in "facts", or of another type: "is" goes with yes_no, "compare" with number and money, "among" with choice and the ids of its choices. A number is held against a number, and money against money.',
-  permission_without_requirements: () => 'It asks nothing. Give it "requirements", or "always": true if anybody may.',
-  choice_without_outcomes: () => 'It needs two outcomes or more, each with a "label"; or one, and no cases.',
-  choice_without_otherwise: () => 'It needs "otherwise": the id of the outcome when no case fits.',
-  case_without_outcome: () => 'A case has an outcome that is not in "outcomes".',
-  example_incomplete: (what) => `The example "${what}" has to give every one of the facts, each with a value of its type.`,
-  example_stale: (what) => `The example "${what}" expects an outcome, or a requirement, that is not there.`,
-  examples_need_yes: () => 'None of its examples expects yes. Add one that does.',
-  examples_need_no: () => 'None of its examples expects no. Add one that does.',
-  examples_need_outcome: (what) => `None of its examples expects the outcome "${what}". Add one that does.`,
-  bylaws_changes_differ: () => 'Its numbers are not those in "bylaws/changes.json", which are what a change to the bylaws is held to. Make the two say the same: the notice, the share of the votes, any quorum, and any share of everyone that does without notice.',
-  inherited_changed: (what) => `"${what}" is the parent organization's, and is not as it came. Leave it out of what you give back.`,
-  procedure_untitled: () => 'It has no "title".',
-  procedure_unplaced: () => 'It is in no chapter. Put its id in the "procedures" of one.',
-  procedure_placed_twice: () => 'It is in more than one chapter. Leave it in one.',
-  procedure_without_steps: () => 'It has no "steps".',
-  step_empty: (what) => `Step ${what} needs both "actor" and "action".`,
-  step_unknown_policy: (what) => `Step ${what} turns on a policy that does not exist.`,
-  step_unknown_goto: (what) => `Step ${what} goes to a step that does not exist.`,
-  position_untitled: () => 'It has no "title".',
-  position_unknown_body: () => 'It sits on a body that does not exist. "board" and "executive" are there only where the organization has one, and a committee is "committee:{id}".',
-  chapter_untitled: () => 'It has no "title".',
-  chapter_unknown_owner: () => 'Its "owner" is not the id of a committee.',
-  chapter_unknown_content: () => 'It lists a procedure or a policy that does not exist.',
-  section_empty: (what) => `The section "${what}" has neither "text" nor a "policy".`,
-  section_unknown_policy: (what) => `The section "${what}" has a policy that does not exist.`,
+  'organization-unnamed': () => 'The organization has no "name".',
+  'policy-untitled': () => 'It has no "title".',
+  'policy-unfinished-sentence': () => 'Its sentence is not finished: a permission needs "subject" and "action", and a choice needs "lead".',
+  'policy-empty': () => 'A statement needs "text".',
+  'policy-unplaced': () => 'It is printed nowhere. Put its id in the "policy" of one section of an article, or in the "policies" of one chapter.',
+  'policy-placed-twice': () => 'It is printed in more than one place. Leave it in one section of an article, or in one chapter.',
+  'fact-unlabelled': (what) => `A fact${what ? ` ("${what}")` : ''} has no "label", or is a yes-no with no "negative".`,
+  'fact-without-choices': (what) => `The fact "${what}" needs two choices or more, each with a "label".`,
+  'requirement-empty': () => 'One of its conditions has no "tests".',
+  'condition-stale': () => 'A test is of a fact that is not in "facts", or of another type: "is" goes with yes-no, "compare" with number and money, "among" with choice and the ids of its choices. A number is held against a number, and money against money.',
+  'permission-without-requirements': () => 'It asks nothing. Give it "requirements", or "always": true if anybody may.',
+  'choice-without-outcomes': () => 'It needs two outcomes or more, each with a "label"; or one, and no cases.',
+  'choice-without-otherwise': () => 'It needs "otherwise": the id of the outcome when no case fits.',
+  'case-without-outcome': () => 'A case has an outcome that is not in "outcomes".',
+  'example-incomplete': (what) => `The example "${what}" has to give every one of the facts, each with a value of its type.`,
+  'example-stale': (what) => `The example "${what}" expects an outcome, or a requirement, that is not there.`,
+  'examples-need-yes': () => 'None of its examples expects yes. Add one that does.',
+  'examples-need-no': () => 'None of its examples expects no. Add one that does.',
+  'examples-need-outcome': (what) => `None of its examples expects the outcome "${what}". Add one that does.`,
+  'bylaws-changes-differ': () => 'Its numbers are not those in "bylaws/changes.json", which are what a change to the bylaws is held to. Make the two say the same: the notice, the share of the votes, any quorum, and any share of everyone that does without notice.',
+  'standard-unknown': (what) => `"standard" is "${what}", which is not one of the standard policies the services know.`,
+  'standard-twice': (what) => `Another policy fills the standard "${what}" too. Leave "standard" on only one.`,
+  'standard-kind': (what) => `The standard "${what}" asks another kind of question: its "kind" has to be the standard's.`,
+  'agreement-unknown': (what) => `"standard" is "${what}", which is not one of the standard agreements the services know.`,
+  'agreement-twice': (what) => `Another chapter is the standard agreement "${what}" too. Leave "standard" on only one.`,
+  'set-in-unknown': (what) => `"setIn" is "${what}", which is no section of the bylaws or part of a document here.`,
+  'set-by-unknown': (what) => `"setBy" names ${what}, which is no policy or procedure here.`,
+  'routine-twice': (what) => `Another policy has a schedule term "${what}" too. A routine's id is its term's, so give one of them another.`,
+  'budget-without-year': () => 'It has "budget-line" terms and no "fiscal-year" term: the first day of the fiscal year it is for.',
+  'budget-off-fiscal-year': (what) => `Its "fiscal-year" starts on ${what}, which is not when the organization's fiscal year starts, as the policy that fills finances.fairgarden.org/policies/fiscal-year says.`,
+  'budget-year-twice': (what) => `Another budget's "fiscal-year", from ${what}, overlaps this one's. Keep one budget for each year.`,
+  'spending-rule-unknown': (what) => `"spendingOf" is ${what}, which is no committee's id.`,
+  'spending-rule-twice': (what) => `Another policy has "spendingOf": "${what}" too.`,
+  'spending-rule-kind': () => 'A policy with "spendingOf" is a choice, whose outcomes are roles.',
+  'carries-out-unknown': (what) => `"carriesOut" names ${what}, which is no policy here with a schedule term of that id.`,
+  'inherited-changed': (what) => `"${what}" is the parent organization's, and is not as it came. Leave it out of what you give back.`,
+  'procedure-untitled': () => 'It has no "title".',
+  'procedure-unplaced': () => 'It is in no chapter. Put its id in the "procedures" of one.',
+  'procedure-placed-twice': () => 'It is in more than one chapter. Leave it in one.',
+  'procedure-without-steps': () => 'It has no "steps".',
+  'step-empty': (what) => `Step ${what} needs both "actor" and "action".`,
+  'step-unknown-policy': (what) => `Step ${what} turns on a policy that does not exist.`,
+  'step-unknown-goto': (what) => `Step ${what} goes to a step that does not exist.`,
+  'position-untitled': () => 'It has no "title".',
+  'committee-head-unknown': (what) => `Its "head" or "secretary" (${what}) is no position sitting on it, or both are the same one.`,
+  'position-unknown-body': () => 'It sits on a body that does not exist. "board" and "executive" are there only where the organization has one, and a committee is "committee:{id}".',
+  'chapter-untitled': () => 'It has no "title".',
+  'chapter-unknown-owner': () => 'Its "owner" is not the id of a committee.',
+  'chapter-unknown-content': () => 'It lists a procedure or a policy that does not exist.',
+  'section-empty': (what) => `The section "${what}" has neither "text" nor a "policy".`,
+  'section-unknown-policy': (what) => `The section "${what}" has a policy that does not exist.`,
+  'section-also-without-words': (what) => `The section "${what}" has more than one policy but no words of its own: only a section with words can have more, each read from them.`,
 }
 
 const fileOf = (about: Subject): string => {
@@ -64,6 +81,8 @@ const fileOf = (about: Subject): string => {
       return partPath('articles', about.id)
     case 'position':
       return partPath('positions', about.id)
+    case 'committee':
+      return partPath('committees', about.id)
     case 'organization':
       return 'organization.json'
     case 'bylaws':
@@ -82,7 +101,7 @@ const misnamed = (handbook: Handbook): string[] =>
     return [
       ...[...placed].filter((id) => !terms.has(id)).map((id) => `${file}: its words have {${id}} in them, and none of its "terms" has that id.`),
       ...(decides(policy) ? policy.facts : []).flatMap((fact) =>
-        fact.type === 'yes_no' && fact.policy && !Object.hasOwn(handbook.policies, fact.policy) ? [`${file}: the fact "${fact.id}" is answered by the policy "${fact.policy}", which does not exist.`] : []
+        fact.type === 'yes-no' && fact.policy && !Object.hasOwn(handbook.policies, fact.policy) ? [`${file}: the fact "${fact.id}" is answered by the policy "${fact.policy}", which does not exist.`] : []
       ),
     ]
   })

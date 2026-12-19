@@ -152,7 +152,7 @@ export const readProcedure = (before: Procedure, fields: Fields, { verb, path }:
     ...(before.covers ? { covers: before.covers } : {}),
     ...(before.from ? { from: before.from } : {}),
     steps: rows(fields.steps).map((step, index) => ({
-      id: text(step.id) || `step_${index + 1}`,
+      id: text(step.id) || `step-${index + 1}`,
       actor: text(step.actor),
       // A line of its own, however many it was typed on.
       action: text(step.action).replace(/\s*\n\s*/g, ' '),
@@ -210,11 +210,11 @@ export const readBylaws = (before: Handbook['bylaws'], fields: Fields, { verb, p
   const bylaws: Handbook['bylaws'] = {
     articles: rows(fields.articles).map((article, a) => ({
       ...sources.get(text(article.id)),
-      id: text(article.id) || `article_${a + 1}`,
+      id: text(article.id) || `article-${a + 1}`,
       title: text(article.title),
       sections: rows(article.sections).map((section, s) => ({
         ...covering.get(text(section.id)),
-        id: text(section.id) || `section_${s + 1}`,
+        id: text(section.id) || `section-${s + 1}`,
         title: text(section.title),
         text: optional(section.text),
         policy: optional(section.policy),
@@ -224,7 +224,7 @@ export const readBylaws = (before: Handbook['bylaws'], fields: Fields, { verb, p
       noticeDays: Math.min(365, Math.max(0, Math.round(number(changes.noticeDays) ?? before.changes.noticeDays))),
       votes: {
         ...(readShare(row(changes.votes), before.changes.votes) ?? { numerator: before.changes.votes.numerator, denominator: before.changes.votes.denominator }),
-        atLeast: text(row(changes.votes).rule) === 'at_least',
+        atLeast: text(row(changes.votes).rule) === 'at-least',
       },
       ...(text(changes.quorate) === 'yes'
         ? { quorum: readShare(row(changes.quorum), before.changes.quorum ?? A_TENTH) ?? before.changes.quorum ?? A_TENTH }
@@ -282,7 +282,7 @@ export const readOutline = (handbook: Handbook, fields: Fields, { verb, path }: 
       if (verb === 'up' || verb === 'down') chapter[inner] = rearrange(chapter[inner], verb, at)
     } else if (chapter && verb === 'remove') {
       // Only an empty one: what is in it has to go somewhere first.
-      if (chapter.procedures.length === 0 && chapter.policies.length === 0) chapters = rearrange(chapters, verb, index)
+      if (chapter.procedures.length === 0 && chapter.policies.length === 0 && !chapter.parts?.length) chapters = rearrange(chapters, verb, index)
     } else chapters = rearrange(chapters, verb, index)
   }
   // What was moved to another chapter goes to the end of it.
@@ -306,17 +306,23 @@ export const readOutline = (handbook: Handbook, fields: Fields, { verb, path }: 
  * Positions and committees.
  */
 
-/** A committee, and a head for it, who sits on the executive committee too where that is all there is: the way most groups have it, to change. */
+/**
+ * A committee, and a head for it, who chairs its meetings and keeps its
+ * minutes, and sits on the executive committee too where that is all there
+ * is: the way most groups have it, to change.
+ */
 export const addCommittee = (handbook: Handbook, name: string): void => {
   const id = idFrom(name, [...Object.keys(handbook.committees), ...Object.keys(handbook.positions)], 'committee')
   handbook.committees[id] = { id, name }
-  addPosition(handbook, `${name} Head`, [`committee:${id}`, ...(hasBoard(handbook.organization) ? [] : (['executive'] as const))])
+  const head = addPosition(handbook, `${name} Head`, [`committee:${id}`, ...(hasBoard(handbook.organization) ? [] : (['executive'] as const))])
+  handbook.committees[id].head = head
 }
 
-export const addPosition = (handbook: Handbook, title: string, on: BodyRef[]): void => {
+export const addPosition = (handbook: Handbook, title: string, on: BodyRef[]): Id => {
   // One name for one thing: the service that assigns people knows positions and committees by these alone.
   const id = idFrom(title, [...Object.keys(handbook.positions), ...Object.keys(handbook.committees)], 'position')
   handbook.positions[id] = { id, title, on }
+  return id
 }
 
 /** Changes `handbook`: the positions there are and what each sits on, and the committees. Who holds one is nowhere in it. */
@@ -328,8 +334,25 @@ export const readStructure = (handbook: Handbook, fields: Fields, { verb, path }
         .split('\n')
         .map((line) => line.replace(/^\s*[-*•]\s*/, '').trim())
         .filter(Boolean)
-      return handbook.committees[id]
-        ? [[id, { id, name: text(committee.name), ...(committee.of === 'board' && hasBoard(handbook.organization) ? { of: 'board' as const } : {}), purpose: optional(committee.purpose), ...(handles.length > 0 ? { handles } : {}) }]]
+      // Kept as they were, where the form has no field for them.
+      const was = handbook.committees[id]
+      const [head, secretary] = (['head', 'secretary'] as const).map((role) => (committee[role] === undefined ? was?.[role] : optional(committee[role])))
+      return was
+        ? [
+            [
+              id,
+              {
+                ...was,
+                id,
+                name: text(committee.name),
+                of: committee.of === 'board' && hasBoard(handbook.organization) ? ('board' as const) : undefined,
+                purpose: optional(committee.purpose),
+                handles: handles.length > 0 ? handles : undefined,
+                head,
+                secretary: secretary === head ? undefined : secretary,
+              },
+            ],
+          ]
         : []
     })
   )
@@ -357,6 +380,12 @@ export const readStructure = (handbook: Handbook, fields: Fields, { verb, path }
   if (path[0] === 'positions' && verb === 'remove') {
     const gone = Object.keys(handbook.positions)[index]
     if (gone) delete handbook.positions[gone]
+  }
+  // A head or a secretary is a position on the committee, and goes with it.
+  for (const committee of Object.values(handbook.committees)) {
+    const on = (id: Id | undefined) => id !== undefined && Object.hasOwn(handbook.positions, id) && handbook.positions[id].on.includes(`committee:${committee.id}`)
+    if (!on(committee.head)) delete committee.head
+    if (!on(committee.secretary)) delete committee.secretary
   }
   if (path[0] === 'committees' && verb === 'remove') {
     const gone = Object.keys(handbook.committees)[index]

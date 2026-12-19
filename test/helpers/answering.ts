@@ -17,7 +17,7 @@ export const answering = (questions: readonly Question[], changed: Given = {}): 
   })
 
 /** What a group still has to say for itself: which committee looks after each chapter, and its time zone. */
-export const ALLOWED_ADVICE = new Set(['chapter_unowned', 'organization_without_time_zone'])
+export const ALLOWED_ADVICE = new Set(['chapter-unowned', 'organization-without-time-zone'])
 
 /** It could be adopted as it is: nothing is missing, nothing is advised against, and every example gives the answer it expects. */
 export const adoptable = async (handbook: Handbook, what: string, allowed: ReadonlySet<string> = ALLOWED_ADVICE): Promise<void> => {
@@ -31,7 +31,7 @@ export const adoptable = async (handbook: Handbook, what: string, allowed: Reado
   expect(report.passed, what).toBe(true)
   for (const policy of Object.values(handbook.policies)) {
     // Whether anybody may is what this one is for, and it is in the bylaws.
-    if (policy.id !== 'meeting_from_elsewhere') expect(votesOutsideMeeting(policy), `${what}: ${policy.id}`).toBe(false)
+    if (policy.id !== 'meeting-from-elsewhere') expect(votesOutsideMeeting(policy), `${what}: ${policy.id}`).toBe(false)
   }
 }
 

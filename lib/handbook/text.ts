@@ -1,6 +1,6 @@
 import { boardName, executiveName, hasBoard, hasExecutive } from './bodies.ts'
 import { notesInEnglish, policyText, shareName } from './english.ts'
-import type { Handbook } from './model.ts'
+import { policiesIn, type Handbook, type Part } from './model.ts'
 
 /**
  * Each file of the documents as plain text, for showing what a draft changes:
@@ -50,10 +50,11 @@ export const textOf = (handbook: Handbook, path: string): string | undefined => 
   if (path === 'checklist.json') {
     const { unneeded = [], local = [] } = handbook.checklist ?? {}
     return paragraphs(
-      unneeded.length > 0 && `Does without: ${unneeded.map((id) => id.replaceAll('_', ' ')).join(', ')}`,
+      unneeded.length > 0 && `Does without: ${unneeded.map((id) => id.replaceAll('-', ' ')).join(', ')}`,
       local.length > 0 && ['Asks of its local groups:', ...local.map(({ title, asks }) => `- ${title}${asks ? `: ${asks}` : ''}`)].join('\n')
     )
   }
+  if (path === 'bylaws/title.json') return bylaws.title
   if (path === 'pnp/changes.json') return `Approvals: ${pnp.changes.approvals}`
   if (path === 'bylaws/articles.json') {
     return paragraphs(
@@ -80,6 +81,10 @@ export const textOf = (handbook: Handbook, path: string): string | undefined => 
           `Chapter ${c + 1}: ${chapter.title}`,
           `Looked after by: ${chapter.owner ? (committees[chapter.owner]?.name ?? chapter.owner) : (hasBoard(organization) ? `the ${boardName(organization)}` : `the ${executiveName(organization)}`)}`,
           chapter.intro,
+          ...(chapter.parts ?? []).map(function partText(part: Part): string {
+            return [part.title, part.text, ...policiesIn(part).map((policy) => `Policy: ${policies[policy]?.title ?? policy}`), ...(part.parts ?? []).map(partText), part.closing].filter(Boolean).join('\n')
+          }),
+          chapter.closing,
           ...chapter.procedures.map((procedure) => `Procedure: ${handbook.procedures[procedure]?.title ?? procedure}`),
           ...chapter.policies.map((policy) => `Policy: ${policies[policy]?.title ?? policy}`),
         ]

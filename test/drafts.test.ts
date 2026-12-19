@@ -42,7 +42,7 @@ const refused = (code: string) => expect.objectContaining({ name: 'DraftError', 
 
 /** Who may borrow a tool: grown up, and a member for a while. */
 const borrowing: PermissionPolicy = {
-  id: 'borrowing_tools',
+  id: 'borrowing-tools',
   title: 'Borrowing tools',
   topic: 'spaces',
   kind: 'permission',
@@ -50,16 +50,16 @@ const borrowing: PermissionPolicy = {
   action: 'borrow a power tool',
   facts: [
     { id: 'age', type: 'number', label: 'their age', unit: 'years' },
-    { id: 'trained', type: 'yes_no', label: 'they have had the training', negative: 'they have not had the training' },
+    { id: 'trained', type: 'yes-no', label: 'they have had the training', negative: 'they have not had the training' },
   ],
   requirements: [
-    { id: 'adult', condition: { match: 'all', tests: [{ fact: 'age', compare: 'at_least', to: { number: 18 } }] } },
+    { id: 'adult', condition: { match: 'all', tests: [{ fact: 'age', compare: 'at-least', to: { number: 18 } }] } },
     { id: 'training', condition: { match: 'all', tests: [{ fact: 'trained', is: true }] }, reason: 'Come to a tool training first.' },
   ],
   examples: [],
 }
 const EXAMPLES: PermissionPolicy['examples'] = [
-  { id: 'trained_adult', title: 'A trained adult', facts: { age: 18, trained: true }, expect: { allow: true } },
+  { id: 'trained-adult', title: 'A trained adult', facts: { age: 18, trained: true }, expect: { allow: true } },
   { id: 'untrained', title: 'Nobody showed them', facts: { age: 40, trained: false }, expect: { allow: false, because: ['training'] } },
   { id: 'young', title: 'A keen 17-year-old', facts: { age: 17, trained: true }, expect: { allow: false } },
 ]
@@ -112,7 +112,7 @@ describe('from a blank slate', () => {
   it('is adopted once somebody else has approved it, and is then what policies answer by', async () => {
     const id = adopted.first!
     const draft = async () => (await on.drafts.findDraft(TENANT, id))!
-    await expect(on.decisions.ask(TENANT, { policy: 'borrowing_tools', facts: {} })).rejects.toMatchObject({ what: 'nothing' })
+    await expect(on.decisions.ask(TENANT, { policy: 'borrowing-tools', facts: {} })).rejects.toMatchObject({ what: 'nothing' })
     await expect(on.drafts.adopt(TENANT, id, 'ana')).rejects.toEqual(refused('not_in_review'))
     await on.drafts.askForReview(TENANT, id, 'ana')
     const { head } = await draft()
@@ -131,14 +131,14 @@ describe('from a blank slate', () => {
     expect(await draft()).toMatchObject({ state: 'adopted' })
     await expect(on.drafts.editDraft(TENANT, id, 'ana', () => undefined)).rejects.toEqual(refused('finished'))
 
-    const ask = async (facts: Record<string, unknown>) => (await on.decisions.ask(TENANT, { policy: 'borrowing_tools', facts })).answer
+    const ask = async (facts: Record<string, unknown>) => (await on.decisions.ask(TENANT, { policy: 'borrowing-tools', facts })).answer
     expect(await ask({ age: 30, trained: true })).toMatchObject({ allow: true, reasons: {}, missing: [] })
     expect(await ask({ age: 30, trained: false })).toMatchObject({ allow: false, reasons: { training: 'Come to a tool training first.' } })
     // A string is greater than any number, to Rego.
     expect(await ask({ age: '17', trained: true })).toMatchObject({ allow: false, missing: ['age'] })
-    await expect(on.decisions.ask(TENANT, { policy: 'nothing_here', facts: {} })).rejects.toMatchObject({ what: 'policy' })
+    await expect(on.decisions.ask(TENANT, { policy: 'nothing-here', facts: {} })).rejects.toMatchObject({ what: 'policy' })
     // Another site has none of it.
-    await expect(on.decisions.ask('other.example', { policy: 'borrowing_tools', facts: {} })).rejects.toMatchObject({ what: 'nothing' })
+    await expect(on.decisions.ask('other.example', { policy: 'borrowing-tools', facts: {} })).rejects.toMatchObject({ what: 'nothing' })
   })
 
   it('refuses a stored policy that is not the one that was adopted', async () => {
@@ -158,7 +158,7 @@ describe('groups', () => {
     const { drafts, people, groups } = on
     const force = await people.createAdHocGroup(TENANT, 'lee', { kind: 'task_force', name: 'Compost Task Force', purpose: null })
     const ref = groups.adHocRef(force.id)
-    expect(ref).toBe('group:compost_task_force')
+    expect(ref).toBe('group:compost-task-force')
     // Assigned somewhere else, under the name it has here.
     await signIn('kim', true, ['Compost Task Force'])
     const draft = await drafts.createDraft(TENANT, 'lee', { title: 'Compost', groups: [ref] })
@@ -192,7 +192,7 @@ describe('groups', () => {
     const { drafts, people, outline } = on
     expect(await people.standingOf(TENANT, 'ana')).toMatchObject({ officer: true, leads: true, groups: ['officers', 'executive', 'membership'], positions: [] })
     // A role means nothing until there is a position by that name.
-    await signIn('pat', true, ['Secretary', 'tool_committee_head', 'Beekeeper'])
+    await signIn('pat', true, ['Secretary', 'tool-committee-head', 'Beekeeper'])
     expect(await people.standingOf(TENANT, 'pat')).toMatchObject({ officer: false, leads: false, groups: ['membership'] })
 
     const { id } = await drafts.createDraft(TENANT, 'ana', { title: 'Who does what' })
@@ -212,11 +212,11 @@ describe('groups', () => {
 
     // Now there is, and nobody had to sign in again.
     const pat = await people.standingOf(TENANT, 'pat')
-    expect(pat).toMatchObject({ officer: true, leads: true, committees: ['tool_committee'] })
+    expect(pat).toMatchObject({ officer: true, leads: true, committees: ['tool-committee'] })
     expect(pat.positions.map(({ title }) => title)).toEqual(['Secretary', 'Tool Committee Head'])
     const roster = await people.rosterOf(TENANT)
     expect([...roster.lead].sort()).toEqual(['ana', 'pat', 'sam'])
-    expect([...roster.seats.get('tool_committee')!]).toEqual(['pat'])
+    expect([...roster.seats.get('tool-committee')!]).toEqual(['pat'])
     // Gone there, gone here.
     await signIn('pat')
     expect(await people.standingOf(TENANT, 'pat')).toMatchObject({ officer: false, committees: [], positions: [] })
@@ -226,9 +226,9 @@ describe('groups', () => {
     const { drafts } = on
     const { digestOf } = await import('@fairgarden/procedure/lib/handbook/files')
     const draft = await drafts.createDraft(TENANT, 'ana', { title: 'Together' })
-    const path = 'policies/borrowing_tools.json'
-    const seen = { path, digest: digestOf((await drafts.draftHandbook(draft)).policies.borrowing_tools) }
-    const rename = (title: string) => drafts.editDraft(TENANT, draft.id, 'sam', (handbook) => void (handbook.policies.borrowing_tools.title = title), seen)
+    const path = 'policies/borrowing-tools.json'
+    const seen = { path, digest: digestOf((await drafts.draftHandbook(draft)).policies['borrowing-tools']) }
+    const rename = (title: string) => drafts.editDraft(TENANT, draft.id, 'sam', (handbook) => void (handbook.policies['borrowing-tools'].title = title), seen)
     await rename('Borrowing a tool')
     await expect(rename('Lending')).rejects.toEqual(refused('changed_meanwhile'))
   })
@@ -248,14 +248,14 @@ describe('two drafts at once', () => {
     return on.drafts.adopt(TENANT, id, 'sam')
   }
   const age = (number: number) => (handbook: Parameters<Parameters<Modules['drafts']['editDraft']>[3]>[0]) => {
-    const policy = handbook.policies.borrowing_tools as PermissionPolicy
-    policy.requirements[0].condition.tests = [{ fact: 'age', compare: 'at_least', to: { number } }]
+    const policy = handbook.policies['borrowing-tools'] as PermissionPolicy
+    policy.requirements[0].condition.tests = [{ fact: 'age', compare: 'at-least', to: { number } }]
     policy.examples = EXAMPLES.map((example) => ({ ...example, facts: { ...example.facts, age: example.id === 'young' ? number - 1 : Math.max(number, 40) } }))
   }
 
   it('are each checked on top of the other, and settle what both changed', async () => {
     const { drafts } = on
-    const titled = await start('A better name', (handbook) => void (handbook.procedures.someone_borrows_a_tool.title = 'Borrowing'))
+    const titled = await start('A better name', (handbook) => void (handbook.procedures['someone-borrows-a-tool'].title = 'Borrowing'))
     const older = await start('Twenty-one', age(21))
     const younger = await start('Sixteen', age(16))
 
@@ -265,13 +265,13 @@ describe('two drafts at once', () => {
     // The checks were of what was in force then.
     const behind = await drafts.progressOf((await drafts.findDraft(TENANT, older))!)
     expect(behind).toMatchObject({ checks: undefined, conflicts: [], ready: false })
-    expect(behind.merged.procedures.someone_borrows_a_tool.title).toBe('Borrowing')
+    expect(behind.merged.procedures['someone-borrows-a-tool'].title).toBe('Borrowing')
     await expect(drafts.askForReview(TENANT, older, 'ana')).rejects.toEqual(refused('checks_failed'))
     expect(await drafts.runChecks(TENANT, older, 'ana')).toMatchObject({ passed: true })
     expect((await through(older)).number).toBe(4)
 
     // Both changed the age: nobody's is taken without asking.
-    const at = 'policies/borrowing_tools.json/requirements/adult/condition'
+    const at = 'policies/borrowing-tools.json/requirements/adult/condition'
     const clash = await drafts.progressOf((await drafts.findDraft(TENANT, younger))!)
     expect(clash.conflicts.map((conflict) => conflict.at)).toContain(at)
     await expect(drafts.catchUp(TENANT, younger, 'ana', {})).rejects.toEqual(refused('conflicts'))
@@ -280,21 +280,21 @@ describe('two drafts at once', () => {
     expect(caught.working).toBeNull()
     const history = await drafts.historyOf(caught)
     expect(history.map(({ parents }) => parents.length)).toEqual([2, 1])
-    expect((await drafts.draftHandbook(caught)).procedures.someone_borrows_a_tool.title).toBe('Borrowing')
+    expect((await drafts.draftHandbook(caught)).procedures['someone-borrows-a-tool'].title).toBe('Borrowing')
 
     expect((await through(younger)).number).toBe(5)
-    expect((await on.decisions.ask(TENANT, { policy: 'borrowing_tools', facts: { age: 16, trained: true } })).answer).toMatchObject({ allow: true })
+    expect((await on.decisions.ask(TENANT, { policy: 'borrowing-tools', facts: { age: 16, trained: true } })).answer).toMatchObject({ allow: true })
     // An answer can still be had from the rules of before.
     const before = (await on.bundles.adoptedBundles(TENANT)).find(({ version }) => version === 4)!
     expect(
-      (await on.decisions.ask(TENANT, { policy: 'borrowing_tools', facts: { age: 16, trained: true }, revision: before.revision })).answer
+      (await on.decisions.ask(TENANT, { policy: 'borrowing-tools', facts: { age: 16, trained: true }, revision: before.revision })).answer
     ).toMatchObject({ allow: false })
   })
 
   it('cannot both be the next version', async () => {
     const [one, two] = [
-      await start('One', (handbook) => void (handbook.procedures.someone_borrows_a_tool.purpose = 'So nobody has to buy one.')),
-      await start('Two', (handbook) => void (handbook.procedures.someone_borrows_a_tool.outcome = 'The tool is back.')),
+      await start('One', (handbook) => void (handbook.procedures['someone-borrows-a-tool'].purpose = 'So nobody has to buy one.')),
+      await start('Two', (handbook) => void (handbook.procedures['someone-borrows-a-tool'].outcome = 'The tool is back.')),
     ]
     for (const id of [one, two]) {
       await on.drafts.askForReview(TENANT, id, 'ana')
@@ -345,7 +345,7 @@ describe('notice of a change to the bylaws', () => {
     on.drafts.editDraft(TENANT, id, 'ana', (handbook) => {
       const there = handbook.bylaws.articles.find(({ id }) => id === 'dues')
       if (there) there.sections[0].text = text
-      else handbook.bylaws.articles.push({ id: 'dues', title: 'Dues', sections: [{ id: 'how_much', title: 'How much', text }] })
+      else handbook.bylaws.articles.push({ id: 'dues', title: 'Dues', sections: [{ id: 'how-much', title: 'How much', text }] })
     })
   const draftNow = async (id: string) => (await on.drafts.findDraft(TENANT, id))!
 
@@ -450,7 +450,7 @@ describe('promoting, while developing', () => {
     const { drafts } = on
     const draft = await drafts.createDraft(TENANT, 'ana', { title: 'Broken' })
     await drafts.editDraft(TENANT, draft.id, 'ana', (handbook) => {
-      const policy = handbook.policies.borrowing_tools as PermissionPolicy
+      const policy = handbook.policies['borrowing-tools'] as PermissionPolicy
       policy.examples = policy.examples.map((example) => ({ ...example, expect: { allow: !example.expect.allow } }))
     })
     await expect(drafts.promote(TENANT, draft.id, 'ana')).rejects.toMatchObject({ code: 'checks_failed' })

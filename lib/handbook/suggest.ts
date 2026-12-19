@@ -8,7 +8,7 @@
  */
 
 export interface Candidate {
-  /** What it starts: `item:electing_officers`, `starter:tools`. */
+  /** What it starts: `item:electing-officers`, `starter:tools`. */
   start: string
   title: string
   /** A sentence on what it is. */

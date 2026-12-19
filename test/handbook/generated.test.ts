@@ -39,7 +39,7 @@ describe('the policies that questions write', () => {
       const { facts } = policy.examples[0]
       for (const fact of policy.facts) {
         const { [fact.id]: _left, ...without } = facts
-        const mistaken: FactValue = fact.type === 'yes_no' ? 'yes' : fact.type === 'choice' ? 'no such thing' : '99'
+        const mistaken: FactValue = fact.type === 'yes-no' ? 'yes' : fact.type === 'choice' ? 'no such thing' : '99'
         for (const given of [without, { ...facts, [fact.id]: mistaken }]) {
           const answer = evaluator.evaluate(policy.id, given)
           expect(answer.missing, `${policy.id}.${fact.id}`).toEqual([fact.id])

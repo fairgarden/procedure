@@ -4,7 +4,7 @@ import { compileHandbook } from '../../lib/handbook/compile.ts'
 import { reasonFor } from '../../lib/handbook/english.ts'
 import { openBundle } from '../../lib/handbook/evaluate.ts'
 import { runExamples } from '../../lib/handbook/examples.ts'
-import type { ChoicePolicy, PermissionPolicy, StatementPolicy } from '../../lib/handbook/model.ts'
+import { namespaceOf, type ChoicePolicy, type PermissionPolicy, type StatementPolicy } from '../../lib/handbook/model.ts'
 import { handbookToRego } from '../../lib/handbook/rego.ts'
 import { handbookOf, runOpa, withFiles } from './fixtures.ts'
 
@@ -43,7 +43,7 @@ const HOSTILE = [
 ]
 
 const permissionWith = (text: string, index: number): PermissionPolicy => ({
-  id: `permission_${index}`,
+  id: `permission-${index}`,
   title: text,
   topic: 'membership',
   kind: 'permission',
@@ -52,13 +52,13 @@ const permissionWith = (text: string, index: number): PermissionPolicy => ({
   subject: text,
   action: text,
   facts: [
-    { id: 'flag', type: 'yes_no', label: text, negative: text, help: text },
+    { id: 'flag', type: 'yes-no', label: text, negative: text, help: text },
     { id: 'size', type: 'number', label: text, unit: text, help: text },
     { id: 'pick', type: 'choice', label: text, choices: [{ id: 'one', label: text }, { id: 'two', label: text }], help: text },
   ],
   requirements: [
     { id: 'given', condition: { match: 'all', tests: [{ fact: 'flag', is: true }] }, reason: text },
-    { id: 'said', condition: { match: 'any', tests: [{ fact: 'size', compare: 'more_than', to: { number: 1 } }, { fact: 'pick', among: ['one'] }] } },
+    { id: 'said', condition: { match: 'any', tests: [{ fact: 'size', compare: 'more-than', to: { number: 1 } }, { fact: 'pick', among: ['one'] }] } },
   ],
   examples: [
     { id: 'none', title: text, facts: { flag: false, size: 0, pick: 'two' }, expect: { allow: false, because: ['given', 'said'] } },
@@ -67,7 +67,7 @@ const permissionWith = (text: string, index: number): PermissionPolicy => ({
 })
 
 const choiceWith = (text: string, index: number): ChoicePolicy => ({
-  id: `choice_${index}`,
+  id: `choice-${index}`,
   title: text,
   topic: 'money',
   kind: 'choice',
@@ -79,12 +79,12 @@ const choiceWith = (text: string, index: number): ChoicePolicy => ({
   ],
   cases: [{ id: 'when', condition: { match: 'all', tests: [{ fact: 'flag', is: true }] }, outcome: 'first' }],
   otherwise: 'second',
-  facts: [{ id: 'flag', type: 'yes_no', label: text, negative: text }],
+  facts: [{ id: 'flag', type: 'yes-no', label: text, negative: text }],
   examples: [{ id: 'yes', title: text, facts: { flag: true }, expect: { outcome: 'first' } }],
 })
 
 const statementWith = (text: string, index: number): StatementPolicy => ({
-  id: `statement_${index}`,
+  id: `statement-${index}`,
   title: text,
   topic: 'conduct',
   kind: 'statement',
@@ -107,13 +107,15 @@ describe('words from strangers', () => {
     }
   })
 
-  it('start no METADATA but the rules’ own', () => {
+  it('start no METADATA but the rules’ own, and the examples’', () => {
     for (const { path, text } of files) {
       if (path === '.manifest') continue
       const comments = text.split('\n').filter((line) => line.startsWith('#'))
       const starts = comments.filter((line) => line.slice(1).trim().startsWith('METADATA'))
       expect(starts.every((line) => line === '# METADATA'), path).toBe(true)
-      const expected = path.includes('/tests/') ? 0 : 2
+      // A policy's package and decision, and each rule that keeps its words in its own; a test's for each example, which keeps the example to be read back.
+      const reading = text.split('\n').filter((line) => line.endsWith(' if said := rego.metadata.rule()')).length
+      const expected = path.includes('/tests/') ? text.split('\n').filter((line) => /^test_[a-z0-9_]+ if \{$/.test(line)).length : 2 + reading
       expect(starts, path).toHaveLength(expected)
     }
   })
@@ -131,7 +133,10 @@ describe('words from strangers', () => {
     const compiled = await compileHandbook(handbook)
     if (!compiled.archive) throw new Error('nothing compiled')
     const bundle = await readBundle(compiled.archive, { allowUnsigned: true })
-    const deciding = HOSTILE.flatMap((_, index) => ['choice', 'permission', 'statement'].map((kind) => `handbook/policies/${kind}_${index}/decision`))
+    // Under a namespace made from its name, which is nothing but a name, whatever the name was.
+    const namespace = namespaceOf(handbook.organization)
+    expect(namespace).toMatch(/^[a-z][a-z0-9-]*$/)
+    const deciding = HOSTILE.flatMap((_, index) => ['choice', 'permission', 'statement'].map((kind) => `handbook/${namespace}/policies/${kind}-${index}/decision`))
     expect(compiled.entrypoints).toEqual([...deciding].sort())
     expect(bundle.manifest.metadata).toEqual({ organization: handbook.organization.name.toWellFormed() })
 
@@ -140,19 +145,19 @@ describe('words from strangers', () => {
     for (const [index, text] of HOSTILE.entries()) {
       const title = text.toWellFormed()
       for (const kind of ['permission', 'choice', 'statement']) {
-        const name = `handbook.policies.${kind}_${index}`
+        const name = `handbook.${namespace}.policies.${kind}-${index}`
         const disclosed = disclosure.packages.find((candidate) => candidate.name === name)
         // The disclosure trims what it shows; the rest is exact.
         expect(disclosed?.title, name).toBe(title.trim())
       }
       // OPA read the METADATA the same way the disclosure did.
-      const annotations = bundle.manifest.wasm!.find(({ entrypoint }) => entrypoint === `handbook/policies/permission_${index}/decision`)!.annotations![0]
+      const annotations = bundle.manifest.wasm!.find(({ entrypoint }) => entrypoint === `handbook/${namespace}/policies/permission-${index}/decision`)!.annotations![0]
       expect(annotations.title).toBe(title)
-      const decision = disclosure.packages.find(({ name }) => name === `handbook.policies.permission_${index}`)!.decisions[0]
+      const decision = disclosure.packages.find(({ name }) => name === `handbook.${namespace}.policies.permission-${index}`)!.decisions[0]
       expect(decision.description).toBe(String(annotations.description).trim())
       expect(annotations.custom).toEqual({ kind: 'permission', topic: 'membership', facts: ['flag', 'size', 'pick'] })
 
-      const policy = handbook.policies[`permission_${index}`] as PermissionPolicy
+      const policy = handbook.policies[`permission-${index}`] as PermissionPolicy
       const no = evaluator.evaluate(policy.id, { flag: false, size: 0, pick: 'two' })
       expect(no).toEqual({
         kind: 'permission',
@@ -164,10 +169,10 @@ describe('words from strangers', () => {
         missing: [],
       })
       expect(evaluator.evaluate(policy.id, { flag: true, size: 2, pick: text })).toMatchObject({ allow: false, missing: ['pick'] })
-      expect(evaluator.evaluate(`choice_${index}`, { flag: false })).toEqual({ kind: 'choice', outcome: 'second', label: `${text}!`.toWellFormed(), missing: [] })
+      expect(evaluator.evaluate(`choice-${index}`, { flag: false })).toEqual({ kind: 'choice', outcome: 'second', label: `${text}!`.toWellFormed(), missing: [] })
     }
     // Only the examples whose choice is the stranger's words, which is no choice at all.
     const failed = runExamples(evaluator, handbook).filter(({ passed }) => !passed)
-    expect(failed.map(({ policy, example }) => `${policy} ${example}`).sort()).toEqual(HOSTILE.map((_, index) => `permission_${index} all`).sort())
+    expect(failed.map(({ policy, example }) => `${policy} ${example}`).sort()).toEqual(HOSTILE.map((_, index) => `permission-${index} all`).sort())
   })
 })

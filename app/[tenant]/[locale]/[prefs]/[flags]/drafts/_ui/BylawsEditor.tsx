@@ -122,10 +122,10 @@ export function BylawsEditor({
             name="changes.votes.rule"
             label={<LocaleDrafts.VotesNeeded />}
             items={[
-              { value: 'more_than', label: <LocaleDrafts.VotesMoreThan /> },
-              { value: 'at_least', label: <LocaleDrafts.VotesAtLeast /> },
+              { value: 'more-than', label: <LocaleDrafts.VotesMoreThan /> },
+              { value: 'at-least', label: <LocaleDrafts.VotesAtLeast /> },
             ]}
-            defaultValue={changes.votes.atLeast ? 'at_least' : 'more_than'}
+            defaultValue={changes.votes.atLeast ? 'at-least' : 'more-than'}
           />
           <ShareField name="changes.votes" label={<LocaleDrafts.VotesShare />} value={changes.votes} />
         </div>

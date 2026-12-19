@@ -16,7 +16,7 @@ import './handbook/fixtures.ts'
  * What a group still has to say for itself: which committee looks after each
  * chapter (a starter cannot know the group's committees), and its time zone.
  */
-const ALLOWED_ADVICE = new Set(['chapter_unowned', 'organization_without_time_zone'])
+const ALLOWED_ADVICE = new Set(['chapter-unowned', 'organization-without-time-zone'])
 
 const verify = async (handbook: Handbook, what: string) => {
   expect(HandbookSchema.safeParse(handbook).success, `${what} is a valid handbook`).toBe(true)
@@ -137,8 +137,8 @@ describe('the library of starters', () => {
 describe('a starter that says a rule another way', () => {
   it('takes the place of the one that is there, and can be changed back from', () => {
     const handbook = emptyHandbook('Test')
-    const [meeting, committee] = ['monthly_meeting', 'deciding_with_the_committee'].map((id) => STARTERS.find((starter) => starter.id === id)!)
-    const plain = STARTERS.find(({ id }) => id === 'what_it_takes_to_decide')!
+    const [meeting, committee] = ['monthly-meeting', 'deciding-with-the-committee'].map((id) => STARTERS.find((starter) => starter.id === id)!)
+    const plain = STARTERS.find(({ id }) => id === 'what-it-takes-to-decide')!
     addStarter(handbook, meeting.id)
     expect([isAdded(handbook, plain), isAdded(handbook, committee), isInstead(handbook, committee)]).toEqual([true, false, true])
     const { articles } = structuredClone(handbook.bylaws)

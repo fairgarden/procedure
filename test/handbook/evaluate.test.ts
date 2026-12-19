@@ -18,11 +18,11 @@ const shares = (): PermissionPolicy => ({
     { id: 'budget', type: 'money', label: 'the budget' },
   ],
   requirements: [
-    { id: 'majority', condition: { match: 'all', tests: [{ fact: 'part', compare: 'more_than', to: { share: { numerator: 1, denominator: 2, of: 'whole' } } }] } },
-    { id: 'two_thirds', condition: { match: 'all', tests: [{ fact: 'part', compare: 'at_least', to: { share: { numerator: 2, denominator: 3, of: 'whole' } } }] } },
+    { id: 'majority', condition: { match: 'all', tests: [{ fact: 'part', compare: 'more-than', to: { share: { numerator: 1, denominator: 2, of: 'whole' } } }] } },
+    { id: 'two-thirds', condition: { match: 'all', tests: [{ fact: 'part', compare: 'at-least', to: { share: { numerator: 2, denominator: 3, of: 'whole' } } }] } },
     { id: 'exactly', condition: { match: 'all', tests: [{ fact: 'part', compare: 'equals', to: { share: { numerator: 2, denominator: 3, of: 'whole' } } }] } },
-    { id: 'third', condition: { match: 'all', tests: [{ fact: 'spent', compare: 'at_most', to: { share: { numerator: 1, denominator: 3, of: 'budget' } } }] } },
-    { id: 'under', condition: { match: 'all', tests: [{ fact: 'spent', compare: 'less_than', to: { fact: 'budget' } }] } },
+    { id: 'third', condition: { match: 'all', tests: [{ fact: 'spent', compare: 'at-most', to: { share: { numerator: 1, denominator: 3, of: 'budget' } } }] } },
+    { id: 'under', condition: { match: 'all', tests: [{ fact: 'spent', compare: 'less-than', to: { fact: 'budget' } }] } },
   ],
 })
 
@@ -38,21 +38,21 @@ beforeAll(async () => {
   evaluator = await openBundle(compiled.archive)
 })
 
-const adult = { age: 30, lives_nearby: true, works_nearby: false, student: false, dues: 20 }
+const adult = { age: 30, 'lives-nearby': true, 'works-nearby': false, student: false, dues: 20 }
 
 describe('a compiled policy', () => {
   it('says which policies it has, and which revision it is', () => {
-    expect(evaluator.policies).toEqual(['amending', 'becoming_a_member', 'purchases', 'shares', 'unanswered', 'who_does_what'])
+    expect(evaluator.policies).toEqual(['amending', 'becoming-a-member', 'purchases', 'shares', 'unanswered', 'who-does-what'])
     expect(evaluator.revision).toMatch(/^[0-9a-f]{12}$/)
     expect(evaluator.disclosure.revision).toBe(evaluator.revision)
   })
 
   it('answers as the model says', () => {
-    expect(ask('becoming_a_member', adult)).toEqual({ kind: 'permission', allow: true, reasons: {}, missing: [] })
-    expect(ask('becoming_a_member', { ...adult, age: 17, lives_nearby: false })).toEqual({
+    expect(ask('becoming-a-member', adult)).toEqual({ kind: 'permission', allow: true, reasons: {}, missing: [] })
+    expect(ask('becoming-a-member', { ...adult, age: 17, 'lives-nearby': false })).toEqual({
       kind: 'permission',
       allow: false,
-      reasons: { old_enough: "The applicant's age must be at least 18 years.", nearby: 'Only neighbors may join.' },
+      reasons: { 'old-enough': "The applicant's age must be at least 18 years.", nearby: 'Only neighbors may join.' },
       missing: [],
     })
     expect(ask('purchases', { cost: 600, budgeted: true })).toEqual({ kind: 'choice', outcome: 'board', label: 'the board', missing: [], authority: null })
@@ -61,11 +61,11 @@ describe('a compiled policy', () => {
 
 describe('facts it cannot use', () => {
   it('are missing when absent, and then the answer is no', () => {
-    expect(ask('becoming_a_member', {})).toEqual({
+    expect(ask('becoming-a-member', {})).toEqual({
       kind: 'permission',
       allow: false,
       reasons: {},
-      missing: ['age', 'lives_nearby', 'works_nearby', 'student', 'dues'],
+      missing: ['age', 'lives-nearby', 'works-nearby', 'student', 'dues'],
     })
     expect(ask('purchases', {})).toEqual({ kind: 'choice', outcome: null, label: null, missing: ['cost', 'budgeted'], authority: null })
   })
@@ -73,10 +73,10 @@ describe('facts it cannot use', () => {
   it('are missing when of the wrong type, though Rego would compare a string with a number', () => {
     // In Rego a string is greater than every number: "18" >= 18 holds.
     for (const age of ['18', '100', true, null, [18], { years: 18 }]) {
-      expect(ask('becoming_a_member', { ...adult, age }), JSON.stringify(age)).toMatchObject({ allow: false, missing: ['age'] })
+      expect(ask('becoming-a-member', { ...adult, age }), JSON.stringify(age)).toMatchObject({ allow: false, missing: ['age'] })
     }
     for (const yes of ['true', 1, 0, null, 'yes']) {
-      expect(ask('becoming_a_member', { ...adult, lives_nearby: yes }), JSON.stringify(yes)).toMatchObject({ allow: false, missing: ['lives_nearby'] })
+      expect(ask('becoming-a-member', { ...adult, 'lives-nearby': yes }), JSON.stringify(yes)).toMatchObject({ allow: false, missing: ['lives-nearby'] })
     }
     // "abc" > 500, so without the check it would pass the treasurer by and land on the members.
     expect(ask('purchases', { cost: 'abc', budgeted: false })).toEqual({ kind: 'choice', outcome: null, label: null, missing: ['cost'], authority: null })
@@ -84,48 +84,48 @@ describe('facts it cannot use', () => {
 
   it('are missing when a choice is not one of the choices', () => {
     for (const kind of ['gala', 'Board', '', 7, true]) {
-      expect(ask('amending', { votes_for: 30, votes_cast: 30, kind }), JSON.stringify(kind)).toMatchObject({ allow: false, missing: ['kind'] })
+      expect(ask('amending', { 'votes-for': 30, 'votes-cast': 30, kind }), JSON.stringify(kind)).toMatchObject({ allow: false, missing: ['kind'] })
     }
   })
 
   it('never meet a requirement through a not over nothing', () => {
     // "the kind of meeting is not a board meeting": with no kind, `not kind in {...}` would hold.
-    expect(ask('amending', { votes_for: 30, votes_cast: 30 })).toEqual({ kind: 'permission', allow: false, reasons: {}, missing: ['kind'] })
-    expect(ask('amending', { votes_for: 30, votes_cast: 30, kind: 'board' })).toMatchObject({ allow: false, reasons: { members_meeting: expect.any(String) } })
+    expect(ask('amending', { 'votes-for': 30, 'votes-cast': 30 })).toEqual({ kind: 'permission', allow: false, reasons: {}, missing: ['kind'] })
+    expect(ask('amending', { 'votes-for': 30, 'votes-cast': 30, kind: 'board' })).toMatchObject({ allow: false, reasons: { 'members-meeting': expect.any(String) } })
   })
 
   it('never excuse a requirement', () => {
     // Paid too little, and whether a student is not known: no.
-    expect(ask('becoming_a_member', { ...adult, dues: 5, student: undefined })).toMatchObject({ allow: false, missing: ['student'] })
-    expect(ask('becoming_a_member', { ...adult, dues: 5, student: 'true' })).toMatchObject({ allow: false, missing: ['student'] })
-    expect(ask('becoming_a_member', { ...adult, dues: 5, student: true })).toMatchObject({ allow: true })
-    expect(ask('becoming_a_member', { ...adult, dues: 5, student: false })).toMatchObject({ allow: false, reasons: { paid: expect.any(String) } })
+    expect(ask('becoming-a-member', { ...adult, dues: 5, student: undefined })).toMatchObject({ allow: false, missing: ['student'] })
+    expect(ask('becoming-a-member', { ...adult, dues: 5, student: 'true' })).toMatchObject({ allow: false, missing: ['student'] })
+    expect(ask('becoming-a-member', { ...adult, dues: 5, student: true })).toMatchObject({ allow: true })
+    expect(ask('becoming-a-member', { ...adult, dues: 5, student: false })).toMatchObject({ allow: false, reasons: { paid: expect.any(String) } })
   })
 
   it('are ignored when they are not facts of the policy at all', () => {
-    const tricky = JSON.parse('{"__proto__": {"age": 30}, "constructor": 1, "age": 30, "lives_nearby": true, "works_nearby": false, "student": false, "dues": 20, "extra": {"deep": [1,2,3]}}')
-    expect(ask('becoming_a_member', tricky)).toMatchObject({ allow: true })
-    expect(ask('becoming_a_member', { ...adult, age: 'x'.repeat(100_000) })).toMatchObject({ missing: ['age'] })
+    const tricky = JSON.parse('{"__proto__": {"age": 30}, "constructor": 1, "age": 30, "lives-nearby": true, "works-nearby": false, "student": false, "dues": 20, "extra": {"deep": [1,2,3]}}')
+    expect(ask('becoming-a-member', tricky)).toMatchObject({ allow: true })
+    expect(ask('becoming-a-member', { ...adult, age: 'x'.repeat(100_000) })).toMatchObject({ missing: ['age'] })
   })
 })
 
 describe('shares', () => {
   const cases: Array<[number, number, string[]]> = [
-    // part, whole, and which of majority, two_thirds, exactly are not met
+    // part, whole, and which of majority, two-thirds, exactly are not met
     [20, 30, []],
-    [19.99, 30, ['two_thirds', 'exactly']],
+    [19.99, 30, ['two-thirds', 'exactly']],
     [20.01, 30, ['exactly']],
     [200.02, 300.03, []],
-    [200.01, 300.03, ['two_thirds', 'exactly']],
+    [200.01, 300.03, ['two-thirds', 'exactly']],
     [0.02, 0.03, []],
     [2, 3, []],
-    [1.99, 3, ['two_thirds', 'exactly']],
-    [5, 10, ['majority', 'two_thirds', 'exactly']],
-    [5.01, 10, ['two_thirds', 'exactly']],
-    [5, 10.01, ['majority', 'two_thirds', 'exactly']],
-    [6, 10, ['two_thirds', 'exactly']],
+    [1.99, 3, ['two-thirds', 'exactly']],
+    [5, 10, ['majority', 'two-thirds', 'exactly']],
+    [5.01, 10, ['two-thirds', 'exactly']],
+    [5, 10.01, ['majority', 'two-thirds', 'exactly']],
+    [6, 10, ['two-thirds', 'exactly']],
     [2e15, 3e15, []],
-    [2e15 - 1, 3e15, ['two_thirds', 'exactly']],
+    [2e15 - 1, 3e15, ['two-thirds', 'exactly']],
     [0, 0, ['majority']],
     [-2, -3, ['majority']],
   ]
@@ -172,7 +172,7 @@ describe('asking', () => {
 
   it('many at once gives each its own answer', async () => {
     const asked = Array.from({ length: 400 }, (_, index) => ({
-      policy: index % 2 ? 'becoming_a_member' : 'purchases',
+      policy: index % 2 ? 'becoming-a-member' : 'purchases',
       facts: index % 2 ? { ...adult, age: index % 40, dues: index % 25 } : { cost: index * 13.37, budgeted: index % 3 === 0 },
     }))
     const alone = asked.map(({ policy, facts }) => ask(policy, facts))
@@ -193,26 +193,26 @@ describe('asking', () => {
 describe('an answer that is not one', () => {
   it('is an error, never a yes', async () => {
     const liars = {
-      yes_with_reasons: '{"allow": true, "reasons": {"x": "no"}, "missing": []}',
-      yes_with_missing: '{"allow": true, "reasons": {}, "missing": ["x"]}',
-      yes_as_text: '{"allow": "yes", "reasons": {}, "missing": []}',
-      more_than_an_answer: '{"allow": true, "reasons": {}, "missing": [], "admin": true}',
-      reasons_not_words: '{"allow": false, "reasons": {"x": 1}, "missing": []}',
+      'yes-with-reasons': '{"allow": true, "reasons": {"x": "no"}, "missing": []}',
+      'yes-with-missing': '{"allow": true, "reasons": {}, "missing": ["x"]}',
+      'yes-as-text': '{"allow": "yes", "reasons": {}, "missing": []}',
+      'more-than-an-answer': '{"allow": true, "reasons": {}, "missing": [], "admin": true}',
+      'reasons-not-words': '{"allow": false, "reasons": {"x": 1}, "missing": []}',
       nothing: '{"allow": true, "reasons": {}, "missing": []} if input.never',
     }
     const files = [
       { path: '.manifest', text: '{"roots": ["handbook"]}' },
       ...Object.entries(liars).map(([id, value]) => ({
         path: `handbook/policies/${id}.rego`,
-        text: `package handbook.policies.${id}\n\n# METADATA\n# entrypoint: true\n# custom:\n#   kind: permission\ndecision := ${value}\n`,
+        text: `package handbook.policies["${id}"]\n\n# METADATA\n# entrypoint: true\n# custom:\n#   kind: permission\ndecision := ${value}\n`,
       })),
       {
-        path: 'handbook/policies/choice_with_missing.rego',
-        text: 'package handbook.policies.choice_with_missing\n\n# METADATA\n# entrypoint: true\n# custom:\n#   kind: choice\ndecision := {"outcome": "x", "label": "X", "missing": ["a"]}\n',
+        path: 'handbook/policies/choice-with-missing.rego',
+        text: 'package handbook.policies["choice-with-missing"]\n\n# METADATA\n# entrypoint: true\n# custom:\n#   kind: choice\ndecision := {"outcome": "x", "label": "X", "missing": ["a"]}\n',
       },
       {
-        path: 'handbook/policies/choice_as_permission.rego',
-        text: 'package handbook.policies.choice_as_permission\n\n# METADATA\n# entrypoint: true\n# custom:\n#   kind: choice\ndecision := {"allow": true, "reasons": {}, "missing": []}\n',
+        path: 'handbook/policies/choice-as-permission.rego',
+        text: 'package handbook.policies["choice-as-permission"]\n\n# METADATA\n# entrypoint: true\n# custom:\n#   kind: choice\ndecision := {"allow": true, "reasons": {}, "missing": []}\n',
       },
     ]
     const archive = await withFiles(files, async (dir) => {

@@ -14,6 +14,10 @@ pnpm db:generate --name NAME
 pnpm db:studio
 
 pnpm handbook export --out DIR [--tenant HOST]
+pnpm handbook write DIR
+pnpm handbook check DIR
+pnpm handbook print [DIR] [CHAPTER] # the bylaws, or a document in the P&P, as printed, from a folder's pages
+pnpm handbook build [DIR] [--out .handbook]
 
 pnpm keys list [--tenant HOST]
 pnpm keys rotate [--retire] [--tenant HOST | --all-tenants]
@@ -27,5 +31,5 @@ pnpm test:e2e
 ```
 
 [`handbook export`](/overview/drafts#as-files)
-lists what it wrote in `handbook.json`, takes away only what is on that list,
-and refuses to write over a file that is not.
+takes away only files that are the documents' own, their pages, comments and
+the Rego in their own packages, and refuses to write over one that is not.

@@ -104,7 +104,7 @@ test('a group has a first draft from one page of questions, and changes a rule w
   await expect(page.getByText('come out another way now')).toHaveCount(0)
 
   // Tried out, a policy asks for what every policy behind it has to know, and says what each of them said.
-  await page.goto(`${at}/policies/who_may_vote`)
+  await page.goto(`${at}/policies/who-may-vote`)
   await unfold(page, 'Try it')
   const dues = page.getByRole('group', { name: 'To know: A member in good standing' })
   await expect(dues.getByText("The member has paid this year's dues")).toBeVisible()
@@ -116,9 +116,9 @@ test('a group has a first draft from one page of questions, and changes a rule w
   await page.getByRole('button', { name: 'Ask the Policy' }).click()
   await expect(page.getByRole('status').getByText('A member in good standing: Yes.')).toBeVisible()
   // One that decides nothing has what it settles to say.
-  await page.goto(`${at}/policies/monthly_meeting_day`)
+  await page.goto(`${at}/policies/monthly-meeting-day`)
   await unfold(page, 'For other programs')
-  await expect(page.getByText('monthly_meeting_day', { exact: true })).toBeVisible()
+  await expect(page.getByText('monthly-meeting-day', { exact: true })).toBeVisible()
   await expect(page.getByText('tuesday', { exact: true })).toBeVisible()
 
   // For something nobody has an example of.
@@ -216,7 +216,7 @@ test('a policy comes out of a procedure, and is not saved until its examples hol
   await unfold(page, 'Write by hand')
   await page.getByLabel('What happens?').fill('Someone borrows a tool')
   await page.getByRole('button', { name: 'Write It' }).click()
-  await expect(page).toHaveURL(/\/procedures\/someone_borrows_a_tool/)
+  await expect(page).toHaveURL(/\/procedures\/someone-borrows-a-tool/)
   await press(page, 'Add a Step')
   // On to the row that was added.
   await expect(page.getByLabel('In what role?')).toBeFocused()
@@ -224,7 +224,7 @@ test('a policy comes out of a procedure, and is not saved until its examples hol
   await page.getByLabel('Does what?').fill('asks for a power tool')
   await page.getByLabel('What does it decide?').fill('Who may borrow a power tool')
   await page.getByRole('button', { name: 'Write This Policy' }).click()
-  await expect(page).toHaveURL(/\/policies\/who_may_borrow_a_power_tool/)
+  await expect(page).toHaveURL(/\/policies\/who-may-borrow-a-power-tool/)
 
   await page.getByLabel('Who, or what?').fill('A neighbor')
   await page.getByLabel('Do what?').fill('borrow a power tool')
@@ -260,7 +260,7 @@ test('a policy comes out of a procedure, and is not saved until its examples hol
   await press(page, 'Save a Version')
   await expect(page.getByText('Something in it has to be put right first.')).toBeVisible()
 
-  await page.goto(`${draft}/policies/who_may_borrow_a_power_tool`)
+  await page.goto(`${draft}/policies/who-may-borrow-a-power-tool`)
   await unfold(page, 'Examples')
   await page.getByRole('button', { name: 'Change It', exact: true }).first().click()
   await page.getByRole('radio', { name: 'May not borrow a power tool' }).first().click()
@@ -275,7 +275,7 @@ test('a policy comes out of a procedure, and is not saved until its examples hol
   await press(page, 'Save a Version')
   await expect(page.getByText('Every check passes')).toBeVisible()
   await expect(page.getByText('3 of 3 examples do what they should')).toBeVisible()
-  expect(await ask(page, 'who_may_borrow_a_power_tool', {})).toMatchObject({ code: 404, reason: 'NotFound' })
+  expect(await ask(page, 'who-may-borrow-a-power-tool', {})).toMatchObject({ code: 404, reason: 'NotFound' })
 })
 
 test('it is in force once somebody else approves it, and then it is what the API answers by', async ({ browser }) => {
@@ -292,26 +292,26 @@ test('it is in force once somebody else approves it, and then it is what the API
   await press(sam, 'Adopt It')
   await expect(sam.getByText('This was adopted')).toBeVisible()
 
-  const facts = { neighbors_age: 17, neighbor_has_had_the_training: true }
-  expect(await ask(sam, 'who_may_borrow_a_power_tool', facts)).toMatchObject({
+  const facts = { 'neighbors-age': 17, 'neighbor-has-had-the-training': true }
+  expect(await ask(sam, 'who-may-borrow-a-power-tool', facts)).toMatchObject({
     code: 200,
-    status: { allow: false, reasons: { requirement_1: "The neighbor's age must be at least 18 years." }, missing: [], version: 1 },
+    status: { allow: false, reasons: { 'requirement-1': "The neighbor's age must be at least 18 years." }, missing: [], version: 1 },
   })
-  expect(await ask(sam, 'who_may_borrow_a_power_tool', { ...facts, neighbors_age: 18 })).toMatchObject({ status: { allow: true } })
-  expect(await ask(sam, 'who_may_borrow_a_power_tool', { ...facts, neighbors_age: '18' })).toMatchObject({ status: { allow: false, missing: ['neighbors_age'] } })
+  expect(await ask(sam, 'who-may-borrow-a-power-tool', { ...facts, 'neighbors-age': 18 })).toMatchObject({ status: { allow: true } })
+  expect(await ask(sam, 'who-may-borrow-a-power-tool', { ...facts, 'neighbors-age': '18' })).toMatchObject({ status: { allow: false, missing: ['neighbors-age'] } })
   // Sam is signed in, which a wrong token never falls back on.
   const refused = await sam.request.post('/api/v1alpha1/policyreviews', { headers: { authorization: 'Bearer something else' }, data: {} })
   expect(refused.status()).toBe(401)
 
   // The same policy, asked on its page, with what it is made of.
-  await sam.goto('/policies/who_may_borrow_a_power_tool')
+  await sam.goto('/policies/who-may-borrow-a-power-tool')
   await sam.getByLabel("The neighbor's age").fill('17')
   await sam.getByRole('radio', { name: 'Yes' }).click()
   await sam.getByRole('button', { name: 'Ask the Policy' }).click()
   await expect(sam.getByRole('status').getByText('No.', { exact: true })).toBeVisible()
   await unfold(sam, 'For auditors')
   await sam.getByRole('button', { name: 'Read the Rego' }).click()
-  await expect(sam.getByText('package handbook.policies.who_may_borrow_a_power_tool')).toBeVisible()
+  await expect(sam.getByText('package handbook["maple-street-garden"].policies["who-may-borrow-a-power-tool"]')).toBeVisible()
   const [download] = await Promise.all([sam.waitForEvent('download'), sam.getByRole('link', { name: 'Download the Bundle' }).click()])
   expect(download.suggestedFilename()).toMatch(/^policies-[0-9a-f]{12}\.tar\.gz$/)
 })
@@ -325,7 +325,7 @@ test('a past version shows what it changed', async ({ browser }) => {
   await ana.getByRole('button', { name: 'Start It', exact: true }).click()
   await expect(ana.getByRole('heading', { name: 'Younger borrowers', level: 1 })).toBeVisible()
   const at = new URL(ana.url()).pathname
-  await ana.goto(`${at}/policies/who_may_borrow_a_power_tool`)
+  await ana.goto(`${at}/policies/who-may-borrow-a-power-tool`)
   await ana.getByRole('textbox', { name: "The neighbor's age is at least" }).fill('16')
   await press(ana, 'Save')
   await press(ana, 'Yes, That Is What We Mean')
@@ -345,18 +345,18 @@ test('a past version shows what it changed', async ({ browser }) => {
   await expect(sam.locator('del')).toContainText(['18'])
   await expect(sam.locator('ins')).toContainText(['16'])
   // And it is what another program is told from then on.
-  const facts = { neighbors_age: 17, neighbor_has_had_the_training: true }
-  expect(await ask(sam, 'who_may_borrow_a_power_tool', facts)).toMatchObject({ status: { allow: true, version: 2 } })
+  const facts = { 'neighbors-age': 17, 'neighbor-has-had-the-training': true }
+  expect(await ask(sam, 'who-may-borrow-a-power-tool', facts)).toMatchObject({ status: { allow: true, version: 2 } })
 })
 
 test('what is in force is taken to an AI agent, by somebody signed in', async ({ browser }) => {
   const guest = await signIn(browser, 'guest-2@example.com')
-  await guest.goto('/policies/who_may_borrow_a_power_tool')
+  await guest.goto('/policies/who-may-borrow-a-power-tool')
   await guest.getByRole('link', { name: 'Ask an AI Agent', exact: true }).click()
   await expect(guest.getByRole('heading', { name: 'Ask an AI agent about “Who may borrow a power tool”', level: 1 })).toBeVisible()
   const prompt = await copying(guest, 'Copy the Prompt')
   expect(prompt).toContain('In force: version 2')
-  expect(prompt).toContain('package handbook.policies.who_may_borrow_a_power_tool')
+  expect(prompt).toContain('package handbook["maple-street-garden"].policies["who-may-borrow-a-power-tool"]')
   expect(prompt).toContain('I am asking about "Who may borrow a power tool"')
   // Who wrote or approved any of it is in no prompt.
   expect(prompt).not.toMatch(/\b(Ana|Sam)\b/)
@@ -384,8 +384,11 @@ test('it prints, and is written as files', async ({ browser }) => {
       FG_PROCEDURE_EMBEDDED_S3_PORT: '54431',
     },
   })
-  expect(JSON.parse(readFileSync(path.join(out, 'policies/who_may_borrow_a_power_tool.json'), 'utf8'))).toMatchObject({ kind: 'permission' })
-  expect(existsSync(path.join(out, 'rego/handbook/policies/who_may_borrow_a_power_tool.rego'))).toBe(true)
+  // Each policy in its chapter's folder: its words, and beside them its Rego and its examples as tests.
+  const policy = path.join(out, 'executive/how-we-do-things/who-may-borrow-a-power-tool')
+  expect(readFileSync(path.join(policy, 'page.md'), 'utf8')).toMatch(/^# Policy 1\.1: Who may borrow a power tool\n/)
+  expect(readFileSync(path.join(policy, 'who-may-borrow-a-power-tool.rego'), 'utf8')).toContain('#     kind: "permission"')
+  expect(existsSync(path.join(policy, 'who-may-borrow-a-power-tool_test.rego'))).toBe(true)
 })
 
 test('a member works on a draft once it is given to the membership, and a guest only reads', async ({ browser }) => {
@@ -455,7 +458,7 @@ test('a group that comes after starts from what is here, and a local one follows
   await expect(page.getByRole('heading', { name: 'Global Garden' })).toBeVisible()
 
   // Theirs to say, and so read here and not written.
-  await page.goto(`${at}/policies/global_garden_who_may_borrow_a_power_tool`)
+  await page.goto(`${at}/policies/global-garden-who-may-borrow-a-power-tool`)
   await expect(page.getByText('This is Global Garden’s').or(page.getByText("This is Global Garden's"))).toBeVisible()
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0)
   await press(page, 'Make It Ours')
@@ -488,7 +491,7 @@ test('positions are there without anybody in them, and an example comes in whole
   await expect(page.getByLabel('How many tools can someone have at once?')).toHaveValue('2')
   await page.goto(`${at}/starters`)
   await expect(page.getByRole('listitem').filter({ hasText: 'Borrowing tools' }).getByText('In this draft')).toBeVisible()
-  await page.goto(`${at}/policies/borrowing_a_tool`)
+  await page.goto(`${at}/policies/borrowing-a-tool`)
   await expect(page.getByRole('link', { name: 'Change your answers instead' })).toBeVisible()
   await unfold(page, 'Examples')
   await expect(page.getByText('As it should be').first()).toBeVisible()

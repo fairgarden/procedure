@@ -40,7 +40,7 @@ export const adHocRef = (id: string): GroupRef => `group:${id}`
 export const AD_HOC_KINDS = ['task_force', 'working_group'] as const
 export type AdHocKind = (typeof AD_HOC_KINDS)[number]
 
-const PATTERN = /^(?:officers|board|executive|membership|committee:[a-z][a-z0-9_]{0,59}|group:[a-z0-9][a-z0-9_]{0,59})$/
+const PATTERN = /^(?:officers|board|executive|membership|committee:[a-z][a-z0-9-]{0,59}|group:[a-z0-9][a-z0-9_-]{0,59})$/
 export const isGroupRef = (value: unknown): value is GroupRef => typeof value === 'string' && PATTERN.test(value)
 
 const after = (prefix: string) => (ref: string) => (ref.startsWith(prefix) ? ref.slice(prefix.length) : undefined)

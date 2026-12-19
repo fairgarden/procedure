@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { and, desc, eq } from 'drizzle-orm'
+import { builtBundle } from './built.ts'
 import { db } from './db.ts'
 import { openBundle, type Evaluator } from './handbook/evaluate.ts'
 import { adoptions, bundles } from './schema.ts'
@@ -46,6 +47,9 @@ export const fetchBundle = async (tenant: string, digest: string): Promise<Uint8
     .from(bundles)
     .where(and(eq(bundles.tenant, tenant), eq(bundles.digest, digest)))
   if (!kept) throw new BundleUnavailableError(digest)
+  // The same bundle, compiled when the site was built, where it was: see `built.ts`.
+  const built = builtBundle(digest)
+  if (built && sha256(built) === digest) return built
   let bytes: Uint8Array
   try {
     bytes = new Uint8Array(await (await (await storage()).download(kept.key)).arrayBuffer())

@@ -45,7 +45,7 @@ curl https://example.org/procedure/api/v1alpha1/policyreviews \
   -d '{
     "apiVersion": "procedure.fairgarden.org/v1alpha1",
     "kind": "PolicyReview",
-    "spec": { "policy": "who_may_borrow_a_power_tool", "facts": { "neighbors_age": 17, "neighbor_has_had_the_training": true } }
+    "spec": { "policy": "who-may-borrow-a-power-tool", "facts": { "neighbors-age": 17, "neighbor-has-had-the-training": true } }
   }'
 ```
 
@@ -54,7 +54,7 @@ answers the same object with a `status`:
 ```json
 {
   "allow": false,
-  "reasons": { "requirement_1": "The neighbor's age must be at least 18 years." },
+  "reasons": { "requirement-1": "The neighbor's age must be at least 18 years." },
   "missing": [],
   "revision": "3f0c9a51be77",
   "version": 4
@@ -80,21 +80,21 @@ the policy is:
 ## Policies that go by others
 
 Who may vote turns on who is in good standing, which is a policy too. Asked who
-may vote and told only `{ "dues_paid": false }`, it asks the other first:
+may vote and told only `{ "dues-paid": false }`, it asks the other first:
 
 ```json
 {
   "allow": false,
-  "reasons": { "good_standing": "Only members in good standing vote. …" },
+  "reasons": { "good-standing": "Only members in good standing vote. …" },
   "missing": [],
   "policies": [
-    { "policy": "member_in_good_standing", "allow": false, "reasons": { "dues": "This year's dues are not paid yet." }, "missing": [] }
+    { "policy": "member-in-good-standing", "allow": false, "reasons": { "dues": "This year's dues are not paid yet." }, "missing": [] }
   ]
 }
 ```
 
 A service that knows the answer already can send that instead:
-`{ "in_good_standing": true }`. *Try it*, on a policy's page and in a draft,
+`{ "in-good-standing": true }`. *Try it*, on a policy's page and in a draft,
 works the same way: it asks for everything that any of them has to know, and says
 what each one said.
 
@@ -102,17 +102,124 @@ Where a policy names one that cannot answer for it, such as who approves a
 purchase of that size, its facts are there with `required: false`. With them, its
 answer comes along; without them, nothing is missing.
 
-The policies stay apart in the Rego. Which goes by which is in each decision's
-annotations, as `answered_by`, so a program with nothing but the bundle has it
-too. `lib/handbook/links.ts` is what follows them.
+Each policy's package imports the ones it goes by, and takes a fact from one of
+them when it is not told it: `import data.handbook.maple.policies["member-in-good-standing"]`,
+asked with the same facts. So the bundle answers on its own, to OPA or anything
+else that runs it, and a fact that is told still wins. Only a policy that says
+yes or no is imported, never a choice, and never one that goes by the other in
+turn, which Rego could not finish. Which goes by which is in each decision's
+annotations as well, as `answered_by`, and `lib/handbook/links.ts` follows them
+to ask for everything at once.
+
+## Built with the site
+
+An organization that keeps its documents in its repository, in its
+distribution's `policies/` (see [As files](/overview/drafts#as-files)), has them
+built into the policy every service runs, once, by `fg-dist policy build`, and
+their examples run by `fg-dist policy test`. This service compiles them too, as
+the site is built: `withOpa` compiles them into `.handbook/`, beside the opa
+CLI, and the site runs the bundle from there rather than fetching the same one
+from storage. A bundle is known by its digest, and the same documents compile
+to the same bytes however they were kept, so it is used only when it is the very
+one adopted, and checked against its digest first. Turbo rebuilds the site when
+anything under `policies/` changes.
+
+```bash
+pnpm handbook build [DIR] [--out .handbook]
+```
+
+does the same by hand.
+
+## Standard policies
+
+The other services ask an organization's documents by names that are the same
+everywhere, each the module's of the service that asks it:
+`membership.fairgarden.org/policies/good-standing`,
+`meetings.fairgarden.org/policies/quorum`,
+`finances.fairgarden.org/policies/spending-approval`,
+`authorities.fairgarden.org/policies/responsibilities`. The modules are
+membership, growth, documents, www, procedure, finances, donations, meetings,
+events, authorities and operations, with projects to come. Each standard fixes
+the kind of answer it gives and the facts its service may tell it, in
+`lib/handbook/standards.ts`: who may join, which kind of member someone is, a
+member in good standing, who may vote, hold office or get in, the officers and
+the board, notice and quorum, elections, spending and approvals, donations,
+events, the spaces a group looks after, when each routine is due, and whose
+each responsibility is. An organization whose members are organizations of
+their own, as a land trust's gardens are, answers the same ones: a member that
+keeps the agreement it signed, and votes through its elected representative.
+
+A policy fills one by saying so, as `"standard"`, in the standard's own names
+for its facts; or by being the one a checklist item's template writes for it,
+or one the app works out from the documents, as whose each responsibility is.
+Its decision says which in its annotations, so this service answers a
+`PolicyReview` whose `spec.policy` is the standard's name, for any version. In
+the policy every service runs, the build writes the standard's own package,
+`org.fairgarden.membership.policies["good-standing"]`, from those annotations: it
+imports the policy that fills it, and its `decision` is that policy's. A
+service asks `org/fairgarden/membership/policies/good-standing/decision` and
+never needs the organization's names for things. Where nothing fills one, a
+service goes by its own rules.
+
+The checks refuse a standard that does not exist, one filled twice, or by the
+wrong kind of policy, and advise where a policy that says it fills one reads a
+fact its service would never tell it.
+
+## Standard agreements
+
+An agreement an organization signs with each of its members, as a land trust
+signs a license with each garden, or a fiscal sponsorship agreement, is one
+of the standard agreements: `finances.fairgarden.org/policies/fiscal-sponsorship-agreement`
+or `membership.fairgarden.org/policies/member-agreement`. A chapter that is the
+document says so, as `standard`, and every policy read from its words is one of
+its clauses. A service that applies the agreement asks it clause by clause,
+with `clause` among the facts: the standard a clause fills, or, for one that
+fills none, its policy's own id.
+
+```json
+{ "policy": "finances.fairgarden.org/policies/fiscal-sponsorship-agreement", "facts": { "clause": "donations.fairgarden.org/policies/checks", "payable-to-sponsor": true, "notes-the-member": true } }
+```
+
+Each clause's decision says which agreements it is a clause of, as
+`clause_of`, so this service answers by the agreement's name too. In the policy
+every service runs, the build writes the agreement's package from those,
+`org.fairgarden.finances.policies["fiscal-sponsorship-agreement"]`: it imports
+each clause, its `decision` is the one asked for, and `clauses` says what each
+is asked as. The checks
+refuse an agreement the services do not know, or one two chapters say they are.
+
+## Following another organization
+
+A garden can follow its land trust's documents, and the land trust the law it
+is incorporated under. In a distribution, each it follows is a repository of
+its own, kept as a submodule and named in `distribution.follows`; its documents
+are built beneath the garden's, which are in a namespace of their own. Each it
+follows is one of its origins, as a parent, by the namespace it keeps its
+documents under.
+
+What the land trust's documents say for itself, as its own board's rules, binds
+nobody else. A policy that binds the organizations that follow it says so, as
+`bindsFollowers`, as a land trust's policy on its gardens' budgets does; every
+clause of an agreement with them does too. Where the garden answers the same
+standard, both apply, and the garden can only add to what the land trust says:
+
+- a yes is yes only when both say yes, with every reason either gives;
+- who decides is both, in turn: the garden's own first, then the land trust's;
+- what the land trust settles stays settled, and the garden saying otherwise is
+  a conflict.
+
+`pnpm dist policy test` runs the land trust's tests again with the garden's on
+top. Each policy that binds those that follow it has tests that what it
+refuses, who it says decides, and what it settles still stand in the standard
+it answers, so the garden's tests show it took nothing away.
 
 ## Whose something is
 
-`who_does_what` is asked with a task, and answers with the role that has the
+`who-does-what` is asked with a task, and answers with the role that has the
 authority:
 
 ```json
-{ "policy": "who_does_what", "facts": { "task": "pays_the_bills" } }
+{ "policy": "who-does-what", "facts": { "task": "pays-the-bills" } }
 ```
 
 ```json
@@ -122,14 +229,143 @@ authority:
 `authority` is `membership`, `officers`, `board` or `executive`, or `position:` or
 `committee:` and the name that
 [another service assigns it by](/overview/groups). Where whose it is turns on
-something, it is `policy:` and the one to ask: `policy:who_approves_spending`.
-`who_does_each_step` is the same for every step of every procedure.
+something, it is `policy:` and the one to ask: `policy:who-approves-spending`.
+`who-does-each-step` is the same for every step of every procedure.
 
 Nobody writes either of them. They are put together as the policies are compiled,
 from what each position does, what a committee handles, and what the rules say is
 somebody's to decide, so they cannot come to say anything else. The tasks there
 are, and their names, are the choices of their one fact. The same roles are on
 every other policy whose answer is one.
+
+A committee's head is a position on it, which the committee names as `head`. It
+chairs the committee's meetings and keeps its minutes, as Robert's Rules has the
+chair of a small committee do, unless the committee names a `secretary` of its
+own to keep them. So `grounds-committee-chair` and `grounds-committee-minutes`
+are tasks too, answered with a position and never the whole committee; and a
+step "the chair of the Grounds Committee" does, or "its secretary", is its
+head's, or its secretary's. A committee with no head is advised to name one.
+
+They answer the standards `authorities.fairgarden.org/policies/responsibilities`
+and `authorities.fairgarden.org/policies/steps`. Kept as files, neither is a
+file of its own: whose each task is, is kept beside what says so, as
+`responsibilities` in each position's, committee's and policy's Rego, and whose
+each step is, as `step_responsibilities` in each procedure's; whose anything
+else is, with the organization, in `organization.rego`. In the policy every
+service runs, procedure's own policies, in its `policies/`, put them together:
+`org.fairgarden.authorities.policies.responsibilities` and `.steps`, the same for
+every organization, which answer as a group's own `who-does-what` or
+`who-does-each-step` where it has written one. They read every organization's
+documents in the policy: the organization's own say first, then those of each
+it follows, and whose anything else is, is the organization's own to say.
+
+## Routines
+
+What is done again and again, as watering the beds every day from May to
+October, is a term of a policy: a schedule of how many days, weeks, months or
+years apart, in which months where it is seasonal, and who sees that it is
+done. How it is done is a procedure's, which says which routine it carries
+out and has no timing of its own. So the members can set how often in a policy
+of theirs while a committee writes how, and changes it, in a procedure of its
+own. The procedure's page reads "When: Every day from May to October, as" the
+policy "sets it".
+
+Seeing that it is done is a task of `who-does-what`, by the routine's own id;
+and asking somebody to do it each time is another, `assigning-watering`. Where
+a committee sees that it is done, its head asks, until a procedure that carries
+it out says who does, as `assignedBy`: "the Watering Coordinator".
+
+```json
+{ "policy": "who-does-what", "facts": { "task": "watering" } }
+```
+
+`when-routines-are-done` is worked out from the schedules, as `who-does-what` is
+from the roles, and answers `operations.fairgarden.org/policies/routines`. It is
+asked with the routine, the days since it was last done, and the month where
+any routine is seasonal; and answers `due`, `not-yet`, `overdue` or
+`out-of-season`:
+
+```json
+{ "policy": "when-routines-are-done", "facts": { "routine": "watering", "days-since": 2, "month": "july" } }
+```
+
+Kept as files, the schedule is in the Rego of the policy that sets it, and
+`org.fairgarden.operations.policies.routines`, in procedure's own `policies/`,
+answers from it. In the policy every service runs, its answer has the
+procedures that carry the routine out, who sees that it is done, and who asks
+somebody to do it:
+
+```json
+{
+  "outcome": "overdue",
+  "label": "overdue",
+  "procedures": ["watering-the-beds"],
+  "responsible": { "authority": "committee:grounds", "label": "the Grounds Committee" },
+  "assigns": { "authority": "position:grounds-committee-head", "label": "the Grounds Committee Head" }
+}
+```
+
+The checks refuse a routine two policies set, or a procedure that carries out
+one there is not, and advise where nothing says how one is done.
+
+## The budget
+
+A budget is a policy the members adopt for one fiscal year, in a chapter of
+their own. Its `fiscal-year` term is the year's first day, and its words read
+"from May 1, 2025 to April 30, 2026". The year starts where the organization's
+fiscal year does, as the policy that answers
+`finances.fairgarden.org/policies/fiscal-year` says, and the checks refuse one
+that does not.
+
+Each line is a term too: money expected to come in or to go out, with what
+kind of expense it is, why it is there, and who may spend it where the members
+give it to somebody: a position, a committee, or a task force by name. So
+`who-does-what` knows `spending-the-spring-fair-2025`, as the Events
+Committee's; and `approving-the-spring-fair-2025`, as its head's. A committee
+can adopt a rule of its own on who approves what it spends, a choice that says
+so as `spendingOf`, and then that rule answers in place of its head.
+
+Two budgets are kept at most: `the-budget`, the newest, and
+`the-previous-budget`, which is still in effect until the newest's year begins.
+Adopting another moves the newest to the previous, and the older one goes; the
+history keeps every version.
+
+`spending-from-the-budget` is worked out from them, as `who-does-what` is, and
+answers `finances.fairgarden.org/policies/budget-spending`. It is asked with
+the line, the cost, what has been spent from the line already, and the fiscal
+year by the year it starts in, where there are two budgets; and answers
+`within`, `over` or `not-in-budget`. The page of each budget leads to it, to
+try. Its rules hold the cost against what is left: the line's amount less what
+has been spent.
+
+```json
+{ "facts": { "budget-line": "the-spring-fair", "expense-cost": 120, "spent-on-line": 200, "fiscal-year": 2025 } }
+```
+
+In the policy every service runs, procedure's own policies answer it, and add
+who approves it. Without the fiscal year, they go by the budget in effect
+today, where the organization is:
+
+```json
+{ "outcome": "within", "label": "within the budget", "approves": { "authority": "position:events-committee-head", "label": "the Events Committee Head" } }
+```
+
+Past what is left of the line, or off the budget, the members' own rule on
+spending says who approves it, told that it is not in the budget. So does a
+task force's line once it has reported, which it says as `spender-done`.
+`org.fairgarden.finances.budgets` has each budget's lines, its `totals`, and
+which of its parts it has. Where a parent asks of a budget, as a land trust
+asks its gardens' whether it covers the fiscal year and has every part, `known`
+in `org.fairgarden.finances.facts.budget` answers both from the newest budget,
+so a service need not: whether it starts on the day the fiscal year does, as
+the furthest documents that say so have it; and whether it has income,
+expenses by category and a reason for each line.
+
+The checks refuse a budget with no fiscal year, one off the fiscal year, two
+for one year, and a committee's rule for a committee there is not, or two for
+one. They advise where nothing says when the fiscal year starts, where more
+than two budgets are kept, and where a line is given to no position or
+committee there is: a task force, which no document has.
 
 ## With an OPA of your own
 
@@ -139,9 +375,9 @@ well as this does. The facts go in `input.facts`:
 ```bash
 opa run --server --bundle policies-3f0c9a51be77.tar.gz
 
-curl localhost:8181/v1/data/handbook/policies/who_may_borrow_a_power_tool/decision \
+curl localhost:8181/v1/data/handbook/maple/policies/who-may-borrow-a-power-tool/decision \
   -H 'Content-Type: application/json' \
-  -d '{ "input": { "facts": { "neighbors_age": 17, "neighbor_has_had_the_training": true } } }'
+  -d '{ "input": { "facts": { "neighbors-age": 17, "neighbor-has-had-the-training": true } } }'
 ```
 
 A fact that is left out, or sent as another type, is in `missing`, and the

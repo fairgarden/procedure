@@ -20,7 +20,7 @@ function Value({ term, currency }: { term: Term; currency: string }) {
   if (term.type === 'choice') {
     return <RadioField name={name} label={term.label} items={term.choices.map(({ id, label }) => ({ value: id, label: label || <LocaleDrafts.SaysNothing /> }))} defaultValue={term.value} />
   }
-  if (term.type === 'yes_no') {
+  if (term.type === 'yes-no') {
     return (
       <RadioField
         name={name}
@@ -34,7 +34,9 @@ function Value({ term, currency }: { term: Term; currency: string }) {
     )
   }
   if (term.type === 'text') return <TextField name={name} label={term.label} defaultValue={term.value} />
-  if (term.type === 'number' || term.type === 'money') return <TextField name={name} label={term.label} numeric chars={9} suffix={term.type === 'money' ? currency : term.unit} defaultValue={term.value} />
+  if (term.type === 'number' || term.type === 'money' || term.type === 'budget-line') {
+    return <TextField name={name} label={term.label} numeric chars={9} suffix={term.type === 'number' ? term.unit : currency} defaultValue={term.value} />
+  }
   return null
 }
 
