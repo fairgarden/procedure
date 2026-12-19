@@ -13,7 +13,7 @@ import { days as daysTerm, either, oneOf } from './terms.ts'
 
 export interface Grievances {
   /** Who hears a complaint. */
-  hearers: 'two_members' | 'committee' | 'executive'
+  hearers: 'two-members' | 'committee' | 'executive'
   /** Days from raising it to being heard, and from being heard to a decision. */
   heardDays: number
   decidedDays: number
@@ -26,7 +26,7 @@ export interface Grievances {
 }
 
 export const USUAL_GRIEVANCES: Grievances = {
-  hearers: 'two_members',
+  hearers: 'two-members',
   heardDays: 14,
   decidedDays: 14,
   companion: true,
@@ -35,7 +35,7 @@ export const USUAL_GRIEVANCES: Grievances = {
 }
 
 const HEARERS = {
-  two_members: { named: 'two members who are not part of it', actor: 'The two members hearing it', plural: true },
+  'two-members': { named: 'two members who are not part of it', actor: 'The two members hearing it', plural: true },
   committee: { named: 'the grievance committee', actor: 'The grievance committee', plural: false },
   executive: { named: 'the executive committee', actor: 'The executive committee', plural: false },
 } as const
@@ -52,46 +52,46 @@ const NOTES =
   "A complaint about harassment, violence, discrimination or a child's safety may have to be handled as the law says, and sometimes reported. Check what applies where you are, and do not handle it alone."
 
 export const rightToBeHeard = (answers: Grievances): StatementPolicy => ({
-  id: 'the_right_to_be_heard',
+  id: 'the-right-to-be-heard',
   title: 'The right to be heard',
   topic: 'grievances',
   kind: 'statement',
   purpose: 'A member who feels wronged by another should know, before they ever need to, that they will be heard, by whom, and how soon.',
   notes: NOTES,
-  text: 'A member with a complaint about another member has the right to be heard by {hearers} within {heard} of raising it, and to a decision within {decided} of being heard. {companion} {about_officer} Nobody who is part of a complaint hears it. {appeal}',
+  text: 'A member with a complaint about another member has the right to be heard by {hearers} within {heard} of raising it, and to a decision within {decided} of being heard. {companion} {about-officer} Nobody who is part of a complaint hears it. {appeal}',
   terms: [
-    oneOf('hearers', 'Who hears a complaint', answers.hearers, { two_members: HEARERS.two_members.named, committee: HEARERS.committee.named, executive: HEARERS.executive.named }),
+    oneOf('hearers', 'Who hears a complaint', answers.hearers, { 'two-members': HEARERS['two-members'].named, committee: HEARERS.committee.named, executive: HEARERS.executive.named }),
     daysTerm('heard', 'How soon somebody is heard', answers.heardDays),
     daysTerm('decided', 'How soon after that it is decided', answers.decidedDays),
     either('companion', 'Whether each side can bring someone', answers.companion, 'Each side may bring someone with them.'),
-    oneOf('about_officer', 'Who hears a complaint about an officer', answers.aboutOfficer, ABOUT_AN_OFFICER),
+    oneOf('about-officer', 'Who hears a complaint about an officer', answers.aboutOfficer, ABOUT_AN_OFFICER),
     either('appeal', 'Whether a decision can be taken to the members', answers.appeal, 'Either side can take the decision to the members at their next meeting, and what the members decide is final.', 'The decision is final.'),
   ],
 })
 
-const BOTH_TOLD = yesNo('both_told', 'both people in the complaint were told what it is', 'one of the people in the complaint was not told what it is')
+const BOTH_TOLD = yesNo('both-told', 'both people in the complaint were told what it is', 'one of the people in the complaint was not told what it is')
 const BOTH_HEARD = yesNo(
-  'both_heard',
+  'both-heard',
   'both people in the complaint had the chance to give their side',
   'one of the people in the complaint did not have the chance to give their side'
 )
 const COMPANION_OFFERED = yesNo(
-  'companion_offered',
+  'companion-offered',
   'both people in the complaint were told they could bring someone with them',
   'one of the people in the complaint was not told they could bring someone with them'
 )
-const HEARER_INVOLVED = yesNo('hearer_involved', 'one of those hearing it is part of the complaint', 'none of those hearing it is part of the complaint')
+const HEARER_INVOLVED = yesNo('hearer-involved', 'one of those hearing it is part of the complaint', 'none of those hearing it is part of the complaint')
 
 const SUBJECTS = {
-  two_members: 'The members hearing a complaint',
+  'two-members': 'The members hearing a complaint',
   committee: 'The grievance committee',
   executive: 'The executive committee',
 } as const
 
 export const hearingAComplaint = (answers: Grievances): PermissionPolicy => {
-  const fair = { both_told: true, both_heard: true, ...(answers.companion ? { companion_offered: true } : {}), hearer_involved: false }
+  const fair = { 'both-told': true, 'both-heard': true, ...(answers.companion ? { 'companion-offered': true } : {}), 'hearer-involved': false }
   return {
-    id: 'hearing_a_complaint',
+    id: 'hearing-a-complaint',
     title: 'Hearing a complaint',
     topic: 'grievances',
     kind: 'permission',
@@ -102,21 +102,21 @@ export const hearingAComplaint = (answers: Grievances): PermissionPolicy => {
     action: 'decide what happens',
     facts: [BOTH_TOLD, BOTH_HEARD, ...(answers.companion ? [COMPANION_OFFERED] : []), HEARER_INVOLVED],
     requirements: [
-      { id: 'told', condition: all(holds('both_told')), reason: 'Tell both people what the complaint is first.' },
-      { id: 'heard', condition: all(holds('both_heard')), reason: 'Hear both sides first.' },
+      { id: 'told', condition: all(holds('both-told')), reason: 'Tell both people what the complaint is first.' },
+      { id: 'heard', condition: all(holds('both-heard')), reason: 'Hear both sides first.' },
       ...(answers.companion
-        ? [{ id: 'companion', condition: all(holds('companion_offered')), reason: 'Tell both people they can bring someone with them.' }]
+        ? [{ id: 'companion', condition: all(holds('companion-offered')), reason: 'Tell both people they can bring someone with them.' }]
         : []),
-      { id: 'independent', condition: all(fails('hearer_involved')), reason: 'Someone who is part of it cannot decide it. Ask someone else to hear it.' },
+      { id: 'independent', condition: all(fails('hearer-involved')), reason: 'Someone who is part of it cannot decide it. Ask someone else to hear it.' },
     ],
     examples: [
-      yes('fair_hearing', 'Both told and heard, by people who were not involved', fair),
-      no('one_side', 'Only one side was heard', 'heard', { ...fair, both_heard: false }),
-      no('never_told', 'One of them never knew what it was about', 'told', { ...fair, both_told: false }),
+      yes('fair-hearing', 'Both told and heard, by people who were not involved', fair),
+      no('one-side', 'Only one side was heard', 'heard', { ...fair, 'both-heard': false }),
+      no('never-told', 'One of them never knew what it was about', 'told', { ...fair, 'both-told': false }),
       ...(answers.companion
-        ? [no('came_alone', 'Nobody said they could bring a friend', 'companion', { ...fair, companion_offered: false })]
+        ? [no('came-alone', 'Nobody said they could bring a friend', 'companion', { ...fair, 'companion-offered': false })]
         : []),
-      no('part_of_it', 'One of those hearing it was part of the argument', 'independent', { ...fair, hearer_involved: true }),
+      no('part-of-it', 'One of those hearing it was part of the argument', 'independent', { ...fair, 'hearer-involved': true }),
     ],
   }
 }
@@ -125,14 +125,14 @@ export const complaintProcedure = (answers: Grievances): Procedure => {
   const { actor, plural } = HEARERS[answers.hearers]
   const verb = (base: string, third: string) => (plural ? base : third)
   return {
-    id: 'a_complaint_between_members',
+    id: 'a-complaint-between-members',
     title: 'A complaint between members',
     purpose: 'So a disagreement is settled quickly and fairly, by people who are not part of it.',
     trigger: 'A member is upset by something another member did, and talking it over has not helped',
     outcome: `Both know what was decided, within ${days(answers.decidedDays)} of being heard`,
     steps: [
       { id: 'talk', actor: 'The member with the complaint', action: 'first talks to the other member, if they feel safe to', policies: [] },
-      answers.hearers === 'two_members'
+      answers.hearers === 'two-members'
         ? { id: 'raise', actor: 'The member with the complaint', action: 'tells an officer what happened, in writing or in person', policies: [] }
         : {
             id: 'raise',
@@ -140,7 +140,7 @@ export const complaintProcedure = (answers: Grievances): Procedure => {
             action: `tells ${HEARERS[answers.hearers].named} what happened, in writing or in person`,
             policies: [],
           },
-      ...(answers.hearers === 'two_members'
+      ...(answers.hearers === 'two-members'
         ? [
             {
               id: 'choose',
@@ -165,7 +165,7 @@ export const complaintProcedure = (answers: Grievances): Procedure => {
         action: `${verb('decide', 'decides')} what happens within ${days(answers.decidedDays)}: an apology, an agreement about what changes, or a break from working together`,
         policies: [
           {
-            policy: 'hearing_a_complaint',
+            policy: 'hearing-a-complaint',
             otherwise: 'Put right what is missing first: tell both, hear both, or find someone who is not part of it.',
           },
         ],

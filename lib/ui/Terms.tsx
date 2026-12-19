@@ -18,7 +18,21 @@ export function Terms({ policy }: { policy: Policy }) {
         const value = termValue(term)
         return (
           <SpecListItem key={term.id} label={term.label}>
-            <code>{typeof value === 'string' ? value : Array.isArray(value) ? value.join(', ') : typeof value === 'object' ? `${value.numerator}/${value.denominator}` : String(value)}</code>
+            <code>
+              {typeof value === 'string'
+                ? value
+                : Array.isArray(value)
+                  ? value.join(', ')
+                  : typeof value === 'object'
+                    ? 'numerator' in value
+                      ? `${value.numerator}/${value.denominator}`
+                      : 'amount' in value
+                        ? `${value.flow} ${value.amount}${value.category ? ` (${value.category})` : ''}${value['spent-by'] ? `, ${value['spent-by']}` : ''}`
+                        : 'starts' in value
+                          ? `${value.starts} to ${value.ends}`
+                          : `${value.every} ${value.unit}${value.months ? ` (${value.months.join(', ')})` : ''}`
+                    : String(value)}
+            </code>
             {term.type === 'number' && term.unit ? ` ${term.unit}` : null}
           </SpecListItem>
         )

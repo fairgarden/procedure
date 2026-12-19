@@ -11,7 +11,7 @@ import type { Id } from './handbook/model.ts'
  */
 
 export class UnknownPolicyError extends Error {
-  readonly what: 'policy' | 'revision' | 'nothing'
+  readonly what: 'policy' | 'clause' | 'revision' | 'nothing'
 
   constructor(what: UnknownPolicyError['what']) {
     super(what === 'nothing' ? 'No policy is in force' : `There is no such ${what}`)
@@ -45,10 +45,16 @@ export const bundleFor = async (tenant: string, revision?: string): Promise<Adop
  */
 export const ask = async (
   tenant: string,
-  { policy, facts, revision }: { policy: Id; facts: Record<string, unknown>; revision?: string }
+  { policy: asked, facts, revision }: { policy: string; facts: Record<string, unknown>; revision?: string }
 ): Promise<Reached & { revision: string; version: number }> => {
   const bundle = await bundleFor(tenant, revision)
   const evaluator = await evaluatorFor(tenant, bundle.digest)
-  if (!evaluator.policies.includes(policy)) throw new UnknownPolicyError('policy')
-  return { ...reach(evaluator.links, policy, facts, (id, told) => evaluator.evaluate(id, told)), revision: bundle.revision, version: bundle.version }
+  // A standard policy is asked of whichever policy fills it in that version, and a standard agreement of the clause asked for: see `standards.ts`.
+  const clauses = evaluator.agreements.get(asked)
+  const { clause, ...rest } = facts
+  const policy = clauses ? (typeof clause === 'string' ? clauses.get(clause) : undefined) : (evaluator.standards.get(asked) ?? asked)
+  if (clauses && policy === undefined) throw new UnknownPolicyError('clause')
+  if (!policy || !evaluator.policies.includes(policy)) throw new UnknownPolicyError('policy')
+  const told = clauses ? rest : facts
+  return { ...reach(evaluator.links, policy, told, (id, given) => evaluator.evaluate(id, given)), revision: bundle.revision, version: bundle.version }
 }

@@ -1,5 +1,5 @@
 import { digestOf } from './files.ts'
-import { decides, Handbook, idFrom, type Article, type Chapter, type Id, type Origin, type Policy, type Procedure } from './model.ts'
+import { decides, Handbook, idFrom, policiesIn, type Article, type Chapter, type Id, type Origin, type Part, type Policy, type Procedure } from './model.ts'
 
 /**
  * Rules that come from another organization. There are two ways they do, and
@@ -93,7 +93,7 @@ const originId = (handbook: Handbook, name: string): Id => {
 /** Its facts, answered by the parent's own policies and not by one of this group's that has the same name. */
 const answeredByTheirs = (policy: Policy, names: Map<Id, Id>): Policy =>
   decides(policy)
-    ? { ...policy, facts: policy.facts.map((fact) => (fact.type === 'yes_no' && fact.policy ? { ...fact, policy: names.get(fact.policy) ?? fact.policy } : fact)) }
+    ? { ...policy, facts: policy.facts.map((fact) => (fact.type === 'yes-no' && fact.policy ? { ...fact, policy: names.get(fact.policy) ?? fact.policy } : fact)) }
     : policy
 
 const renamed = (procedure: Procedure, names: Map<Id, Id>): Procedure => ({
@@ -193,7 +193,11 @@ export const follow = (handbook: Handbook, { name, version, handbook: theirs }: 
     (article): Article => ({
       ...article,
       id: named(article.id),
-      sections: article.sections.map((section) => ({ ...section, ...(section.policy ? { policy: names.get(section.policy) ?? section.policy } : {}) })),
+      sections: article.sections.map((section) => ({
+        ...section,
+        ...(section.policy ? { policy: names.get(section.policy) ?? section.policy } : {}),
+        ...(section.also ? { also: section.also.map((policy) => names.get(policy) ?? policy) } : {}),
+      })),
       from,
     })
   )
@@ -207,6 +211,9 @@ export const follow = (handbook: Handbook, { name, version, handbook: theirs }: 
       id,
       procedures: chapter.procedures.map((procedure) => procedureNames.get(procedure) ?? procedure),
       policies: chapter.policies.map((policy) => names.get(policy) ?? policy).filter((policy) => !kept.has(policy)),
+      ...(chapter.parts ? { parts: renamedParts(chapter.parts, names) } : {}),
+      ...(chapter.policy ? { policy: names.get(chapter.policy) ?? chapter.policy } : {}),
+      ...(chapter.also ? { also: chapter.also.map((policy) => names.get(policy) ?? policy) } : {}),
       from,
     })
     hold({ kind: 'chapters', id })
@@ -231,10 +238,19 @@ export const stopFollowing = (handbook: Handbook, id: Id): void => {
   else delete handbook.origins[id]
 }
 
+/** A document's parts, with the policies read from them called what they are called here. */
+const renamedParts = (parts: readonly Part[], names: ReadonlyMap<Id, Id>): Part[] =>
+  parts.map((part) => ({
+    ...part,
+    ...(part.policy ? { policy: names.get(part.policy) ?? part.policy } : {}),
+    ...(part.also ? { also: part.also.map((policy) => names.get(policy) ?? policy) } : {}),
+    ...(part.parts ? { parts: renamedParts(part.parts, names) } : {}),
+  }))
+
 /** Whether a rule of a parent's can be made one's own: one its bylaws do not hold. */
 export const canMakeOwn = (handbook: Handbook, policy: Id): boolean =>
   holderOf(handbook, { kind: 'policies', id: policy }) !== undefined &&
-  !handbook.bylaws.articles.some(({ sections }) => sections.some((section) => section.policy === policy))
+  !handbook.bylaws.articles.some(({ sections }) => sections.some((section) => policiesIn(section).includes(policy)))
 
 /** Make a rule of a parent's P&P one's own, in a chapter of one's own, to change from here. */
 export const makeOwn = (handbook: Handbook, policy: Id, chapter: Chapter): void => {

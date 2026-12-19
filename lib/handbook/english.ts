@@ -1,3 +1,4 @@
+import { MONTHS, saysWhatIs, yearEnding } from './model.ts'
 import type {
   ChoicePolicy,
   Comparison,
@@ -5,9 +6,11 @@ import type {
   Fact,
   FactValue,
   Id,
+  Month,
   PermissionPolicy,
   Policy,
   Quantity,
+  Schedule,
   Requirement,
   Term,
   Test,
@@ -155,6 +158,19 @@ export const capitalize = (text: string): string => {
   return character.toLocaleUpperCase('en') + text.slice(character.length)
 }
 
+/**
+ * The first letter small, as words go in the middle of a sentence: "the
+ * Treasurer", "events". A first word in capitals, as "MLT" or "MLT’s", is a
+ * name, and stays as it is.
+ */
+export const lowerFirst = (text: string): string => {
+  if (/^\p{Lu}[\p{Lu}\d]+(?:[’']s)?(?![\p{Ll}])/u.test(text)) return text
+  const first = text.codePointAt(0)
+  if (first === undefined) return text
+  const character = String.fromCodePoint(first)
+  return character.toLocaleLowerCase('en') + text.slice(character.length)
+}
+
 const numberFormat = new Intl.NumberFormat('en', { maximumFractionDigits: 20 })
 
 /** Every digit it has, and no more: 1,000, 12.5, 0.07. */
@@ -254,7 +270,13 @@ export const shareInEnglish = (numerator: number, denominator: number): string =
 }
 
 /** What a share is of, after "of": "the number of votes cast" is "the votes cast", as anyone would say it. */
-const wholeOf = (share: string, label: string): string => (share.endsWith(' of') ? label.replace(/^the (?:total )?number of (?=\S)/i, 'the ') : label)
+const wholeOf = (share: string, label: string): string => {
+  const counted = share.endsWith(' of') ? /^the (?:total )?number of (?=\S)/i.exec(label) : null
+  if (!counted) return label
+  // "50% of the members", but "50% of its members": words that already say whose they are need no "the".
+  const rest = label.slice(counted[0].length)
+  return /^(?:the|a|an|its|their|his|her|our|your|my|this|that|these|those|each|every|all)\s|^\S+[’']s\s/i.test(rest) ? rest : `the ${rest}`
+}
 
 /*
  * Facts and tests.
@@ -265,13 +287,13 @@ const factsOf = (policy: Policy): Fact[] => (policy.kind === 'statement' ? [] : 
 const findFact = (policy: Policy, id: Id): Fact | undefined => factsOf(policy).find((fact) => fact.id === id)
 
 /** What a fact is called; its id, spaced, until it has a label. */
-export const factLabel = (fact: Fact): string => fact.label.trim() || fact.id.replace(/_/g, ' ')
+export const factLabel = (fact: Fact): string => fact.label.trim() || fact.id.replace(/-/g, ' ')
 
-const negativeOf = (fact: Extract<Fact, { type: 'yes_no' }>) =>
+const negativeOf = (fact: Extract<Fact, { type: 'yes-no' }>) =>
   fact.negative.trim() || `it is not so that ${factLabel(fact)}`
 
 /** A fact a test names that the policy no longer has. */
-const unknownFact = (id: Id) => `“${id.replace(/_/g, ' ')}” (a fact this policy does not ask for)`
+const unknownFact = (id: Id) => `“${id.replace(/-/g, ' ')}” (a fact this policy does not ask for)`
 
 const subjectOf = (policy: Policy, id: Id) => {
   const fact = findFact(policy, id)
@@ -280,14 +302,14 @@ const subjectOf = (policy: Policy, id: Id) => {
 
 const choiceLabel = (fact: Fact | undefined, id: Id) => {
   const choice = fact?.type === 'choice' ? fact.choices.find((candidate) => candidate.id === id) : undefined
-  return choice?.label.trim() || `“${id.replace(/_/g, ' ')}”`
+  return choice?.label.trim() || `“${id.replace(/-/g, ' ')}”`
 }
 
 const COMPARE: Record<Comparison, string> = {
-  at_least: 'at least',
-  more_than: 'more than',
-  at_most: 'at most',
-  less_than: 'less than',
+  'at-least': 'at least',
+  'more-than': 'more than',
+  'at-most': 'at most',
+  'less-than': 'less than',
   equals: 'exactly',
 }
 
@@ -301,6 +323,7 @@ const amountInEnglish = (value: number, fact: Fact | undefined, options: English
 const quantityTo = (to: Quantity, fact: Fact | undefined, policy: Policy, options: EnglishOptions) => {
   if ('number' in to) return amountInEnglish(to.number, fact, options)
   if ('fact' in to) return subjectOf(policy, to.fact)
+  if ('less' in to) return `${amountInEnglish(to.less.number, fact, options)} less ${subjectOf(policy, to.less.fact)}`
   const share = shareInEnglish(to.share.numerator, to.share.denominator)
   return `${share} ${wholeOf(share, subjectOf(policy, to.share.of))}`
 }
@@ -318,7 +341,7 @@ const predicate = (test: Test, policy: Policy, options: EnglishOptions, verb: 'i
   if ('compare' in test) {
     // Fewer people, and less time: what is counted one by one says so in its name.
     const counted = fact?.type === 'number' && /^(?:the )?number of\b/i.test(factLabel(fact))
-    const compare = test.compare === 'less_than' && counted ? 'fewer than' : COMPARE[test.compare]
+    const compare = test.compare === 'less-than' && counted ? 'fewer than' : COMPARE[test.compare]
     return `${verb} ${compare} ${quantityTo(test.to, fact, policy, options)}`
   }
   return `${verb} ${test.is ? 'so' : 'not so'}`
@@ -330,7 +353,7 @@ export const limitInEnglish = (fact: Fact, compare: Comparison): string => capit
 
 export const testInEnglish = (test: Test, policy: Policy, options: EnglishOptions): string => {
   const fact = findFact(policy, test.fact)
-  if ('is' in test && fact?.type === 'yes_no') return test.is ? factLabel(fact) : negativeOf(fact)
+  if ('is' in test && fact?.type === 'yes-no') return test.is ? factLabel(fact) : negativeOf(fact)
   if ('is' in test) return `${test.is ? '' : 'it is not so that '}${subjectOf(policy, test.fact)}`
   return `${subjectOf(policy, test.fact)} ${predicate(test, policy, options, 'is')}`
 }
@@ -383,7 +406,7 @@ export const reasonFor = (requirement: Requirement, policy: Policy, options: Eng
 const sentenceStart = (text: string, fallback: string) => capitalize(text.trim() || fallback)
 
 const permissionLead = (policy: PermissionPolicy, count: number) => {
-  const opening = `${sentenceStart(policy.subject, 'Someone')} ${policy.verb === 'is' ? 'is' : 'may'} ${policy.action.trim() || (policy.verb === 'is' ? 'so' : 'do this')}`
+  const opening = `${sentenceStart(policy.subject, 'Someone')} ${saysWhatIs(policy) ? policy.verb : 'may'} ${policy.action.trim() || (saysWhatIs(policy) ? 'so' : 'do this')}`
   if (count === 0) return `${opening}.`
   if (count === 1) return `${opening} only if`
   return `${opening} only if all of these are true:`
@@ -392,7 +415,7 @@ const permissionLead = (policy: PermissionPolicy, count: number) => {
 const choiceLead = (policy: ChoicePolicy) => sentenceStart(policy.lead, 'The answer is')
 
 const outcomeLabel = (policy: ChoicePolicy, id: Id) =>
-  policy.outcomes.find((outcome) => outcome.id === id)?.label.trim() || `“${id.replace(/_/g, ' ')}”`
+  policy.outcomes.find((outcome) => outcome.id === id)?.label.trim() || `“${id.replace(/-/g, ' ')}”`
 
 const UNANSWERED = 'If none of these applies, this policy gives no answer.'
 
@@ -401,6 +424,22 @@ const UNANSWERED = 'If none of these applies, this policy gives no answer.'
  */
 
 /** A term, as it goes in a policy's words. */
+export const monthName = (month: Month) => month.charAt(0).toUpperCase() + month.slice(1)
+
+/** The months, in words: "from May to October" where they run on, else "in May, June and September". */
+const monthsInEnglish = (months: readonly Month[]): string => {
+  const at = months.map((month) => MONTHS.indexOf(month)).sort((a, b) => a - b)
+  const runs = at.every((month, index) => index === 0 || month === at[index - 1] + 1)
+  if (at.length > 2 && runs) return `from ${monthName(MONTHS[at[0]])} to ${monthName(MONTHS[at.at(-1)!])}`
+  return `in ${listInEnglish(at.map((month) => monthName(MONTHS[month])), 'and')}`
+}
+
+/** A schedule in words: "every day", "every 3 days from May to October", "every week in June and July". */
+export const scheduleInEnglish = (schedule: Schedule): string => {
+  const every = schedule.every === 1 ? `every ${schedule.unit}` : `every ${schedule.every} ${schedule.unit}s`
+  return schedule.months && schedule.months.length < 12 ? `${every} ${monthsInEnglish(schedule.months)}` : every
+}
+
 export const termInEnglish = (term: Term, options: EnglishOptions): string => {
   switch (term.type) {
     case 'number':
@@ -409,7 +448,7 @@ export const termInEnglish = (term: Term, options: EnglishOptions): string => {
       return moneyInEnglish(term.value, options.currency)
     case 'share':
       return `${term.value.atLeast ? 'at least' : 'more than'} ${shareName(term.value.numerator, term.value.denominator)}`
-    case 'yes_no':
+    case 'yes-no':
       return term.value ? term.yes : term.no
     case 'choice':
       return term.choices.find(({ id }) => id === term.value)?.label ?? ''
@@ -422,10 +461,34 @@ export const termInEnglish = (term: Term, options: EnglishOptions): string => {
       return term.value.some(({ label }) => label.includes(','))
         ? term.value.map(({ label }) => label).join('; ').replace(/; ([^;]*)$/, '; and $1')
         : listInEnglish(term.value.map(({ label }) => label), 'and')
+    case 'schedule':
+      return scheduleInEnglish(term.value)
+    case 'budget-line':
+      return budgetLineInEnglish(term, options)
+    case 'fiscal-year':
+      return fiscalYearInEnglish(term.value)
   }
 }
 
-const PLACE = /\{([a-z][a-z0-9_]*)\}/g
+/** A day in words: "May 1, 2024". */
+export const dayInEnglish = (day: string): string => {
+  const [year, month, date] = day.split('-').map(Number)
+  return `${monthName(MONTHS[month - 1])} ${date}, ${year}`
+}
+
+/** A fiscal year in words, by its first day: "from May 1, 2024 to April 30, 2025". */
+export const fiscalYearInEnglish = (starts: string): string => `from ${dayInEnglish(starts)} to ${dayInEnglish(yearEnding(starts))}`
+
+/** A line of a budget, as an item of its list: "The spring fair, for events: $400, which the Events Committee may spend. The fair pays for itself." */
+export const budgetLineInEnglish = (line: Extract<Term, { type: 'budget-line' }>, options: EnglishOptions): string =>
+  [
+    `${line.label}${line.category ? `, for ${lowerFirst(line.category)}` : ''}: ${moneyInEnglish(line.value, options.currency)}`,
+    line.spentBy ? `, which ${lowerFirst(line.spentBy)} may spend` : '',
+    // A sentence of its own after it, where it says why.
+    line.reason?.trim() ? `. ${line.reason.trim()}` : '',
+  ].join('')
+
+const PLACE = /\{([a-z][a-z0-9-]*)\}/g
 
 /** The terms that some words are written with. */
 export const placedIn = (text: string | undefined): Set<Id> => new Set([...(text ?? '').matchAll(PLACE)].map(([, id]) => id))
@@ -578,7 +641,7 @@ export const policyText = (policy: Policy, options: EnglishOptions): string => {
  */
 
 const isValue = (fact: Fact, value: unknown): value is FactValue => {
-  if (fact.type === 'yes_no') return typeof value === 'boolean'
+  if (fact.type === 'yes-no') return typeof value === 'boolean'
   if (fact.type === 'number' || fact.type === 'money') return typeof value === 'number' && Number.isFinite(value)
   return typeof value === 'string' && fact.choices.some((choice) => choice.id === value)
 }
@@ -595,13 +658,13 @@ const shown = (value: unknown) => {
  */
 export const factValueInEnglish = (fact: Fact, value: unknown, options: EnglishOptions): string => {
   const label = factLabel(fact)
-  if (value === undefined || value === null) return fact.type === 'yes_no' ? `it is not known whether ${label}` : `${label} is not known`
+  if (value === undefined || value === null) return fact.type === 'yes-no' ? `it is not known whether ${label}` : `${label} is not known`
   if (!isValue(fact, value)) {
     const wanted =
-      fact.type === 'yes_no' ? 'yes or no' : fact.type === 'choice' ? 'one of the choices' : fact.type === 'money' ? 'an amount' : 'a number'
+      fact.type === 'yes-no' ? 'yes or no' : fact.type === 'choice' ? 'one of the choices' : fact.type === 'money' ? 'an amount' : 'a number'
     return `${label} is given as ${shown(value)}, which is not ${wanted}`
   }
-  if (fact.type === 'yes_no') return value ? label : negativeOf(fact)
+  if (fact.type === 'yes-no') return value ? label : negativeOf(fact)
   if (fact.type === 'choice') return `${label} is ${choiceLabel(fact, value as Id)}`
   return `${label} is ${amountInEnglish(value as number, fact, options)}`
 }
@@ -631,7 +694,7 @@ export const situationInEnglish = (policy: Policy, facts: Record<string, unknown
   for (const fact of factsOf(policy)) {
     const value = Object.hasOwn(facts, fact.id) ? facts[fact.id] : undefined
     if (value === undefined || value === null) {
-      unknown.push(fact.type === 'yes_no' ? `whether ${factLabel(fact)}` : `what ${factLabel(fact)} is`)
+      unknown.push(fact.type === 'yes-no' ? `whether ${factLabel(fact)}` : `what ${factLabel(fact)} is`)
     } else {
       const of = wholes.get(fact.id)
       known.push(factValueInEnglish(fact, value, options) + (of && Object.hasOwn(facts, of) ? asShare(value, facts[of]) : ''))

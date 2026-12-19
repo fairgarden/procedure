@@ -71,9 +71,9 @@ export const factIn = (policy: Policy, id: Id): Fact => {
 
 /** The shares of the votes the basics offer, as fractions and as words. A third is said as one, since no percentage is. */
 export const SHARES = {
-  majority: { numerator: 1, denominator: 2, compare: 'more_than', label: 'More than 50%' },
-  two_thirds: { numerator: 2, denominator: 3, compare: 'at_least', label: 'Two-thirds (about 67%)' },
-  three_quarters: { numerator: 3, denominator: 4, compare: 'at_least', label: '75%' },
+  majority: { numerator: 1, denominator: 2, compare: 'more-than', label: 'More than 50%' },
+  'two-thirds': { numerator: 2, denominator: 3, compare: 'at-least', label: 'Two-thirds (about 67%)' },
+  'three-quarters': { numerator: 3, denominator: 4, compare: 'at-least', label: '75%' },
 } as const
 export type ShareName = keyof typeof SHARES
 

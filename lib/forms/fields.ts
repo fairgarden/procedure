@@ -109,10 +109,10 @@ export const rearrange = <T>(items: T[], verb: string, index: number): T[] => {
   return moved
 }
 
-/** The next unused `name_1`, `name_2`. */
+/** The next unused `name-1`, `name-2`. */
 export const nextId = (name: string, taken: { id: string }[]): string => {
   const used = new Set(taken.map(({ id }) => id))
-  for (let n = 1; ; n += 1) if (!used.has(`${name}_${n}`)) return `${name}_${n}`
+  for (let n = 1; ; n += 1) if (!used.has(`${name}-${n}`)) return `${name}-${n}`
 }
 
 /**

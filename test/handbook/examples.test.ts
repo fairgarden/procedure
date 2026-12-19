@@ -7,17 +7,17 @@ import { handbookToRego } from '../../lib/handbook/rego.ts'
 import { election, handbookOf, membership, purchases, runOpa, statement, withFiles } from './fixtures.ts'
 import { referenceAnswer } from './reference.ts'
 
-const adult = { age: 30, lives_nearby: true, works_nearby: false, student: false, dues: 20 }
+const adult = { age: 30, 'lives-nearby': true, 'works-nearby': false, student: false, dues: 20 }
 
 /** Examples that pass, and examples that do not, each for its own reason. */
 const tried = (): Handbook => {
   const member = membership()
   member.examples.push(
-    { id: 'wrong_yes', title: 'Too young, said to be fine', facts: { ...adult, age: 16 }, expect: { allow: true } },
-    { id: 'wrong_no', title: 'Fine, said not to be', facts: adult, expect: { allow: false } },
-    { id: 'wrong_reason', title: 'Too young, said to be too far', facts: { ...adult, age: 16 }, expect: { allow: false, because: ['nearby'] } },
-    { id: 'too_many', title: 'Too young, said to be far too', facts: { ...adult, age: 16 }, expect: { allow: false, because: ['old_enough', 'nearby'] } },
-    { id: 'both', title: 'Young and far', facts: { ...adult, age: 16, lives_nearby: false }, expect: { allow: false, because: ['nearby', 'old_enough'] } },
+    { id: 'wrong-yes', title: 'Too young, said to be fine', facts: { ...adult, age: 16 }, expect: { allow: true } },
+    { id: 'wrong-no', title: 'Fine, said not to be', facts: adult, expect: { allow: false } },
+    { id: 'wrong-reason', title: 'Too young, said to be too far', facts: { ...adult, age: 16 }, expect: { allow: false, because: ['nearby'] } },
+    { id: 'too-many', title: 'Too young, said to be far too', facts: { ...adult, age: 16 }, expect: { allow: false, because: ['old-enough', 'nearby'] } },
+    { id: 'both', title: 'Young and far', facts: { ...adult, age: 16, 'lives-nearby': false }, expect: { allow: false, because: ['nearby', 'old-enough'] } },
     { id: 'unsaid', title: 'Nobody said how old', facts: { ...adult, age: undefined as never }, expect: { allow: false } }
   )
   const buy = purchases()
@@ -36,15 +36,15 @@ describe('running examples', () => {
     if (!compiled.archive) throw new Error('nothing compiled')
     const results = runExamples(await openBundle(compiled.archive), handbook)
     expect(results.map(({ policy, example, passed, difference }) => ({ policy, example, passed, difference }))).toEqual([
-      { policy: 'becoming_a_member', example: 'adult_neighbor', passed: true, difference: undefined },
-      { policy: 'becoming_a_member', example: 'teen', passed: true, difference: undefined },
-      { policy: 'becoming_a_member', example: 'wrong_yes', passed: false, difference: 'It says no, where the example says yes: (a) stands in the way.' },
-      { policy: 'becoming_a_member', example: 'wrong_no', passed: false, difference: 'It says yes, where the example says no.' },
-      { policy: 'becoming_a_member', example: 'wrong_reason', passed: false, difference: 'It says no because of (a), where the example says because of (b).' },
-      { policy: 'becoming_a_member', example: 'too_many', passed: false, difference: 'It says no because of (a), where the example says because of (a) and (b).' },
-      { policy: 'becoming_a_member', example: 'both', passed: true, difference: undefined },
-      { policy: 'becoming_a_member', example: 'unsaid', passed: false, difference: "It cannot decide without knowing the applicant's age." },
-      { policy: 'purchases', example: 'small_one', passed: true, difference: undefined },
+      { policy: 'becoming-a-member', example: 'adult-neighbor', passed: true, difference: undefined },
+      { policy: 'becoming-a-member', example: 'teen', passed: true, difference: undefined },
+      { policy: 'becoming-a-member', example: 'wrong-yes', passed: false, difference: 'It says no, where the example says yes: (a) stands in the way.' },
+      { policy: 'becoming-a-member', example: 'wrong-no', passed: false, difference: 'It says yes, where the example says no.' },
+      { policy: 'becoming-a-member', example: 'wrong-reason', passed: false, difference: 'It says no because of (a), where the example says because of (b).' },
+      { policy: 'becoming-a-member', example: 'too-many', passed: false, difference: 'It says no because of (a), where the example says because of (a) and (b).' },
+      { policy: 'becoming-a-member', example: 'both', passed: true, difference: undefined },
+      { policy: 'becoming-a-member', example: 'unsaid', passed: false, difference: "It cannot decide without knowing the applicant's age." },
+      { policy: 'purchases', example: 'small-one', passed: true, difference: undefined },
       { policy: 'purchases', example: 'big', passed: false, difference: 'It answers the members, where the example expects the board.' },
       { policy: 'purchases', example: 'budgeted', passed: true, difference: undefined },
       { policy: 'unanswered', example: 'huge', passed: false, difference: 'It gives no answer, where the example expects the members.' },
@@ -62,10 +62,14 @@ describe('running examples', () => {
       return JSON.parse(run.stdout) as Array<{ package: string; name: string; fail?: boolean; error?: unknown }>
     })
     const verdicts = new Map(
-      tested.map((test) => [`${test.package.replace(/^data\.handbook\.tests\.(.*)_test$/, '$1')} ${test.name.replace(/^test_/, '')}`, !test.fail && !test.error])
+      tested
+        // What still stands where else a policy is asked is not one of its examples.
+        .filter((test) => !/_stands(_in_the_agreement)?$|^test_its_terms_stand/.test(test.name))
+        // Its tests are named for its examples, in Rego's own names: `test_old_enough` for `old-enough`.
+        .map((test) => [`${/\.tests(?:\.|\[")([a-z0-9-]+?)_test"?\]?$/.exec(test.package)?.[1]} ${test.name.replace(/^test_/, '').replaceAll('_', '-')}`, !test.fail && !test.error])
     )
     // The one that was put together has examples of its own, which nobody wrote.
-    for (const key of verdicts.keys()) if (key.startsWith('who_does_what ')) verdicts.delete(key)
+    for (const key of verdicts.keys()) if (key.startsWith('who-does-what ')) verdicts.delete(key)
     expect(verdicts).toEqual(passed)
   })
 
@@ -73,7 +77,7 @@ describe('running examples', () => {
     const compiled = await compileHandbook(handbookOf(purchases()))
     if (!compiled.archive) throw new Error('nothing compiled')
     const [result] = runExamples(await openBundle(compiled.archive), handbookOf(membership()))
-    expect(result).toMatchObject({ passed: false, answer: null, difference: 'It could not be asked: There is no becoming_a_member policy to ask.' })
+    expect(result).toMatchObject({ passed: false, answer: null, difference: 'It could not be asked: There is no becoming-a-member policy to ask.' })
   })
 })
 
@@ -83,13 +87,13 @@ describe('coverage', () => {
     expect(coverage({ ...membership(), examples: [] })).toEqual({
       kind: 'permission',
       answers: ['allow', 'deny'],
-      requirements: ['old_enough', 'nearby', 'paid'],
+      requirements: ['old-enough', 'nearby', 'paid'],
       complete: false,
     })
     // Shown alone by its facts, though the example does not name it.
     const shown = membership()
     shown.examples.push(
-      { id: 'far', title: 'Far', facts: { ...adult, lives_nearby: false }, expect: { allow: false } },
+      { id: 'far', title: 'Far', facts: { ...adult, 'lives-nearby': false }, expect: { allow: false } },
       { id: 'poor', title: 'Poor', facts: { ...adult, dues: 1 }, expect: { allow: false, because: ['paid'] } }
     )
     expect(coverage(shown)).toEqual({ kind: 'permission', answers: [], requirements: [], complete: true })
@@ -118,7 +122,7 @@ describe('suggestions', () => {
     expect(values(suggestions, 'dues')).toEqual(expect.arrayContaining([12.49, 12.5]))
     expect(suggestions.find(({ facts }) => facts.age === 17)!.title).toBe("The applicant's age is 17 years")
     // Only (b) in the way: neither lives nor works nearby.
-    const far = suggestions.find(({ facts }) => !facts.lives_nearby && !facts.works_nearby)!
+    const far = suggestions.find(({ facts }) => !facts['lives-nearby'] && !facts['works-nearby'])!
     expect(referenceAnswer(policy, far.facts)).toMatchObject({ allow: false, reasons: { nearby: expect.any(String) } })
     expect(Object.keys((referenceAnswer(policy, far.facts) as { reasons: object }).reasons)).toEqual(['nearby'])
     // (c) excused: a student who paid too little.
@@ -128,7 +132,7 @@ describe('suggestions', () => {
 
   it('try a share at and just under a round number of votes', () => {
     const suggestions = suggestExamples(election())
-    const tried = suggestions.filter(({ facts }) => facts.votes_cast === 30).map(({ facts }) => facts.votes_for)
+    const tried = suggestions.filter(({ facts }) => facts['votes-cast'] === 30).map(({ facts }) => facts['votes-for'])
     expect(tried).toEqual(expect.arrayContaining([19, 20]))
   })
 
@@ -158,7 +162,7 @@ describe('suggestions', () => {
       examples: [],
       requirements: Array.from({ length: 30 }, (_, index) => ({
         id: `r${index}`,
-        condition: { match: 'all' as const, tests: [{ fact: 'age', compare: 'at_least' as const, to: { number: index } }] },
+        condition: { match: 'all' as const, tests: [{ fact: 'age', compare: 'at-least' as const, to: { number: index } }] },
       })),
     }
     expect(suggestExamples(many)).toHaveLength(12)

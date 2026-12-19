@@ -13,8 +13,8 @@ const titleOf = (at: string, sides: readonly Handbook[]): string => {
     folder === 'committees' ? handbook.committees[id]?.name : undefined,
     folder === 'positions' ? handbook.positions[id]?.title : undefined,
   ])
-  const where = inside.map((part) => part.replaceAll('_', ' '))
-  return [things.find(Boolean) ?? id.replaceAll('_', ' '), ...where].filter(Boolean).join(' · ')
+  const where = inside.map((part) => part.replaceAll('-', ' '))
+  return [things.find(Boolean) ?? id.replaceAll('-', ' '), ...where].filter(Boolean).join(' · ')
 }
 
 /** One side's, in words where it has any: a sentence as it is, a condition as it reads. */

@@ -3,7 +3,7 @@ import { BylawsChanges, type Condition, type Policy, type Test } from './model.t
 /**
  * What it takes to change the bylaws is kept twice: as numbers with the bylaws
  * (`bylaws.changes`), which are what this service holds a change to; and in
- * the bylaws' own words, as the policy `changing_the_bylaws`, which is what
+ * the bylaws' own words, as the policy `changing-the-bylaws`, which is what
  * the members read and programs ask. This reads the numbers that policy holds,
  * where it is written the way the template writes it, so the two can be kept
  * saying the same (`in-step.ts`), and a draft where they do not is refused
@@ -13,7 +13,7 @@ import { BylawsChanges, type Condition, type Policy, type Test } from './model.t
  */
 
 /** The policy that says it in words. */
-export const AMENDING = 'changing_the_bylaws'
+export const AMENDING = 'changing-the-bylaws'
 
 type Share = { numerator: number; denominator: number }
 
@@ -41,29 +41,29 @@ export const numbersIn = (policy: Policy | undefined): Numbers | undefined => {
   const requirement = (id: string) => policy.requirements.find((each) => each.id === id)
   const [votes, notice, quorum] = [requirement('votes'), requirement('notice'), requirement('quorum')]
 
-  const cast = shareIn(only(votes?.condition), 'votes_for', 'votes_cast', ['at_least', 'more_than'])
+  const cast = shareIn(only(votes?.condition), 'votes-for', 'votes-cast', ['at-least', 'more-than'])
   if (!cast) return undefined
   let noticeDays = 0
   let withoutNotice: Share | undefined
   if (notice) {
     const test = only(notice.condition)
-    if (!test || test.fact !== 'change_notice' || !('compare' in test) || test.compare !== 'at_least' || !('number' in test.to)) return undefined
+    if (!test || test.fact !== 'change-notice' || !('compare' in test) || test.compare !== 'at-least' || !('number' in test.to)) return undefined
     noticeDays = test.to.number
     if (notice.unless) {
-      const most = shareIn(only(notice.unless), 'votes_for', 'voting_members', ['more_than'])
+      const most = shareIn(only(notice.unless), 'votes-for', 'voting-members', ['more-than'])
       if (!most) return undefined
       withoutNotice = { numerator: most.numerator, denominator: most.denominator }
     }
   }
   let taking: Share | undefined
   if (quorum) {
-    const part = shareIn(only(quorum.condition), 'members_taking_part', 'voting_members', ['at_least'])
+    const part = shareIn(only(quorum.condition), 'members-taking-part', 'voting-members', ['at-least'])
     if (!part) return undefined
     taking = { numerator: part.numerator, denominator: part.denominator }
   }
   return {
     noticeDays,
-    votes: { numerator: cast.numerator, denominator: cast.denominator, atLeast: cast.compare === 'at_least' },
+    votes: { numerator: cast.numerator, denominator: cast.denominator, atLeast: cast.compare === 'at-least' },
     ...(taking ? { quorum: taking } : {}),
     ...(withoutNotice ? { withoutNotice } : {}),
   }

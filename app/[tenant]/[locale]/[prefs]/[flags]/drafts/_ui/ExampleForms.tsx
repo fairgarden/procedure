@@ -12,6 +12,7 @@ import styles from '@fairgarden/procedure/lib/ui/editor.module.css'
 /** A permission's yes or no, in its own words: "May borrow a tool", "Is not in good standing". */
 function Verdict({ policy: { verb, action }, yes }: { policy: PermissionPolicy; yes: boolean }) {
   if (verb === 'is') return yes ? <LocaleDrafts.TheyAre action={action} /> : <LocaleDrafts.TheyAreNot action={action} />
+  if (verb === 'are') return yes ? <LocaleDrafts.TheyArePlural action={action} /> : <LocaleDrafts.TheyAreNotPlural action={action} />
   return yes ? <LocaleDrafts.TheyMay action={action} /> : <LocaleDrafts.TheyMayNot action={action} />
 }
 

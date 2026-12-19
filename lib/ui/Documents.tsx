@@ -3,7 +3,7 @@ import { shareName } from '@fairgarden/procedure/lib/handbook/english'
 import type { ReactNode } from 'react'
 import type from '@fairgarden/design/utils/type.module.css'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
-import type { BylawsChanges, Handbook, Id, Policy } from '@fairgarden/procedure/lib/handbook/model'
+import type { BylawsChanges, Handbook, Id, Part, Policy } from '@fairgarden/procedure/lib/handbook/model'
 import { homesOf, type Home } from '@fairgarden/procedure/lib/handbook/placement'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { Handles } from './Handles'
@@ -36,6 +36,8 @@ function Titled({ href, children }: { href: string | undefined; children: ReactN
 export function Reference({ home }: { home: Home | undefined }) {
   if (!home) return null
   const [part, number] = home.number
+  // In a document, its own heading, as it prints it.
+  if (home.heading !== undefined) return home.heading
   return home.place === 'bylaws' ? (
     <Locale.SectionNumber article={part} number={number} />
   ) : (
@@ -109,7 +111,8 @@ export function BylawsDocument({ handbook, hrefOf }: DocumentProps) {
                   <Titled href={policy && hrefOf?.('policies', policy.id)}>{section.title || policy?.title}</Titled>
                 </h3>
                 <Prose>{section.text}</Prose>
-                {policy ? <PolicyText policy={policy} currency={currency} /> : null}
+                {/* Its own words are what is binding, where it has them: its policy is how a program reads them, a link away. */}
+                {policy && section.text === undefined ? <PolicyText policy={policy} currency={currency} /> : null}
               </section>
             )
           })}
@@ -233,6 +236,8 @@ export function ProceduresDocument({ handbook, hrefOf }: DocumentProps) {
               {looksAfter ? <Locale.LookedAfterBy committee={looksAfter} /> : <Locale.NobodyLooksAfter />}
             </p>
             <Prose>{chapter.intro}</Prose>
+            <Parts parts={chapter.parts ?? []} chapter={chapter.id} depth={0} handbook={handbook} hrefOf={hrefOf} />
+            <Prose>{chapter.closing}</Prose>
             {chapter.procedures.map((id, p) =>
               handbook.procedures[id] ? (
                 <section key={id} id={anchor('procedure', id)} className={styles.item}>
@@ -272,6 +277,26 @@ export function ProceduresDocument({ handbook, hrefOf }: DocumentProps) {
       </section>
     </div>
   )
+}
+
+/**
+ * A document's parts, as it prints them: each heading, number and all, and its
+ * words, which are binding. The policies read from them are a link away.
+ */
+function Parts({ parts, chapter, depth, handbook, hrefOf }: { parts: readonly Part[]; chapter: Id; depth: number; handbook: Handbook; hrefOf?: DocumentProps['hrefOf'] }) {
+  return parts.map((part) => {
+    const Heading = depth === 0 ? 'h3' : depth === 1 ? 'h4' : depth === 2 ? 'h5' : 'h6'
+    return (
+      <section key={part.id} id={anchor(`chapter-${chapter}`, part.id)} className={styles.item}>
+        <Heading className={type.typeSubhead}>
+          <Titled href={part.policy && Object.hasOwn(handbook.policies, part.policy) ? hrefOf?.('policies', part.policy) : undefined}>{part.title}</Titled>
+        </Heading>
+        <Prose>{part.text}</Prose>
+        <Parts parts={part.parts ?? []} chapter={`${chapter}-${part.id}`} depth={depth + 1} handbook={handbook} hrefOf={hrefOf} />
+        <Prose>{part.closing}</Prose>
+      </section>
+    )
+  })
 }
 
 /** Every article, or every chapter and what is in it, to go to. */

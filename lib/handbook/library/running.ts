@@ -26,8 +26,8 @@ const COMPLAINTS: Starter = {
   bylaws: {
     article: 'Grievances',
     sections: [
-      { id: 'the_right_to_be_heard', title: 'The right to be heard', policy: 'the_right_to_be_heard' },
-      { id: 'hearing_a_complaint', title: 'Hearing a complaint', policy: 'hearing_a_complaint' },
+      { id: 'the-right-to-be-heard', title: 'The right to be heard', policy: 'the-right-to-be-heard' },
+      { id: 'hearing-a-complaint', title: 'Hearing a complaint', policy: 'hearing-a-complaint' },
     ],
   },
 }

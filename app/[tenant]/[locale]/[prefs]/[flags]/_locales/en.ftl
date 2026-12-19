@@ -280,6 +280,8 @@ to-go-by = To go by, if you like: { $title }
 ask-that-policy = See whose that is
 # Over the other policies that one turns on.
 goes-by = It goes by
+spending-from-it = Spending from it
+spending-from-it-lede = Whether a cost fits what is left of a line, with what has been spent from it already.
 ask = Ask the Policy
 answer-yes = Yes.
 answer-no = No.
@@ -328,6 +330,7 @@ change-removed = Removed
 deleted = Taken out
 inserted = Put in
 the-organization = The organization's name and currency
+the-bylaws-title = The title of the bylaws
 the-articles = The articles of the bylaws
 the-bylaws-changes = How the bylaws change
 the-chapters = The chapters of the policies and procedures

@@ -14,11 +14,11 @@ import { factIn, inWords, MONTH_NAMES, MONTHS, months, options, permission, type
 /** The fact "has just served so many terms in a row", in the library's words where it has them. */
 const servedTerms = (limit: number): Fact =>
   limit === 2
-    ? factIn(WHO_MAY_SERVE, 'served_two_terms')
+    ? factIn(WHO_MAY_SERVE, 'served-two-terms')
     : limit === 1
-      ? yesNo('served_a_term', 'the member has just served a term in this office', 'the member has not just served a term in this office')
+      ? yesNo('served-a-term', 'the member has just served a term in this office', 'the member has not just served a term in this office')
       : yesNo(
-          `served_${inWords(limit)}_terms`.replace(/[^a-z0-9_]/g, '_'),
+          `served-${inWords(limit)}-terms`.replace(/[^a-z0-9-]/g, '-'),
           `the member has just served ${inWords(limit)} terms in a row in this office`,
           `the member has not just served ${inWords(limit)} terms in a row in this office`
         )
@@ -65,7 +65,7 @@ export const OFFICERS_BASIC: Basic = {
       value: 'close',
     },
     {
-      id: 'in_a_row',
+      id: 'in-a-row',
       more: true,
       kind: 'number',
       label: 'How many terms in a row can someone serve in the same office?',
@@ -76,7 +76,7 @@ export const OFFICERS_BASIC: Basic = {
       value: 2,
     },
     {
-      id: 'two_offices',
+      id: 'two-offices',
       more: true,
       kind: 'choice',
       label: 'Can one person hold two offices at once?',
@@ -90,8 +90,8 @@ export const OFFICERS_BASIC: Basic = {
       ({ title }, index, rows) => rows.findIndex((row) => row.title.toLowerCase() === title.toLowerCase()) === index
     )
     const term = answers.number('term')
-    const limit = answers.number('in_a_row')
-    const one = answers.choice('two_offices') === 'no'
+    const limit = answers.number('in-a-row')
+    const one = answers.choice('two-offices') === 'no'
     const or = answers.choice('successors') === 'or'
 
     const taken: string[] = []
@@ -105,36 +105,36 @@ export const OFFICERS_BASIC: Basic = {
 
     const parts: Part[] = [
       {
-        requirement: { id: 'good_standing', condition: all(holds('in_good_standing')) },
+        requirement: { id: 'good-standing', condition: all(holds('in-good-standing')) },
         facts: [IN_GOOD_STANDING],
-        met: { in_good_standing: true },
-        no: [{ id: 'behind_on_dues', title: 'Behind on dues this year', facts: { in_good_standing: false } }],
+        met: { 'in-good-standing': true },
+        no: [{ id: 'behind-on-dues', title: 'Behind on dues this year', facts: { 'in-good-standing': false } }],
       },
     ]
     if (limit > 0) {
       const served = servedTerms(limit)
       parts.push({
         requirement: {
-          id: 'term_limit',
+          id: 'term-limit',
           condition: all(fails(served.id)),
           reason: 'After that many terms in a row, someone else gets a turn. You can stand again after a term away, or for another office.',
         },
         facts: [served],
         met: { [served.id]: false },
-        no: [{ id: 'one_more_term', title: `Has served ${inWords(limit)} term${limit === 1 ? '' : 's'} in a row, and wants another`, facts: { [served.id]: true } }],
+        no: [{ id: 'one-more-term', title: `Has served ${inWords(limit)} term${limit === 1 ? '' : 's'} in a row, and wants another`, facts: { [served.id]: true } }],
       })
     }
     if (one) {
       parts.push({
-        requirement: { id: 'one_office', condition: all(fails('holds_another_office')), reason: 'Officers hold one office at a time.' },
-        facts: [factIn(WHO_MAY_SERVE, 'holds_another_office')],
-        met: { holds_another_office: false },
-        no: [{ id: 'already_an_officer', title: 'Already holds one office, and stands for another', facts: { holds_another_office: true } }],
+        requirement: { id: 'one-office', condition: all(fails('holds-another-office')), reason: 'Officers hold one office at a time.' },
+        facts: [factIn(WHO_MAY_SERVE, 'holds-another-office')],
+        met: { 'holds-another-office': false },
+        no: [{ id: 'already-an-officer', title: 'Already holds one office, and stands for another', facts: { 'holds-another-office': true } }],
       })
     }
     const mayServe = permission(
       {
-        id: 'who_may_serve',
+        id: 'who-may-serve',
         title: 'Who may serve as an officer',
         topic: 'officers',
         purpose: 'Officers act for everyone, so they should keep up their own part as members, and give others a turn.',
@@ -142,21 +142,21 @@ export const OFFICERS_BASIC: Basic = {
         action: 'serve as an officer',
       },
       parts,
-      { id: 'never_held_office', title: 'A member who has never held office' }
+      { id: 'never-held-office', title: 'A member who has never held office' }
     )
     return {
       article: 'Officers',
       sections: [
-        { id: 'the_officers', title: 'The officers', policy: 'the_officers' },
-        { id: 'who_may_serve', title: 'Who may serve as an officer', policy: 'who_may_serve' },
-        { id: 'removing_an_officer', title: 'Removing an officer', policy: 'removing_an_officer' },
+        { id: 'the-officers', title: 'The officers', policy: 'the-officers' },
+        { id: 'who-may-serve', title: 'Who may serve as an officer', policy: 'who-may-serve' },
+        { id: 'removing-an-officer', title: 'Removing an officer', policy: 'removing-an-officer' },
       ],
       policies: [whoTheyAre, mayServe, or ? REMOVING_AN_OFFICER : REMOVING_FOR_CAUSE],
       positions,
     }
   },
-  policies: ['the_officers'],
-  more: ['who_may_serve', 'removing_an_officer'],
+  policies: ['the-officers'],
+  more: ['who-may-serve', 'removing-an-officer'],
   prompts: [
     'What each officer is called, and what they do',
     'How long a term is, and how many in a row',
@@ -166,8 +166,8 @@ export const OFFICERS_BASIC: Basic = {
   ],
 }
 
-const CANDIDATE_MONTHS = duration('candidate_membership', 'the time the candidate has been a member', 'months')
-const MOST_VOTES = yesNo('most_votes', 'no other candidate has as many votes as the candidate', 'another candidate has as many votes or more')
+const CANDIDATE_MONTHS = duration('candidate-membership', 'the time the candidate has been a member', 'months')
+const MOST_VOTES = yesNo('most-votes', 'no other candidate has as many votes as the candidate', 'another candidate has as many votes or more')
 
 export const ELECTING_BASIC: Basic = {
   id: 'electing',
@@ -184,7 +184,7 @@ export const ELECTING_BASIC: Basic = {
       value: 'january',
     },
     {
-      id: 'member_for',
+      id: 'member-for',
       more: true,
       kind: 'number',
       label: 'How long must someone be a member before they can stand?',
@@ -252,11 +252,11 @@ export const ELECTING_BASIC: Basic = {
     },
   ],
   build(answers) {
-    const memberFor = answers.number('member_for')
+    const memberFor = answers.number('member-for')
     const majority = answers.choice('win') !== 'most'
     const runoff = answers.choice('win') === 'runoff'
     const how: StatementPolicy = {
-      id: 'how_officers_are_elected',
+      id: 'how-officers-are-elected',
       title: 'How the officers are elected',
       topic: 'officers',
       kind: 'statement',
@@ -287,44 +287,44 @@ export const ELECTING_BASIC: Basic = {
 
     const parts: Part[] = [
       {
-        requirement: { id: 'may_serve', condition: all(holds('candidate_may_serve')) },
-        facts: [factIn(ELECTING_AN_OFFICER, 'candidate_may_serve')],
-        met: { candidate_may_serve: true },
-        no: [{ id: 'may_not_serve', title: 'Wins easily, but may not serve this year', facts: { candidate_may_serve: false } }],
+        requirement: { id: 'may-serve', condition: all(holds('candidate-may-serve')) },
+        facts: [factIn(ELECTING_AN_OFFICER, 'candidate-may-serve')],
+        met: { 'candidate-may-serve': true },
+        no: [{ id: 'may-not-serve', title: 'Wins easily, but may not serve this year', facts: { 'candidate-may-serve': false } }],
       },
     ]
     if (memberFor > 0) {
       parts.push({
-        requirement: { id: 'member_long_enough', condition: all(atLeast('candidate_membership', memberFor)) },
+        requirement: { id: 'member-long-enough', condition: all(atLeast('candidate-membership', memberFor)) },
         facts: [CANDIDATE_MONTHS],
-        met: { candidate_membership: memberFor + 24 },
-        yes: [{ id: 'just_long_enough', title: `A member for exactly ${months(memberFor)}`, facts: { candidate_membership: memberFor } }],
-        no: [{ id: 'joined_too_recently', title: `Two weeks short of ${months(memberFor)} as a member`, facts: { candidate_membership: memberFor - 0.5 } }],
+        met: { 'candidate-membership': memberFor + 24 },
+        yes: [{ id: 'just-long-enough', title: `A member for exactly ${months(memberFor)}`, facts: { 'candidate-membership': memberFor } }],
+        no: [{ id: 'joined-too-recently', title: `Two weeks short of ${months(memberFor)} as a member`, facts: { 'candidate-membership': memberFor - 0.5 } }],
       })
     }
     if (majority) {
       parts.push({
         requirement: {
           id: 'majority',
-          condition: all(share('candidate_votes', 'more_than', 1, 2, 'votes_cast')),
+          condition: all(share('candidate-votes', 'more-than', 1, 2, 'votes-cast')),
           reason: runoff ? 'Nobody has more than 50% of the votes yet: vote again between the two with the most.' : 'Nobody has more than 50% of the votes yet: vote again, with everyone still on the ballot.',
         },
-        facts: [factIn(ELECTING_AN_OFFICER, 'candidate_votes'), VOTES_CAST],
-        met: { candidate_votes: 9, votes_cast: 14 },
-        yes: [{ id: 'eight_of_fourteen', title: 'Wins 8 of the 14 votes cast', facts: { candidate_votes: 8 } }],
-        no: [{ id: 'half_the_votes', title: 'Wins exactly half of the votes, 7 of 14', facts: { candidate_votes: 7 } }],
+        facts: [factIn(ELECTING_AN_OFFICER, 'candidate-votes'), VOTES_CAST],
+        met: { 'candidate-votes': 9, 'votes-cast': 14 },
+        yes: [{ id: 'eight-of-fourteen', title: 'Wins 8 of the 14 votes cast', facts: { 'candidate-votes': 8 } }],
+        no: [{ id: 'half-the-votes', title: 'Wins exactly half of the votes, 7 of 14', facts: { 'candidate-votes': 7 } }],
       })
     } else {
       parts.push({
-        requirement: { id: 'most_votes', condition: all(holds('most_votes')), reason: 'Another candidate has as many votes or more.' },
+        requirement: { id: 'most-votes', condition: all(holds('most-votes')), reason: 'Another candidate has as many votes or more.' },
         facts: [MOST_VOTES],
-        met: { most_votes: true },
-        no: [{ id: 'tied', title: 'Tied with another candidate', facts: { most_votes: false } }],
+        met: { 'most-votes': true },
+        no: [{ id: 'tied', title: 'Tied with another candidate', facts: { 'most-votes': false } }],
       })
     }
     const electing = permission(
       {
-        id: 'electing_an_officer',
+        id: 'electing-an-officer',
         title: 'Electing an officer',
         topic: 'officers',
         purpose: majority
@@ -334,20 +334,20 @@ export const ELECTING_BASIC: Basic = {
         action: 'take office',
       },
       parts,
-      { id: 'clear_winner', title: 'A clear winner, 9 of the 14 votes cast' }
+      { id: 'clear-winner', title: 'A clear winner, 9 of the 14 votes cast' }
     )
     return {
       article: 'Officers',
       sections: [
-        { id: 'how_officers_are_elected', title: 'How the officers are elected', policy: 'how_officers_are_elected' },
-        { id: 'electing_an_officer', title: 'Electing an officer', policy: 'electing_an_officer' },
-        { id: 'filling_an_office', title: 'When an office is empty', policy: 'filling_an_office' },
+        { id: 'how-officers-are-elected', title: 'How the officers are elected', policy: 'how-officers-are-elected' },
+        { id: 'electing-an-officer', title: 'Electing an officer', policy: 'electing-an-officer' },
+        { id: 'filling-an-office', title: 'When an office is empty', policy: 'filling-an-office' },
       ],
       policies: [how, electing, fillingAnOffice(answers.choice('vacancy') as 'executive' | 'members')],
     }
   },
-  policies: ['how_officers_are_elected', 'electing_an_officer'],
-  more: ['filling_an_office'],
+  policies: ['how-officers-are-elected', 'electing-an-officer'],
+  more: ['filling-an-office'],
   prompts: [
     'When the officers are elected',
     'How someone is nominated, and who can stand',

@@ -1,10 +1,14 @@
 import { AMENDING, changesSaidBy, numbersIn, sameChanges } from './amending.ts'
 import { conditionsOf, factsIn } from './conditions.ts'
+import { authorityIn, committeeRoles } from './authority.ts'
+import { budgetsOf, fiscalYearOf, startsFiscalYear } from './budget.ts'
 import { bodyExists } from './bodies.ts'
 import type { Condition, DecidingPolicy, Fact, Handbook, Id, Policy, Procedure } from './model.ts'
-import { decides } from './model.ts'
+import { decides, factOfQuantity, headingsOf, partsOf, policiesIn, yearEnding } from './model.ts'
 import { changedFrom, holderOf } from './inherit.ts'
 import { adviceFor, homesOf, usesOf, votesOutsideMeeting } from './placement.ts'
+import { routinesOf, scheduleOf } from './routines.ts'
+import { agreementNamed, standardNamed, STANDARDS, untoldIn } from './standards.ts'
 
 /**
  * What is wrong with the documents before any rule is run: a rule with a
@@ -23,57 +27,81 @@ export type Subject =
   | { kind: 'organization' }
   | { kind: 'bylaws' }
   | { kind: 'position'; id: Id }
+  | { kind: 'committee'; id: Id }
   | { kind: 'origin'; id: Id }
 
 export const PROBLEMS = {
-  organization_unnamed: 'error',
-  organization_without_time_zone: 'advice',
-  policy_untitled: 'error',
-  policy_unfinished_sentence: 'error',
-  policy_empty: 'error',
-  policy_unplaced: 'error',
-  policy_placed_twice: 'error',
-  policy_unused: 'advice',
-  fact_unlabelled: 'error',
-  fact_without_choices: 'error',
-  fact_unused: 'advice',
-  requirement_empty: 'error',
-  condition_stale: 'error',
-  permission_without_requirements: 'error',
-  choice_without_outcomes: 'error',
-  choice_without_otherwise: 'error',
-  case_without_outcome: 'error',
-  example_incomplete: 'error',
-  example_stale: 'error',
-  example_untitled: 'advice',
-  examples_need_yes: 'error',
-  examples_need_no: 'error',
-  examples_need_outcome: 'error',
-  examples_skip_requirement: 'advice',
-  inherited_changed: 'error',
-  belongs_in_bylaws: 'advice',
-  belongs_in_pnp: 'advice',
-  votes_outside_meeting: 'advice',
-  bylaws_long: 'advice',
-  bylaws_changes_differ: 'error',
-  bylaws_changes_unread: 'advice',
-  procedure_untitled: 'error',
-  procedure_unplaced: 'error',
-  procedure_placed_twice: 'error',
-  procedure_without_steps: 'error',
-  step_empty: 'error',
-  step_unknown_policy: 'error',
-  step_unknown_goto: 'error',
-  step_no_otherwise: 'advice',
-  position_untitled: 'error',
-  position_unknown_body: 'error',
-  position_on_nothing: 'advice',
-  chapter_untitled: 'error',
-  chapter_unknown_owner: 'error',
-  chapter_unowned: 'advice',
-  chapter_unknown_content: 'error',
-  section_empty: 'error',
-  section_unknown_policy: 'error',
+  'organization-unnamed': 'error',
+  'organization-without-time-zone': 'advice',
+  'policy-untitled': 'error',
+  'policy-unfinished-sentence': 'error',
+  'policy-empty': 'error',
+  'policy-unplaced': 'error',
+  'policy-placed-twice': 'error',
+  'policy-unused': 'advice',
+  'fact-unlabelled': 'error',
+  'fact-without-choices': 'error',
+  'fact-unused': 'advice',
+  'requirement-empty': 'error',
+  'condition-stale': 'error',
+  'permission-without-requirements': 'error',
+  'choice-without-outcomes': 'error',
+  'choice-without-otherwise': 'error',
+  'case-without-outcome': 'error',
+  'example-incomplete': 'error',
+  'example-stale': 'error',
+  'example-untitled': 'advice',
+  'examples-need-yes': 'error',
+  'examples-need-no': 'error',
+  'examples-need-outcome': 'error',
+  'examples-skip-requirement': 'advice',
+  'inherited-changed': 'error',
+  'belongs-in-bylaws': 'advice',
+  'belongs-in-pnp': 'advice',
+  'votes-outside-meeting': 'advice',
+  'bylaws-long': 'advice',
+  'bylaws-changes-differ': 'error',
+  'bylaws-changes-unread': 'advice',
+  'standard-unknown': 'error',
+  'standard-twice': 'error',
+  'agreement-unknown': 'error',
+  'agreement-twice': 'error',
+  'set-in-unknown': 'error',
+  'set-by-unknown': 'error',
+  'routine-twice': 'error',
+  'routine-without-procedure': 'advice',
+  'carries-out-unknown': 'error',
+  'budget-spender-unknown': 'advice',
+  'budget-without-year': 'error',
+  'budget-off-fiscal-year': 'error',
+  'budget-without-fiscal-year': 'advice',
+  'budget-year-twice': 'error',
+  'budgets-kept': 'advice',
+  'spending-rule-unknown': 'error',
+  'spending-rule-twice': 'error',
+  'spending-rule-kind': 'error',
+  'standard-kind': 'error',
+  'standard-untold': 'advice',
+  'procedure-untitled': 'error',
+  'procedure-unplaced': 'error',
+  'procedure-placed-twice': 'error',
+  'procedure-without-steps': 'error',
+  'step-empty': 'error',
+  'step-unknown-policy': 'error',
+  'step-unknown-goto': 'error',
+  'step-no-otherwise': 'advice',
+  'position-untitled': 'error',
+  'position-unknown-body': 'error',
+  'position-on-nothing': 'advice',
+  'committee-without-head': 'advice',
+  'committee-head-unknown': 'error',
+  'chapter-untitled': 'error',
+  'chapter-unknown-owner': 'error',
+  'chapter-unowned': 'advice',
+  'chapter-unknown-content': 'error',
+  'section-empty': 'error',
+  'section-unknown-policy': 'error',
+  'section-also-without-words': 'error',
 } as const satisfies Record<string, 'error' | 'advice'>
 
 export type ProblemCode = keyof typeof PROBLEMS
@@ -93,18 +121,18 @@ const stale = (condition: Condition, facts: Map<Id, Fact>): boolean =>
   condition.tests.some((test) => {
     const fact = facts.get(test.fact)
     if (!fact) return true
-    if ('is' in test) return fact.type !== 'yes_no'
+    if ('is' in test) return fact.type !== 'yes-no'
     if ('among' in test) {
       return fact.type !== 'choice' || test.among.some((id) => !fact.choices.some((choice) => choice.id === id))
     }
     if (fact.type !== 'number' && fact.type !== 'money') return true
-    const other = 'fact' in test.to ? test.to.fact : 'share' in test.to ? test.to.share.of : undefined
+    const other = factOfQuantity(test.to)
     // Dollars are held against dollars, and a count against a count.
     return other !== undefined && facts.get(other)?.type !== fact.type
   })
 
 const suits = (fact: Fact, value: unknown): boolean =>
-  fact.type === 'yes_no'
+  fact.type === 'yes-no'
     ? typeof value === 'boolean'
     : fact.type === 'choice'
       ? fact.choices.some(({ id }) => id === value)
@@ -113,34 +141,34 @@ const suits = (fact: Fact, value: unknown): boolean =>
 /** What is wrong with the rule itself: with any of these it cannot be compiled, or not as anything meant. */
 const ruleProblems = (policy: Policy): Found[] => {
   const found: Found[] = []
-  if (!policy.title) found.push({ code: 'policy_untitled' })
+  if (!policy.title) found.push({ code: 'policy-untitled' })
   if (policy.kind === 'statement') {
-    if (!policy.text) found.push({ code: 'policy_empty' })
+    if (!policy.text) found.push({ code: 'policy-empty' })
     return found
   }
 
   const facts = new Map(policy.facts.map((fact) => [fact.id, fact]))
   for (const fact of policy.facts) {
-    if (!fact.label || (fact.type === 'yes_no' && !fact.negative)) found.push({ code: 'fact_unlabelled', what: fact.label })
+    if (!fact.label || (fact.type === 'yes-no' && !fact.negative)) found.push({ code: 'fact-unlabelled', what: fact.label })
     if (fact.type === 'choice' && (fact.choices.length < 2 || fact.choices.some(({ label }) => !label))) {
-      found.push({ code: 'fact_without_choices', what: fact.label })
+      found.push({ code: 'fact-without-choices', what: fact.label })
     }
   }
   const conditions = conditionsOf(policy)
-  if (conditions.some((condition) => condition.tests.length === 0)) found.push({ code: 'requirement_empty' })
-  if (conditions.some((condition) => stale(condition, facts))) found.push({ code: 'condition_stale' })
+  if (conditions.some((condition) => condition.tests.length === 0)) found.push({ code: 'requirement-empty' })
+  if (conditions.some((condition) => stale(condition, facts))) found.push({ code: 'condition-stale' })
 
   if (policy.kind === 'permission') {
-    if (!policy.subject || !policy.action) found.push({ code: 'policy_unfinished_sentence' })
-    if (policy.requirements.length === 0 && !policy.always) found.push({ code: 'permission_without_requirements' })
+    if (!policy.subject || !policy.action) found.push({ code: 'policy-unfinished-sentence' })
+    if (policy.requirements.length === 0 && !policy.always) found.push({ code: 'permission-without-requirements' })
   } else {
-    if (!policy.lead) found.push({ code: 'policy_unfinished_sentence' })
+    if (!policy.lead) found.push({ code: 'policy-unfinished-sentence' })
     const outcomes = new Set(policy.outcomes.map(({ id }) => id))
     // One answer is enough for what is always so: every expense is approved by the members.
     const always = policy.cases.length === 0 && outcomes.size === 1
-    if ((outcomes.size < 2 && !always) || policy.outcomes.some(({ label }) => !label)) found.push({ code: 'choice_without_outcomes' })
-    if (!policy.otherwise || !outcomes.has(policy.otherwise)) found.push({ code: 'choice_without_otherwise' })
-    if (policy.cases.some(({ outcome }) => !outcomes.has(outcome))) found.push({ code: 'case_without_outcome' })
+    if ((outcomes.size < 2 && !always) || policy.outcomes.some(({ label }) => !label)) found.push({ code: 'choice-without-outcomes' })
+    if (!policy.otherwise || !outcomes.has(policy.otherwise)) found.push({ code: 'choice-without-otherwise' })
+    if (policy.cases.some(({ outcome }) => !outcomes.has(outcome))) found.push({ code: 'case-without-outcome' })
   }
   return found
 }
@@ -152,29 +180,29 @@ export const isComplete = (policy: Policy): boolean => ruleProblems(policy).ever
 const exampleProblems = (policy: DecidingPolicy): Found[] => {
   const found: Found[] = []
   for (const example of policy.examples) {
-    if (!example.title) found.push({ code: 'example_untitled' })
+    if (!example.title) found.push({ code: 'example-untitled' })
     if (policy.facts.some((fact) => !suits(fact, example.facts[fact.id]))) {
-      found.push({ code: 'example_incomplete', what: example.title })
+      found.push({ code: 'example-incomplete', what: example.title })
     }
   }
   if (policy.kind === 'permission') {
     const requirements = new Set(policy.requirements.map(({ id }) => id))
     for (const { title, expect } of policy.examples) {
-      if (expect.because?.some((id) => !requirements.has(id))) found.push({ code: 'example_stale', what: title })
+      if (expect.because?.some((id) => !requirements.has(id))) found.push({ code: 'example-stale', what: title })
     }
     // Nothing to try out where nothing is asked.
     if (policy.requirements.length > 0) {
-      if (!policy.examples.some(({ expect }) => expect.allow)) found.push({ code: 'examples_need_yes' })
-      if (!policy.examples.some(({ expect }) => !expect.allow)) found.push({ code: 'examples_need_no' })
+      if (!policy.examples.some(({ expect }) => expect.allow)) found.push({ code: 'examples-need-yes' })
+      if (!policy.examples.some(({ expect }) => !expect.allow)) found.push({ code: 'examples-need-no' })
     }
   } else if (policy.cases.length > 0) {
     for (const { title, expect } of policy.examples) {
-      if (!policy.outcomes.some(({ id }) => id === expect.outcome)) found.push({ code: 'example_stale', what: title })
+      if (!policy.outcomes.some(({ id }) => id === expect.outcome)) found.push({ code: 'example-stale', what: title })
     }
     const possible = new Set([...policy.cases.map(({ outcome }) => outcome), policy.otherwise])
     for (const { id, label } of policy.outcomes) {
       if (possible.has(id) && !policy.examples.some(({ expect }) => expect.outcome === id)) {
-        found.push({ code: 'examples_need_outcome', what: label })
+        found.push({ code: 'examples-need-outcome', what: label })
       }
     }
   }
@@ -185,7 +213,7 @@ export const policyProblems = (policy: Policy): Problem[] => {
   const found = [...ruleProblems(policy)]
   if (decides(policy)) {
     const used = new Set(conditionsOf(policy).flatMap(factsIn))
-    for (const fact of policy.facts) if (!used.has(fact.id)) found.push({ code: 'fact_unused', what: fact.label })
+    for (const fact of policy.facts) if (!used.has(fact.id)) found.push({ code: 'fact-unused', what: fact.label })
     found.push(...exampleProblems(policy))
   }
   return found.map((problem) => ({ ...problem, level: PROBLEMS[problem.code], about: { kind: 'policy', id: policy.id } }))
@@ -193,17 +221,17 @@ export const policyProblems = (policy: Policy): Problem[] => {
 
 const procedureProblems = (procedure: Procedure, handbook: Handbook): Found[] => {
   const found: Found[] = []
-  if (!procedure.title) found.push({ code: 'procedure_untitled' })
-  if (procedure.steps.length === 0) found.push({ code: 'procedure_without_steps' })
+  if (!procedure.title) found.push({ code: 'procedure-untitled' })
+  if (procedure.steps.length === 0) found.push({ code: 'procedure-without-steps' })
   const steps = new Set(procedure.steps.map(({ id }) => id))
   procedure.steps.forEach((step, index) => {
     const what = String(index + 1)
-    if (!step.actor || !step.action) found.push({ code: 'step_empty', what })
+    if (!step.actor || !step.action) found.push({ code: 'step-empty', what })
     for (const { policy, goTo, otherwise } of step.policies) {
       const used = handbook.policies[policy]
-      if (!used) found.push({ code: 'step_unknown_policy', what })
-      if (goTo && goTo !== 'end' && !steps.has(goTo)) found.push({ code: 'step_unknown_goto', what })
-      if (used?.kind === 'permission' && !otherwise && !goTo) found.push({ code: 'step_no_otherwise', what })
+      if (!used) found.push({ code: 'step-unknown-policy', what })
+      if (goTo && goTo !== 'end' && !steps.has(goTo)) found.push({ code: 'step-unknown-goto', what })
+      if (used?.kind === 'permission' && !otherwise && !goTo) found.push({ code: 'step-no-otherwise', what })
     }
   })
   return found
@@ -218,20 +246,20 @@ export const problemsIn = (handbook: Handbook): Problem[] => {
   const add = (about: Subject, found: Found[]) =>
     problems.push(...found.map((problem) => ({ ...problem, level: PROBLEMS[problem.code], about })))
 
-  if (!handbook.organization.name) add({ kind: 'organization' }, [{ code: 'organization_unnamed' }])
+  if (!handbook.organization.name) add({ kind: 'organization' }, [{ code: 'organization-unnamed' }])
 
-  if (!handbook.organization.timeZone) add({ kind: 'organization' }, [{ code: 'organization_without_time_zone' }])
+  if (!handbook.organization.timeZone) add({ kind: 'organization' }, [{ code: 'organization-without-time-zone' }])
 
   for (const origin of Object.values(handbook.origins)) {
     if (origin.kind !== 'parent') continue
     for (const { kind, id } of changedFrom(handbook, origin)) {
       const thing = kind === 'policies' || kind === 'procedures' ? handbook[kind][id]?.title : undefined
-      add({ kind: 'origin', id: origin.id }, [{ code: 'inherited_changed', what: thing ?? id.replaceAll('_', ' ') }])
+      add({ kind: 'origin', id: origin.id }, [{ code: 'inherited-changed', what: thing ?? id.replaceAll('-', ' ') }])
     }
   }
 
   // One that another policy goes by is used, whatever no step says.
-  const goneBy = new Set(Object.values(handbook.policies).flatMap((policy) => (decides(policy) ? policy.facts.flatMap((fact) => (fact.type === 'yes_no' && fact.policy ? [fact.policy] : [])) : [])))
+  const goneBy = new Set(Object.values(handbook.policies).flatMap((policy) => (decides(policy) ? policy.facts.flatMap((fact) => (fact.type === 'yes-no' && fact.policy ? [fact.policy] : [])) : [])))
   const homes = homesOf(handbook)
   const sections = handbook.bylaws.articles.flatMap(({ sections }) => sections)
   const count = (id: Id) =>
@@ -244,15 +272,15 @@ export const problemsIn = (handbook: Handbook): Problem[] => {
     problems.push(...policyProblems(policy).filter(({ level }) => !theirs || level === 'error'))
     const about: Subject = { kind: 'policy', id: policy.id }
     const home = homes.get(policy.id)
-    if (!home) add(about, [{ code: 'policy_unplaced' }])
+    if (!home) add(about, [{ code: 'policy-unplaced' }])
     else {
-      if (count(policy.id) > 1) add(about, [{ code: 'policy_placed_twice' }])
+      if (count(policy.id) > 1) add(about, [{ code: 'policy-placed-twice' }])
       if (theirs) continue
       const advice = adviceFor(policy, home.place)
-      if (advice) add(about, [{ code: advice.place === 'bylaws' ? 'belongs_in_bylaws' : 'belongs_in_pnp', what: advice.word }])
+      if (advice) add(about, [{ code: advice.place === 'bylaws' ? 'belongs-in-bylaws' : 'belongs-in-pnp', what: advice.word }])
       // Only the bylaws can allow it, so there it is a decision, and anywhere else a slip.
-      if (home.place === 'pnp' && votesOutsideMeeting(policy)) add(about, [{ code: 'votes_outside_meeting' }])
-      if (home.place === 'pnp' && decides(policy) && usesOf(handbook, policy.id).length === 0 && !goneBy.has(policy.id)) add(about, [{ code: 'policy_unused' }])
+      if (home.place === 'pnp' && votesOutsideMeeting(policy)) add(about, [{ code: 'votes-outside-meeting' }])
+      if (home.place === 'pnp' && decides(policy) && usesOf(handbook, policy.id).length === 0 && !goneBy.has(policy.id)) add(about, [{ code: 'policy-unused' }])
     }
   }
 
@@ -261,31 +289,41 @@ export const problemsIn = (handbook: Handbook): Problem[] => {
     const about: Subject = { kind: 'procedure', id: procedure.id }
     add(about, procedureProblems(procedure, handbook))
     const times = placed.filter((id) => id === procedure.id).length
-    if (times !== 1) add(about, [{ code: times ? 'procedure_placed_twice' : 'procedure_unplaced' }])
+    if (times !== 1) add(about, [{ code: times ? 'procedure-placed-twice' : 'procedure-unplaced' }])
   }
 
   for (const position of Object.values(handbook.positions)) {
     const about: Subject = { kind: 'position', id: position.id }
-    if (!position.title) add(about, [{ code: 'position_untitled' }])
-    if (position.on.length === 0) add(about, [{ code: 'position_on_nothing' }])
-    if (position.on.some((body) => !bodyExists(handbook, body))) add(about, [{ code: 'position_unknown_body' }])
+    if (!position.title) add(about, [{ code: 'position-untitled' }])
+    if (position.on.length === 0) add(about, [{ code: 'position-on-nothing' }])
+    if (position.on.some((body) => !bodyExists(handbook, body))) add(about, [{ code: 'position-unknown-body' }])
+  }
+
+  for (const committee of Object.values(handbook.committees)) {
+    const about: Subject = { kind: 'committee', id: committee.id }
+    // A head and a secretary are positions on it, and two of them: the head is the secretary where there is no other.
+    const { head, secretary } = committeeRoles(handbook, committee)
+    if (!committee.head) add(about, [{ code: 'committee-without-head' }])
+    if ((committee.head && !head) || (committee.secretary && !secretary)) add(about, [{ code: 'committee-head-unknown', what: [committee.head, committee.secretary].filter(Boolean).join(', ') }])
   }
 
   for (const chapter of handbook.pnp.chapters) {
     const about: Subject = { kind: 'chapter', id: chapter.id }
-    if (!chapter.title) add(about, [{ code: 'chapter_untitled' }])
+    if (!chapter.title) add(about, [{ code: 'chapter-untitled' }])
     if (!chapter.owner) {
-      if (!holderOf(handbook, { kind: 'chapters', id: chapter.id })) add(about, [{ code: 'chapter_unowned' }])
-    } else if (!handbook.committees[chapter.owner]) add(about, [{ code: 'chapter_unknown_owner' }])
+      if (!holderOf(handbook, { kind: 'chapters', id: chapter.id })) add(about, [{ code: 'chapter-unowned' }])
+    } else if (!handbook.committees[chapter.owner]) add(about, [{ code: 'chapter-unknown-owner' }])
     if (
       chapter.procedures.some((id) => !handbook.procedures[id]) ||
-      chapter.policies.some((id) => !handbook.policies[id])
+      chapter.policies.some((id) => !handbook.policies[id]) ||
+      [chapter, ...partsOf(chapter).map(({ part }) => part)].some((holder) => policiesIn(holder).some((id) => !Object.hasOwn(handbook.policies, id)))
     ) {
-      add(about, [{ code: 'chapter_unknown_content' }])
+      add(about, [{ code: 'chapter-unknown-content' }])
     }
+    for (const { part } of partsOf(chapter)) if (part.also?.length && !part.text) add(about, [{ code: 'section-also-without-words', what: part.title }])
   }
 
-  if (sections.length > LONG_BYLAWS) add({ kind: 'bylaws' }, [{ code: 'bylaws_long', what: String(sections.length) }])
+  if (sections.length > LONG_BYLAWS) add({ kind: 'bylaws' }, [{ code: 'bylaws-long', what: String(sections.length) }])
 
   // What it takes to change the bylaws is said twice, and a change is held to the numbers: the words cannot say other ones,
   // nor ones the bylaws could not keep. A parent's is its own business.
@@ -293,15 +331,97 @@ export const problemsIn = (handbook: Handbook): Problem[] => {
     const policy = handbook.policies[AMENDING]
     const [numbers, said] = [numbersIn(policy), changesSaidBy(policy)]
     const about: Subject = { kind: 'policy', id: AMENDING }
-    if (!numbers) add(about, [{ code: 'bylaws_changes_unread' }])
-    else if (!said || !sameChanges(said, handbook.bylaws.changes)) add(about, [{ code: 'bylaws_changes_differ' }])
+    if (!numbers) add(about, [{ code: 'bylaws-changes-unread' }])
+    else if (!said || !sameChanges(said, handbook.bylaws.changes)) add(about, [{ code: 'bylaws-changes-differ' }])
+  }
+
+  // A standard is filled by one policy of the kind it asks for, which reads what the services tell it.
+  for (const policy of Object.values(handbook.policies)) {
+    if (!policy.standard) continue
+    const about: Subject = { kind: 'policy', id: policy.id }
+    const standard = standardNamed(policy.standard)
+    if (!standard) add(about, [{ code: 'standard-unknown', what: policy.standard }])
+    else if (Object.values(handbook.policies).some((other) => other !== policy && other.standard === policy.standard)) add(about, [{ code: 'standard-twice', what: standard.title }])
+    else if (standard.kind !== policy.kind) add(about, [{ code: 'standard-kind', what: standard.title }])
+  }
+  // A chapter is one standard agreement, of those the services know, and no other chapter is the same one.
+  for (const chapter of handbook.pnp.chapters) {
+    if (!chapter.standard) continue
+    const agreement = agreementNamed(chapter.standard)
+    const about: Subject = { kind: 'chapter', id: chapter.id }
+    if (!agreement) add(about, [{ code: 'agreement-unknown', what: chapter.standard }])
+    else if (handbook.pnp.chapters.some((other) => other !== chapter && other.standard === chapter.standard)) add(about, [{ code: 'agreement-twice', what: agreement.title }])
+  }
+  // What is set in the documents is set somewhere in them, and what a policy leaves for another to set is a policy.
+  const headings = headingsOf(handbook)
+  const setIn = (about: Subject, where: string | undefined) => {
+    if (where !== undefined && !headings.has(where)) add(about, [{ code: 'set-in-unknown', what: where }])
+  }
+  for (const position of Object.values(handbook.positions)) setIn({ kind: 'position', id: position.id }, position.setIn)
+  for (const procedure of Object.values(handbook.procedures)) setIn({ kind: 'procedure', id: procedure.id }, procedure.setIn)
+  for (const committee of Object.values(handbook.committees)) setIn({ kind: 'organization' }, committee.setIn)
+  setIn({ kind: 'bylaws' }, handbook.bylaws.changes.setIn)
+  for (const policy of Object.values(handbook.policies)) {
+    // What its words leave open is set by a policy, or by a procedure: how a routine is done, by the body it is left to.
+    const gone = (policy.setBy ?? []).filter((id) => !Object.hasOwn(handbook.policies, id) && !Object.hasOwn(handbook.procedures, id))
+    if (gone.length > 0) add({ kind: 'policy', id: policy.id }, [{ code: 'set-by-unknown', what: gone.join(', ') }])
+  }
+
+  // Each routine is one, by its id, and something says how it is done; each procedure that carries one out names one there is.
+  const routineAt = new Map<Id, Id>()
+  for (const routine of routinesOf(handbook)) {
+    const about: Subject = { kind: 'policy', id: routine.policy }
+    if (routineAt.has(routine.id)) add(about, [{ code: 'routine-twice', what: routine.id }])
+    routineAt.set(routine.id, routine.policy)
+    if (routine.procedures.length === 0) add(about, [{ code: 'routine-without-procedure', what: routine.label }])
+  }
+  // Each budget is for one fiscal year, as the organization's starts, and no other is; two are kept at most. A line given to somebody is given to a role there is, or to a task force, which no document has.
+  const budgets = budgetsOf(handbook)
+  const fiscalYear = fiscalYearOf(handbook)
+  // Of two whose years overlap, the second: which budget a service means, asked by the year one starts in, or by today, is then never two.
+  const dated: string[] = []
+  for (const budget of budgets) {
+    const about: Subject = { kind: 'policy', id: budget.policy }
+    if (!budget.starts) add(about, [{ code: 'budget-without-year' }])
+    else if (!fiscalYear) add(about, [{ code: 'budget-without-fiscal-year' }])
+    else if (!startsFiscalYear(budget.starts, fiscalYear)) add(about, [{ code: 'budget-off-fiscal-year', what: budget.starts }])
+    const overlapping = budget.starts && dated.find((other) => other <= yearEnding(budget.starts!) && budget.starts! <= yearEnding(other))
+    if (overlapping) add(about, [{ code: 'budget-year-twice', what: overlapping }])
+    if (budget.starts) dated.push(budget.starts)
+    for (const line of budget.lines) if (line.spentBy && !authorityIn(handbook, line.spentBy)) add(about, [{ code: 'budget-spender-unknown', what: `${line.label}: ${line.spentBy}` }])
+  }
+  if (budgets.length > 2) for (const budget of budgets.slice(2)) add({ kind: 'policy', id: budget.policy }, [{ code: 'budgets-kept', what: budget.title }])
+  // A committee's own rule on who approves what it spends: one for a committee there is, which answers with a role.
+  const ruleFor = new Set<Id>()
+  for (const policy of Object.values(handbook.policies)) {
+    if (!policy.spendingOf) continue
+    const about: Subject = { kind: 'policy', id: policy.id }
+    if (!Object.hasOwn(handbook.committees, policy.spendingOf)) add(about, [{ code: 'spending-rule-unknown', what: policy.spendingOf }])
+    if (ruleFor.has(policy.spendingOf)) add(about, [{ code: 'spending-rule-twice', what: policy.spendingOf }])
+    ruleFor.add(policy.spendingOf)
+    if (policy.kind !== 'choice') add(about, [{ code: 'spending-rule-kind' }])
+  }
+  for (const procedure of Object.values(handbook.procedures)) {
+    if (procedure.carriesOut && !scheduleOf(handbook, procedure)) {
+      add({ kind: 'procedure', id: procedure.id }, [{ code: 'carries-out-unknown', what: `${procedure.carriesOut.policy}, ${procedure.carriesOut.term}` }])
+    }
+  }
+
+  // One a template writes is what the standard's facts are drawn from; one that says it fills a standard is held to them.
+  for (const standard of STANDARDS) {
+    const filling = Object.values(handbook.policies).filter((policy) => policy.standard === standard.name)
+    for (const policy of filling.length === 1 ? filling : []) {
+      const untold = untoldIn(standard, policy)
+      if (untold.length > 0) add({ kind: 'policy', id: policy.id }, [{ code: 'standard-untold', what: untold.join(', ') }])
+    }
   }
 
   for (const article of handbook.bylaws.articles) {
     const about: Subject = { kind: 'article', id: article.id }
     for (const section of article.sections) {
-      if (!section.text && !section.policy) add(about, [{ code: 'section_empty', what: section.title }])
-      if (section.policy && !handbook.policies[section.policy]) add(about, [{ code: 'section_unknown_policy', what: section.title }])
+      if (!section.text && !section.policy) add(about, [{ code: 'section-empty', what: section.title }])
+      if (policiesIn(section).some((policy) => !Object.hasOwn(handbook.policies, policy))) add(about, [{ code: 'section-unknown-policy', what: section.title }])
+      if (section.also?.length && !section.text) add(about, [{ code: 'section-also-without-words', what: section.title }])
     }
   }
   return problems

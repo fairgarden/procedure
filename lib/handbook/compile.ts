@@ -6,7 +6,7 @@ import path from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { readBundle } from '@fairgarden/policy'
 import { policiesOf } from './authority.ts'
-import { ID_PATTERN, type Handbook, type Id } from './model.ts'
+import { ID_PATTERN, namespaceOf, type Handbook, type Id } from './model.ts'
 import { opaPath } from './opa.ts'
 import { entrypointFor, handbookToRego, PolicyError, type RegoFile } from './rego.ts'
 
@@ -45,7 +45,7 @@ export interface CompiledHandbook {
   digest: string
   /** Every policy and its tests, and the manifest, as `handbookToRego` writes them. */
   rego: RegoFile[]
-  /** What each deciding policy is asked as: `handbook/policies/<id>/decision`. */
+  /** What each deciding policy is asked as: `handbook/<namespace>/policies/<id>/decision`. */
   entrypoints: string[]
 }
 
@@ -69,6 +69,7 @@ export interface CompileOptions {
 const BUILTINS = new Set([
   'assign',
   'eq',
+  'neq',
   'equal',
   'gt',
   'gte',
@@ -80,7 +81,13 @@ const BUILTINS = new Set([
   'is_string',
   'internal.member_2',
   'internal.member_3',
+  'object.keys',
+  // What a rule keeps in its METADATA, which opa reads as it compiles: see `metadataRule`.
+  'rego.metadata.chain',
+  'rego.metadata.rule',
   'mul',
+  // What is left of an amount: see `Quantity`.
+  'minus',
   'round',
 ])
 
@@ -144,7 +151,7 @@ const capabilitiesOf = (opa: string, cwd: string, timeoutMs: number): Promise<st
   return pending
 }
 
-const POLICY_FILE = /handbook\/(?:policies\/([a-z][a-z0-9_]*)\.rego|tests\/([a-z][a-z0-9_]*)_test\.rego)/
+const POLICY_FILE = /handbook\/(?:policies\/([a-z][a-z0-9-]*)\.rego|tests\/([a-z][a-z0-9-]*?)_test\.rego)/
 
 const policyIn = (text: string): Id | undefined => {
   const match = POLICY_FILE.exec(text)
@@ -309,7 +316,7 @@ export const compileHandbook = async (handbook: Handbook, options: CompileOption
 
     const built = await readBundle(await readFile(path.join(scratch, 'bundle.tar.gz')), { allowUnsigned: true })
     const entrypoints = (built.manifest.wasm ?? []).map(({ entrypoint }) => entrypoint).sort()
-    const absent = asked.filter((id) => !entrypoints.includes(entrypointFor(id)))
+    const absent = asked.filter((id) => !entrypoints.includes(entrypointFor(namespaceOf(handbook.organization), id)))
     if (absent.length > 0) {
       throw new CompileError(`The ${absent[0]} policy compiled to nothing anyone can ask.`, { policy: absent[0] })
     }

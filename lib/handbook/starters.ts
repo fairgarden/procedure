@@ -44,6 +44,8 @@ export interface Starter extends Written {
   topic: Topic
   /** The chapter of the P&P it goes in, by its title. */
   chapter?: string
+  /** That chapter is the members' to adopt, at a meeting, rather than the board's or a committee's: as a budget. */
+  adoptedBy?: 'membership'
   /**
    * A few questions that write it the way a group does it, so that hardly
    * anybody has to change it by hand. As usually answered, they write what it
@@ -60,7 +62,7 @@ export interface Starter extends Written {
 export { STARTERS }
 
 /** What its answers are kept under. A basic may go by the same name: there are officers in the bylaws, and an election of them. */
-export const saidAs = ({ id }: Pick<Starter, 'id'>): Id => `example_${id}`
+export const saidAs = ({ id }: Pick<Starter, 'id'>): Id => `example-${id}`
 
 /** Whether a draft has all of it already. */
 export const isAdded = (handbook: Handbook, starter: Starter): boolean => !isInstead(handbook, starter) && hasAll(handbook, starter)
@@ -119,7 +121,7 @@ export const buildStarter = (handbook: Handbook, starter: Starter, answers: Answ
 /** `from` is the example that writes it, and which release of it, where one does: what it wrote is noted, for knowing when it has been improved. */
 export const put = (
   handbook: Handbook,
-  { chapter: title, title: named }: Pick<Starter, 'chapter' | 'title'>,
+  { chapter: title, title: named, adoptedBy }: Pick<Starter, 'chapter' | 'title' | 'adoptedBy'>,
   written: Written,
   over: readonly Id[],
   from?: { by: Source; of: string }
@@ -150,9 +152,20 @@ export const put = (
   const unplaced = wanted.filter(({ id }) => !handbook.pnp.chapters.some((chapter) => chapter.procedures.includes(id)))
   if (loose.length + unplaced.length === 0) return
   const name = title ?? named
-  const chapter = handbook.pnp.chapters.find((candidate) => candidate.title === name && !holderOf(handbook, { kind: 'chapters', id: candidate.id })) ?? addChapter(handbook, name)
+  const chapter = handbook.pnp.chapters.find((candidate) => candidate.title === name && !holderOf(handbook, { kind: 'chapters', id: candidate.id })) ?? newChapter(handbook, name, adoptedBy)
   for (const { id } of unplaced) chapter.procedures.push(id)
   for (const policy of loose) placePolicy(handbook, policy.id, { place: 'pnp', chapter: chapter.id })
+}
+
+/** A chapter, and where it is the members' to adopt, after the others that are: where the documents keep it. See `chaptersInOrder`. */
+const newChapter = (handbook: Handbook, title: string, adoptedBy?: 'membership') => {
+  const chapter = addChapter(handbook, title)
+  if (!adoptedBy) return chapter
+  chapter.adoptedBy = adoptedBy
+  const { chapters } = handbook.pnp
+  chapters.splice(chapters.indexOf(chapter), 1)
+  chapters.splice(chapters.findLastIndex((other) => other.adoptedBy === 'membership') + 1, 0, chapter)
+  return chapter
 }
 
 /** Take away what was written for another answer, and is not for this one, unless a procedure turns on it. */

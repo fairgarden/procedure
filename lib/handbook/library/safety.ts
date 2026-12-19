@@ -10,7 +10,7 @@ import { all, atLeast, count, duration, holds, yesNo } from './helpers.ts'
 const CHECK_THE_LAW = 'The law often says what a group must do around children: checks on the adults, who may be alone with a child, and what has to be reported. Check what applies where you are.'
 
 const CHILDREN: Starter = asked({
-  id: 'children_and_safety',
+  id: 'children-and-safety',
   stage: 'running',
   title: 'Children and safety',
   description: 'Who looks after the children whenever some take part, and what to do when someone is hurt.',
@@ -28,26 +28,26 @@ const CHILDREN: Starter = asked({
     return {
       procedures: [
         {
-          id: 'children_at_an_activity',
+          id: 'children-at-an-activity',
           title: 'Bringing children to an activity',
           purpose: 'So children can join in, and every one of them goes home with the right adult.',
           trigger: 'An activity is planned that children might come to',
           outcome: 'Every child was looked after, and went home with a parent or guardian, or with their say-so',
           steps: [
             { id: 'say', actor: 'The member running the activity', action: 'says on the notice whether children are welcome, and from what age', policies: [] },
-            { id: 'sign_in', actor: 'A parent or guardian', action: 'signs the child in, with a number to reach them', policies: [] },
+            { id: 'sign-in', actor: 'A parent or guardian', action: 'signs the child in, with a number to reach them', policies: [] },
             {
               id: 'check',
               actor: 'The member running the activity',
               action: 'checks the child may take part',
-              policies: [{ policy: 'children_at_activities', otherwise: 'The child cannot take part this time. Tell the parent or guardian why, and how it could work next time.' }],
+              policies: [{ policy: 'children-at-activities', otherwise: 'The child cannot take part this time. Tell the parent or guardian why, and how it could work next time.' }],
             },
-            { id: 'look_after', actor: 'The adults in charge', action: 'stay with the children, in sight of each other, and are never alone with one child', policies: [] },
-            { id: 'sign_out', actor: 'A parent or guardian', action: 'signs the child out', policies: [] },
+            { id: 'look-after', actor: 'The adults in charge', action: 'stay with the children, in sight of each other, and are never alone with one child', policies: [] },
+            { id: 'sign-out', actor: 'A parent or guardian', action: 'signs the child out', policies: [] },
           ],
         },
         {
-          id: 'when_someone_is_hurt',
+          id: 'when-someone-is-hurt',
           title: 'When someone is hurt',
           purpose: 'So someone who is hurt is looked after first, the right people are told, and it does not happen again.',
           trigger: 'Someone is hurt, or nearly is, at the group or at one of its activities',
@@ -63,7 +63,7 @@ const CHILDREN: Starter = asked({
       policies: [
         permission(
           {
-            id: 'children_at_activities',
+            id: 'children-at-activities',
             title: 'Children at activities',
             topic: 'safety',
             purpose: 'Children are welcome, and should be safe: always with enough adults around, and the younger ones with someone who knows them.',
@@ -73,26 +73,26 @@ const CHILDREN: Starter = asked({
           },
           [
             {
-              requirement: { id: 'permission', condition: all(holds('guardian_permission')) },
-              facts: [yesNo('guardian_permission', 'a parent or guardian has said the child may take part', 'no parent or guardian has said the child may take part')],
-              met: { guardian_permission: true },
-              no: [{ id: 'no_form', title: 'Came along with friends, and nobody at home knows', facts: { guardian_permission: false } }],
+              requirement: { id: 'permission', condition: all(holds('guardian-permission')) },
+              facts: [yesNo('guardian-permission', 'a parent or guardian has said the child may take part', 'no parent or guardian has said the child may take part')],
+              met: { 'guardian-permission': true },
+              no: [{ id: 'no-form', title: 'Came along with friends, and nobody at home knows', facts: { 'guardian-permission': false } }],
             },
             {
-              requirement: { id: 'enough_adults', condition: all(atLeast('adults_in_charge', adults)) },
-              facts: [count('adults_in_charge', 'the number of adults looking after the children')],
-              met: { adults_in_charge: adults },
-              no: [{ id: 'one_too_few', title: 'One adult too few', facts: { adults_in_charge: adults - 1 } }],
+              requirement: { id: 'enough-adults', condition: all(atLeast('adults-in-charge', adults)) },
+              facts: [count('adults-in-charge', 'the number of adults looking after the children')],
+              met: { 'adults-in-charge': adults },
+              no: [{ id: 'one-too-few', title: 'One adult too few', facts: { 'adults-in-charge': adults - 1 } }],
             },
             {
-              requirement: { id: 'age', condition: all(atLeast('child_age', age)), unless: all(holds('guardian_present')) },
-              facts: [duration('child_age', "the child's age", 'years'), yesNo('guardian_present', 'a parent or guardian of the child is there', 'no parent or guardian of the child is there')],
-              met: { child_age: age, guardian_present: false },
-              yes: [{ id: 'with_dad', title: 'A younger child who came with her dad', facts: { child_age: Math.min(5, age - 1), guardian_present: true } }],
-              no: [{ id: 'dropped_off', title: 'A child a year too young, dropped off for the afternoon', facts: { child_age: age - 1 } }],
+              requirement: { id: 'age', condition: all(atLeast('child-age', age)), unless: all(holds('guardian-present')) },
+              facts: [duration('child-age', "the child's age", 'years'), yesNo('guardian-present', 'a parent or guardian of the child is there', 'no parent or guardian of the child is there')],
+              met: { 'child-age': age, 'guardian-present': false },
+              yes: [{ id: 'with-dad', title: 'A younger child who came with her dad', facts: { 'child-age': Math.min(5, age - 1), 'guardian-present': true } }],
+              no: [{ id: 'dropped-off', title: 'A child a year too young, dropped off for the afternoon', facts: { 'child-age': age - 1 } }],
             },
           ],
-          { id: 'old_enough', title: 'A child just old enough to come alone, with a signed form' }
+          { id: 'old-enough', title: 'A child just old enough to come alone, with a signed form' }
         ),
       ],
     }
@@ -101,7 +101,7 @@ const CHILDREN: Starter = asked({
 
 const EXPECTED = {
   respect: 'Treat everyone with respect, whoever they are and whatever they think.',
-  no_harm: 'No harassment, threats or violence, in person or online.',
+  'no-harm': 'No harassment, threats or violence, in person or online.',
   place: 'Look after the place, and whatever the group shares.',
   photos: 'Ask before taking or sharing a picture of somebody.',
   sober: 'Nobody works with tools, or looks after children, after drinking or taking anything that slows them down.',
@@ -109,7 +109,7 @@ const EXPECTED = {
 } as const
 
 const CONDUCT: Starter = asked({
-  id: 'treating_each_other',
+  id: 'treating-each-other',
   stage: 'running',
   title: 'How we treat each other',
   description: 'A short code of conduct: what everybody can expect of everybody else, and what happens when someone does not keep to it.',
@@ -121,7 +121,7 @@ const CONDUCT: Starter = asked({
       kind: 'several',
       label: 'What do you ask of everyone?',
       options: options({ ...EXPECTED }),
-      value: ['respect', 'no_harm', 'place'],
+      value: ['respect', 'no-harm', 'place'],
     },
     { id: 'own', kind: 'text', optional: true, lines: 3, label: 'Anything else?', example: 'Dogs stay on a lead.', value: '' },
     {
@@ -144,7 +144,7 @@ const CONDUCT: Starter = asked({
       procedures: [],
       policies: [
         {
-          id: 'how_we_treat_each_other',
+          id: 'how-we-treat-each-other',
           title: 'How we treat each other',
           topic: 'conduct',
           kind: 'statement',
@@ -164,7 +164,7 @@ const CONDUCT: Starter = asked({
 })
 
 const SERIOUS: Starter = asked({
-  id: 'something_serious',
+  id: 'something-serious',
   stage: 'running',
   title: 'Reporting something serious',
   description: 'For when somebody thinks that money is missing, the law is being broken, or someone is in danger: who to tell, and that nobody is punished for it.',
@@ -188,7 +188,7 @@ const SERIOUS: Starter = asked({
     return {
       procedures: [
         {
-          id: 'reporting_something_serious',
+          id: 'reporting-something-serious',
           title: 'Reporting something serious',
           purpose: 'So somebody who sees something badly wrong knows who to tell, and that it will be looked into.',
           trigger: 'Somebody thinks that money is missing, the law is being broken, or someone is in danger',
@@ -202,7 +202,7 @@ const SERIOUS: Starter = asked({
               ...(answers.choice('unnamed') === 'yes' ? { details: 'It can be in a letter or a message with no name on it.' } : { details: 'Their name is kept to as few people as possible.' }),
               policies: [],
             },
-            { id: 'look', actor: 'Whoever was told', action: `looks into it within ${days(answers.number('within'))}, with somebody who has no part in it`, policies: [{ policy: 'speaking_up', otherwise: 'Somebody who made it up knowingly is handled as a complaint.' }] },
+            { id: 'look', actor: 'Whoever was told', action: `looks into it within ${days(answers.number('within'))}, with somebody who has no part in it`, policies: [{ policy: 'speaking-up', otherwise: 'Somebody who made it up knowingly is handled as a complaint.' }] },
             { id: 'act', actor: 'The executive committee', action: 'decides what has to happen, without anybody it is about, and tells the authorities where the law says so', policies: [] },
             { id: 'answer', actor: 'Whoever was told', action: 'tells the person who spoke up what was done, as far as they can', policies: [] },
           ],
@@ -211,7 +211,7 @@ const SERIOUS: Starter = asked({
       policies: [
         permission(
           {
-            id: 'speaking_up',
+            id: 'speaking-up',
             title: 'Nobody is punished for speaking up',
             topic: 'conduct',
             purpose: 'People only say that something is wrong where it is safe to.',
@@ -223,10 +223,10 @@ const SERIOUS: Starter = asked({
           },
           [
             {
-              requirement: { id: 'good_faith', condition: all(holds('in_good_faith')), reason: 'They knew that it was not true. That is handled as a complaint.' },
-              facts: [yesNo('in_good_faith', 'they believed that it was true', 'they knew that it was not true')],
-              met: { in_good_faith: true },
-              no: [{ id: 'made_up', title: 'Made it up to get back at somebody', facts: { in_good_faith: false } }],
+              requirement: { id: 'good-faith', condition: all(holds('in-good-faith')), reason: 'They knew that it was not true. That is handled as a complaint.' },
+              facts: [yesNo('in-good-faith', 'they believed that it was true', 'they knew that it was not true')],
+              met: { 'in-good-faith': true },
+              no: [{ id: 'made-up', title: 'Made it up to get back at somebody', facts: { 'in-good-faith': false } }],
             },
           ],
           { id: 'mistaken', title: 'Thought that money was missing, and it was not' }
@@ -237,7 +237,7 @@ const SERIOUS: Starter = asked({
 })
 
 const VOLUNTEERS: Starter = asked({
-  id: 'new_volunteers',
+  id: 'new-volunteers',
   stage: 'running',
   title: 'Welcoming a volunteer',
   description: 'What happens between somebody offering to help and them helping: who meets them, what they are asked for, and who looks after them on the first day.',
@@ -263,54 +263,54 @@ const VOLUNTEERS: Starter = asked({
       ...(age > 0
         ? [
             {
-              requirement: { id: 'old_enough', condition: all(atLeast('volunteer_age', age)), unless: all(holds('guardian_comes')), reason: 'Come along with a parent or guardian.' },
-              facts: [duration('volunteer_age', "the volunteer's age", 'years'), yesNo('guardian_comes', 'a parent or guardian comes with them', 'no parent or guardian comes with them')],
-              met: { volunteer_age: age + 14, guardian_comes: false },
+              requirement: { id: 'old-enough', condition: all(atLeast('volunteer-age', age)), unless: all(holds('guardian-comes')), reason: 'Come along with a parent or guardian.' },
+              facts: [duration('volunteer-age', "the volunteer's age", 'years'), yesNo('guardian-comes', 'a parent or guardian comes with them', 'no parent or guardian comes with them')],
+              met: { 'volunteer-age': age + 14, 'guardian-comes': false },
               yes: [
-                { id: 'just_old_enough', title: 'Just old enough to come alone', facts: { volunteer_age: age } },
-                { id: 'with_her_mother', title: 'A year too young, and comes with her mother', facts: { volunteer_age: age - 1, guardian_comes: true } },
+                { id: 'just-old-enough', title: 'Just old enough to come alone', facts: { 'volunteer-age': age } },
+                { id: 'with-her-mother', title: 'A year too young, and comes with her mother', facts: { 'volunteer-age': age - 1, 'guardian-comes': true } },
               ],
-              no: [{ id: 'too_young', title: 'A year too young, and on their own', facts: { volunteer_age: age - 1 } }],
+              no: [{ id: 'too-young', title: 'A year too young, and on their own', facts: { 'volunteer-age': age - 1 } }],
             },
           ]
         : []),
       ...(before.includes('contact')
         ? [
             {
-              requirement: { id: 'contact', condition: all(holds('emergency_contact')), reason: 'Tell us who to call in an emergency.' },
-              facts: [yesNo('emergency_contact', 'the volunteer has said who to call in an emergency', 'the volunteer has not said who to call in an emergency')],
-              met: { emergency_contact: true },
-              no: [{ id: 'no_contact', title: 'Nobody to call, if something happens', facts: { emergency_contact: false } }],
+              requirement: { id: 'contact', condition: all(holds('emergency-contact')), reason: 'Tell us who to call in an emergency.' },
+              facts: [yesNo('emergency-contact', 'the volunteer has said who to call in an emergency', 'the volunteer has not said who to call in an emergency')],
+              met: { 'emergency-contact': true },
+              no: [{ id: 'no-contact', title: 'Nobody to call, if something happens', facts: { 'emergency-contact': false } }],
             },
           ]
         : []),
       ...(before.includes('form')
         ? [
             {
-              requirement: { id: 'form', condition: all(holds('form_signed')), reason: 'Sign the volunteer form first.' },
-              facts: [yesNo('form_signed', 'the volunteer has signed the form', 'the volunteer has not signed the form')],
-              met: { form_signed: true },
-              no: [{ id: 'form_at_home', title: 'Left the form at home', facts: { form_signed: false } }],
+              requirement: { id: 'form', condition: all(holds('form-signed')), reason: 'Sign the volunteer form first.' },
+              facts: [yesNo('form-signed', 'the volunteer has signed the form', 'the volunteer has not signed the form')],
+              met: { 'form-signed': true },
+              no: [{ id: 'form-at-home', title: 'Left the form at home', facts: { 'form-signed': false } }],
             },
           ]
         : []),
       ...(before.includes('check')
         ? [
             {
-              requirement: { id: 'checked', condition: all(holds('check_done')), unless: all({ fact: 'sensitive_work', is: false }), reason: 'Work with children or money waits until the background check is back. There is plenty to do until then.' },
+              requirement: { id: 'checked', condition: all(holds('check-done')), unless: all({ fact: 'sensitive-work', is: false }), reason: 'Work with children or money waits until the background check is back. There is plenty to do until then.' },
               facts: [
-                yesNo('sensitive_work', 'the work is with children or money', 'the work is not with children or money'),
-                yesNo('check_done', 'their background check has come back, with nothing to worry about', 'their background check has not come back'),
+                yesNo('sensitive-work', 'the work is with children or money', 'the work is not with children or money'),
+                yesNo('check-done', 'their background check has come back, with nothing to worry about', 'their background check has not come back'),
               ],
-              met: { sensitive_work: true, check_done: true },
-              yes: [{ id: 'weeding', title: 'Weeding, while the check is still out', facts: { sensitive_work: false, check_done: false } }],
-              no: [{ id: 'too_soon', title: 'Minding the children, while the check is still out', facts: { check_done: false } }],
+              met: { 'sensitive-work': true, 'check-done': true },
+              yes: [{ id: 'weeding', title: 'Weeding, while the check is still out', facts: { 'sensitive-work': false, 'check-done': false } }],
+              no: [{ id: 'too-soon', title: 'Minding the children, while the check is still out', facts: { 'check-done': false } }],
             },
           ]
         : []),
     ]
     const described = {
-      id: 'starting_to_volunteer',
+      id: 'starting-to-volunteer',
       title: 'Starting to volunteer',
       topic: 'volunteers' as const,
       purpose: 'Helping should be easy to start, and safe for everybody.',
@@ -319,7 +319,7 @@ const VOLUNTEERS: Starter = asked({
     return {
       procedures: [
         {
-          id: 'welcoming_a_volunteer',
+          id: 'welcoming-a-volunteer',
           title: 'Welcoming a volunteer',
           purpose: 'So somebody who offers to help is answered, knows what to do, and wants to come back.',
           trigger: 'Somebody offers to help',
@@ -330,9 +330,9 @@ const VOLUNTEERS: Starter = asked({
               id: 'ready',
               actor: capitalize(greeter),
               action: 'makes sure that they can start',
-              policies: [{ policy: 'starting_to_volunteer', otherwise: 'Tell them what is missing, and help them with it.' }],
+              policies: [{ policy: 'starting-to-volunteer', otherwise: 'Tell them what is missing, and help them with it.' }],
             },
-            { id: 'first_day', actor: capitalize(greeter), action: 'shows them around, introduces them, and gives them something to do with somebody who knows it', policies: [] },
+            { id: 'first-day', actor: capitalize(greeter), action: 'shows them around, introduces them, and gives them something to do with somebody who knows it', policies: [] },
             { id: 'after', actor: capitalize(greeter), action: 'asks how it went, and when they would like to come again', policies: [] },
           ],
         },
@@ -340,7 +340,7 @@ const VOLUNTEERS: Starter = asked({
       policies: [
         parts.length === 0
           ? always({ ...described, subject: 'Anyone who wants to help', action: 'start volunteering' })
-          : permission({ ...described, subject: 'Somebody', action: 'start volunteering' }, parts, { id: 'all_ready', title: 'Somebody who has done everything asked' }),
+          : permission({ ...described, subject: 'Somebody', action: 'start volunteering' }, parts, { id: 'all-ready', title: 'Somebody who has done everything asked' }),
       ],
     }
   },

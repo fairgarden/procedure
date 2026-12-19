@@ -6,10 +6,11 @@ import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[fla
 import { inForce } from '@fairgarden/procedure/lib/drafts'
 import { policyInEnglish, situationInEnglish } from '@fairgarden/procedure/lib/handbook/english'
 import { isWorkedOut } from '@fairgarden/procedure/lib/handbook/authority'
+import { budgetsOf, SPENDING_FROM_THE_BUDGET } from '@fairgarden/procedure/lib/handbook/budget'
 import { decides } from '@fairgarden/procedure/lib/handbook/model'
 import { simulationOf } from '@fairgarden/procedure/lib/handbook/simulation'
 import { homesOf, usesOf } from '@fairgarden/procedure/lib/handbook/placement'
-import { policyTestRego, policyToRego } from '@fairgarden/procedure/lib/handbook/rego'
+import { policyTestRego, policyToRego, regoOptions } from '@fairgarden/procedure/lib/handbook/rego'
 import { href } from '@fairgarden/procedure/lib/href'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { Reference } from '@fairgarden/procedure/lib/ui/Documents'
@@ -44,12 +45,16 @@ export default async function PolicyPage({ params }: Props) {
   const { policy, asking, titles } = simulation
   // Put together from the documents, rather than written in them.
   const workedOut = isWorkedOut(handbook, id)
+  // A budget is tried by what can be spent from it.
+  const budget = budgetsOf(handbook).some((one) => one.policy === id) ? simulationOf(handbook, SPENDING_FROM_THE_BUDGET)?.policy : undefined
   const goesBy = Object.keys(titles).filter((other) => other !== id)
   const { currency } = handbook.organization
   const uses = usesOf(handbook, id)
   const english = policyInEnglish(policy, { currency })
   const reason = (requirement: string) =>
     english.kind === 'permission' ? (english.items.find((item) => item.id === requirement)?.reason ?? requirement) : requirement
+  // Its examples as tests, and what still stands where else it is asked: none, for one with nothing to test.
+  const tests = policyTestRego(policy, regoOptions(handbook))
 
   return (
     <Page eyebrow={<Reference home={homesOf(handbook).get(id)} />} title={policy.title}>
@@ -66,6 +71,16 @@ export default async function PolicyPage({ params }: Props) {
             {goesBy.map((other) => (
               <Item key={other} href={`/policies/${other}`} title={titles[other]} />
             ))}
+          </Items>
+        </Section>
+      ) : null}
+      {budget ? (
+        <Section title={<Locale.SpendingFromIt />}>
+          <Note>
+            <Locale.SpendingFromItLede />
+          </Note>
+          <Items>
+            <Item href={`/policies/${SPENDING_FROM_THE_BUDGET}`} title={budget.title} />
           </Items>
         </Section>
       ) : null}
@@ -145,11 +160,11 @@ export default async function PolicyPage({ params }: Props) {
         <Fold value="auditors" title={<Locale.ForAuditors />} note={<Locale.ForAuditorsLede />}>
         <Stack tight>
           <Rego open={<Locale.ReadRego />} close={<Locale.HideRego />} label={await Locale.RegoOf.text({ title: policy.title })}>
-            {policyToRego(policy, { currency })}
+            {policyToRego(policy, regoOptions(handbook))}
           </Rego>
-          {decides(policy) ? (
+          {tests !== undefined ? (
             <Rego open={<Locale.ReadRegoTests />} close={<Locale.HideRegoTests />} label={await Locale.RegoOf.text({ title: policy.title })}>
-              {policyTestRego(policy, { currency })}
+              {tests}
             </Rego>
           ) : null}
         </Stack>

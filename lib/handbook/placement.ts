@@ -1,5 +1,5 @@
 import { notesInEnglish, policyText } from './english.ts'
-import { decides, type Handbook, type Id, type Policy, type Topic } from './model.ts'
+import { decides, partsOf, policiesIn, type Handbook, type Id, type Policy, type Topic } from './model.ts'
 
 /**
  * Where each policy is, and where it ought to be.
@@ -87,8 +87,11 @@ export interface Home {
   /** The article and section, or the chapter. */
   part: Id
   section?: Id
-  /** "Article 2, Section 3", or "Policy 4.2", as numbers. */
+  /** "Article 2, Section 3", or "Policy 4.2", as numbers. In a document, the chapter's, and 0. */
   number: [number, number]
+  /** In a chapter that is a document, the parts whose words it is read from, outermost first, and the heading of the last, as it is printed. */
+  parts?: Id[]
+  heading?: string
 }
 
 /** Where every policy is printed in full: its first place, if it has been given two. */
@@ -96,16 +99,25 @@ export const homesOf = (handbook: Handbook): Map<Id, Home> => {
   const homes = new Map<Id, Home>()
   handbook.bylaws.articles.forEach((article, a) =>
     article.sections.forEach((section, s) => {
-      if (section.policy && !homes.has(section.policy)) {
-        homes.set(section.policy, { place: 'bylaws', part: article.id, section: section.id, number: [a + 1, s + 1] })
+      for (const policy of policiesIn(section)) {
+        if (!homes.has(policy)) homes.set(policy, { place: 'bylaws', part: article.id, section: section.id, number: [a + 1, s + 1] })
       }
     })
   )
-  handbook.pnp.chapters.forEach((chapter, c) =>
+  handbook.pnp.chapters.forEach((chapter, c) => {
+    // Read from a document's own words, beside them.
+    for (const policy of policiesIn(chapter)) {
+      if (!homes.has(policy)) homes.set(policy, { place: 'pnp', part: chapter.id, number: [c + 1, 0], parts: [], heading: chapter.title })
+    }
+    for (const { part, above } of partsOf(chapter)) {
+      for (const policy of policiesIn(part)) {
+        if (!homes.has(policy)) homes.set(policy, { place: 'pnp', part: chapter.id, number: [c + 1, 0], parts: [...above, part].map(({ id }) => id), heading: part.title })
+      }
+    }
     chapter.policies.forEach((policy, p) => {
       if (!homes.has(policy)) homes.set(policy, { place: 'pnp', part: chapter.id, number: [c + 1, p + 1] })
     })
-  )
+  })
   return homes
 }
 

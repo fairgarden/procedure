@@ -3,7 +3,7 @@ import { addArticle, addChapter, addProcedure } from '../forms/outline.ts'
 import { BASICS, buildBasic, standingIn, without, type Basic, type Standing } from './basics.ts'
 import { BLANKS } from './blanks.ts'
 import { holderOf } from './inherit.ts'
-import { idFrom, type Handbook, type Id, type Origin, type Policy, type Procedure, type Section } from './model.ts'
+import { idFrom, policiesIn, type Handbook, type Id, type Origin, type Policy, type Procedure, type Section } from './model.ts'
 import type { Place } from './placement.ts'
 import { answeredAs, saidFor, type Answers, type Question } from './questions.ts'
 import { buildStarter, isAdded, saidAs, STARTERS, type Starter } from './starters.ts'
@@ -60,15 +60,17 @@ const starter = (id: Id): Starter[] => STARTERS.filter((candidate) => candidate.
 
 /** The procedures nearly every group comes to need, in the order it does. */
 const PROCEDURES: readonly { id: Id; title: string; asks: string; starter: Id; prompts: readonly string[] }[] = [
-  { id: 'holding_a_meeting', title: 'Holding a meeting', asks: 'What happens, from the notice to the minutes?', starter: 'monthly_meeting', prompts: ['Who sends the notice, and when?', 'How is something put on the agenda?', 'How are votes counted, and who writes them down?', 'Who gets the minutes?'] },
-  { id: 'welcoming_a_member', title: 'Welcoming a new member', asks: 'What happens between somebody asking to join and being a member?', starter: 'who_belongs', prompts: ['Who answers somebody who asks?', 'What do they do first?', 'Who decides, and when?', 'What happens on their first day?'] },
-  { id: 'holding_an_election', title: 'Holding an election', asks: 'How do people stand, and how are the votes counted?', starter: 'officers', prompts: ['How is somebody nominated?', 'Who counts?', 'What happens in a tie?', 'When do they start?'] },
-  { id: 'spending', title: 'Spending money', asks: 'Who says yes to a purchase, and how is it paid?', starter: 'spending_money', prompts: ['Who is asked first?', 'Up to how much can one person say yes?', 'Where does the receipt go?'] },
-  { id: 'paying_somebody_back', title: 'Paying somebody back', asks: 'How does somebody who paid for something get their money?', starter: 'paying_members_back', prompts: ['What do they hand in, and by when?', 'Who pays them, and how soon?'] },
-  { id: 'handling_a_complaint', title: 'Handling a complaint', asks: 'What happens when one member is upset with another?', starter: 'complaints', prompts: ['Who do they tell?', 'How soon is it heard?', 'How is each side heard?', 'Who tells them what was decided?'] },
-  { id: 'when_someone_is_hurt', title: 'Children, and when someone is hurt', asks: 'Who does what when something goes wrong?', starter: 'children_and_safety', prompts: ['What is done first?', 'Who is told, and when?', 'What is written down?'] },
-  { id: 'keeping_records', title: 'Keeping records', asks: 'What is kept, for how long, and where?', starter: 'records', prompts: ['Who keeps the minutes and the accounts?', 'How long is each kept?', 'Who can see what is about a person?'] },
-  { id: 'starting_a_committee', title: 'Starting a committee', asks: 'How does a piece of the work get people of its own?', starter: 'committees', prompts: ['Who can propose one?', 'How is its head chosen?', 'How does it report?'] },
+  { id: 'holding-a-meeting', title: 'Holding a meeting', asks: 'What happens, from the notice to the minutes?', starter: 'monthly-meeting', prompts: ['Who sends the notice, and when?', 'How is something put on the agenda?', 'How are votes counted, and who writes them down?', 'Who gets the minutes?'] },
+  { id: 'welcoming-a-member', title: 'Welcoming a new member', asks: 'What happens between somebody asking to join and being a member?', starter: 'who-belongs', prompts: ['Who answers somebody who asks?', 'What do they do first?', 'Who decides, and when?', 'What happens on their first day?'] },
+  { id: 'holding-an-election', title: 'Holding an election', asks: 'How do people stand, and how are the votes counted?', starter: 'officers', prompts: ['How is somebody nominated?', 'Who counts?', 'What happens in a tie?', 'When do they start?'] },
+  { id: 'spending', title: 'Spending money', asks: 'Who says yes to a purchase, and how is it paid?', starter: 'spending-money', prompts: ['Who is asked first?', 'Up to how much can one person say yes?', 'Where does the receipt go?'] },
+  { id: 'adopting-a-budget', title: 'Adopting a budget', asks: 'What does the group expect to take in and spend this year, and who may spend each part?', starter: 'budget', prompts: ['What comes in, and from where?', 'What is spent, on what kinds of thing?', 'Which lines are given to a committee, an officer or a task force to spend?', 'Why each line is there, and why so much'] },
+  { id: 'paying-somebody-back', title: 'Paying somebody back', asks: 'How does somebody who paid for something get their money?', starter: 'paying-members-back', prompts: ['What do they hand in, and by when?', 'Who pays them, and how soon?'] },
+  { id: 'handling-a-complaint', title: 'Handling a complaint', asks: 'What happens when one member is upset with another?', starter: 'complaints', prompts: ['Who do they tell?', 'How soon is it heard?', 'How is each side heard?', 'Who tells them what was decided?'] },
+  { id: 'when-someone-is-hurt', title: 'Children, and when someone is hurt', asks: 'Who does what when something goes wrong?', starter: 'children-and-safety', prompts: ['What is done first?', 'Who is told, and when?', 'What is written down?'] },
+  { id: 'looking-after-the-space', title: 'Looking after the space', asks: 'What has to be done again and again, how often, and who sees that it is?', starter: 'the-space', prompts: ['What has to be done every day, or every week?', 'In which months?', 'Who asks people to do it, and finds someone when they cannot?', 'How does the next person know when it was last done?'] },
+  { id: 'keeping-records', title: 'Keeping records', asks: 'What is kept, for how long, and where?', starter: 'records', prompts: ['Who keeps the minutes and the accounts?', 'How long is each kept?', 'Who can see what is about a person?'] },
+  { id: 'starting-a-committee', title: 'Starting a committee', asks: 'How does a piece of the work get people of its own?', starter: 'committees', prompts: ['Who can propose one?', 'How is its head chosen?', 'How does it report?'] },
 ]
 
 const DEFAULT: readonly Item[] = [
@@ -88,7 +90,7 @@ const DEFAULT: readonly Item[] = [
   ...PROCEDURES.map(({ starter: example, ...item }): Item => {
     const starters = starter(example)
     // Grievances are one set of questions, which write what the bylaws say and the steps.
-    const form = item.id === 'handling_a_complaint' ? formOf(BASICS.find(({ id }) => id === 'grievances')!) : formFor(starters[0])
+    const form = item.id === 'handling-a-complaint' ? formOf(BASICS.find(({ id }) => id === 'grievances')!) : formFor(starters[0])
     return { ...item, place: 'pnp', starters, ...(form ? { form } : {}) }
   }),
 ]
@@ -168,7 +170,7 @@ export const writtenFor = (handbook: Handbook, item: Item): Written => {
       .filter(({ id, covers }) => covers === item.id || examples.has(id))
       .map((procedure) => ({ procedure, holder: holderOf(handbook, { kind: 'procedures', id: procedure.id }) })),
     policies: Object.values(handbook.policies)
-      .filter(({ id, covers }) => covers === item.id && !sections.some(({ section }) => section.policy === id))
+      .filter(({ id, covers }) => covers === item.id && !sections.some(({ section }) => policiesIn(section).includes(id)))
       .map((policy) => ({ policy, holder: holderOf(handbook, { kind: 'policies', id: policy.id }) })),
   }
 }

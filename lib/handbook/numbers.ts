@@ -29,13 +29,13 @@ export const wholeFor = ({ numerator, denominator, compare }: Pick<Share, 'numer
   // In whole numbers throughout: two thirds of 9 is 6, and not a hair over.
   const [quotient, remainder] = [Math.floor((of * numerator) / denominator), (of * numerator) % denominator]
   switch (compare) {
-    case 'at_least':
+    case 'at-least':
       return remainder === 0 ? quotient : quotient + 1
-    case 'more_than':
+    case 'more-than':
       return quotient + 1
-    case 'at_most':
+    case 'at-most':
       return quotient
-    case 'less_than':
+    case 'less-than':
       return remainder === 0 ? quotient - 1 : quotient
     case 'equals':
       return remainder === 0 ? quotient : undefined

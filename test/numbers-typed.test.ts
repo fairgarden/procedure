@@ -45,7 +45,7 @@ describe('a number as somebody types one', () => {
 })
 
 describe('the answer to a question that asks for a number', () => {
-  const spending = formFor(STARTERS.find(({ id }) => id === 'spending_money')!)!
+  const spending = formFor(STARTERS.find(({ id }) => id === 'spending-money')!)!
   const questions = spending.questions
   const small = questions.find(({ id }) => id === 'small') as Extract<Question, { kind: 'number' }>
   const answering = (typed: string | undefined) => (id: string) => (id === 'small' ? typed : undefined)

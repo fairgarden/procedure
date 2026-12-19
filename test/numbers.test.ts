@@ -4,19 +4,19 @@ import { votesOutsideMeeting } from '@fairgarden/procedure/lib/handbook/placemen
 import type { Policy } from '@fairgarden/procedure/lib/handbook/model'
 
 describe('a share, in people', () => {
-  const share = (numerator: number, denominator: number, compare: 'at_least' | 'more_than' = 'at_least') => ({ numerator, denominator, compare })
+  const share = (numerator: number, denominator: number, compare: 'at-least' | 'more-than' = 'at-least') => ({ numerator, denominator, compare })
   it('is what a group of 14 would find it to be', () => {
     // 51% of 14 is 8, and a majority of those 8 is 5; a third is 5, and two thirds of those is 4.
     expect(wholeFor(share(51, 100), 14)).toBe(8)
-    expect(wholeFor(share(1, 2, 'more_than'), 8)).toBe(5)
+    expect(wholeFor(share(1, 2, 'more-than'), 8)).toBe(5)
     expect(wholeFor(share(1, 3), 14)).toBe(5)
     expect(wholeFor(share(2, 3), 5)).toBe(4)
   })
   it('is exact where it comes out whole', () => {
     expect(wholeFor(share(2, 3), 9)).toBe(6)
-    expect(wholeFor(share(1, 2, 'more_than'), 10)).toBe(6)
-    expect(wholeFor({ ...share(1, 2), compare: 'at_most' }, 5)).toBe(2)
-    expect(wholeFor({ ...share(1, 2), compare: 'less_than' }, 10)).toBe(4)
+    expect(wholeFor(share(1, 2, 'more-than'), 10)).toBe(6)
+    expect(wholeFor({ ...share(1, 2), compare: 'at-most' }, 5)).toBe(2)
+    expect(wholeFor({ ...share(1, 2), compare: 'less-than' }, 10)).toBe(4)
     expect(wholeFor({ ...share(1, 2), compare: 'equals' }, 5)).toBeUndefined()
   })
 })

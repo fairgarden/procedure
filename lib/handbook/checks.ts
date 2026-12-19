@@ -48,7 +48,7 @@ const unshown = (handbook: Handbook, examples: ExampleResult[]): Problem[] =>
     return policy.requirements.flatMap(({ id }, index) =>
       alone.has(id)
         ? []
-        : [{ code: 'examples_skip_requirement', level: 'advice', about: { kind: 'policy', id: policy.id }, what: String(index + 1) } as const]
+        : [{ code: 'examples-skip-requirement', level: 'advice', about: { kind: 'policy', id: policy.id }, what: String(index + 1) } as const]
     )
   })
 
@@ -66,7 +66,7 @@ export const check = async (handbook: Handbook, { conflicts = [] }: { conflicts?
   }
   // A rule with a blank in it has nothing to run, and the reader has been told which it is.
   const broken = (about: 'policy' | 'any') =>
-    problems.some((problem) => problem.level === 'error' && (about === 'any' || (problem.about.kind === 'policy' && problem.code !== 'policy_unplaced' && problem.code !== 'policy_placed_twice')))
+    problems.some((problem) => problem.level === 'error' && (about === 'any' || (problem.about.kind === 'policy' && problem.code !== 'policy-unplaced' && problem.code !== 'policy-placed-twice')))
   if (broken('policy')) return { report }
   // What is put together from the rest, such as whose each task is, is asked like any other: it is compiled with them, and alone.
   if (Object.keys(policiesOf(handbook)).length === 0) {

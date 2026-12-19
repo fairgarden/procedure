@@ -53,6 +53,9 @@ CLAUDE.md
 # the opa CLI, brought along by the build
 /.opa
 
+# the documents in force, compiled by the build: pnpm handbook build
+/.handbook
+
 # withBrand: the logos this was built with
 /public/brand
 

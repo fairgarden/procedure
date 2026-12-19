@@ -30,7 +30,7 @@ export const linksIn = (policies: Readonly<Record<Id, Policy>>): Links =>
         {
           kind: policy.kind,
           facts: facts.map(({ id }) => id),
-          answeredBy: Object.fromEntries(facts.flatMap((fact) => (fact.type === 'yes_no' && fact.policy ? [[fact.id, fact.policy]] : []))),
+          answeredBy: Object.fromEntries(facts.flatMap((fact) => (fact.type === 'yes-no' && fact.policy ? [[fact.id, fact.policy]] : []))),
         },
       ]
     })

@@ -17,7 +17,7 @@ const questionOf = (basic: Id, id: Id): Question => BASICS.find((candidate) => c
 
 const OFFICERS = {
   president: { title: 'President', duties: 'Runs the meetings, and speaks for the group.' },
-  vice_president: { title: 'Vice President', duties: 'Runs the meetings when the president is away, and becomes president if that office empties.' },
+  'vice-president': { title: 'Vice President', duties: 'Runs the meetings when the president is away, and becomes president if that office empties.' },
   secretary: { title: 'Secretary', duties: 'Keeps the list of members and the minutes, and sends out notices.' },
   treasurer: { title: 'Treasurer', duties: 'Looks after the money, keeps the accounts, and pays the bills.' },
 } as const
@@ -33,10 +33,10 @@ export const FIRST_QUESTIONS: readonly Question[] = [
     value: 'welcomed',
   },
   { id: 'dues', kind: 'choice', label: 'Do members pay dues?', note: 'Not how much: that can change every year, so it goes somewhere easier to change.', options: options({ yes: 'Yes, once a year', no: 'No' }), value: 'yes' },
-  { ...questionOf('good_standing', 'dues_set_by'), more: true, when: { question: 'dues', is: ['yes'] } },
+  { ...questionOf('good-standing', 'dues-set-by'), more: true, when: { question: 'dues', is: ['yes'] } },
   { ...questionOf('meetings', 'often'), label: 'How often do the members meet?' },
   { ...questionOf('meetings', 'day'), note: 'In the first week of the month.' },
-  { ...questionOf('meetings', 'notice'), id: 'meeting_notice', more: true },
+  { ...questionOf('meetings', 'notice'), id: 'meeting-notice', more: true },
   { ...questionOf('meetings', 'special'), more: true },
   {
     id: 'officers',
@@ -48,7 +48,7 @@ export const FIRST_QUESTIONS: readonly Question[] = [
   },
   questionOf('electing', 'month'),
   { ...questionOf('electing', 'vacancy'), more: true },
-  { ...questionOf('leading', 'meets'), id: 'executive_meets', more: true, label: 'How often do the officers meet as the executive committee?', note: 'They can always be called together in between.' },
+  { ...questionOf('leading', 'meets'), id: 'executive-meets', more: true, label: 'How often do the officers meet as the executive committee?', note: 'They can always be called together in between.' },
   {
     id: 'quorum',
     more: true,
@@ -64,31 +64,31 @@ export const FIRST_QUESTIONS: readonly Question[] = [
     value: 'majority',
   },
   { ...questionOf('officers', 'term'), label: 'How long does an officer serve?', more: true },
-  { ...questionOf('changing_the_bylaws', 'notice'), id: 'change_notice', more: true, label: 'How long before the meeting do members see a change to the bylaws, word for word?' },
-  { ...questionOf('changing_the_bylaws', 'votes'), id: 'change_votes', more: true, label: 'How many of the votes does a change to the bylaws take?' },
+  { ...questionOf('changing-the-bylaws', 'notice'), id: 'change-notice', more: true, label: 'How long before the meeting do members see a change to the bylaws, word for word?' },
+  { ...questionOf('changing-the-bylaws', 'votes'), id: 'change-votes', more: true, label: 'How many of the votes does a change to the bylaws take?' },
 ]
 
 /** What each item it settles was answered, where that is not what most groups say. */
 const answersFrom = (answers: Answers): Record<Id, Said> => ({
-  name_and_purpose: { name: answers.text('name'), purpose: answers.text('purpose'), serves: '' },
+  'name-and-purpose': { name: answers.text('name'), purpose: answers.text('purpose'), serves: '' },
   // Asked nothing that was not said here: what somebody does before they join is on the checklist.
-  who_belongs: { age: '0', hours: '0', first: [], decides: answers.choice('joining') === 'anyone' ? 'nobody' : 'members' },
-  good_standing: { dues: answers.choice('dues'), dues_set_by: answers.choice('dues_set_by'), hours: '0', waivable: 'no' },
+  'who-belongs': { age: '0', hours: '0', first: [], decides: answers.choice('joining') === 'anyone' ? 'nobody' : 'members' },
+  'good-standing': { dues: answers.choice('dues'), 'dues-set-by': answers.choice('dues-set-by'), hours: '0', waivable: 'no' },
   officers: {
     offices: Object.entries(OFFICERS).flatMap(([value, office]) => (answers.several('officers').includes(value) ? [{ ...office }] : [])),
     term: String(answers.number('term')),
-    in_a_row: '0',
+    'in-a-row': '0',
   },
   electing: { month: answers.choice('month'), vacancy: answers.choice('vacancy') },
-  meetings: { often: answers.choice('often'), day: answers.choice('day'), notice: String(answers.number('meeting_notice')), special: String(answers.number('special')) },
+  meetings: { often: answers.choice('often'), day: answers.choice('day'), notice: String(answers.number('meeting-notice')), special: String(answers.number('special')) },
   deciding: { rule: answers.choice('quorum') },
-  leading: { seated: [], meets: answers.choice('executive_meets') },
-  rules_of_order: {},
-  changing_the_bylaws: { notice: String(answers.number('change_notice')), votes: answers.choice('change_votes') },
+  leading: { seated: [], meets: answers.choice('executive-meets') },
+  'rules-of-order': {},
+  'changing-the-bylaws': { notice: String(answers.number('change-notice')), votes: answers.choice('change-votes') },
 })
 
 /** The items of the checklist it settles. */
-export const FIRST_ITEMS: readonly Id[] = ['name_and_purpose', 'who_belongs', 'good_standing', 'officers', 'electing', 'meetings', 'deciding', 'leading', 'rules_of_order', 'changing_the_bylaws']
+export const FIRST_ITEMS: readonly Id[] = ['name-and-purpose', 'who-belongs', 'good-standing', 'officers', 'electing', 'meetings', 'deciding', 'leading', 'rules-of-order', 'changing-the-bylaws']
 
 /** Write it, in the order the bylaws have it. */
 export const writeFirst = (handbook: Handbook, answers: Answers, timeZone?: string): void => {

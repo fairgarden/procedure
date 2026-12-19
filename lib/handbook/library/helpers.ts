@@ -13,11 +13,11 @@ export const fails = (fact: Id): Test => ({ fact, is: false })
 export const among = (fact: Id, ...choices: Id[]): Test => ({ fact, among: choices })
 
 const compare = (comparison: Comparison) => (fact: Id, number: number): Test => ({ fact, compare: comparison, to: { number } })
-export const atLeast = compare('at_least')
-export const atMost = compare('at_most')
-export const lessThan = compare('less_than')
+export const atLeast = compare('at-least')
+export const atMost = compare('at-most')
+export const lessThan = compare('less-than')
 
-export const moreThanFact = (fact: Id, other: Id): Test => ({ fact, compare: 'more_than', to: { fact: other } })
+export const moreThanFact = (fact: Id, other: Id): Test => ({ fact, compare: 'more-than', to: { fact: other } })
 
 /** "at least two-thirds of the votes cast". */
 export const share = (fact: Id, comparison: Comparison, numerator: number, denominator: number, of: Id): Test => ({
@@ -28,14 +28,14 @@ export const share = (fact: Id, comparison: Comparison, numerator: number, denom
 
 export const yesNo = (id: Id, label: string, negative: string, help?: string): Fact => ({
   id,
-  type: 'yes_no',
+  type: 'yes-no',
   label,
   negative,
   ...(help ? { help } : {}),
 })
 
 /** The same, where another policy says whether it is so: what has to be known for that is asked instead. */
-export const answeredBy = (policy: Id, fact: Fact): Fact => (fact.type === 'yes_no' ? { ...fact, policy } : fact)
+export const answeredBy = (policy: Id, fact: Fact): Fact => (fact.type === 'yes-no' ? { ...fact, policy } : fact)
 
 /** A count of people or things: its label already says what it counts. */
 export const count = (id: Id, label: string, help?: string): Fact => ({ id, type: 'number', label, ...(help ? { help } : {}) })

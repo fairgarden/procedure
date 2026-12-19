@@ -8,102 +8,148 @@ import styles from '@fairgarden/procedure/lib/ui/editor.module.css'
 /** What is wrong, in words. */
 function Said({ problem: { code, what = '' } }: { problem: Problem }): ReactNode {
   switch (code) {
-    case 'organization_unnamed':
+    case 'organization-unnamed':
       return <Words.ProblemOrganizationUnnamed />
-    case 'organization_without_time_zone':
+    case 'organization-without-time-zone':
       return <Words.ProblemOrganizationWithoutTimeZone />
-    case 'policy_untitled':
+    case 'policy-untitled':
       return <Words.ProblemPolicyUntitled />
-    case 'policy_unfinished_sentence':
+    case 'policy-unfinished-sentence':
       return <Words.ProblemPolicyUnfinishedSentence />
-    case 'policy_empty':
+    case 'policy-empty':
       return <Words.ProblemPolicyEmpty />
-    case 'policy_unplaced':
+    case 'policy-unplaced':
       return <Words.ProblemPolicyUnplaced />
-    case 'policy_placed_twice':
+    case 'policy-placed-twice':
       return <Words.ProblemPolicyPlacedTwice />
-    case 'policy_unused':
+    case 'policy-unused':
       return <Words.ProblemPolicyUnused />
-    case 'fact_unlabelled':
+    case 'fact-unlabelled':
       return <Words.ProblemFactUnlabelled />
-    case 'fact_without_choices':
+    case 'fact-without-choices':
       return <Words.ProblemFactWithoutChoices what={what} />
-    case 'fact_unused':
+    case 'fact-unused':
       return <Words.ProblemFactUnused what={what} />
-    case 'requirement_empty':
+    case 'requirement-empty':
       return <Words.ProblemRequirementEmpty />
-    case 'condition_stale':
+    case 'condition-stale':
       return <Words.ProblemConditionStale />
-    case 'permission_without_requirements':
+    case 'permission-without-requirements':
       return <Words.ProblemPermissionWithoutRequirements />
-    case 'choice_without_outcomes':
+    case 'choice-without-outcomes':
       return <Words.ProblemChoiceWithoutOutcomes />
-    case 'choice_without_otherwise':
+    case 'choice-without-otherwise':
       return <Words.ProblemChoiceWithoutOtherwise />
-    case 'case_without_outcome':
+    case 'case-without-outcome':
       return <Words.ProblemCaseWithoutOutcome />
-    case 'example_incomplete':
+    case 'example-incomplete':
       return <Words.ProblemExampleIncomplete what={what} />
-    case 'example_stale':
+    case 'example-stale':
       return <Words.ProblemExampleStale what={what} />
-    case 'example_untitled':
+    case 'example-untitled':
       return <Words.ProblemExampleUntitled />
-    case 'examples_need_yes':
+    case 'examples-need-yes':
       return <Words.ProblemExamplesNeedYes />
-    case 'examples_need_no':
+    case 'examples-need-no':
       return <Words.ProblemExamplesNeedNo />
-    case 'examples_need_outcome':
+    case 'examples-need-outcome':
       return <Words.ProblemExamplesNeedOutcome what={what} />
-    case 'examples_skip_requirement':
+    case 'examples-skip-requirement':
       return <Words.ProblemExamplesSkipRequirement what={what} />
-    case 'inherited_changed':
+    case 'inherited-changed':
       return <Words.ProblemInheritedChanged what={what} />
-    case 'belongs_in_bylaws':
+    case 'belongs-in-bylaws':
       return <Words.ProblemBelongsInBylaws />
-    case 'belongs_in_pnp':
+    case 'belongs-in-pnp':
       return <Words.ProblemBelongsInPnp />
-    case 'votes_outside_meeting':
+    case 'votes-outside-meeting':
       return <Words.ProblemVotesOutsideMeeting />
-    case 'bylaws_changes_differ':
+    case 'bylaws-changes-differ':
       return <Words.ProblemBylawsChangesDiffer />
-    case 'bylaws_changes_unread':
+    case 'bylaws-changes-unread':
       return <Words.ProblemBylawsChangesUnread />
-    case 'bylaws_long':
+    case 'standard-unknown':
+      return <Words.ProblemStandardUnknown what={what} />
+    case 'standard-twice':
+      return <Words.ProblemStandardTwice what={what} />
+    case 'standard-kind':
+      return <Words.ProblemStandardKind what={what} />
+    case 'standard-untold':
+      return <Words.ProblemStandardUntold what={what} />
+    case 'agreement-unknown':
+      return <Words.ProblemAgreementUnknown what={what} />
+    case 'agreement-twice':
+      return <Words.ProblemAgreementTwice what={what} />
+    case 'set-in-unknown':
+      return <Words.ProblemSetInUnknown what={what} />
+    case 'set-by-unknown':
+      return <Words.ProblemSetByUnknown what={what} />
+    case 'routine-twice':
+      return <Words.ProblemRoutineTwice what={what} />
+    case 'routine-without-procedure':
+      return <Words.ProblemRoutineWithoutProcedure what={what} />
+    case 'carries-out-unknown':
+      return <Words.ProblemCarriesOutUnknown what={what} />
+    case 'bylaws-long':
       return <Words.ProblemBylawsLong count={Number(what)} />
-    case 'procedure_untitled':
+    case 'procedure-untitled':
       return <Words.ProblemProcedureUntitled />
-    case 'procedure_unplaced':
+    case 'procedure-unplaced':
       return <Words.ProblemProcedureUnplaced />
-    case 'procedure_placed_twice':
+    case 'procedure-placed-twice':
       return <Words.ProblemProcedurePlacedTwice />
-    case 'procedure_without_steps':
+    case 'procedure-without-steps':
       return <Words.ProblemProcedureWithoutSteps />
-    case 'step_empty':
+    case 'step-empty':
       return <Words.ProblemStepEmpty what={what} />
-    case 'step_unknown_policy':
+    case 'step-unknown-policy':
       return <Words.ProblemStepUnknownPolicy what={what} />
-    case 'step_unknown_goto':
+    case 'step-unknown-goto':
       return <Words.ProblemStepUnknownGoto what={what} />
-    case 'step_no_otherwise':
+    case 'step-no-otherwise':
       return <Words.ProblemStepNoOtherwise what={what} />
-    case 'position_untitled':
+    case 'position-untitled':
       return <Words.ProblemPositionUntitled />
-    case 'position_unknown_body':
+    case 'position-unknown-body':
       return <Words.ProblemPositionUnknownBody />
-    case 'position_on_nothing':
+    case 'position-on-nothing':
       return <Words.ProblemPositionOnNothing />
-    case 'chapter_untitled':
+    case 'budget-without-year':
+      return <Words.ProblemBudgetWithoutYear />
+    case 'budget-off-fiscal-year':
+      return <Words.ProblemBudgetOffFiscalYear what={what} />
+    case 'budget-without-fiscal-year':
+      return <Words.ProblemBudgetWithoutFiscalYear />
+    case 'budget-year-twice':
+      return <Words.ProblemBudgetYearTwice what={what} />
+    case 'budgets-kept':
+      return <Words.ProblemBudgetsKept what={what} />
+    case 'spending-rule-unknown':
+      return <Words.ProblemSpendingRuleUnknown what={what} />
+    case 'spending-rule-twice':
+      return <Words.ProblemSpendingRuleTwice what={what} />
+    case 'spending-rule-kind':
+      return <Words.ProblemSpendingRuleKind />
+    case 'budget-spender-unknown':
+      return <Words.ProblemBudgetSpenderUnknown what={what} />
+    case 'committee-without-head':
+      return <Words.ProblemCommitteeWithoutHead />
+    case 'committee-head-unknown':
+      return <Words.ProblemCommitteeHeadUnknown what={what} />
+    case 'chapter-untitled':
       return <Words.ProblemChapterUntitled />
-    case 'chapter_unknown_owner':
+    case 'chapter-unknown-owner':
       return <Words.ProblemChapterUnknownOwner />
-    case 'chapter_unowned':
+    case 'chapter-unowned':
       return <Words.ProblemChapterUnowned />
-    case 'chapter_unknown_content':
+    case 'chapter-unknown-content':
       return <Words.ProblemChapterUnknownContent />
-    case 'section_empty':
+    case 'section-empty':
       return <Words.ProblemSectionEmpty what={what} />
-    case 'section_unknown_policy':
+    case 'section-unknown-policy':
       return <Words.ProblemSectionUnknownPolicy what={what} />
+    case 'section-also-without-words':
+      return <Words.ProblemSectionAlsoWithoutWords what={what} />
   }
 }
 
@@ -125,6 +171,8 @@ const subjectOf = (about: Subject, handbook: Handbook, draft: string): { title: 
       return { title: handbook.origins[about.id]?.name, href: `${at}/inherit` }
     case 'position':
       return { title: handbook.positions[about.id]?.title, href: `${at}/structure` }
+    case 'committee':
+      return { title: handbook.committees[about.id]?.name, href: `${at}/structure` }
     case 'bylaws':
       return { title: undefined, href: `${at}/bylaws` }
   }

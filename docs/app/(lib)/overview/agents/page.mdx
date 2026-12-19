@@ -34,14 +34,25 @@ statement has terms. What comes back without is sent back, as anything else that
 is wrong with it is. What somebody wrote by hand is left alone, and the prompt
 tells the agent which of it is only text.
 
+## The words as adopted
+
+Bringing bylaws in, an agent keeps their words exactly as they were adopted,
+and reads policies from them: each section's `policy`, and any more its words
+set, as `also`. A document adopted as a whole, as an agreement, is a chapter
+with a part for each heading, as it is printed. The one thing an agent corrects
+is a reference whose number is not the one its part has, and it lists each.
+Ids are named for what each thing decides, and never change. The prompts give
+the same rules as [writing the files by hand](/overview/files) does, as far as
+an agent's JSON has them.
+
 ## What comes back
 
 ```json
 {
   "base": "7f93a494…",
   "summary": "What changes, and why.",
-  "put": { "policies/who_may_borrow_a_tool.json": { "id": "who_may_borrow_a_tool" } },
-  "remove": ["policies/an_old_rule.json"]
+  "put": { "policies/who-may-borrow-a-tool.json": { "id": "who-may-borrow-a-tool" } },
+  "remove": ["policies/an-old-rule.json"]
 }
 ```
 

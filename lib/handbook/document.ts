@@ -1,6 +1,6 @@
 import { boardName, executiveName, hasBoard } from './bodies.ts'
 import { notesInEnglish, policyText, shareName } from './english.ts'
-import type { Handbook, Id, Policy } from './model.ts'
+import { policiesIn, type Handbook, type Id, type Part, type Policy } from './model.ts'
 import { homesOf, type Home } from './placement.ts'
 import { paragraphs, procedureText } from './text.ts'
 
@@ -10,7 +10,7 @@ import { paragraphs, procedureText } from './text.ts'
  * it by, for a reader that has its Rego as well.
  */
 
-const numbered = ({ place, number: [part, number] }: Home): string => `${place === 'bylaws' ? 'Section' : 'Policy'} ${part}.${number}`
+const numbered = ({ place, number: [part, number], heading }: Home): string => heading ?? `${place === 'bylaws' ? 'Section' : 'Policy'} ${part}.${number}`
 
 /** "Section 2.3", or "Policy 4.1": where a policy is printed. */
 export const referenceOf = (handbook: Handbook, policy: Id): string | undefined => {
@@ -31,7 +31,8 @@ export const bylawsText = (handbook: Handbook): string => {
         `ARTICLE ${a + 1}. ${article.title}`,
         ...article.sections.map((section, s) => {
           const policy = section.policy && Object.hasOwn(handbook.policies, section.policy) ? handbook.policies[section.policy] : undefined
-          return paragraphs(`Section ${a + 1}.${s + 1}: ${section.title || policy?.title}${policy ? ` [${policy.id}]` : ''}`, section.text, policy && wordsOf(handbook, policy))
+          const more = (section.also ?? []).filter((id) => Object.hasOwn(handbook.policies, id)).map((id) => paragraphs(`Read from it as well [${id}]:`, wordsOf(handbook, handbook.policies[id])))
+          return paragraphs(`Section ${a + 1}.${s + 1}: ${section.title || policy?.title}${policy ? ` [${policy.id}]` : ''}`, section.text, policy && wordsOf(handbook, policy), ...more)
         })
       )
     ),
@@ -65,6 +66,19 @@ export const proceduresText = (handbook: Handbook): string => {
         `CHAPTER ${c + 1}. ${chapter.title}`,
         `Looked after by the ${(chapter.owner && committees[chapter.owner]?.name) || lead}.`,
         chapter.intro,
+        // A document, as it is written: each part's heading and words, and the policies read from them.
+        ...chapter.parts?.map(function partText(part: Part): string {
+          return paragraphs(
+            part.title,
+            part.text,
+            ...policiesIn(part)
+              .filter((id) => Object.hasOwn(policies, id))
+              .map((id) => paragraphs(`Read from it [${id}]:`, wordsOf(handbook, policies[id]))),
+            ...(part.parts ?? []).map(partText),
+            part.closing
+          )
+        }) ?? [],
+        chapter.closing,
         ...chapter.procedures.map((id, p) => Object.hasOwn(procedures, id) && `Procedure ${c + 1}.${p + 1} [${id}]: ${procedureText(handbook, id)}`),
         ...chapter.policies.map((id, p) => Object.hasOwn(policies, id) && paragraphs(`Policy ${c + 1}.${p + 1}: ${policies[id].title} [${id}]`, wordsOf(handbook, policies[id])))
       )

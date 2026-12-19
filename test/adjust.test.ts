@@ -37,8 +37,8 @@ describe('changing a rule without taking it apart', () => {
           expect(knobsIn(turned, index).find((knob) => knob.at === at)?.value).toBe(number)
           const after = await agreed(turned)
           // As little as somebody else may say yes to already: there is nothing left for this one, and it says so.
-          const idle = policyProblems(after).some(({ code }) => code === 'examples_need_outcome')
-          if (idle) expect(policy.id).toBe('who_approves_spending')
+          const idle = policyProblems(after).some(({ code }) => code === 'examples-need-outcome')
+          if (idle) expect(policy.id).toBe('who-approves-spending')
           await sound(idle ? await agreed(takeOut(after, id)) : after, `${at} = ${number}`)
         }
       }
@@ -47,21 +47,21 @@ describe('changing a rule without taking it apart', () => {
   }, 60_000)
 
   it('shows what a smaller limit does, and finds an example of what is left of it', async () => {
-    const spending = POLICIES.find(({ id }) => id === 'who_approves_spending')!
+    const spending = POLICIES.find(({ id }) => id === 'who-approves-spending')!
     const turned = turn(spending, new Map([['0.condition.0', 40]]))
     const { examples } = await tryOut(turned, organization)
-    expect(examples.filter(({ passed }) => !passed).map(({ example }) => example)).toEqual(['well_under', 'at_the_limit'])
+    expect(examples.filter(({ passed }) => !passed).map(({ example }) => example)).toEqual(['well-under', 'at-the-limit'])
     expect(coverage(await agreed(turned))).toMatchObject({ complete: true })
   })
 
   it('never leaves a rule that asks nothing, or takes a number that is none', () => {
-    const tool = POLICIES.find(({ id }) => id === 'borrowing_a_tool')!
+    const tool = POLICIES.find(({ id }) => id === 'borrowing-a-tool')!
     const one = rules(tool).slice(1).reduce((policy, { id }) => takeOut(policy, id), tool)
     expect(rules(one)).toHaveLength(1)
     expect(takeOut(one, rules(one)[0].id)).toBe(one)
     // What was only asked for the sake of a rule goes with it.
-    expect(one.facts.map(({ id }) => id)).toEqual(['in_good_standing'])
-    expect(Object.keys(one.examples[0].facts)).toEqual(['in_good_standing'])
+    expect(one.facts.map(({ id }) => id)).toEqual(['in-good-standing'])
+    expect(Object.keys(one.examples[0].facts)).toEqual(['in-good-standing'])
     expect(turn(tool, new Map([['1.condition.0', Number.NaN], ['9.condition.0', 4]]))).toEqual(tool)
   })
 })

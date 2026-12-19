@@ -1,5 +1,5 @@
 import { loadPolicy } from '@open-policy-agent/opa-wasm'
-import { disclose, readBundle, type Bundle, type Disclosure, type Manifest } from '@fairgarden/policy'
+import { BUILTINS, disclose, readBundle, type Bundle, type Disclosure, type Manifest } from '@fairgarden/policy'
 import type { Link, Links } from './links.ts'
 import { Authority, ID_PATTERN, type Answer, type ChoiceAnswer, type Id, type PermissionAnswer, type StatementAnswer, type TermValue } from './model.ts'
 
@@ -32,6 +32,10 @@ export interface Evaluator {
   readonly links: Links
   /** The rules, as `@fairgarden/policy` shows them to the people they govern. */
   readonly disclosure: Disclosure
+  /** The policy that fills each standard policy, by the standard's name: see `standards.ts`. */
+  readonly standards: ReadonlyMap<string, Id>
+  /** Each standard agreement, by its name, and the policy of each of its clauses, by what the clause is asked as. */
+  readonly agreements: ReadonlyMap<string, ReadonlyMap<string, Id>>
   /**
    * Ask a policy, with facts by their ids. Synchronous, and each call starts
    * from a clean heap, so answers to overlapping requests cannot mix. Throws
@@ -46,6 +50,10 @@ interface Entry {
   /** The facts its rules read: nothing else is passed in. */
   facts: Id[] | undefined
   answeredBy: Record<Id, Id>
+  /** The standard policy it fills. */
+  standard?: string
+  /** The standard agreements it is a clause of, and what it is asked as in each. */
+  clauseOf?: Record<string, string[]>
 }
 
 /** A memory far larger than any handbook needs, and no larger, whatever it is asked. */
@@ -58,7 +66,10 @@ const MAX_FACTS = 100
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-const ENTRYPOINT = /^handbook\/policies\/([a-z][a-z0-9_]*)\/decision$/
+// Under the organization's namespace; a bundle compiled before there were namespaces has none.
+const ENTRYPOINT = /^handbook\/(?:[a-z][a-z0-9]*(?:-[a-z0-9]+)*\/)?policies\/([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\/decision$/
+/** A standard policy's name: `procedure.fairgarden.org/policies/membership`. */
+export const STANDARD_NAME = /^[a-z0-9.-]+\/policies\/[a-z0-9-]+$/
 
 /**
  * Only facts of a kind a policy could use: true or false, a finite number, a
@@ -71,8 +82,9 @@ const usable = (value: unknown) =>
   (typeof value === 'number' && Number.isFinite(value)) ||
   (typeof value === 'string' && value.length <= MAX_STRING && value.isWellFormed())
 
-const inputFor = (entry: Entry, facts: Record<string, unknown>) => {
-  const ids = entry.facts ?? Object.keys(facts).filter((id) => ID_PATTERN.test(id)).slice(0, MAX_FACTS)
+/** `reads`: the facts of the policy and of every one it goes by, which its rules may ask in turn; undefined when the bundle does not say. */
+const inputFor = (reads: readonly Id[] | undefined, facts: Record<string, unknown>) => {
+  const ids = reads ?? Object.keys(facts).filter((id) => ID_PATTERN.test(id)).slice(0, MAX_FACTS)
   const picked: Record<string, unknown> = {}
   for (const id of ids) {
     if (Object.hasOwn(facts, id) && usable(facts[id])) picked[id] = facts[id]
@@ -94,7 +106,7 @@ const asTerms = (value: unknown): Record<Id, TermValue> | undefined => {
     typeof term === 'boolean' ||
     (typeof term === 'number' && Number.isFinite(term)) ||
     (Array.isArray(term) && term.every((item) => typeof item === 'string')) ||
-    (isRecord(term) && exactly(term, ['numerator', 'denominator', 'at_least']) && typeof term.numerator === 'number' && typeof term.denominator === 'number' && typeof term.at_least === 'boolean')
+    (isRecord(term) && exactly(term, ['numerator', 'denominator', 'at-least']) && typeof term.numerator === 'number' && typeof term.denominator === 'number' && typeof term['at-least'] === 'boolean')
   return Object.entries(value).every(([key, term]) => ID_PATTERN.test(key) && fits(term)) ? ({ ...value } as Record<Id, TermValue>) : undefined
 }
 
@@ -145,7 +157,18 @@ const entriesOf = (wasm: NonNullable<Manifest['wasm']>) => {
     const custom = annotations.map((annotation) => annotation.custom).find(isRecord)
     const kind = custom?.kind === 'permission' || custom?.kind === 'choice' || custom?.kind === 'statement' ? custom.kind : undefined
     const answered = isRecord(custom?.answered_by) ? Object.entries(custom.answered_by).filter((entry): entry is [Id, Id] => ID_PATTERN.test(entry[0]) && typeof entry[1] === 'string' && ID_PATTERN.test(entry[1])) : []
-    entries.set(id, { entrypoint, kind, facts: kind === 'statement' ? [] : isIdList(custom?.facts) ? custom.facts : undefined, answeredBy: Object.fromEntries(answered) })
+    const standard = typeof custom?.standard === 'string' && STANDARD_NAME.test(custom.standard) ? custom.standard : undefined
+    const clauseOf = isRecord(custom?.clause_of)
+      ? Object.entries(custom.clause_of).filter((entry): entry is [string, string[]] => STANDARD_NAME.test(entry[0]) && Array.isArray(entry[1]) && entry[1].every((as) => typeof as === 'string'))
+      : []
+    entries.set(id, {
+      entrypoint,
+      kind,
+      facts: kind === 'statement' ? [] : isIdList(custom?.facts) ? custom.facts : undefined,
+      answeredBy: Object.fromEntries(answered),
+      ...(standard ? { standard } : {}),
+      ...(clauseOf.length > 0 ? { clauseOf: Object.fromEntries(clauseOf) } : {}),
+    })
   }
   return entries
 }
@@ -156,7 +179,7 @@ export const openBundle = async (archive: Uint8Array): Promise<Evaluator> => {
   let policy: Awaited<ReturnType<typeof loadPolicy>>
   try {
     bundle = await readBundle(archive, { allowUnsigned: true })
-    policy = await loadPolicy(bundle.wasm, MEMORY)
+    policy = await loadPolicy(bundle.wasm, MEMORY, BUILTINS)
     policy.setData(isRecord(bundle.data) ? bundle.data : {})
   } catch (error) {
     throw new EvaluationError(`The compiled handbook would not open: ${error instanceof Error ? error.message : String(error)}`, { cause: error })
@@ -164,12 +187,51 @@ export const openBundle = async (archive: Uint8Array): Promise<Evaluator> => {
   const entries = entriesOf(bundle.manifest.wasm ?? [])
   const loaded = policy.entrypoints as Record<string, number>
   for (const [id, { entrypoint }] of entries) if (!Object.hasOwn(loaded, entrypoint)) entries.delete(id)
+  // A policy's rules may import those it goes by, which read facts of their own: those are passed in too.
+  const reads = new Map<Id, Id[] | undefined>()
+  const readsOf = (id: Id): Id[] | undefined => {
+    if (reads.has(id)) return reads.get(id)
+    const ids = new Set<Id>()
+    const seen = new Set<Id>()
+    const next = [id]
+    while (next.length > 0) {
+      const at = next.pop()!
+      if (seen.has(at)) continue
+      seen.add(at)
+      const entry = entries.get(at)
+      // One that does not say what it reads is told everything.
+      if (!entry?.facts) {
+        if (at === id) break
+        continue
+      }
+      for (const fact of entry.facts) ids.add(fact)
+      next.push(...Object.values(entry.answeredBy))
+    }
+    const found = entries.get(id)?.facts ? [...ids] : undefined
+    reads.set(id, found)
+    return found
+  }
 
   return {
     revision: bundle.revision,
     policies: [...entries.keys()].sort(),
     links: new Map([...entries].flatMap(([id, { kind, facts, answeredBy }]) => (kind ? [[id, { kind, facts: facts ?? [], answeredBy }] as const] : []))),
     disclosure: disclose(bundle),
+    // One policy to each: a bundle that says two fill one names neither.
+    standards: new Map(
+      [...entries].flatMap(([id, { standard }]) => (standard && [...entries.values()].filter((other) => other.standard === standard).length === 1 ? [[standard, id] as const] : []))
+    ),
+    agreements: (() => {
+      const agreements = new Map<string, Map<string, Id>>()
+      for (const [id, { clauseOf }] of entries) {
+        for (const [agreement, names] of Object.entries(clauseOf ?? {})) {
+          const clauses = agreements.get(agreement) ?? new Map<string, Id>()
+          for (const as of names) clauses.set(as, id)
+          agreements.set(agreement, clauses)
+        }
+      }
+      return agreements
+    })(),
     evaluate(id, facts) {
       const entry = typeof id === 'string' ? entries.get(id) : undefined
       if (!entry) {
@@ -178,7 +240,7 @@ export const openBundle = async (archive: Uint8Array): Promise<Evaluator> => {
       if (!isRecord(facts)) throw new EvaluationError('The facts have to be an object, by their ids.', { policy: id })
       let results: unknown
       try {
-        results = policy.evaluate(inputFor(entry, facts), entry.entrypoint)
+        results = policy.evaluate(inputFor(readsOf(id), facts), entry.entrypoint)
       } catch (error) {
         throw new EvaluationError(`The ${id} policy could not be asked: ${error instanceof Error ? error.message : String(error)}`, {
           policy: id,

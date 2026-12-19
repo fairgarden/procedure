@@ -19,7 +19,7 @@ import { digestOf } from '@fairgarden/procedure/lib/handbook/files'
 import { canMakeOwn, holderOf } from '@fairgarden/procedure/lib/handbook/inherit'
 import { decides, type Condition, type DecidingPolicy, type Example, type Organization } from '@fairgarden/procedure/lib/handbook/model'
 import { adviceFor, homesOf, usesOf, type Advice } from '@fairgarden/procedure/lib/handbook/placement'
-import { policyToRego } from '@fairgarden/procedure/lib/handbook/rego'
+import { policyToRego, regoOptions } from '@fairgarden/procedure/lib/handbook/rego'
 import { isComplete, problemsIn } from '@fairgarden/procedure/lib/handbook/structure'
 import { tryOut, type Trial } from '@fairgarden/procedure/lib/handbook/trial'
 import { Link } from '@fairgarden/procedure/lib/link'
@@ -149,7 +149,7 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
   const advice = home && adviceFor(policy, home.place)
   // Where it is has a place of its own on this page.
   const problems = problemsIn(handbook).filter(
-    ({ about, code }) => about.kind === 'policy' && about.id === id && code !== 'belongs_in_bylaws' && code !== 'belongs_in_pnp'
+    ({ about, code }) => about.kind === 'policy' && about.id === id && code !== 'belongs-in-bylaws' && code !== 'belongs-in-pnp'
   )
   const named = home?.place === 'bylaws' ? await LocaleDrafts.FirstChapter.text() : policy.title
   const action = savePolicy.bind(null, place, draft.id, id, named)
@@ -173,7 +173,7 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
   const adjust = adjustPolicy.bind(null, place, draft.id, id)
   // It says how the bylaws change, and something else than they do: which is right is for somebody to say.
   // Its numbers may be ones the bylaws cannot keep, like notice of more than a year: then only the bylaws' can be used.
-  const differs = problems.some(({ code }) => code === 'bylaws_changes_differ') ? numbersIn(policy) : undefined
+  const differs = problems.some(({ code }) => code === 'bylaws-changes-differ') ? numbersIn(policy) : undefined
   const fits = changesSaidBy(policy) !== undefined
   const used =
     uses.length > 0 ? (
@@ -198,7 +198,7 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
         <PolicyText policy={policy} currency={currency} />
         <InNumbers policy={policy} />
         <Rego open={<Locale.ReadRego />} close={<Locale.HideRego />} label={await Locale.RegoOf.text({ title: policy.title })}>
-          {policyToRego(policy, { currency })}
+          {policyToRego(policy, regoOptions(handbook))}
         </Rego>
         {canMakeOwn(handbook, id) ? (
           <Section>
@@ -329,7 +329,7 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
                 )}
                 {complete ? (
                   <Rego open={<Locale.ReadRego />} close={<Locale.HideRego />} label={await Locale.RegoOf.text({ title: policy.title })}>
-                    {policyToRego(policy, { currency })}
+                    {policyToRego(policy, regoOptions(handbook))}
                   </Rego>
                 ) : null}
               </>

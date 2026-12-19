@@ -106,7 +106,7 @@ export const openApiFor = ({ url, issuer }: Pick<Site, 'url' | 'issuer'>) => {
           operationId: 'createPolicyReview',
           summary: 'Ask a policy in force',
           description:
-            'The facts go in `spec.facts`, and the answer comes back in `status`. A permission answers `allow`, and `reasons` for a no; a choice answers `outcome`, and its `authority` where that is a role; a statement answers its words and `terms`. A policy that goes by others is asked with what they have to know, or with what they would answer. With a fact `missing` the answer is no. Nothing is kept.',
+            'The facts go in `spec.facts`, and the answer comes back in `status`. A permission answers `allow`, and `reasons` for a no; a choice answers `outcome`, and its `authority` where that is a role; a statement answers its words and `terms`. A policy that goes by others is asked with what they have to know, or with what they would answer. With a fact `missing` the answer is no. `spec.policy` may be a standard policy’s name, such as `procedure.fairgarden.org/policies/membership`, which the policy that fills it answers; or a standard agreement’s, such as `finances.fairgarden.org/policies/fiscal-sponsorship-agreement`, with `spec.facts.clause` the standard one of its clauses fills, or that clause’s own id. Nothing is kept.',
           security,
           requestBody: { required: true, content: { 'application/json': { schema: schemaOf(PolicyReview) } } },
           responses: { 200: { description: 'The review, answered', content: { 'application/json': { schema: ref('PolicyReview') } } }, ...errors },
@@ -157,7 +157,7 @@ export const openApiFor = ({ url, issuer }: Pick<Site, 'url' | 'issuer'>) => {
           },
           policies: { type: 'array', items: { type: 'string' }, description: 'Every policy an answer takes, the ones that others go by first.' },
           terms: { type: 'object', description: 'What it settles, by name: a number of days, a month, a share of the votes.' },
-          workedOut: { type: 'boolean', description: 'Put together from the rest of the documents, as `who_does_what` is.' },
+          workedOut: { type: 'boolean', description: 'Put together from the rest of the documents, as `who-does-what` is.' },
           place: { enum: ['bylaws', 'pnp', null] },
           procedures: { type: 'array', items: { type: 'string' } },
         }),

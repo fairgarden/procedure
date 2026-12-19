@@ -1,7 +1,7 @@
 import { readNumber } from '../forms/fields.ts'
 import { limitInEnglish } from './english.ts'
 import { coverage, suggestExamples } from './examples.ts'
-import { decides, idFrom, type Answer, type Condition, type DecidingPolicy, type Example, type Fact, type FactValue, type Id, type Policy, type Term, type Test } from './model.ts'
+import { decides, factOfQuantity, idFrom, type Answer, type Condition, type DecidingPolicy, type Example, type Fact, type FactValue, type Id, type Policy, type Term, type Test } from './model.ts'
 
 /**
  * Changing a rule without taking it apart: the numbers in it, each a box to
@@ -52,7 +52,7 @@ export const turn = <P extends DecidingPolicy>(policy: P, numbers: ReadonlyMap<s
 const usedIn = (policy: DecidingPolicy): Set<Id> =>
   new Set(
     rulesOf(policy).flatMap(({ condition, unless }) =>
-      [condition, unless].flatMap((half) => (half?.tests ?? []).flatMap((test) => [test.fact, ...('compare' in test ? ('fact' in test.to ? [test.to.fact] : 'share' in test.to ? [test.to.share.of] : []) : [])]))
+      [condition, unless].flatMap((half) => (half?.tests ?? []).flatMap((test) => [test.fact, ...('compare' in test ? [factOfQuantity(test.to) ?? []].flat() : [])]))
     )
   )
 
@@ -135,11 +135,12 @@ export const setTerms = <P extends Policy>(policy: P, values: ReadonlyMap<Id, st
       if (value === undefined) return term
       switch (term.type) {
         case 'number':
-        case 'money': {
+        case 'money':
+        case 'budget-line': {
           const number = readNumber(value)
           return number !== undefined && number >= 0 ? { ...term, value: number } : term
         }
-        case 'yes_no':
+        case 'yes-no':
           return value === 'yes' || value === 'no' ? { ...term, value: value === 'yes' } : term
         case 'choice':
           return term.choices.some(({ id }) => id === value) ? { ...term, value } : term
@@ -147,6 +148,8 @@ export const setTerms = <P extends Policy>(policy: P, values: ReadonlyMap<Id, st
           return value ? { ...term, value } : term
         case 'share':
         case 'list':
+        case 'schedule':
+        case 'fiscal-year':
           return term
       }
     }),
@@ -173,7 +176,7 @@ export const unreadIn = (policy: Policy, turned: ReadonlyMap<string, string>, va
   }
   for (const term of policy.terms ?? []) {
     const typed = values.get(term.id)
-    if ((term.type === 'number' || term.type === 'money') && typed !== undefined && !isAmount(typed)) labels.push(term.label)
+    if ((term.type === 'number' || term.type === 'money' || term.type === 'budget-line') && typed !== undefined && !isAmount(typed)) labels.push(term.label)
   }
   return labels
 }

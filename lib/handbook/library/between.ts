@@ -41,14 +41,14 @@ export const actingBetweenMeetings = ({ leads, board, directors, direct, executi
   // Two, which every committee of more than one has: three could be all of a small one, or more than there are.
   const called = 'whenever two of its members, or the person who runs the members’ meetings, call it together'
   return {
-    id: 'acting_between_meetings',
+    id: 'acting-between-meetings',
     title: `The ${withBoard ? board : executive}`,
     topic: 'officers',
     kind: 'statement',
     purpose: 'So that somebody looks after things between the members’ meetings, and everyone knows what they can decide and what they cannot.',
     ...(withBoard ? { notes: 'Where a group is incorporated, the law often says how many directors it has and what they are answerable for. Check what applies where you are.' } : {}),
     text: [
-      withBoard ? `The members elect the ${board}, of {directors}{officers_direct}.` : `${sitting} are the ${executive}.`,
+      withBoard ? `The members elect the ${board}, of {directors}{officers-direct}.` : `${sitting} are the ${executive}.`,
       '{leads} {powers}',
       'It meets {meets}. To decide anything it takes {quorum} of its members being there.',
       'It tells each members’ meeting what it has done since the last.',
@@ -64,7 +64,7 @@ export const actingBetweenMeetings = ({ leads, board, directors, direct, executi
       ...(withBoard
         ? [
             numberOf('directors', 'How many directors there are', directors, 'directors'),
-            either('officers_direct', 'Whether the officers are directors', direct, ', the officers among them', '. The officers come to its meetings, and do not vote there'),
+            either('officers-direct', 'Whether the officers are directors', direct, ', the officers among them', '. The officers come to its meetings, and do not vote there'),
           ]
         : []),
       oneOf('powers', 'What it may decide', full ? 'full' : 'given', {

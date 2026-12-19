@@ -1,7 +1,9 @@
+import { budgetPolicy, budgetsOf, SPENDING_FROM_THE_BUDGET, yearOf } from './budget.ts'
+import { routinesOf, routinesPolicy, WHEN_ROUTINES_ARE_DONE } from './routines.ts'
 import { boardName, executiveName, hasBoard, hasExecutive, leadOf } from './bodies.ts'
-import { capitalize } from './english.ts'
+import { capitalize, lowerFirst } from './english.ts'
 import { answer } from './library/helpers.ts'
-import { idFrom, type Authority, type ChoiceExample, type ChoicePolicy, type Handbook, type Id, type Policy } from './model.ts'
+import { idFrom, saysWhatIs, type Authority, type ChoiceExample, type ChoicePolicy, type Committee, type Handbook, type Id, type Policy, type Position } from './model.ts'
 
 /**
  * Who has the authority to do something, as a policy like any other: asked
@@ -14,6 +16,17 @@ import { idFrom, type Authority, type ChoiceExample, type ChoicePolicy, type Han
  * assigns them, which knows each by the same name.
  */
 
+/**
+ * A record's values in the order of their ids. The same documents are kept in
+ * many places, and read back in whatever order those keep them: a folder by
+ * its files, the database by its own order of keys. What is worked out of
+ * them is the same whichever it was.
+ */
+const inOrder = <T>(record: Readonly<Record<string, T>>): T[] =>
+  Object.keys(record)
+    .sort()
+    .map((id) => record[id])
+
 const key = (text: string) => text.trim().replace(/^(the|an?|any|any one of the)\s+/i, '').replace(/[.!?]+$/, '').toLowerCase()
 
 /**
@@ -21,15 +34,41 @@ const key = (text: string) => text.trim().replace(/^(the|an?|any|any one of the)
  * "The treasurer", "the members at a meeting", "any officer". Nothing for
  * somebody who is only there that day, such as the applicant.
  */
-export const authorityIn = ({ organization, positions, committees }: Pick<Handbook, 'organization' | 'positions' | 'committees'>, words: string): Authority | undefined => {
+export const authorityIn = (handbook: Pick<Handbook, 'organization' | 'positions' | 'committees'>, words: string): Authority | undefined => {
+  const { organization, positions, committees } = handbook
   const named = key(words)
-  for (const { id, title } of Object.values(positions)) if (key(title) === named) return `position:${id}`
-  for (const { id, name } of Object.values(committees)) if (key(name) === named) return `committee:${id}`
+  for (const { id, title } of inOrder(positions)) if (key(title) === named) return `position:${id}`
+  for (const { id, name } of inOrder(committees)) if (key(name) === named) return `committee:${id}`
+  // "The chair of the Grounds Committee", "the Grounds Committee’s secretary": its head, or its secretary, or the committee itself where it has neither.
+  const part = OF_COMMITTEE.exec(named) ?? COMMITTEES.exec(named)
+  const committee = part && inOrder(committees).find(({ name }) => key(name) === key(part.groups!.committee))
+  if (part && committee) {
+    const { head, secretary } = committeeRoles(handbook, committee)
+    const holder = part.groups!.part === 'secretary' ? (secretary ?? head) : head
+    return holder ? `position:${holder.id}` : `committee:${committee.id}`
+  }
   if (hasBoard(organization) && (named === key(boardName(organization)) || named === 'board')) return 'board'
   if (hasExecutive(organization) && named === key(executiveName(organization))) return 'executive'
   if (/^officers?$/.test(named)) return 'officers'
   // "The members", and where they are to do it.
   return /^the members(?= |$)(?! (of|who|hearing|running)\b)/i.test(words.trim()) ? 'membership' : undefined
+}
+
+const PART = '(?<part>chair|chairperson|chairman|chairwoman|chair person|head|secretary)'
+const OF_COMMITTEE = new RegExp(`^${PART} of (?:the )?(?<committee>.+)$`)
+const COMMITTEES = new RegExp(`^(?<committee>.+?)(?:['’]s)? ${PART}$`)
+
+/**
+ * A committee's head and its secretary, where it has them and they sit on it.
+ * The head chairs its meetings, and keeps its minutes and records unless it
+ * has a secretary of its own to: as Robert's Rules has it, the chair of a
+ * small committee is its secretary too.
+ */
+export const committeeRoles = ({ positions }: Pick<Handbook, 'positions'>, committee: Committee): { head?: Position; secretary?: Position } => {
+  const on = (id: Id | undefined) => (id && Object.hasOwn(positions, id) && positions[id].on.includes(`committee:${committee.id}`) ? positions[id] : undefined)
+  const head = on(committee.head)
+  const secretary = committee.secretary === committee.head ? undefined : on(committee.secretary)
+  return { ...(head ? { head } : {}), ...(secretary ? { secretary } : {}) }
 }
 
 /** A sentence on what somebody does, as the things it is: "Keeps the accounts, and pays the bills" is two. */
@@ -46,16 +85,39 @@ interface Task {
   authority: Authority
   /** Who that is, in a sentence: "the Treasurer". */
   who: string
+  /** What says it is theirs: a position's duties, a committee's, a policy, or a procedure's step. */
+  from: { kind: 'positions' | 'committees' | 'policies' | 'procedures'; id: Id }
+  /** What it is about, for a program to find it by: the routine it asks somebody to do, the line of the budget it spends or approves spending on. */
+  marks?: Marks
+}
+
+export type Marks = Partial<Record<'assigns' | 'spends' | 'approves' | 'budget', Id>>
+
+/** Whose one task is, as each answer gives it, and the record or policy it is kept with. */
+export interface Responsibility {
+  id: Id
+  says: string
+  /** The answer's id: the role's, or for somebody else, from who they are. */
+  outcome: Id
+  /** "the Treasurer". */
+  label: string
+  authority?: Authority
+  from: Task['from']
+  marks?: Marks
 }
 
 /** Names that the two policies here go by. */
-export const WHO_DOES_WHAT = 'who_does_what'
-export const WHO_DOES_EACH_STEP = 'who_does_each_step'
+export const WHO_DOES_WHAT = 'who-does-what'
+export const WHO_DOES_EACH_STEP = 'who-does-each-step'
 
-const ANYTHING_ELSE = 'anything_else'
+const ANYTHING_ELSE = 'anything-else'
 
-/** One policy that answers a task with whoever it is for. */
-const routing = (described: Pick<ChoicePolicy, 'id' | 'title' | 'purpose' | 'notes' | 'lead'>, fact: { id: Id; label: string }, tasks: readonly Task[], other: Omit<Task, 'says' | 'id'> | { who: string }): ChoicePolicy => {
+/**
+ * Whose each task is, and whose anything else is: each answer's id made once,
+ * for the role, or for who it is. What the app compiles, and what each
+ * record keeps, say the same.
+ */
+const answersFor = (tasks: readonly Task[], other: { who: string; authority?: Authority }) => {
   const outcomes = new Map<string, { id: Id; label: string; authority?: Authority }>()
   const outcomeFor = (who: string, authority?: Authority) => {
     const at = authority ?? who
@@ -65,12 +127,24 @@ const routing = (described: Pick<ChoicePolicy, 'id' | 'title' | 'purpose' | 'not
     outcomes.set(at, { id, label: who, ...(authority ? { authority } : {}) })
     return id
   }
+  const answered: Responsibility[] = tasks.map((task) => ({
+    id: task.id,
+    says: task.says,
+    outcome: outcomeFor(task.who, task.authority),
+    label: task.who,
+    ...(task.authority ? { authority: task.authority } : {}),
+    from: task.from,
+    ...(task.marks ? { marks: task.marks } : {}),
+  }))
+  const otherwise = outcomeFor(other.who, other.authority)
+  return { outcomes, answered, otherwise: { outcome: otherwise, label: other.who, ...(other.authority ? { authority: other.authority } : {}) } }
+}
+
+/** One policy that answers a task with whoever it is for. */
+const routing = (described: Pick<ChoicePolicy, 'id' | 'title' | 'purpose' | 'notes' | 'lead'>, fact: { id: Id; label: string }, tasks: readonly Task[], other: { who: string; authority?: Authority }): ChoicePolicy => {
+  const { outcomes, answered, otherwise: { outcome: otherwise } } = answersFor(tasks, other)
   const byOutcome = new Map<Id, Task[]>()
-  for (const task of tasks) {
-    const outcome = outcomeFor(task.who, task.authority)
-    byOutcome.set(outcome, [...(byOutcome.get(outcome) ?? []), task])
-  }
-  const otherwise = outcomeFor(other.who, 'authority' in other ? other.authority : undefined)
+  answered.forEach((answer, index) => byOutcome.set(answer.outcome, [...(byOutcome.get(answer.outcome) ?? []), tasks[index]]))
   const examples: ChoiceExample[] = [
     ...[...byOutcome].map(([outcome, [first]]) => answer(first.id, first.says, outcome, { [fact.id]: first.id })),
     answer(ANYTHING_ELSE, 'Something nobody has thought of', otherwise, { [fact.id]: ANYTHING_ELSE }),
@@ -90,22 +164,71 @@ const routing = (described: Pick<ChoicePolicy, 'id' | 'title' | 'purpose' | 'not
 /** Everything the documents say is somebody's to do or decide. */
 const tasksOf = (handbook: Handbook): Task[] => {
   const tasks: Task[] = []
-  const add = (id: string, says: string, authority: Authority, who: string) => tasks.push({ id: idFrom(id, [ANYTHING_ELSE, ...tasks.map((task) => task.id)], 'task'), says, authority, who })
-  for (const { id, title, duties } of Object.values(handbook.positions)) {
-    for (const task of tasksIn(duties ?? '')) add(task.slice(0, 50), task, `position:${id}`, `the ${title}`)
+  const add = (id: string, says: string, authority: Authority, who: string, from: Task['from'], marks?: Marks) =>
+    tasks.push({ id: idFrom(id, [ANYTHING_ELSE, ...tasks.map((task) => task.id)], 'task'), says, authority, who, from, ...(marks ? { marks } : {}) })
+  for (const { id, title, duties } of inOrder(handbook.positions)) {
+    for (const task of tasksIn(duties ?? '')) add(task.slice(0, 50), task, `position:${id}`, `the ${title}`, { kind: 'positions', id })
   }
-  for (const { id, name, handles = [] } of Object.values(handbook.committees)) {
-    for (const task of handles.flatMap(tasksIn)) add(task.slice(0, 50), task, `committee:${id}`, `the ${name}`)
+  for (const committee of inOrder(handbook.committees)) {
+    const { id, name, handles = [] } = committee
+    for (const task of handles.flatMap(tasksIn)) add(task.slice(0, 50), task, `committee:${id}`, `the ${name}`, { kind: 'committees', id })
+    // What its head does, and its secretary where it has one: as people, not the whole committee.
+    const { head, secretary = head } = committeeRoles(handbook, committee)
+    if (head && secretary) {
+      add(`${id} chair`, `Chairs the meetings of the ${name}`, `position:${head.id}`, `the ${head.title}`, { kind: 'committees', id })
+      add(`${id} minutes`, `Keeps the minutes and records of the ${name}`, `position:${secretary.id}`, `the ${secretary.title}`, { kind: 'committees', id })
+    }
   }
-  for (const policy of Object.values(handbook.policies)) {
+  for (const policy of inOrder(handbook.policies)) {
+    const from = { kind: 'policies' as const, id: policy.id }
     // "The members may change these bylaws": theirs to do, and how is what it goes on to say.
-    if (policy.kind === 'permission' && policy.verb !== 'is') {
+    if (policy.kind === 'permission' && !saysWhatIs(policy)) {
       const authority = authorityIn(handbook, policy.subject)
-      if (authority) add(policy.id, capitalize(policy.action), authority, policy.subject.charAt(0).toLowerCase() + policy.subject.slice(1))
+      if (authority) add(policy.id, capitalize(policy.action), authority, lowerFirst(policy.subject), from)
     }
     // Whose it is turns on something, so it is another policy's to say.
     if (policy.kind === 'choice' && policy.cases.length > 0 && policy.outcomes.some(({ label }) => authorityIn(handbook, label))) {
-      add(policy.id, policy.title, `policy:${policy.id}`, `whoever “${policy.title}” says`)
+      add(policy.id, policy.title, `policy:${policy.id}`, `whoever “${policy.title}” says`, from)
+    }
+    // Seeing that a routine is done: whoever the policy that sets it says, by the routine's own id.
+    for (const term of policy.terms ?? []) {
+      if (term.type !== 'schedule' || !term.by) continue
+      const authority = authorityIn(handbook, term.by)
+      if (authority) add(term.id, `Sees that ${lowerFirst(term.label)} is done`, authority, term.by, from)
+    }
+  }
+  // Asking somebody to do a routine each time: whoever a procedure that carries it out says, or else the head of the committee that sees it done.
+  for (const routine of routinesOf(handbook)) {
+    const says = `Asks somebody to do ${lowerFirst(routine.label)} each time`
+    const carrying = routine.procedures.map((id) => handbook.procedures[id]).find(({ carriesOut }) => carriesOut?.assignedBy)
+    const assignedBy = carrying?.carriesOut?.assignedBy
+    const authority = assignedBy && authorityIn(handbook, assignedBy)
+    if (carrying && assignedBy && authority) {
+      add(`assigning ${routine.id}`, says, authority, lowerFirst(assignedBy), { kind: 'procedures', id: carrying.id }, { assigns: routine.id })
+      continue
+    }
+    const by = routine.by && authorityIn(handbook, routine.by)
+    const committee = by?.startsWith('committee:') ? handbook.committees[by.slice('committee:'.length)] : undefined
+    const head = committee && committeeRoles(handbook, committee).head
+    if (committee && head) add(`assigning ${routine.id}`, says, `position:${head.id}`, `the ${head.title}`, { kind: 'committees', id: committee.id }, { assigns: routine.id })
+  }
+  // Spending a line of a budget: whoever it is given to, as the budget says. Where that is a committee, its own rule says who approves what is spent, or else its head.
+  for (const budget of budgetsOf(handbook)) {
+    const year = yearOf(budget)
+    for (const line of budget.lines) {
+      if (line.flow !== 'expense' || !line.spentBy) continue
+      const authority = authorityIn(handbook, line.spentBy)
+      if (!authority) continue
+      const marks = { budget: budget.policy }
+      const named = (verb: string) => `${verb} ${line.id}${year ? ` ${year}` : ''}`
+      add(named('spending'), `Spends ${lowerFirst(line.label)}, up to what ${budget.title} gives`, authority, lowerFirst(line.spentBy), { kind: 'policies', id: line.policy }, { ...marks, spends: line.id })
+      const committee = authority.startsWith('committee:') ? handbook.committees[authority.slice('committee:'.length)] : undefined
+      if (!committee) continue
+      const says = `Approves what is spent on ${lowerFirst(line.label)}, from ${budget.title}`
+      const rule = inOrder(handbook.policies).find(({ spendingOf }) => spendingOf === committee.id)
+      const head = committeeRoles(handbook, committee).head
+      if (rule) add(named('approving'), says, `policy:${rule.id}`, `whoever “${rule.title}” says`, { kind: 'policies', id: rule.id }, { ...marks, approves: line.id })
+      else if (head) add(named('approving'), says, `position:${head.id}`, `the ${head.title}`, { kind: 'committees', id: committee.id }, { ...marks, approves: line.id })
     }
   }
   return tasks
@@ -117,11 +240,11 @@ const leader = ({ organization }: Handbook): { authority: Authority; who: string
 /** The same, for each step of each procedure. */
 const stepsOf = (handbook: Handbook) => {
   const taken: Id[] = [ANYTHING_ELSE]
-  return Object.values(handbook.procedures).flatMap((procedure) =>
+  return inOrder(handbook.procedures).flatMap((procedure) =>
     procedure.steps.map((step) => {
       const id = idFrom(`${procedure.id} ${step.id}`, taken, 'step')
       taken.push(id)
-      return { id, says: `${procedure.title}: ${step.action}`, who: step.actor.charAt(0).toLowerCase() + step.actor.slice(1), authority: authorityIn(handbook, step.actor) }
+      return { id, says: `${procedure.title}: ${step.action}`, who: lowerFirst(step.actor), authority: authorityIn(handbook, step.actor), from: { kind: 'procedures' as const, id: procedure.id } }
     })
   )
 }
@@ -162,6 +285,12 @@ export const policiesOf = (handbook: Handbook): Record<Id, Policy> => {
       leader(handbook)
     )
   }
+  // When each routine is done, by how often the policies that set them say.
+  const routines = routinesPolicy(handbook)
+  if (routines && !Object.hasOwn(policies, WHEN_ROUTINES_ARE_DONE)) policies[WHEN_ROUTINES_ARE_DONE] = routines
+  // Whether something can be spent from the budget, by what is left of its line.
+  const budget = budgetPolicy(handbook)
+  if (budget && !Object.hasOwn(policies, SPENDING_FROM_THE_BUDGET)) policies[SPENDING_FROM_THE_BUDGET] = budget
   const steps = stepsOf(handbook)
   if (steps.length > 0 && !Object.hasOwn(policies, WHO_DOES_EACH_STEP)) {
     policies[WHO_DOES_EACH_STEP] = routing(
@@ -174,11 +303,26 @@ export const policiesOf = (handbook: Handbook): Record<Id, Policy> => {
       },
       { id: 'step', label: 'the step' },
       steps as Task[],
-      { who: 'nobody in particular' }
+      NOBODY
     )
   }
   return policies
 }
 
-/** Those two, which nobody wrote. */
-export const isWorkedOut = (handbook: Pick<Handbook, 'policies'>, id: Id): boolean => (id === WHO_DOES_WHAT || id === WHO_DOES_EACH_STEP) && !Object.hasOwn(handbook.policies, id)
+const NOBODY = { who: 'nobody in particular' }
+
+/**
+ * Whose each task and each step is, by where it is said: kept beside each
+ * position, committee, policy and procedure, for a program to read in the
+ * policy every service runs, with whose anything else is. Procedure's own
+ * policies put them together there: `org.fairgarden.authorities.policies`.
+ */
+export const responsibilitiesOf = (handbook: Handbook) => {
+  const tasks = answersFor(tasksOf(handbook), leader(handbook))
+  const steps = answersFor(stepsOf(handbook) as Task[], NOBODY)
+  return { tasks: tasks.answered, otherwise: tasks.otherwise, steps: steps.answered, noStep: steps.otherwise }
+}
+
+/** Those the app puts together, which nobody wrote. */
+export const isWorkedOut = (handbook: Pick<Handbook, 'policies'>, id: Id): boolean =>
+  (id === WHO_DOES_WHAT || id === WHO_DOES_EACH_STEP || id === WHEN_ROUTINES_ARE_DONE || id === SPENDING_FROM_THE_BUDGET) && !Object.hasOwn(handbook.policies, id)

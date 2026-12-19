@@ -31,13 +31,13 @@ beforeAll(async () => {
 })
 
 const borrowing: PermissionPolicy = {
-  id: 'borrowing_tools',
+  id: 'borrowing-tools',
   title: 'Borrowing tools',
   topic: 'spaces',
   kind: 'permission',
   subject: 'Someone',
   action: 'borrow a power tool',
-  facts: [{ id: 'trained', type: 'yes_no', label: 'they have had the training', negative: 'they have not had the training' }],
+  facts: [{ id: 'trained', type: 'yes-no', label: 'they have had the training', negative: 'they have not had the training' }],
   requirements: [{ id: 'training', condition: { match: 'all', tests: [{ fact: 'trained', is: true }] } }],
   examples: [
     { id: 'trained', title: 'Trained', facts: { trained: true }, expect: { allow: true } },
@@ -105,7 +105,7 @@ describe('what is in force', () => {
     await adopt('A treasurer', (handbook) => {
       handbook.positions.treasurer = { id: 'treasurer', title: 'Treasurer', duties: 'Pays the bills', chosen: 'elected', on: ['officers'] }
     })
-    const { answer } = await on.decisions.ask(TENANT, { policy: 'who_does_what', facts: { task: 'pays_the_bills' } })
+    const { answer } = await on.decisions.ask(TENANT, { policy: 'who-does-what', facts: { task: 'pays-the-bills' } })
     expect(answer).toMatchObject({ kind: 'choice', outcome: 'treasurer', authority: 'position:treasurer' })
   })
 })

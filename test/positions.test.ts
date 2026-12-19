@@ -4,10 +4,10 @@ import { bodiesOf, positionsHeld, positionsOn } from '@fairgarden/procedure/lib/
 
 const handbook: Handbook = {
   ...emptyHandbook('Maple'),
-  committees: { tool_committee: { id: 'tool_committee', name: 'Tool Committee' } },
+  committees: { 'tool-committee': { id: 'tool-committee', name: 'Tool Committee' } },
   positions: {
     secretary: { id: 'secretary', title: 'Recording Secretary', on: ['officers'] },
-    head: { id: 'head', title: 'Head of Tools', on: ['committee:tool_committee', 'executive'] },
+    head: { id: 'head', title: 'Head of Tools', on: ['committee:tool-committee', 'executive'] },
   },
 }
 const bodies = (roles: string[], rest: Partial<Parameters<typeof bodiesOf>[2]> = {}) =>
@@ -20,8 +20,8 @@ describe('roles another service assigns', () => {
   })
   it('put somebody on what the position sits on, and an officer on the executive committee', () => {
     expect(bodies(['secretary'])).toEqual(['executive', 'officers'])
-    expect(bodies(['Head of Tools'])).toEqual(['committee:tool_committee', 'executive'])
-    expect(bodies(['Tool Committee'], { member: true })).toEqual(['committee:tool_committee', 'membership'])
+    expect(bodies(['Head of Tools'])).toEqual(['committee:tool-committee', 'executive'])
+    expect(bodies(['Tool Committee'], { member: true })).toEqual(['committee:tool-committee', 'membership'])
     expect(bodies([])).toEqual([])
     expect(positionsOn(handbook, 'executive').map(({ id }) => id)).toEqual(['secretary', 'head'])
   })

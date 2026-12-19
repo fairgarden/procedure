@@ -22,7 +22,7 @@ if (!process.env.OPA && cached) process.env.OPA = cached
 export const USD = { currency: 'USD' }
 
 export const membership = (): PermissionPolicy => ({
-  id: 'becoming_a_member',
+  id: 'becoming-a-member',
   title: 'Becoming a member',
   topic: 'membership',
   kind: 'permission',
@@ -32,51 +32,51 @@ export const membership = (): PermissionPolicy => ({
   facts: [
     { id: 'age', type: 'number', label: "the applicant's age", unit: 'years' },
     {
-      id: 'lives_nearby',
-      type: 'yes_no',
+      id: 'lives-nearby',
+      type: 'yes-no',
       label: 'the applicant lives in the neighborhood',
       negative: 'the applicant does not live in the neighborhood',
     },
     {
-      id: 'works_nearby',
-      type: 'yes_no',
+      id: 'works-nearby',
+      type: 'yes-no',
       label: 'the applicant works in the neighborhood',
       negative: 'the applicant does not work in the neighborhood',
     },
-    { id: 'student', type: 'yes_no', label: 'the applicant is a student', negative: 'the applicant is not a student' },
+    { id: 'student', type: 'yes-no', label: 'the applicant is a student', negative: 'the applicant is not a student' },
     { id: 'dues', type: 'money', label: 'the dues paid' },
   ],
   requirements: [
-    { id: 'old_enough', condition: { match: 'all', tests: [{ fact: 'age', compare: 'at_least', to: { number: 18 } }] } },
+    { id: 'old-enough', condition: { match: 'all', tests: [{ fact: 'age', compare: 'at-least', to: { number: 18 } }] } },
     {
       id: 'nearby',
       condition: {
         match: 'any',
         tests: [
-          { fact: 'lives_nearby', is: true },
-          { fact: 'works_nearby', is: true },
+          { fact: 'lives-nearby', is: true },
+          { fact: 'works-nearby', is: true },
         ],
       },
       reason: 'Only neighbors may join.',
     },
     {
       id: 'paid',
-      condition: { match: 'all', tests: [{ fact: 'dues', compare: 'at_least', to: { number: 12.5 } }] },
+      condition: { match: 'all', tests: [{ fact: 'dues', compare: 'at-least', to: { number: 12.5 } }] },
       unless: { match: 'all', tests: [{ fact: 'student', is: true }] },
     },
   ],
   examples: [
     {
-      id: 'adult_neighbor',
+      id: 'adult-neighbor',
       title: 'An adult neighbor',
-      facts: { age: 30, lives_nearby: true, works_nearby: false, student: false, dues: 20 },
+      facts: { age: 30, 'lives-nearby': true, 'works-nearby': false, student: false, dues: 20 },
       expect: { allow: true },
     },
     {
       id: 'teen',
       title: 'A neighbor who is 17',
-      facts: { age: 17, lives_nearby: true, works_nearby: false, student: false, dues: 20 },
-      expect: { allow: false, because: ['old_enough'] },
+      facts: { age: 17, 'lives-nearby': true, 'works-nearby': false, student: false, dues: 20 },
+      expect: { allow: false, because: ['old-enough'] },
     },
   ],
 })
@@ -93,13 +93,13 @@ export const purchases = (): ChoicePolicy => ({
     { id: 'members', label: 'the members' },
   ],
   cases: [
-    { id: 'small', condition: { match: 'all', tests: [{ fact: 'cost', compare: 'at_most', to: { number: 500 } }] }, outcome: 'treasurer' },
+    { id: 'small', condition: { match: 'all', tests: [{ fact: 'cost', compare: 'at-most', to: { number: 500 } }] }, outcome: 'treasurer' },
     {
       id: 'budgeted',
       condition: {
         match: 'all',
         tests: [
-          { fact: 'cost', compare: 'at_most', to: { number: 5000 } },
+          { fact: 'cost', compare: 'at-most', to: { number: 5000 } },
           { fact: 'budgeted', is: true },
         ],
       },
@@ -109,9 +109,9 @@ export const purchases = (): ChoicePolicy => ({
   otherwise: 'members',
   facts: [
     { id: 'cost', type: 'money', label: 'the cost of the purchase' },
-    { id: 'budgeted', type: 'yes_no', label: 'the purchase is in the budget', negative: 'the purchase is not in the budget' },
+    { id: 'budgeted', type: 'yes-no', label: 'the purchase is in the budget', negative: 'the purchase is not in the budget' },
   ],
-  examples: [{ id: 'small_one', title: 'A $500 purchase', facts: { cost: 500, budgeted: false }, expect: { outcome: 'treasurer' } }],
+  examples: [{ id: 'small-one', title: 'A $500 purchase', facts: { cost: 500, budgeted: false }, expect: { outcome: 'treasurer' } }],
 })
 
 /** Votes, and a share of them. */
@@ -123,8 +123,8 @@ export const election = (): PermissionPolicy => ({
   subject: 'A proposed amendment',
   action: 'be adopted',
   facts: [
-    { id: 'votes_for', type: 'number', label: 'the number of votes for it', unit: 'votes' },
-    { id: 'votes_cast', type: 'number', label: 'the number of votes cast', unit: 'votes' },
+    { id: 'votes-for', type: 'number', label: 'the number of votes for it', unit: 'votes' },
+    { id: 'votes-cast', type: 'number', label: 'the number of votes cast', unit: 'votes' },
     { id: 'kind', type: 'choice', label: 'the kind of meeting', choices: [
       { id: 'annual', label: 'the annual meeting' },
       { id: 'special', label: 'a special meeting' },
@@ -133,10 +133,10 @@ export const election = (): PermissionPolicy => ({
   ],
   requirements: [
     {
-      id: 'two_thirds',
-      condition: { match: 'all', tests: [{ fact: 'votes_for', compare: 'at_least', to: { share: { numerator: 2, denominator: 3, of: 'votes_cast' } } }] },
+      id: 'two-thirds',
+      condition: { match: 'all', tests: [{ fact: 'votes-for', compare: 'at-least', to: { share: { numerator: 2, denominator: 3, of: 'votes-cast' } } }] },
     },
-    { id: 'members_meeting', condition: { match: 'all', tests: [{ fact: 'kind', among: ['board'], not: true }] } },
+    { id: 'members-meeting', condition: { match: 'all', tests: [{ fact: 'kind', among: ['board'], not: true }] } },
   ],
   examples: [],
 })

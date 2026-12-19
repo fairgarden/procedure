@@ -60,25 +60,25 @@ describe('an example, written from answers', () => {
       for (const value of variations(question)) {
         // Over what was answered before, as somebody who changes their mind does it.
         const what = `${starter.id}.${question.id} = ${JSON.stringify(value)}`
-        await adoptable(built(starter, { [question.id]: value }, built(starter)), what, starter.shares ? new Set([...ALLOWED_ADVICE, 'policy_unused']) : undefined)
+        await adoptable(built(starter, { [question.id]: value }, built(starter)), what, starter.shares ? new Set([...ALLOWED_ADVICE, 'policy-unused']) : undefined)
       }
     }
   }, 120_000)
 
   it('keeps a rule that another one writes too, and what the bylaws say', () => {
     const handbook = emptyHandbook('Test')
-    const [spending, paying, joining] = ['spending_money', 'paying_members_back', 'who_belongs'].map((id) => ASKED.find((starter) => starter.id === id)!)
+    const [spending, paying, joining] = ['spending-money', 'paying-members-back', 'who-belongs'].map((id) => ASKED.find((starter) => starter.id === id)!)
     built(spending, { small: '40', planned: '0' }, handbook)
-    const { who_approves_spending: theirs } = structuredClone(handbook.policies)
+    const { 'who-approves-spending': theirs } = structuredClone(handbook.policies)
     built(paying, {}, handbook)
-    expect(handbook.policies.who_approves_spending).toEqual(theirs)
+    expect(handbook.policies['who-approves-spending']).toEqual(theirs)
 
-    buildBasic(handbook, BASICS.find(({ id }) => id === 'who_belongs')!, answering(BASICS.find(({ id }) => id === 'who_belongs')!.questions, { hours: '0', first: ['vouched'], decides: 'committee' }))
-    const rule = structuredClone(handbook.policies.becoming_a_member)
+    buildBasic(handbook, BASICS.find(({ id }) => id === 'who-belongs')!, answering(BASICS.find(({ id }) => id === 'who-belongs')!.questions, { hours: '0', first: ['vouched'], decides: 'committee' }))
+    const rule = structuredClone(handbook.policies['becoming-a-member'])
     built(joining, {}, handbook)
-    expect(handbook.policies.becoming_a_member).toEqual(rule)
+    expect(handbook.policies['becoming-a-member']).toEqual(rule)
     // The steps are the ones that rule needs, and no others.
-    expect(handbook.procedures.someone_asks_to_join.steps.map(({ id }) => id)).toEqual(['write_back', 'vouch', 'committee', 'add', 'first_listed', 'first_read'])
+    expect(handbook.procedures['someone-asks-to-join'].steps.map(({ id }) => id)).toEqual(['write-back', 'vouch', 'committee', 'add', 'first-listed', 'first-read'])
   })
 
   it('follows what the bylaws were answered about an election', () => {
@@ -86,7 +86,7 @@ describe('an example, written from answers', () => {
     const electing = BASICS.find(({ id }) => id === 'electing')!
     buildBasic(handbook, electing, answering(electing.questions, { ballot: 'hands', win: 'runoff' }))
     built(ASKED.find(({ id }) => id === 'officers')!, {}, handbook)
-    const steps = new Map(handbook.procedures.electing_officers.steps.map((step) => [step.id, step]))
+    const steps = new Map(handbook.procedures['electing-officers'].steps.map((step) => [step.id, step]))
     expect(steps.get('vote')?.action).toMatch(/show of hands/)
     expect(steps.get('declare')?.policies[0].otherwise).toMatch(/between the two/)
   })
@@ -130,7 +130,7 @@ describe('something nobody has an example of', () => {
         if (value === '' && question.kind === 'text' && question.needed) continue
         const handbook = emptyHandbook('Test')
         addBlank(handbook, blank, answering(blank.questions, { ...filled[id], [question.id]: value }))
-        await adoptable(handbook, `${id}.${question.id} = ${JSON.stringify(value)}`, new Set(['chapter_unowned', 'organization_without_time_zone', 'policy_unused', 'belongs_in_bylaws']))
+        await adoptable(handbook, `${id}.${question.id} = ${JSON.stringify(value)}`, new Set(['chapter-unowned', 'organization-without-time-zone', 'policy-unused', 'belongs-in-bylaws']))
       }
     }
   }, 120_000)
@@ -138,17 +138,17 @@ describe('something nobody has an example of', () => {
   it('can be filled in again and again, and reads like something a person wrote', async () => {
     const handbook = emptyHandbook('Test')
     const [request, job, rule] = BLANKS
-    expect(addBlank(handbook, request, answering(request.questions, filled.request))).toBe('procedures/asking_to_use_the_kitchen')
-    expect(addBlank(handbook, request, answering(request.questions, filled.request))).toBe('procedures/asking_to_use_the_kitchen_2')
-    expect(addBlank(handbook, job, answering(job.questions, filled.job))).toBe('procedures/opening_up')
+    expect(addBlank(handbook, request, answering(request.questions, filled.request))).toBe('procedures/asking-to-use-the-kitchen')
+    expect(addBlank(handbook, request, answering(request.questions, filled.request))).toBe('procedures/asking-to-use-the-kitchen-2')
+    expect(addBlank(handbook, job, answering(job.questions, filled.job))).toBe('procedures/opening-up')
     expect(addBlank(handbook, rule, answering(rule.questions, filled.rule))).toBe('policies/dogs')
-    expect(handbook.policies.who_may_use_the_kitchen).toMatchObject({ subject: 'A member', action: 'use the kitchen' })
-    expect(handbook.procedures.opening_up.steps.map(({ actor, action }) => `${actor} ${action}`)).toEqual([
+    expect(handbook.policies['who-may-use-the-kitchen']).toMatchObject({ subject: 'A member', action: 'use the kitchen' })
+    expect(handbook.procedures['opening-up'].steps.map(({ actor, action }) => `${actor} ${action}`)).toEqual([
       'Whoever is on duty unlocks the gate',
       'The treasurer reads the meter',
       'Whoever notices that something is wrong call the president',
     ])
-    await adoptable(handbook, 'all of them', new Set(['chapter_unowned', 'organization_without_time_zone', 'policy_unused']))
+    await adoptable(handbook, 'all of them', new Set(['chapter-unowned', 'organization-without-time-zone', 'policy-unused']))
   })
 })
 
@@ -163,11 +163,11 @@ describe('a first draft', () => {
     expect(handbook.organization).toMatchObject({ name: 'Maple Street Garden', timeZone: 'America/New_York' })
     expect(handbook.bylaws.changes).toMatchObject({ noticeDays: 14, votes: { numerator: 2, denominator: 3 } })
     // Nothing that was not asked: no hours, no age, no limit on terms. What the bylaws cannot do without, and Robert's Rules has no answer to, is asked.
-    for (const id of ['meeting_notice', 'special', 'dues_set_by', 'vacancy', 'executive_meets', 'change_notice', 'change_votes']) {
+    for (const id of ['meeting-notice', 'special', 'dues-set-by', 'vacancy', 'executive-meets', 'change-notice', 'change-votes']) {
       expect(FIRST_QUESTIONS.find((question) => question.id === id), id).toMatchObject({ more: true })
     }
-    const { becoming_a_member: joining, member_in_good_standing: standing, who_may_serve: serving } = handbook.policies
-    expect([joining, standing, serving].map((policy) => (policy.kind === 'permission' ? policy.requirements.map(({ id }) => id) : []))).toEqual([['welcomed'], ['dues'], ['good_standing', 'one_office']])
+    const { 'becoming-a-member': joining, 'member-in-good-standing': standing, 'who-may-serve': serving } = handbook.policies
+    expect([joining, standing, serving].map((policy) => (policy.kind === 'permission' ? policy.requirements.map(({ id }) => id) : []))).toEqual([['welcomed'], ['dues'], ['good-standing', 'one-office']])
     await adoptable(handbook, 'a first draft')
   })
 

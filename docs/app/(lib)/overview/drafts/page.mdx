@@ -106,14 +106,17 @@ It would come in at the same place: `putInForce` in `lib/drafts.ts`.
 
 ## As files
 
-The documents are kept as files, one for each policy and procedure, named by a
-digest of what is in them, as git keeps its own: `policies/borrowing_tools.json`,
-`bylaws/articles.json`. For an organization that keeps its records in git,
+What is in force can be kept as files too, for an organization that keeps its
+records in git:
 
 ```bash
-pnpm handbook export --out policy/
+pnpm handbook export --out policies
 ```
 
-writes what is in force at those paths, with the Rego beside it. The same
-documents always write the same files, so a commit shows what changed and
-nothing else.
+writes it into the distribution's `policies/`, beside the organization's other
+rules and settings, which it leaves as they are: one bundle for every service.
+How the folder is laid out, and how to write it by hand, is in
+[The documents as files](/overview/files).
+
+A site built beside the folder compiles it as it builds: see
+[Built with the site](/overview/compiled#built-with-the-site).

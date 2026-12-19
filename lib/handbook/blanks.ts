@@ -50,12 +50,12 @@ const REQUEST: Blank = {
     const decider = answers.choice('decides') === 'yes' ? phrase(answers.text('decider')) : undefined
     const ahead = answers.number('ahead')
     const subject = who === 'anyone' ? 'Somebody' : 'A member'
-    const taken = [IN_GOOD_STANDING.id, 'asked_ahead', 'was_agreed']
+    const taken = [IN_GOOD_STANDING.id, 'asked-ahead', 'was-agreed']
     const parts: Part[] = [
       ...(who === 'standing'
         ? [
             {
-              requirement: { id: 'good_standing', condition: all(holds(IN_GOOD_STANDING.id)) },
+              requirement: { id: 'good-standing', condition: all(holds(IN_GOOD_STANDING.id)) },
               facts: [IN_GOOD_STANDING],
               met: { [IN_GOOD_STANDING.id]: true },
               no: [{ id: 'lapsed', title: 'Not in good standing this year', facts: { [IN_GOOD_STANDING.id]: false } }],
@@ -67,30 +67,30 @@ const REQUEST: Blank = {
         const fact = idFrom(so.slice(0, 40), taken, 'thing')
         taken.push(fact)
         return {
-          requirement: { id: `first_${index + 1}`, condition: all(holds(fact)) },
+          requirement: { id: `first-${index + 1}`, condition: all(holds(fact)) },
           facts: [yesNo(fact, so, `it is not so that ${so}`)],
           met: { [fact]: true },
-          no: [{ id: `without_${index + 1}`, title: `Everything but this: ${so}`.slice(0, 200), facts: { [fact]: false } }],
+          no: [{ id: `without-${index + 1}`, title: `Everything but this: ${so}`.slice(0, 200), facts: { [fact]: false } }],
         }
       }),
       ...(ahead > 0
         ? [
             {
-              requirement: { id: 'in_time', condition: all(atLeast('asked_ahead', ahead)) },
-              facts: [duration('asked_ahead', 'the time between asking and the day itself', 'days')],
-              met: { asked_ahead: ahead + 7 },
-              yes: [{ id: 'just_in_time', title: 'Asked on the last day they could', facts: { asked_ahead: ahead } }],
-              no: [{ id: 'too_late', title: 'Asked a day too late', facts: { asked_ahead: ahead - 1 } }],
+              requirement: { id: 'in-time', condition: all(atLeast('asked-ahead', ahead)) },
+              facts: [duration('asked-ahead', 'the time between asking and the day itself', 'days')],
+              met: { 'asked-ahead': ahead + 7 },
+              yes: [{ id: 'just-in-time', title: 'Asked on the last day they could', facts: { 'asked-ahead': ahead } }],
+              no: [{ id: 'too-late', title: 'Asked a day too late', facts: { 'asked-ahead': ahead - 1 } }],
             },
           ]
         : []),
       ...(decider
         ? [
             {
-              requirement: { id: 'agreed', condition: all(holds('was_agreed')), reason: `${capitalize(decider)} did not say yes.`.slice(0, 400) },
-              facts: [yesNo('was_agreed', `${decider} said yes`.slice(0, 200), `${decider} did not say yes`.slice(0, 200))],
-              met: { was_agreed: true },
-              no: [{ id: 'turned_down', title: 'Asked, and was turned down', facts: { was_agreed: false } }],
+              requirement: { id: 'agreed', condition: all(holds('was-agreed')), reason: `${capitalize(decider)} did not say yes.`.slice(0, 400) },
+              facts: [yesNo('was-agreed', `${decider} said yes`.slice(0, 200), `${decider} did not say yes`.slice(0, 200))],
+              met: { 'was-agreed': true },
+              no: [{ id: 'turned-down', title: 'Asked, and was turned down', facts: { 'was-agreed': false } }],
             },
           ]
         : []),
@@ -100,7 +100,7 @@ const REQUEST: Blank = {
     const policy: Policy =
       parts.length === 0
         ? always({ id, title, topic: 'other', notes: 'Nobody has to be asked first.', subject: who === 'anyone' ? 'Anyone' : 'Any member', action: want })
-        : permission({ id, title, topic: 'other', subject, action: want }, parts, { id: 'all_there', title: 'Somebody who has everything it takes' })
+        : permission({ id, title, topic: 'other', subject, action: want }, parts, { id: 'all-there', title: 'Somebody who has everything it takes' })
     const otherwise = 'Tell them why, and what would change it.'
     const asking = `Asking to ${want}`.slice(0, 200)
     const steps: Step[] = decider
@@ -157,7 +157,7 @@ const JOB: Blank = {
           ...(answers.text('when') ? { trigger: capitalize(answers.text('when')) } : {}),
           steps: [
             ...(written.length > 0 ? written : [{ what: 'does it' }]).map((step, index) => ({
-              id: `step_${index + 1}`,
+              id: `step-${index + 1}`,
               actor: (step.who ? capitalize(phrase(step.who)) : who).slice(0, 200),
               action: clause(step.what),
               policies: [],

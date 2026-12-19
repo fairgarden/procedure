@@ -7,6 +7,7 @@ import { useText } from '@fairgarden/localization/locale'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import {
+  saysWhatIs,
   TOPICS,
   type Comparison,
   type Condition,
@@ -41,14 +42,14 @@ const useWords = () => ({
     other: useText(LocaleDrafts.TopicOther),
   } satisfies Record<Topic, string>,
   compare: {
-    at_least: useText(LocaleDrafts.CompareAtLeast),
-    more_than: useText(LocaleDrafts.CompareMoreThan),
-    at_most: useText(LocaleDrafts.CompareAtMost),
-    less_than: useText(LocaleDrafts.CompareLessThan),
+    'at-least': useText(LocaleDrafts.CompareAtLeast),
+    'more-than': useText(LocaleDrafts.CompareMoreThan),
+    'at-most': useText(LocaleDrafts.CompareAtMost),
+    'less-than': useText(LocaleDrafts.CompareLessThan),
     equals: useText(LocaleDrafts.CompareEquals),
   } satisfies Record<Comparison, string>,
   types: {
-    yes_no: useText(LocaleDrafts.FactYesNo),
+    'yes-no': useText(LocaleDrafts.FactYesNo),
     number: useText(LocaleDrafts.FactNumber),
     money: useText(LocaleDrafts.FactMoney),
     choice: useText(LocaleDrafts.FactChoice),
@@ -59,7 +60,7 @@ const useWords = () => ({
     share: useText(LocaleDrafts.AgainstShare),
   },
   labels: {
-    yes_no: useText(LocaleDrafts.FactLabelYesNoExample),
+    'yes-no': useText(LocaleDrafts.FactLabelYesNoExample),
     number: useText(LocaleDrafts.FactLabelNumberExample),
     money: useText(LocaleDrafts.FactLabelMoneyExample),
     choice: useText(LocaleDrafts.FactLabelChoiceExample),
@@ -70,7 +71,7 @@ const useWords = () => ({
   subject: useText(LocaleDrafts.SubjectExample),
   action: useText(LocaleDrafts.ActionExample),
   state: useText(LocaleDrafts.IsWhatExample),
-  says: { may: useText(LocaleDrafts.SaysMay), is: useText(LocaleDrafts.SaysIs) },
+  says: { may: useText(LocaleDrafts.SaysMay), is: useText(LocaleDrafts.SaysIs), are: useText(LocaleDrafts.SaysAre) },
   lead: useText(LocaleDrafts.LeadExample),
   outcome: useText(LocaleDrafts.OutcomeLabelExample),
 })
@@ -98,11 +99,11 @@ function FactRow({ fact, index, count, others, currency, words }: { fact: Fact; 
         <SelectField saves name={`${name}.type`} label={<LocaleDrafts.FactType />} items={options(words.types)} defaultValue={fact.type} />
         <TextField
           name={`${name}.label`}
-          label={fact.type === 'yes_no' ? <LocaleDrafts.FactLabelYesNo /> : <LocaleDrafts.FactLabel />}
+          label={fact.type === 'yes-no' ? <LocaleDrafts.FactLabelYesNo /> : <LocaleDrafts.FactLabel />}
           example={words.labels[fact.type]}
           defaultValue={fact.label}
         />
-        {fact.type === 'yes_no' ? (
+        {fact.type === 'yes-no' ? (
           <TextField name={`${name}.negative`} label={<LocaleDrafts.FactNegative />} example={words.negative} defaultValue={fact.negative} />
         ) : null}
         {fact.type === 'number' ? (
@@ -131,7 +132,7 @@ function FactRow({ fact, index, count, others, currency, words }: { fact: Fact; 
           </div>
         </div>
       ) : null}
-      {fact.type === 'yes_no' && others.length > 0 ? (
+      {fact.type === 'yes-no' && others.length > 0 ? (
         <SelectField name={`${name}.policy`} label={<LocaleDrafts.FactPolicy />} note={<LocaleDrafts.FactPolicyNote />} items={[{ value: '', label: words.nobody }, ...others]} defaultValue={fact.policy ?? ''} />
       ) : null}
       <TextField name={`${name}.help`} label={<LocaleDrafts.FactHelp />} optional defaultValue={fact.help} />
@@ -302,14 +303,15 @@ export function PolicyEditor({
               items={[
                 { value: 'may', label: words.says.may },
                 { value: 'is', label: words.says.is },
+                { value: 'are', label: words.says.are },
               ]}
               defaultValue={policy.verb ?? 'may'}
             />
             <TextField
               name="action"
-              label={policy.verb === 'is' ? <LocaleDrafts.IsWhat /> : <LocaleDrafts.Action />}
-              prefix={policy.verb === 'is' ? <LocaleDrafts.Is /> : <LocaleDrafts.May />}
-              example={policy.verb === 'is' ? words.state : words.action}
+              label={policy.verb === 'are' ? <LocaleDrafts.AreWhat /> : policy.verb === 'is' ? <LocaleDrafts.IsWhat /> : <LocaleDrafts.Action />}
+              prefix={policy.verb === 'are' ? <LocaleDrafts.Are /> : policy.verb === 'is' ? <LocaleDrafts.Is /> : <LocaleDrafts.May />}
+              example={saysWhatIs(policy) ? words.state : words.action}
               defaultValue={policy.action}
             />
           </div>

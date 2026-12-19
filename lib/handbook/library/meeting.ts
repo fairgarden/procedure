@@ -17,7 +17,7 @@ export const WEEKS = { first: 'first', second: 'second', third: 'third', fourth:
 export const WEEKDAYS = { monday: 'Monday', tuesday: 'Tuesday', wednesday: 'Wednesday', thursday: 'Thursday', friday: 'Friday', saturday: 'Saturday', sunday: 'Sunday' } as const
 export const HOW_OFTEN = {
   monthly: 'of every month',
-  every_two_months: 'of every other month, starting in January',
+  'every-two-months': 'of every other month, starting in January',
   quarterly: 'of January, April, July and October',
   yearly: 'of January, once a year',
 } as const
@@ -35,7 +35,7 @@ export interface MeetingDay {
 }
 
 export const whenTheMembersMeet = ({ often, week, day, notice, special, runs, minutes }: MeetingDay): StatementPolicy => ({
-  id: 'monthly_meeting_day',
+  id: 'monthly-meeting-day',
   title: 'When the members meet',
   topic: 'meetings',
   kind: 'statement',
@@ -62,29 +62,29 @@ export const MONTHLY_MEETING_DAY = whenTheMembersMeet({ often: 'monthly', week: 
 
 const MOST_THERE = {
   id: 'quorum',
-  condition: all(share('members_present', 'more_than', 1, 2, 'voting_members')),
+  condition: all(share('members-present', 'more-than', 1, 2, 'voting-members')),
   reason: 'Half of the members or fewer are here, so the meeting cannot decide anything today. It can only set another time to meet, take a break to find more members, or close.',
 }
 const A_THIRD_THERE = {
   id: 'quorum',
-  condition: all(share('members_present', 'at_least', 1, 3, 'voting_members')),
+  condition: all(share('members-present', 'at-least', 1, 3, 'voting-members')),
   reason: 'Fewer than a third of the members are here, so the meeting cannot decide anything today. It can only set another time to meet, take a break to find more members, or close.',
 }
 const MAJORITY = {
   id: 'majority',
-  condition: all(moreThanFact('votes_for', 'votes_against')),
+  condition: all(moreThanFact('votes-for', 'votes-against')),
   reason: 'There are not more votes for it than against it.',
 }
 const TWO_THIRDS = {
-  id: 'two_thirds',
-  condition: all(share('votes_for', 'at_least', 2, 3, 'votes_cast')),
-  unless: all(share('members_present', 'more_than', 1, 2, 'voting_members')),
+  id: 'two-thirds',
+  condition: all(share('votes-for', 'at-least', 2, 3, 'votes-cast')),
+  unless: all(share('members-present', 'more-than', 1, 2, 'voting-members')),
   reason: 'With half of the members or fewer here, a motion needs two-thirds of the votes.',
 }
 
 /** What Robert's Rules goes by where a group's bylaws do not say. */
 export const DECIDING_AT_A_MEETING: PermissionPolicy = {
-  id: 'deciding_at_a_meeting',
+  id: 'deciding-at-a-meeting',
   title: 'What it takes to decide something',
   topic: 'voting',
   kind: 'permission',
@@ -95,10 +95,10 @@ export const DECIDING_AT_A_MEETING: PermissionPolicy = {
   facts: [VOTING_MEMBERS, MEMBERS_PRESENT, VOTES_FOR, VOTES_AGAINST],
   requirements: [MOST_THERE, MAJORITY],
   examples: [
-    yes('eight_come_five_to_three', 'Eight of 14 members come, and it is five votes to three', { voting_members: 14, members_present: 8, votes_for: 5, votes_against: 3 }),
-    yes('most_abstain', 'Ten come, and it is three votes to one, with six abstaining', { voting_members: 14, members_present: 10, votes_for: 3, votes_against: 1 }),
-    no('seven_come', 'Exactly half come, and all seven vote for it', 'quorum', { voting_members: 14, members_present: 7, votes_for: 7, votes_against: 0 }),
-    no('ten_come_tie', 'Ten come, and it is a tie', 'majority', { voting_members: 14, members_present: 10, votes_for: 5, votes_against: 5 }),
+    yes('eight-come-five-to-three', 'Eight of 14 members come, and it is five votes to three', { 'voting-members': 14, 'members-present': 8, 'votes-for': 5, 'votes-against': 3 }),
+    yes('most-abstain', 'Ten come, and it is three votes to one, with six abstaining', { 'voting-members': 14, 'members-present': 10, 'votes-for': 3, 'votes-against': 1 }),
+    no('seven-come', 'Exactly half come, and all seven vote for it', 'quorum', { 'voting-members': 14, 'members-present': 7, 'votes-for': 7, 'votes-against': 0 }),
+    no('ten-come-tie', 'Ten come, and it is a tie', 'majority', { 'voting-members': 14, 'members-present': 10, 'votes-for': 5, 'votes-against': 5 }),
   ],
 }
 
@@ -108,7 +108,7 @@ export const DECIDING_AT_A_MEETING: PermissionPolicy = {
  * is the same rule written another way: a group has one or the other.
  */
 export const DECIDING_WITH_FEWER: PermissionPolicy = {
-  id: 'deciding_at_a_meeting',
+  id: 'deciding-at-a-meeting',
   title: 'What it takes to decide something',
   topic: 'voting',
   kind: 'permission',
@@ -120,47 +120,47 @@ export const DECIDING_WITH_FEWER: PermissionPolicy = {
   facts: [VOTING_MEMBERS, MEMBERS_PRESENT, VOTES_FOR, VOTES_AGAINST, VOTES_CAST],
   requirements: [A_THIRD_THERE, MAJORITY, TWO_THIRDS],
   examples: [
-    yes('five_come_four_agree', 'Five of 14 members come, and four vote for it', {
-      voting_members: 14,
-      members_present: 5,
-      votes_for: 4,
-      votes_against: 1,
-      votes_cast: 5,
+    yes('five-come-four-agree', 'Five of 14 members come, and four vote for it', {
+      'voting-members': 14,
+      'members-present': 5,
+      'votes-for': 4,
+      'votes-against': 1,
+      'votes-cast': 5,
     }),
-    no('five_come_three_to_two', 'Five of 14 come, and it is three votes to two', 'two_thirds', {
-      voting_members: 14,
-      members_present: 5,
-      votes_for: 3,
-      votes_against: 2,
-      votes_cast: 5,
+    no('five-come-three-to-two', 'Five of 14 come, and it is three votes to two', 'two-thirds', {
+      'voting-members': 14,
+      'members-present': 5,
+      'votes-for': 3,
+      'votes-against': 2,
+      'votes-cast': 5,
     }),
-    yes('eight_come_five_to_three', 'Eight of 14 come, and it is five votes to three', {
-      voting_members: 14,
-      members_present: 8,
-      votes_for: 5,
-      votes_against: 3,
-      votes_cast: 8,
+    yes('eight-come-five-to-three', 'Eight of 14 come, and it is five votes to three', {
+      'voting-members': 14,
+      'members-present': 8,
+      'votes-for': 5,
+      'votes-against': 3,
+      'votes-cast': 8,
     }),
-    no('seven_come_four_to_three', 'Exactly half come, and it is four votes to three', 'two_thirds', {
-      voting_members: 14,
-      members_present: 7,
-      votes_for: 4,
-      votes_against: 3,
-      votes_cast: 7,
+    no('seven-come-four-to-three', 'Exactly half come, and it is four votes to three', 'two-thirds', {
+      'voting-members': 14,
+      'members-present': 7,
+      'votes-for': 4,
+      'votes-against': 3,
+      'votes-cast': 7,
     }),
-    no('four_come', 'Only four of 14 come, and all four vote for it', 'quorum', {
-      voting_members: 14,
-      members_present: 4,
-      votes_for: 4,
-      votes_against: 0,
-      votes_cast: 4,
+    no('four-come', 'Only four of 14 come, and all four vote for it', 'quorum', {
+      'voting-members': 14,
+      'members-present': 4,
+      'votes-for': 4,
+      'votes-against': 0,
+      'votes-cast': 4,
     }),
-    no('eight_come_tie', 'Eight of 14 come, and it is a tie', 'majority', {
-      voting_members: 14,
-      members_present: 8,
-      votes_for: 4,
-      votes_against: 4,
-      votes_cast: 8,
+    no('eight-come-tie', 'Eight of 14 come, and it is a tie', 'majority', {
+      'voting-members': 14,
+      'members-present': 8,
+      'votes-for': 4,
+      'votes-against': 4,
+      'votes-cast': 8,
     }),
   ],
 }
@@ -178,8 +178,8 @@ export const DECIDING_WITH_THE_COMMITTEE: PermissionPolicy = {
   facts: [
     VOTING_MEMBERS,
     MEMBERS_PRESENT,
-    count('committee_size', 'the number of members of the executive committee'),
-    count('committee_present', 'the number of members of the executive committee who are present'),
+    count('committee-size', 'the number of members of the executive committee'),
+    count('committee-present', 'the number of members of the executive committee who are present'),
     VOTES_FOR,
     VOTES_AGAINST,
     VOTES_CAST,
@@ -187,72 +187,72 @@ export const DECIDING_WITH_THE_COMMITTEE: PermissionPolicy = {
   requirements: [
     A_THIRD_THERE,
     {
-      id: 'committee_there',
-      condition: all(share('committee_present', 'at_least', 1, 2, 'committee_size')),
+      id: 'committee-there',
+      condition: all(share('committee-present', 'at-least', 1, 2, 'committee-size')),
       reason: 'Fewer than half of the executive committee are here, so the meeting cannot decide anything today.',
     },
     MAJORITY,
     TWO_THIRDS,
   ],
   examples: [
-    yes('five_come_with_two_officers', 'Five of 14 come, two of the three on the committee among them, and four vote for it', {
-      voting_members: 14,
-      members_present: 5,
-      committee_size: 3,
-      committee_present: 2,
-      votes_for: 4,
-      votes_against: 1,
-      votes_cast: 5,
+    yes('five-come-with-two-officers', 'Five of 14 come, two of the three on the committee among them, and four vote for it', {
+      'voting-members': 14,
+      'members-present': 5,
+      'committee-size': 3,
+      'committee-present': 2,
+      'votes-for': 4,
+      'votes-against': 1,
+      'votes-cast': 5,
     }),
-    no('one_officer', 'Five of 14 come, but only one of the three on the committee', 'committee_there', {
-      voting_members: 14,
-      members_present: 5,
-      committee_size: 3,
-      committee_present: 1,
-      votes_for: 4,
-      votes_against: 1,
-      votes_cast: 5,
+    no('one-officer', 'Five of 14 come, but only one of the three on the committee', 'committee-there', {
+      'voting-members': 14,
+      'members-present': 5,
+      'committee-size': 3,
+      'committee-present': 1,
+      'votes-for': 4,
+      'votes-against': 1,
+      'votes-cast': 5,
     }),
-    no('four_come', 'Only four of 14 come, the whole committee among them', 'quorum', {
-      voting_members: 14,
-      members_present: 4,
-      committee_size: 3,
-      committee_present: 3,
-      votes_for: 4,
-      votes_against: 0,
-      votes_cast: 4,
+    no('four-come', 'Only four of 14 come, the whole committee among them', 'quorum', {
+      'voting-members': 14,
+      'members-present': 4,
+      'committee-size': 3,
+      'committee-present': 3,
+      'votes-for': 4,
+      'votes-against': 0,
+      'votes-cast': 4,
     }),
-    yes('eight_come_five_to_three', 'Eight of 14 come with two of the committee, and it is five votes to three', {
-      voting_members: 14,
-      members_present: 8,
-      committee_size: 3,
-      committee_present: 2,
-      votes_for: 5,
-      votes_against: 3,
-      votes_cast: 8,
+    yes('eight-come-five-to-three', 'Eight of 14 come with two of the committee, and it is five votes to three', {
+      'voting-members': 14,
+      'members-present': 8,
+      'committee-size': 3,
+      'committee-present': 2,
+      'votes-for': 5,
+      'votes-against': 3,
+      'votes-cast': 8,
     }),
-    no('eight_come_tie', 'Eight of 14 come with two of the committee, and it is a tie', 'majority', {
-      voting_members: 14,
-      members_present: 8,
-      committee_size: 3,
-      committee_present: 2,
-      votes_for: 4,
-      votes_against: 4,
-      votes_cast: 8,
+    no('eight-come-tie', 'Eight of 14 come with two of the committee, and it is a tie', 'majority', {
+      'voting-members': 14,
+      'members-present': 8,
+      'committee-size': 3,
+      'committee-present': 2,
+      'votes-for': 4,
+      'votes-against': 4,
+      'votes-cast': 8,
     }),
-    no('five_come_three_to_two', 'Five of 14 come with two of the committee, and it is three votes to two', 'two_thirds', {
-      voting_members: 14,
-      members_present: 5,
-      committee_size: 3,
-      committee_present: 2,
-      votes_for: 3,
-      votes_against: 2,
-      votes_cast: 5,
+    no('five-come-three-to-two', 'Five of 14 come with two of the committee, and it is three votes to two', 'two-thirds', {
+      'voting-members': 14,
+      'members-present': 5,
+      'committee-size': 3,
+      'committee-present': 2,
+      'votes-for': 3,
+      'votes-against': 2,
+      'votes-cast': 5,
     }),
   ],
 }
 
-const DECIDING_SECTION: Section = { id: 'deciding_at_a_meeting', title: 'What it takes to decide something', policy: 'deciding_at_a_meeting' }
+const DECIDING_SECTION: Section = { id: 'deciding-at-a-meeting', title: 'What it takes to decide something', policy: 'deciding-at-a-meeting' }
 
 export interface HowMeetingsRun {
   /** How long beforehand every member is told. */
@@ -270,7 +270,7 @@ const holdingAMeeting = ({ ahead, manner, minutes, after, chair, secretary }: Ho
   const [runs, writes] = [capitalize(phrase(chair)), capitalize(phrase(secretary))]
   const motions = manner === 'motions'
   return {
-    id: 'holding_the_monthly_meeting',
+    id: 'holding-the-monthly-meeting',
     title: 'Holding the members’ meeting',
     purpose: 'So every member knows when it is and can have their say, business comes up in an order nobody has to argue about, and what was decided is written down.',
     trigger: `${capitalize(days(ahead))} before a members’ meeting`,
@@ -290,7 +290,7 @@ const holdingAMeeting = ({ ahead, manner, minutes, after, chair, secretary }: Ho
         details: 'Without enough of them there, the meeting can only set another time, take a break to find more members, or close.',
         policies: [],
       },
-      { id: 'last_minutes', actor: runs, action: 'asks for corrections to the minutes of the last meeting, which are then approved', policies: [] },
+      { id: 'last-minutes', actor: runs, action: 'asks for corrections to the minutes of the last meeting, which are then approved', policies: [] },
       { id: 'reports', actor: 'The officers, and the heads of the committees', action: 'say what they have done since the last meeting, and what they recommend', policies: [] },
       { id: 'business', actor: runs, action: 'takes up what the last meeting left unfinished, and then asks for new business', policies: [] },
       motions
@@ -322,7 +322,7 @@ const holdingAMeeting = ({ ahead, manner, minutes, after, chair, secretary }: Ho
         actor: runs,
         action: `says ${motions ? 'the motion' : 'what is proposed'} again, asks for those in favor and then those against, and says which side has it`,
         details: 'Where nobody objects, something can be agreed without counting. Any member who doubts the result can ask for a count.',
-        policies: [{ policy: 'deciding_at_a_meeting', otherwise: 'It does not pass. It can come back at a later meeting, as it was or changed.' }],
+        policies: [{ policy: 'deciding-at-a-meeting', otherwise: 'It does not pass. It can come back at a later meeting, as it was or changed.' }],
       },
       {
         id: 'minutes',
@@ -337,7 +337,7 @@ const holdingAMeeting = ({ ahead, manner, minutes, after, chair, secretary }: Ho
 
 export const MEETING_STARTERS: Starter[] = [
   asked({
-    id: 'monthly_meeting',
+    id: 'monthly-meeting',
     stage: 'meeting',
     title: 'Holding the members’ meeting',
     description:
@@ -378,12 +378,12 @@ export const MEETING_STARTERS: Starter[] = [
       policies: [MONTHLY_MEETING_DAY, DECIDING_AT_A_MEETING],
       bylaws: {
         article: 'Meetings',
-        sections: [{ id: 'monthly_meeting_day', title: 'When the members meet', policy: 'monthly_meeting_day' }, DECIDING_SECTION],
+        sections: [{ id: 'monthly-meeting-day', title: 'When the members meet', policy: 'monthly-meeting-day' }, DECIDING_SECTION],
       },
     }),
   }),
   {
-    id: 'what_it_takes_to_decide',
+    id: 'what-it-takes-to-decide',
     stage: 'meeting',
     title: 'What it takes to decide something',
     description:
@@ -394,7 +394,7 @@ export const MEETING_STARTERS: Starter[] = [
     bylaws: { article: 'Meetings', sections: [DECIDING_SECTION] },
   },
   {
-    id: 'deciding_with_fewer',
+    id: 'deciding-with-fewer',
     stage: 'meeting',
     title: 'Deciding when fewer members come',
     description:
@@ -406,7 +406,7 @@ export const MEETING_STARTERS: Starter[] = [
     bylaws: { article: 'Meetings', sections: [DECIDING_SECTION] },
   },
   {
-    id: 'deciding_with_the_committee',
+    id: 'deciding-with-the-committee',
     stage: 'meeting',
     title: 'Deciding with the executive committee there',
     description:

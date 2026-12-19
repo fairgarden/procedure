@@ -85,7 +85,7 @@ const factsUsed = (policy: DecidingPolicy): Fact[] => {
 }
 
 const usable = (fact: Fact, value: unknown): value is FactValue => {
-  if (fact.type === 'yes_no') return typeof value === 'boolean'
+  if (fact.type === 'yes-no') return typeof value === 'boolean'
   if (fact.type === 'number' || fact.type === 'money') return typeof value === 'number' && Number.isFinite(value)
   return typeof value === 'string' && fact.choices.some((choice) => choice.id === value)
 }
@@ -107,13 +107,13 @@ const hundredths = (value: number): bigint => {
 }
 
 const compare = <T extends number | bigint>(left: T, comparison: Comparison, right: T) =>
-  comparison === 'at_least'
+  comparison === 'at-least'
     ? left >= right
-    : comparison === 'more_than'
+    : comparison === 'more-than'
       ? left > right
-      : comparison === 'at_most'
+      : comparison === 'at-most'
         ? left <= right
-        : comparison === 'less_than'
+        : comparison === 'less-than'
           ? left < right
           : left === right
 
@@ -126,6 +126,7 @@ const testHolds = (test: Test, known: Known): boolean => {
     const { numerator, denominator, of } = to.share
     return compare(hundredths(value as number) * BigInt(denominator), test.compare, BigInt(numerator) * hundredths(known[of] as number))
   }
+  if ('less' in to) return compare(hundredths(value as number), test.compare, hundredths(to.less.number) - hundredths(known[to.less.fact] as number))
   return compare(value as number, test.compare, ('number' in to ? to.number : known[to.fact]) as number)
 }
 
@@ -177,6 +178,8 @@ const sameSet = (a: string[], b: string[]) => {
 }
 
 const lettersOf = (policy: PermissionPolicy, ids: string[]) => {
+  // A rule with one requirement does not letter it.
+  if (policy.requirements.length === 1 && ids.length === 1 && ids[0] === policy.requirements[0].id) return 'its one requirement'
   const letters = ids.map((id) => {
     const index = policy.requirements.findIndex((requirement) => requirement.id === id)
     return index >= 0 ? `(${letterFor(index)})` : `“${id}”`
@@ -188,7 +191,7 @@ const missingInEnglish = (policy: DecidingPolicy, missing: Id[]) => {
   const facts = missing.map((id) => {
     const fact = policy.facts.find((candidate) => candidate.id === id)
     if (!fact) return `“${id}”`
-    return fact.type === 'yes_no' ? `whether ${factLabel(fact)}` : factLabel(fact)
+    return fact.type === 'yes-no' ? `whether ${factLabel(fact)}` : factLabel(fact)
   })
   return `It cannot decide without knowing ${listInEnglish(facts, 'and')}.`
 }
@@ -319,12 +322,12 @@ const roundFor = (denominator: number) => (denominator * 10) / gcd(denominator, 
 
 /** Two values at a comparison's edge: just on the side that fails, and just on the side that holds, in order. */
 const edge = (comparison: Comparison, at: number, step: number): [number, number] =>
-  comparison === 'at_least' || comparison === 'less_than' ? [plus(at, -step, step), at] : [at, plus(at, step, step)]
+  comparison === 'at-least' || comparison === 'less-than' ? [plus(at, -step, step), at] : [at, plus(at, step, step)]
 
 /** A value comfortably inside a comparison, away from its edge. */
 const comfortable = (comparison: Comparison, at: number, step: number) => {
   if (comparison === 'equals') return at
-  if (comparison === 'at_least' || comparison === 'more_than') return plus(at, Math.max(step * 10, Math.abs(at)), step)
+  if (comparison === 'at-least' || comparison === 'more-than') return plus(at, Math.max(step * 10, Math.abs(at)), step)
   return at > 0 ? Number((at / 2).toFixed(Math.min(decimalsOf(step), 20))) : plus(at, -step * 10, step)
 }
 
@@ -480,17 +483,30 @@ const prepare = (policy: DecidingPolicy): { search: Search; edges: Edge[] } => {
       const step = stepFor(fact)
       start[of] ??= whole
       add(of, whole)
-      const inside = test.compare === 'at_least' || test.compare === 'more_than' ? Math.max(whole, plus(at, step, step)) : 0
+      const inside = test.compare === 'at-least' || test.compare === 'more-than' ? Math.max(whole, plus(at, step, step)) : 0
       start[fact.id] ??= inside
       add(fact.id, inside)
       const [failing, holding] = edge(test.compare, at, step)
       add(fact.id, failing)
       add(fact.id, holding)
       edges.push({ values: [{ [fact.id]: failing, [of]: whole }, { [fact.id]: holding, [of]: whole }], requirement, item })
+    } else if ('less' in to) {
+      // With nothing taken from it yet: the edge is the number itself.
+      const { number, fact: taken } = to.less
+      start[taken] ??= 0
+      add(taken, 0)
+      const step = stepFor(fact, number)
+      const inside = comfortable(test.compare, number, step)
+      start[fact.id] ??= inside
+      add(fact.id, inside)
+      const [failing, holding] = edge(test.compare, number, step)
+      add(fact.id, failing)
+      add(fact.id, holding)
+      edges.push({ values: [{ [fact.id]: failing, [taken]: 0 }, { [fact.id]: holding, [taken]: 0 }], requirement, item })
     }
   }
   for (const fact of used) {
-    if (fact.type === 'yes_no') {
+    if (fact.type === 'yes-no') {
       add(fact.id, true)
       add(fact.id, false)
       start[fact.id] ??= true
@@ -522,7 +538,7 @@ const complete = (policy: DecidingPolicy, known: Known): Record<Id, FactValue> =
   const facts: Record<Id, FactValue> = {}
   for (const fact of policy.facts) {
     if (Object.hasOwn(known, fact.id)) facts[fact.id] = known[fact.id]
-    else if (fact.type === 'yes_no') facts[fact.id] = false
+    else if (fact.type === 'yes-no') facts[fact.id] = false
     else if (fact.type === 'choice') {
       if (fact.choices[0]) facts[fact.id] = fact.choices[0].id
     } else facts[fact.id] = fact.type === 'money' ? 100 : 10

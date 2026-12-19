@@ -1826,6 +1826,12 @@ export interface Messages {
   SaysIs: Message<Record<never, never>>
   /**
    * ```ftl
+   * says-are = what counts as some things, said in the plural
+   * ```
+   */
+  SaysAre: Message<Record<never, never>>
+  /**
+   * ```ftl
    * may = may
    * ```
    */
@@ -1838,10 +1844,22 @@ export interface Messages {
   Is: Message<Record<never, never>>
   /**
    * ```ftl
+   * are = are
+   * ```
+   */
+  Are: Message<Record<never, never>>
+  /**
+   * ```ftl
    * is-what = Is what?
    * ```
    */
   IsWhat: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * are-what = Are what?
+   * ```
+   */
+  AreWhat: Message<Record<never, never>>
   /**
    * ```ftl
    * is-what-example = in good standing
@@ -2572,6 +2590,29 @@ export interface Messages {
     action: string | number | NumberValue | Date | DateValue
   }>
   /**
+   * The same, for things in the plural: Are kept well.
+   * Variables:
+   *   $action (String) - What the policy says they are, as it goes in its sentence.
+   *
+   * ```ftl
+   * they-are-plural = Are { $action }
+   * ```
+   */
+  TheyArePlural: Message<{
+    /**
+     * What the policy says they are, as it goes in its sentence.
+     */
+    action: string
+  }>
+  /**
+   * ```ftl
+   * they-are-not-plural = Are not { $action }
+   * ```
+   */
+  TheyAreNotPlural: Message<{
+    action: string | number | NumberValue | Date | DateValue
+  }>
+  /**
    * ```ftl
    * add-example = Make up your own
    * ```
@@ -3195,6 +3236,42 @@ export interface Messages {
   CommitteeHandlesNote: Message<Record<never, never>>
   /**
    * ```ftl
+   * committee-head = Who heads it?
+   * ```
+   */
+  CommitteeHead: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * committee-head-note = Chairs its meetings, and keeps its minutes unless it has a secretary of its own. One of the positions that sit on it.
+   * ```
+   */
+  CommitteeHeadNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * committee-head-none = Nobody yet
+   * ```
+   */
+  CommitteeHeadNone: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * committee-secretary = Does it have its own secretary?
+   * ```
+   */
+  CommitteeSecretary: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * committee-secretary-note = A large committee can name one to keep its minutes, so its head only chairs.
+   * ```
+   */
+  CommitteeSecretaryNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * committee-secretary-none = No: its head keeps the minutes
+   * ```
+   */
+  CommitteeSecretaryNone: Message<Record<never, never>>
+  /**
+   * ```ftl
    * new-committee = New committee
    * ```
    */
@@ -3542,6 +3619,160 @@ export interface Messages {
   ProblemBylawsChangesUnread: Message<Record<never, never>>
   /**
    * ```ftl
+   * problem-standard-unknown = It says it fills { $what }, which is no standard policy the services know.
+   * ```
+   */
+  ProblemStandardUnknown: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-agreement-unknown = It says it is { $what }, which is no standard agreement the services know.
+   * ```
+   */
+  ProblemAgreementUnknown: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-agreement-twice = Another chapter says it is the standard agreement “{ $what }” too. Only one can be.
+   * ```
+   */
+  ProblemAgreementTwice: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-set-in-unknown = It says it is set in { $what }, which is no section of the bylaws or part of a document here.
+   * ```
+   */
+  ProblemSetInUnknown: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-set-by-unknown = It says { $what } sets what it leaves open, which is no policy or procedure here.
+   * ```
+   */
+  ProblemSetByUnknown: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-routine-twice = Another policy has a routine called { $what } too. Give one of them another name.
+   * ```
+   */
+  ProblemRoutineTwice: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-routine-without-procedure = Nothing says how “{ $what }” is done yet. Whoever it is left to can adopt a procedure that carries it out.
+   * ```
+   */
+  ProblemRoutineWithoutProcedure: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-carries-out-unknown = It says it carries out { $what }, which is no routine a policy here sets.
+   * ```
+   */
+  ProblemCarriesOutUnknown: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-budget-without-year = It has lines of a budget, and no fiscal year that it is for.
+   * ```
+   */
+  ProblemBudgetWithoutYear: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * problem-budget-off-fiscal-year = Its year starts on { $what }, which is not when the fiscal year starts. A budget covers one whole fiscal year.
+   * ```
+   */
+  ProblemBudgetOffFiscalYear: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-budget-without-fiscal-year = Nothing says when the fiscal year starts. Say so, and each budget is held to it.
+   * ```
+   */
+  ProblemBudgetWithoutFiscalYear: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * problem-budget-year-twice = Another budget is for a year, from { $what }, that overlaps this one's. Keep one for each year.
+   * ```
+   */
+  ProblemBudgetYearTwice: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-budgets-kept = { $what } is older than the budget before the newest. The newest and the one before it are all that is kept: the history has the rest.
+   * ```
+   */
+  ProblemBudgetsKept: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-spending-rule-unknown = It says who approves spending for { $what }, which is no committee here.
+   * ```
+   */
+  ProblemSpendingRuleUnknown: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-spending-rule-twice = Another policy says who approves spending for { $what } too. A committee has one rule for it.
+   * ```
+   */
+  ProblemSpendingRuleTwice: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-spending-rule-kind = A rule on who approves a committee's spending answers with who: make it a choice.
+   * ```
+   */
+  ProblemSpendingRuleKind: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * problem-budget-spender-unknown = { $what } is no position or committee here. A task force can have it until it reports; otherwise name a role.
+   * ```
+   */
+  ProblemBudgetSpenderUnknown: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-standard-twice = Another policy says it fills “{ $what }” too. Only one can: the services would not know which to ask.
+   * ```
+   */
+  ProblemStandardTwice: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-standard-kind = “{ $what }” asks a different kind of question than this policy answers, so the services could not read its answer.
+   * ```
+   */
+  ProblemStandardKind: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-standard-untold = It fills a standard policy, and the services that ask it never tell it these: { $what }. Without them its answer is always no.
+   * ```
+   */
+  ProblemStandardUntold: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
    * problem-bylaws-long = have { $count } sections, which few will read and nobody can easily change. What is only how things are done can go in the policies and procedures.
    * ```
    */
@@ -3624,6 +3855,20 @@ export interface Messages {
   ProblemPositionOnNothing: Message<Record<never, never>>
   /**
    * ```ftl
+   * problem-committee-without-head = Nobody heads it. Its head chairs its meetings and keeps its minutes: name a position on it for that.
+   * ```
+   */
+  ProblemCommitteeWithoutHead: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * problem-committee-head-unknown = Its head or its secretary, { $what }, is no position on it. The two are different positions, each sitting on the committee.
+   * ```
+   */
+  ProblemCommitteeHeadUnknown: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
    * problem-chapter-untitled = It needs a title.
    * ```
    */
@@ -3660,6 +3905,14 @@ export interface Messages {
    * ```
    */
   ProblemSectionUnknownPolicy: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-section-also-without-words = The section “{ $what }” has more than one policy and no words of its own. Only a section with words can have more, each read from them.
+   * ```
+   */
+  ProblemSectionAlsoWithoutWords: Message<{
     what: string | number | NumberValue | Date | DateValue
   }>
 }

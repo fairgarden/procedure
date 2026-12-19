@@ -1,5 +1,10 @@
+import { readNumber } from '../../forms/fields.ts'
 import { capitalize, days, options, permission, phrase, type Part } from '../basics/write.ts'
-import type { Case, ChoiceExample, ChoicePolicy, Procedure, Step } from '../model.ts'
+import { FISCAL_YEAR, fiscalYearOf } from '../budget.ts'
+import { monthName } from '../english.ts'
+import { idFrom, MONTHS, type Case, type ChoiceExample, type ChoicePolicy, type Id, type Month, type Procedure, type Step, type Term } from '../model.ts'
+import { standardsIn } from '../standards.ts'
+import { numberOf, oneOf } from './terms.ts'
 import type { Starter } from '../starters.ts'
 import { asked } from './asked.ts'
 import { EXPENSE_COST } from './facts.ts'
@@ -12,7 +17,7 @@ import { all, amount, answer, answeredBy, atMost, duration, holds, yesNo } from 
  * easy to change.
  */
 
-const IN_BUDGET = yesNo('in_budget', "the expense is in this year's budget", "the expense is not in this year's budget")
+const IN_BUDGET = yesNo('in-budget', "the expense is in this year's budget", "the expense is not in this year's budget")
 
 export interface Spending {
   /** Up to this much, in the budget, whoever looks after the money says yes alone. */
@@ -28,7 +33,7 @@ const USUAL_SPENDING: Spending = { small: 250, planned: 1000, unplanned: 'member
 
 export const whoApprovesSpending = ({ small, planned, unplanned, holder }: Spending): ChoicePolicy => {
   const described = {
-    id: 'who_approves_spending',
+    id: 'who-approves-spending',
     title: 'Who approves spending',
     topic: 'money' as const,
     purpose:
@@ -39,24 +44,24 @@ export const whoApprovesSpending = ({ small, planned, unplanned, holder }: Spend
 
   const either = committee && unplanned === 'executive'
   const cases: Case[] = [
-    ...(alone ? [{ id: 'small_and_planned', condition: all(atMost('expense_cost', small), holds('in_budget')), outcome: 'treasurer' }] : []),
-    ...(committee ? [{ id: 'planned', condition: either ? all(atMost('expense_cost', planned)) : all(atMost('expense_cost', planned), holds('in_budget')), outcome: 'executive_committee' }] : []),
+    ...(alone ? [{ id: 'small-and-planned', condition: all(atMost('expense-cost', small), holds('in-budget')), outcome: 'treasurer' }] : []),
+    ...(committee ? [{ id: 'planned', condition: either ? all(atMost('expense-cost', planned)) : all(atMost('expense-cost', planned), holds('in-budget')), outcome: 'executive-committee' }] : []),
   ]
   const examples: ChoiceExample[] = [
     ...(alone
       ? [
-          answer('well_under', 'Something small, in the budget', 'treasurer', { expense_cost: small / 2, in_budget: true }),
-          answer('at_the_limit', `Exactly as much as ${phrase(holder)} can approve, in the budget`, 'treasurer', { expense_cost: small, in_budget: true }),
-          answer('a_little_over', 'A little more than that, in the budget', committee ? 'executive_committee' : 'members', { expense_cost: small + 0.01, in_budget: true }),
+          answer('well-under', 'Something small, in the budget', 'treasurer', { 'expense-cost': small / 2, 'in-budget': true }),
+          answer('at-the-limit', `Exactly as much as ${phrase(holder)} can approve, in the budget`, 'treasurer', { 'expense-cost': small, 'in-budget': true }),
+          answer('a-little-over', 'A little more than that, in the budget', committee ? 'executive-committee' : 'members', { 'expense-cost': small + 0.01, 'in-budget': true }),
         ]
       : []),
     ...(committee
       ? [
-          answer('committee_limit', 'Exactly as much as the executive committee can approve, in the budget', 'executive_committee', { expense_cost: planned, in_budget: true }),
-          answer('too_much', 'A little more than that, in the budget', 'members', { expense_cost: planned + 0.01, in_budget: true }),
+          answer('committee-limit', 'Exactly as much as the executive committee can approve, in the budget', 'executive-committee', { 'expense-cost': planned, 'in-budget': true }),
+          answer('too-much', 'A little more than that, in the budget', 'members', { 'expense-cost': planned + 0.01, 'in-budget': true }),
         ]
       : []),
-    answer('not_planned', 'Something small that nobody planned for', either ? 'executive_committee' : 'members', { expense_cost: Math.min(30, (small || planned) / 2), in_budget: false }),
+    answer('not-planned', 'Something small that nobody planned for', either ? 'executive-committee' : 'members', { 'expense-cost': Math.min(30, (small || planned) / 2), 'in-budget': false }),
   ]
   return {
     ...described,
@@ -64,7 +69,7 @@ export const whoApprovesSpending = ({ small, planned, unplanned, holder }: Spend
     lead: 'An expense is approved by',
     outcomes: [
       ...(alone ? [{ id: 'treasurer', label: phrase(holder) }] : []),
-      ...(committee ? [{ id: 'executive_committee', label: 'the executive committee' }] : []),
+      ...(committee ? [{ id: 'executive-committee', label: 'the executive committee' }] : []),
       { id: 'members', label: 'the members at a meeting' },
     ],
     cases,
@@ -76,14 +81,14 @@ export const whoApprovesSpending = ({ small, planned, unplanned, holder }: Spend
 }
 
 const buyingSomething = (holder: string): Procedure => ({
-  id: 'buying_something',
+  id: 'buying-something',
   title: 'Buying something for the group',
   purpose: 'So the right people say yes before money is spent, and nobody is left out of pocket.',
   trigger: 'A member needs to buy something for the group',
   outcome: 'It is bought, approved by the right people, and in the accounts',
   steps: [
     { id: 'ask', actor: 'The member who needs it', action: 'asks before buying: what it is, what it costs, and why', policies: [] },
-    { id: 'who', actor: capitalize(phrase(holder)), action: 'checks whether it is in the budget, and who has to approve it', policies: [{ policy: 'who_approves_spending' }] },
+    { id: 'who', actor: capitalize(phrase(holder)), action: 'checks whether it is in the budget, and who has to approve it', policies: [{ policy: 'who-approves-spending' }] },
     { id: 'approve', actor: 'Whoever has to approve it', action: `says yes or no, and tells ${phrase(holder)}`, policies: [] },
     { id: 'buy', actor: 'The member', action: 'buys it, and keeps the receipt', policies: [] },
     { id: 'pay', actor: capitalize(phrase(holder)), action: 'pays the bill, or pays the member back', policies: [] },
@@ -91,7 +96,7 @@ const buyingSomething = (holder: string): Procedure => ({
 })
 
 const SPENDING: Starter = asked({
-  id: 'spending_money',
+  id: 'spending-money',
   stage: 'running',
   title: 'Spending money',
   description: 'Who approves spending, by how much it costs and whether it is in the budget, and how something gets bought.',
@@ -121,13 +126,13 @@ const SPENDING: Starter = asked({
 })
 
 const PAYING_BACK: Starter = asked({
-  id: 'paying_members_back',
+  id: 'paying-members-back',
   stage: 'running',
   title: 'Paying somebody back',
   description: 'How a member who paid for something themselves gets their money back, and by when they hand in the receipt.',
   topic: 'money',
   chapter: 'Money',
-  shares: ['who_approves_spending'],
+  shares: ['who-approves-spending'],
   questions: [
     {
       id: 'first',
@@ -148,31 +153,31 @@ const PAYING_BACK: Starter = asked({
       ...(approved
         ? [
             {
-              requirement: { id: 'approved', condition: all(holds('approved_first')), reason: 'It was not approved before it was bought. Ask whoever should have approved it: they may still say yes.' },
+              requirement: { id: 'approved', condition: all(holds('approved-first')), reason: 'It was not approved before it was bought. Ask whoever should have approved it: they may still say yes.' },
               // Who says yes to one of that size is another policy's to say: there to go by, and not to answer it.
-              facts: [answeredBy('who_approves_spending', yesNo('approved_first', 'the purchase was approved before it was made', 'the purchase was not approved before it was made'))],
-              met: { approved_first: true },
-              no: [{ id: 'bought_then_asked', title: 'Bought it first, and asked afterwards', facts: { approved_first: false } }],
+              facts: [answeredBy('who-approves-spending', yesNo('approved-first', 'the purchase was approved before it was made', 'the purchase was not approved before it was made'))],
+              met: { 'approved-first': true },
+              no: [{ id: 'bought-then-asked', title: 'Bought it first, and asked afterwards', facts: { 'approved-first': false } }],
             },
           ]
         : []),
       {
-        requirement: { id: 'receipt', condition: all(holds('receipt_given')), reason: 'Hand in the receipt, or a copy of it.' },
-        facts: [yesNo('receipt_given', 'the member has handed in the receipt', 'the member has not handed in the receipt')],
-        met: { receipt_given: true },
-        no: [{ id: 'lost_receipt', title: 'Lost the receipt', facts: { receipt_given: false } }],
+        requirement: { id: 'receipt', condition: all(holds('receipt-given')), reason: 'Hand in the receipt, or a copy of it.' },
+        facts: [yesNo('receipt-given', 'the member has handed in the receipt', 'the member has not handed in the receipt')],
+        met: { 'receipt-given': true },
+        no: [{ id: 'lost-receipt', title: 'Lost the receipt', facts: { 'receipt-given': false } }],
       },
       {
-        requirement: { id: 'in_time', condition: all(atMost('receipt_days', within)) },
-        facts: [duration('receipt_days', 'the time it took to hand in the receipt', 'days')],
-        met: { receipt_days: Math.floor(within / 2) },
-        yes: [{ id: 'last_day', title: 'Handed in the receipt on the last day', facts: { receipt_days: within } }],
-        no: [{ id: 'found_it_later', title: 'Found the receipt in a coat pocket weeks too late', facts: { receipt_days: within + 14 } }],
+        requirement: { id: 'in-time', condition: all(atMost('receipt-days', within)) },
+        facts: [duration('receipt-days', 'the time it took to hand in the receipt', 'days')],
+        met: { 'receipt-days': Math.floor(within / 2) },
+        yes: [{ id: 'last-day', title: 'Handed in the receipt on the last day', facts: { 'receipt-days': within } }],
+        no: [{ id: 'found-it-later', title: 'Found the receipt in a coat pocket weeks too late', facts: { 'receipt-days': within + 14 } }],
       },
     ]
     const payingBack = permission(
       {
-        id: 'paying_back',
+        id: 'paying-back',
         title: 'Paying a member back',
         topic: 'money',
         purpose: 'Members often pay for things themselves and are paid back. A receipt soon after keeps the accounts right, and spares everyone an awkward conversation later.',
@@ -180,18 +185,18 @@ const PAYING_BACK: Starter = asked({
         action: 'be paid back for something they bought for the group',
       },
       parts,
-      { id: 'seeds_receipt', title: 'Bought seeds, and handed in the receipt soon after' }
+      { id: 'seeds-receipt', title: 'Bought seeds, and handed in the receipt soon after' }
     )
     const steps: Step[] = [
-      { id: 'hand_in', actor: 'The member who paid', action: `hands the receipt to ${holder} within ${days(within)}, with a note of what it was for`, policies: [] },
-      ...(approved ? [{ id: 'who', actor: capitalize(holder), action: 'checks who had to approve it', policies: [{ policy: 'who_approves_spending' }] }] : []),
+      { id: 'hand-in', actor: 'The member who paid', action: `hands the receipt to ${holder} within ${days(within)}, with a note of what it was for`, policies: [] },
+      ...(approved ? [{ id: 'who', actor: capitalize(holder), action: 'checks who had to approve it', policies: [{ policy: 'who-approves-spending' }] }] : []),
       {
         id: 'check',
         actor: capitalize(holder),
         action: approved ? 'checks that it was approved, and the receipt came in time' : 'checks that the receipt came in time',
         policies: [
           {
-            policy: 'paying_back',
+            policy: 'paying-back',
             otherwise: approved
               ? 'Tell the member why, kindly. If it was not approved first, it can still go to whoever should have approved it.'
               : 'Tell the member why, kindly. The members can still agree to pay it at their next meeting.',
@@ -203,7 +208,7 @@ const PAYING_BACK: Starter = asked({
     return {
       procedures: [
         {
-          id: 'paying_somebody_back',
+          id: 'paying-somebody-back',
           title: 'Paying somebody back',
           purpose: 'So members who spend their own money for the group get it back quickly, and the accounts stay right.',
           trigger: 'A member has paid for something for the group out of their own pocket',
@@ -240,19 +245,19 @@ const GIFTS: Starter = asked({
     const small = answers.number('small')
     const members = answers.choice('strings') === 'members'
     const holder = phrase(answers.text('holder'))
-    const strings = members ? 'members' : 'executive_committee'
-    const about = { gift_value: small / 2, gift_conditions: false }
+    const strings = members ? 'members' : 'executive-committee'
+    const about = { 'gift-value': small / 2, 'gift-conditions': false }
     return {
       procedures: [
         {
-          id: 'taking_a_gift',
+          id: 'taking-a-gift',
           title: 'When somebody gives the group something',
           purpose: 'So the group is never bound to something it did not agree to, and whoever gave knows it arrived.',
           trigger: 'Somebody offers the group money, or anything else',
           outcome: 'It is accepted or kindly declined, written down, and they have been thanked',
           steps: [
             { id: 'ask', actor: 'Whoever it is offered to', action: 'asks what it is worth, and whether it comes with any conditions', policies: [] },
-            { id: 'who', actor: 'Whoever it is offered to', action: 'finds out who can accept it, and asks them', policies: [{ policy: 'who_accepts_a_gift' }] },
+            { id: 'who', actor: 'Whoever it is offered to', action: 'finds out who can accept it, and asks them', policies: [{ policy: 'who-accepts-a-gift' }] },
             { id: 'record', actor: capitalize(holder), action: 'writes down what it was, who gave it, and anything that was promised', policies: [] },
             { id: 'thank', actor: capitalize(holder), action: `thanks them in writing within ${days(answers.number('thanks'))}`, policies: [] },
           ],
@@ -260,7 +265,7 @@ const GIFTS: Starter = asked({
       ],
       policies: [
         {
-          id: 'who_accepts_a_gift',
+          id: 'who-accepts-a-gift',
           title: 'Who accepts a gift',
           topic: 'money',
           kind: 'choice',
@@ -268,21 +273,21 @@ const GIFTS: Starter = asked({
           notes: 'The law often says what a receipt for a gift has to say, and which gifts have to be reported. Check what applies where you are.',
           lead: 'A gift is accepted by',
           outcomes: [
-            { id: 'an_officer', label: 'any officer' },
-            { id: 'executive_committee', label: 'the executive committee' },
+            { id: 'an-officer', label: 'any officer' },
+            { id: 'executive-committee', label: 'the executive committee' },
             ...(members ? [{ id: 'members', label: 'the members at a meeting' }] : []),
           ],
           cases: [
-            { id: 'with_conditions', condition: all(holds('gift_conditions')), outcome: strings },
-            { id: 'small_gift', condition: all(atMost('gift_value', small)), outcome: 'an_officer' },
+            { id: 'with-conditions', condition: all(holds('gift-conditions')), outcome: strings },
+            { id: 'small-gift', condition: all(atMost('gift-value', small)), outcome: 'an-officer' },
           ],
-          otherwise: 'executive_committee',
-          facts: [amount('gift_value', 'what the gift is worth'), yesNo('gift_conditions', 'the gift comes with conditions', 'the gift comes with no conditions')],
+          otherwise: 'executive-committee',
+          facts: [amount('gift-value', 'what the gift is worth'), yesNo('gift-conditions', 'the gift comes with conditions', 'the gift comes with no conditions')],
           examples: [
-            answer('box_of_tools', 'A box of old tools', 'an_officer', about),
-            answer('at_the_limit', 'Exactly as much as an officer can accept', 'an_officer', { ...about, gift_value: small }),
-            answer('large_gift', 'A little more than that', 'executive_committee', { ...about, gift_value: small + 0.01 }),
-            answer('named_bench', 'A small gift, for a bench with a name on it', strings, { ...about, gift_conditions: true }),
+            answer('box-of-tools', 'A box of old tools', 'an-officer', about),
+            answer('at-the-limit', 'Exactly as much as an officer can accept', 'an-officer', { ...about, 'gift-value': small }),
+            answer('large-gift', 'A little more than that', 'executive-committee', { ...about, 'gift-value': small + 0.01 }),
+            answer('named-bench', 'A small gift, for a bench with a name on it', strings, { ...about, 'gift-conditions': true }),
           ],
         },
       ],
@@ -290,4 +295,162 @@ const GIFTS: Starter = asked({
   },
 })
 
-export const MONEY_STARTERS: readonly Starter[] = [SPENDING, PAYING_BACK, GIFTS]
+/** The lines a budget usually starts with, to change: what most small gardens take in and spend. */
+const INCOME = [
+  { label: 'Dues', amount: '600', reason: 'What the members pay each year.' },
+  { label: 'Plant sale', amount: '300', reason: 'The spring plant sale.' },
+]
+const EXPENSES = [
+  { label: 'Seeds and soil', amount: '400', category: 'Growing', 'spent-by': '', reason: 'For the shared beds.' },
+  { label: 'Tools and repairs', amount: '250', category: 'Upkeep', 'spent-by': '', reason: 'Replacing what breaks.' },
+  { label: 'Events', amount: '250', category: 'Events', 'spent-by': '', reason: 'The spring fair and the harvest party.' },
+]
+
+/**
+ * The budget, as a policy the members adopt for a fiscal year: each line a
+ * term of it, which a committee, an officer or a task force can be given to
+ * spend. See `budget.ts`.
+ */
+const BUDGET: Starter = asked({
+  id: 'budget',
+  stage: 'running',
+  title: 'The budget',
+  description:
+    'What the group expects to take in and to spend over the year, line by line, adopted by the members. A line can be given to a committee, an officer or a task force to spend, up to its amount.',
+  topic: 'money',
+  chapter: 'The budget',
+  adoptedBy: 'membership',
+  // Where the documents say when the fiscal year starts already, what they say stays.
+  shares: ['the-fiscal-year'],
+  questions: [
+    { id: 'year', kind: 'number', label: 'Which fiscal year is it for?', note: 'By the year it starts in.', min: 2000, max: 2100, value: 2027 },
+    {
+      id: 'starts-in',
+      more: true,
+      kind: 'choice',
+      label: 'Which month does the fiscal year start in?',
+      note: 'Where the documents say so already, the budget goes by what they say.',
+      options: options(Object.fromEntries(MONTHS.map((month) => [month, monthName(month)]))),
+      value: 'january',
+    },
+    { id: 'starts-on', more: true, kind: 'number', label: 'On which day of that month?', min: 1, max: 28, value: 1 },
+    {
+      id: 'income',
+      kind: 'rows',
+      label: 'What does the group expect to take in?',
+      columns: [
+        { id: 'label', label: 'What' },
+        { id: 'amount', label: 'How much' },
+        { id: 'reason', label: 'Why' },
+      ],
+      value: INCOME,
+      most: 10,
+    },
+    {
+      id: 'expenses',
+      kind: 'rows',
+      label: 'What does it expect to spend?',
+      note: 'Name a committee, an officer or a task force under “Who spends it” to give them that line, up to its amount. A committee’s head approves what it spends.',
+      columns: [
+        { id: 'label', label: 'What for' },
+        { id: 'amount', label: 'How much' },
+        { id: 'category', label: 'Kind of expense' },
+        { id: 'spent-by', label: 'Who spends it' },
+        { id: 'reason', label: 'Why' },
+      ],
+      value: EXPENSES,
+      // With the income, as many terms as a policy has.
+      most: 30,
+    },
+    { id: 'holder', more: true, kind: 'text', label: 'Who drafts it?', value: 'the treasurer' },
+  ],
+  fill(answers, handbook) {
+    const holder = capitalize(phrase(answers.text('holder')))
+    // The fiscal year as the documents say it starts, or else as asked; and the budget's, which starts there.
+    const said = fiscalYearOf(handbook)
+    const theirs = standardsIn(handbook).get(FISCAL_YEAR)
+    const fiscal = said ?? { month: answers.choice('starts-in') as Month, day: answers.number('starts-on') }
+    const year = answers.number('year')
+    const starts = `${year}-${String(MONTHS.indexOf(fiscal.month) + 1).padStart(2, '0')}-${String(fiscal.day).padStart(2, '0')}`
+    const title = fiscal.month === 'january' && fiscal.day === 1 ? `The budget for ${year}` : `The budget for ${year}–${String((year + 1) % 100).padStart(2, '0')}`
+    // The budget before, kept while it is in effect, until this one's year begins: the one before that goes.
+    const before = handbook.policies['the-budget']
+    const kept = before && before.terms?.find((term) => term.type === 'fiscal-year')?.value !== starts ? [{ ...before, id: 'the-previous-budget' }] : []
+    const taken: Id[] = ['fiscal-year']
+    const lineOf = (flow: 'income' | 'expense', row: Record<string, string>): Term[] => {
+      const amount = readNumber(row.amount ?? '')
+      if (amount === undefined || amount < 0) return []
+      const id = idFrom(row.label, taken, 'line')
+      taken.push(id)
+      return [
+        {
+          id,
+          label: row.label,
+          type: 'budget-line',
+          value: amount,
+          flow,
+          ...(row.category ? { category: row.category } : {}),
+          ...(row['spent-by'] ? { spentBy: phrase(row['spent-by']) } : {}),
+          ...(row.reason ? { reason: row.reason } : {}),
+        },
+      ]
+    }
+    const income = answers.rows('income').flatMap((row) => lineOf('income', row))
+    const expenses = answers.rows('expenses').flatMap((row) => lineOf('expense', row))
+    const listed = (lines: Term[]) => lines.map(({ id }) => `- {${id}}`).join('\n')
+    return {
+      procedures: [
+        {
+          id: 'drafting-the-budget',
+          title: 'Drafting the budget',
+          purpose: 'So the members adopt a budget before the year begins, made with the people who will spend it.',
+          trigger: 'The fiscal year is two months from its end',
+          outcome: 'The members have adopted a budget for the coming year, and everyone given a line knows what it is',
+          steps: [
+            { id: 'ask', actor: holder, action: 'asks each committee what it expects to take in and to spend over the coming year, and why', policies: [] },
+            { id: 'draft', actor: holder, action: 'drafts the budget from what they say, with this year’s figures beside it', policies: [] },
+            { id: 'send', actor: holder, action: 'sends the draft to every member with the notice of the meeting that will adopt it', policies: [] },
+            { id: 'adopt', actor: 'The members', action: 'adopt it at a meeting before the year begins, changing any line they choose to', policies: [] },
+            { id: 'tell', actor: holder, action: 'tells each committee, officer and task force given a line what it has to spend', policies: [] },
+          ],
+        },
+      ],
+      policies: [
+        {
+          id: 'the-budget',
+          title,
+          topic: 'money',
+          kind: 'statement',
+          purpose: 'So everyone knows what the group expects to take in and to spend over the year, and who may spend each part of it.',
+          text: [
+            'The members adopt this budget for the fiscal year {fiscal-year}.',
+            ...(income.length > 0 ? [`It expects to take in:\n${listed(income)}`] : []),
+            ...(expenses.length > 0 ? [`It expects to spend:\n${listed(expenses)}`] : []),
+            'A line given to somebody is theirs to spend, up to its amount. What a committee spends from one is approved by its head, or as a rule of its own says. A task force’s line goes back to the members when it has reported. Anything else is spent as the policy on spending says.',
+          ].join('\n\n'),
+          terms: [{ id: 'fiscal-year', label: 'The fiscal year it is for', type: 'fiscal-year', value: starts }, ...income, ...expenses],
+        },
+        ...kept,
+        // Where nothing else says when the fiscal year starts.
+        ...(theirs && theirs.id !== 'the-fiscal-year'
+          ? []
+          : [
+              {
+                id: 'the-fiscal-year',
+                title: 'The fiscal year',
+                topic: 'money' as const,
+                kind: 'statement' as const,
+                purpose: 'So every budget, account and report covers the same year.',
+                text: 'The fiscal year starts on {starts-in} {starts-on}, and ends the day before, a year later.',
+                terms: [
+                  oneOf('starts-in', 'The month it starts in', fiscal.month, Object.fromEntries(MONTHS.map((month) => [month, monthName(month)])) as Record<Month, string>),
+                  numberOf('starts-on', 'The day of the month it starts on', fiscal.day),
+                ],
+              },
+            ]),
+      ],
+    }
+  },
+})
+
+export const MONEY_STARTERS: readonly Starter[] = [SPENDING, BUDGET, PAYING_BACK, GIFTS]

@@ -25,13 +25,13 @@ const RECORDS: Starter = asked({
     return {
       procedures: [
         {
-          id: 'clearing_out_old_records',
+          id: 'clearing-out-old-records',
           title: 'Clearing out old records',
           purpose: 'So the group keeps what it needs, lets go of what it should not hold on to, and decides which is which together.',
           trigger: `Once a year, in ${month}`,
           outcome: 'Old records are deleted as the members decided, and the minutes say what went',
           steps: [
-            { id: 'list', actor: keeper, action: 'lists the records that have been kept as long as they need to be', policies: [{ policy: 'keeping_records' }] },
+            { id: 'list', actor: keeper, action: 'lists the records that have been kept as long as they need to be', policies: [{ policy: 'keeping-records' }] },
             { id: 'bring', actor: keeper, action: 'brings the list to the next members’ meeting', policies: [] },
             { id: 'decide', actor: 'The members', action: 'decide what to delete, what to keep longer, and what to give to a local archive', policies: [] },
             { id: 'delete', actor: keeper, action: 'deletes what was decided, and notes in the minutes what went', policies: [] },
@@ -40,7 +40,7 @@ const RECORDS: Starter = asked({
       ],
       policies: [
         {
-          id: 'keeping_records',
+          id: 'keeping-records',
           title: 'How long records are kept',
           topic: 'records',
           kind: 'choice',
@@ -49,31 +49,31 @@ const RECORDS: Starter = asked({
           lead: 'A record is kept for',
           outcomes: [
             { id: 'always', label: 'as long as the group exists' },
-            { id: 'long_enough', label: years(answers.number('accounts')) },
-            { id: 'after_leaving', label: `${years(answers.number('leavers'))} after the person leaves` },
-            { id: 'a_while', label: `${years(answers.number('messages'))}, and no longer` },
+            { id: 'long-enough', label: years(answers.number('accounts')) },
+            { id: 'after-leaving', label: `${years(answers.number('leavers'))} after the person leaves` },
+            { id: 'a-while', label: `${years(answers.number('messages'))}, and no longer` },
           ],
           cases: [
-            { id: 'meeting_minutes', condition: all(among('record_kind', 'minutes')), outcome: 'always' },
-            { id: 'money_and_injuries', condition: all(among('record_kind', 'accounts', 'injuries')), outcome: 'long_enough' },
-            { id: 'personal_details', condition: all(among('record_kind', 'member_entry')), outcome: 'after_leaving' },
+            { id: 'meeting-minutes', condition: all(among('record-kind', 'minutes')), outcome: 'always' },
+            { id: 'money-and-injuries', condition: all(among('record-kind', 'accounts', 'injuries')), outcome: 'long-enough' },
+            { id: 'personal-details', condition: all(among('record-kind', 'member-entry')), outcome: 'after-leaving' },
           ],
-          otherwise: 'a_while',
+          otherwise: 'a-while',
           facts: [
-            choice('record_kind', 'the kind of record', {
+            choice('record-kind', 'the kind of record', {
               minutes: 'the minutes of a meeting',
               accounts: 'accounts and receipts',
               injuries: 'a report of someone being hurt',
-              member_entry: "a member's entry in the list of members",
+              'member-entry': "a member's entry in the list of members",
               messages: 'everyday messages and notes',
             }),
           ],
           examples: [
-            answer('march_minutes', 'The minutes of the March meeting', 'always', { record_kind: 'minutes' }),
-            answer('last_years_receipts', "Last year's receipts", 'long_enough', { record_kind: 'accounts' }),
-            answer('ladder_fall', 'A report of a fall from a ladder', 'long_enough', { record_kind: 'injuries' }),
-            answer('moved_away', 'The entry of a member who moved away in June', 'after_leaving', { record_kind: 'member_entry' }),
-            answer('snack_rota', 'Messages about who brings snacks', 'a_while', { record_kind: 'messages' }),
+            answer('march-minutes', 'The minutes of the March meeting', 'always', { 'record-kind': 'minutes' }),
+            answer('last-years-receipts', "Last year's receipts", 'long-enough', { 'record-kind': 'accounts' }),
+            answer('ladder-fall', 'A report of a fall from a ladder', 'long-enough', { 'record-kind': 'injuries' }),
+            answer('moved-away', 'The entry of a member who moved away in June', 'after-leaving', { 'record-kind': 'member-entry' }),
+            answer('snack-rota', 'Messages about who brings snacks', 'a-while', { 'record-kind': 'messages' }),
           ],
         },
       ],
@@ -82,7 +82,7 @@ const RECORDS: Starter = asked({
 })
 
 const SPEAKING: Starter = asked({
-  id: 'speaking_out',
+  id: 'speaking-out',
   stage: 'running',
   title: 'Speaking for the group',
   description: 'Who speaks for the group in public, and what to do when a reporter or an official asks for a comment.',
@@ -111,18 +111,18 @@ const SPEAKING: Starter = asked({
     return {
       procedures: [
         {
-          id: 'when_asked_for_a_comment',
+          id: 'when-asked-for-a-comment',
           title: 'When a reporter or an official asks for a comment',
           purpose: 'So whoever asks gets an answer the group stands behind, and the members know what was said.',
           trigger: 'Someone from the press, the council or another group asks what the group thinks',
           outcome: 'They have an answer, and the members know what it was',
           steps: [
-            { id: 'take_details', actor: 'Whoever is asked', action: 'takes their name and how to reach them, and says someone will get back to them', policies: [] },
+            { id: 'take-details', actor: 'Whoever is asked', action: 'takes their name and how to reach them, and says someone will get back to them', policies: [] },
             {
               id: 'find',
               actor: capitalize(phrase(answers.text('finds'))),
               action: 'finds somebody who can speak for the group on this',
-              policies: [{ policy: 'speaking_for_the_group', otherwise: 'Say the group has not decided yet, and that it will be in touch.' }],
+              policies: [{ policy: 'speaking-for-the-group', otherwise: 'Say the group has not decided yet, and that it will be in touch.' }],
             },
             { id: 'answer', actor: 'The member speaking for the group', action: careful ? 'answers, keeping to what the group has agreed' : 'answers', policies: [] },
             { id: 'report', actor: 'The member speaking for the group', action: 'tells the next members’ meeting what was asked and what they said', policies: [] },
@@ -132,7 +132,7 @@ const SPEAKING: Starter = asked({
       policies: [
         permission(
           {
-            id: 'speaking_for_the_group',
+            id: 'speaking-for-the-group',
             title: 'Speaking for the group',
             topic: 'communications',
             purpose: 'What one member says in public can be taken as what the group thinks. So only some speak for it. Anyone can still share plain facts, and their own views as their own.',
@@ -141,36 +141,36 @@ const SPEAKING: Starter = asked({
           },
           [
             {
-              requirement: { id: 'asked', condition: all(holds('asked_to_speak')), reason: 'Speak for yourself, and say that you are; or ask to be the one who speaks for the group.' },
+              requirement: { id: 'asked', condition: all(holds('asked-to-speak')), reason: 'Speak for yourself, and say that you are; or ask to be the one who speaks for the group.' },
               facts: [
                 officers
-                  ? yesNo('asked_to_speak', 'the member is an officer, or an officer asked them to speak for the group on this', 'the member is not an officer, and no officer asked them to speak for the group on this')
-                  : yesNo('asked_to_speak', 'the members or the executive committee asked the member to speak for the group on this', 'nobody asked the member to speak for the group on this'),
+                  ? yesNo('asked-to-speak', 'the member is an officer, or an officer asked them to speak for the group on this', 'the member is not an officer, and no officer asked them to speak for the group on this')
+                  : yesNo('asked-to-speak', 'the members or the executive committee asked the member to speak for the group on this', 'nobody asked the member to speak for the group on this'),
               ],
-              met: { asked_to_speak: true },
-              no: [{ id: 'not_asked', title: 'Speaks up for the group at the council without being asked to', facts: { asked_to_speak: false } }],
+              met: { 'asked-to-speak': true },
+              no: [{ id: 'not-asked', title: 'Speaks up for the group at the council without being asked to', facts: { 'asked-to-speak': false } }],
             },
             ...(careful
               ? [
                   {
                     requirement: {
                       id: 'agreed',
-                      condition: all(holds('group_agreed_view')),
-                      unless: all(holds('only_facts')),
+                      condition: all(holds('group-agreed-view')),
+                      unless: all(holds('only-facts')),
                       reason: 'The group has not decided what it thinks about this yet. Say so, and that someone will get back to them.',
                     },
                     facts: [
-                      yesNo('group_agreed_view', 'the group has agreed what it thinks about this', 'the group has not agreed what it thinks about this'),
-                      yesNo('only_facts', 'the member only shares plain facts, like opening hours', 'the member says more than plain facts'),
+                      yesNo('group-agreed-view', 'the group has agreed what it thinks about this', 'the group has not agreed what it thinks about this'),
+                      yesNo('only-facts', 'the member only shares plain facts, like opening hours', 'the member says more than plain facts'),
                     ],
-                    met: { group_agreed_view: true, only_facts: false },
-                    yes: [{ id: 'opening_hours', title: 'Tells a reporter the opening hours', facts: { group_agreed_view: false, only_facts: true } }],
-                    no: [{ id: 'not_decided', title: 'The group has not made up its mind', facts: { group_agreed_view: false } }],
+                    met: { 'group-agreed-view': true, 'only-facts': false },
+                    yes: [{ id: 'opening-hours', title: 'Tells a reporter the opening hours', facts: { 'group-agreed-view': false, 'only-facts': true } }],
+                    no: [{ id: 'not-decided', title: 'The group has not made up its mind', facts: { 'group-agreed-view': false } }],
                   },
                 ]
               : []),
           ],
-          { id: 'council_lease', title: 'Asked by the members to speak to the council about the lease' }
+          { id: 'council-lease', title: 'Asked by the members to speak to the council about the lease' }
         ),
       ],
     }

@@ -29,7 +29,7 @@ const random = (seed: number) => {
 
 type Random = ReturnType<typeof random>
 
-const COMPARISONS: Comparison[] = ['at_least', 'more_than', 'at_most', 'less_than', 'equals']
+const COMPARISONS: Comparison[] = ['at-least', 'more-than', 'at-most', 'less-than', 'equals']
 const CONSTANTS = [0, 1, 2, 3, 10, 18, 0.5, 12.5, 99.99, 500, -1, 1e15, 0.01]
 const SHARES = [
   [1, 2],
@@ -47,9 +47,9 @@ const makeFacts = (r: Random): Fact[] => {
   const count = r.between(1, 6)
   return Array.from({ length: count }, (_, index): Fact => {
     const id = `f${index}`
-    switch (r.pick(['yes_no', 'number', 'money', 'choice'] as const)) {
-      case 'yes_no':
-        return { id, type: 'yes_no', label: `${id} holds`, negative: `${id} does not hold` }
+    switch (r.pick(['yes-no', 'number', 'money', 'choice'] as const)) {
+      case 'yes-no':
+        return { id, type: 'yes-no', label: `${id} holds`, negative: `${id} does not hold` }
       case 'number':
         return { id, type: 'number', label: `the ${id}`, unit: r.chance(0.5) ? 'days' : undefined }
       case 'money':
@@ -64,7 +64,7 @@ const numeric = (facts: Fact[]) => facts.filter((fact) => fact.type === 'number'
 
 const makeTest = (r: Random, facts: Fact[]): Test => {
   const fact = r.pick(facts)
-  if (fact.type === 'yes_no') return { fact: fact.id, is: r.chance(0.5) }
+  if (fact.type === 'yes-no') return { fact: fact.id, is: r.chance(0.5) }
   if (fact.type === 'choice') {
     const among = fact.choices.filter(() => r.chance(0.5)).map(({ id }) => id)
     return { fact: fact.id, among: among.length > 0 ? among : [fact.choices[0].id], ...(r.chance(0.4) ? { not: true } : {}) }
@@ -150,7 +150,7 @@ const makeFactsFor = (r: Random, policy: DecidingPolicy): Record<string, unknown
       facts[fact.id] = r.pick([null, '5', 'true', true, 3, [1], { a: 1 }, 'c9', '', 'x'.repeat(300)])
       continue
     }
-    if (fact.type === 'yes_no') facts[fact.id] = r.chance(0.5)
+    if (fact.type === 'yes-no') facts[fact.id] = r.chance(0.5)
     else if (fact.type === 'choice') facts[fact.id] = r.pick(fact.choices).id
     else facts[fact.id] = r.chance(0.8) ? r.pick(numbers) : Number((r.next() * 2000 - 500).toFixed(r.pick([0, 1, 2])))
   }

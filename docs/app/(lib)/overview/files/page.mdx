@@ -1,0 +1,407 @@
+# The documents as files
+
+`pnpm handbook export` writes the documents in force as a folder, for keeping
+in git, and a site built beside the folder compiles it. An organization whose
+documents were adopted on paper, before there was a draft to adopt them in,
+writes that folder by hand. This page is how.
+
+```bash
+pnpm handbook write policies   # after changing words or METADATA by hand: everything else follows
+pnpm handbook check policies   # readable, as written, and passing every check and example
+pnpm dist policy lint          # Regal and markdownlint, as an editor marks them
+pnpm dist policy test          # every example, and each parent's tests with these on top
+```
+
+The same documents always write the same files, so a commit shows what changed
+and nothing else. `check` fails where a file no longer says what it would be
+written as, and `write` is what puts it right.
+
+## What is read, and what is written
+
+Only some of each file is read back. The rest is written from it, and a change
+made there by hand is written over:
+
+| File | Read back | Written from the rest |
+| --- | --- | --- |
+| `page.md` | its heading, the comment under it, its words, and the order of the links below its line | the links' words, and a link for every reference in the words |
+| `comments.md` | under each policy, its *Purpose*, *Text* and *Notes* | its title and note, and each policy's *How it is read*, *Goes by*, *Set by* and *Examples* |
+| `<id>.rego` | the METADATA above its package | the rules under it |
+| `<id>_test.rego` | each test's example, in its METADATA | the tests |
+| `<id>.position.rego`, `<id>.committee.rego`, `<id>.procedure.rego`, `organization.rego`, `checklist.rego` | the METADATA above its package | the rules under it, and what is worked out from it, under *Worked out from it: never read back* |
+
+So to change what a policy asks, change its METADATA and write the folder: its
+rules, its words in English, its comments and its tests follow. To change the
+order of the sections in an article, reorder the links on its page: they are
+numbered again.
+
+## Where everything is
+
+The folder is kept by who adopted what: `bylaws/`, `membership/`, `board/` (or
+`executive/` where there is no board), and `committees/<id>/` for what each
+committee adopted and looks after. Every heading the documents are printed
+with is a folder, named for its id: each article of the bylaws, each section in
+it, each chapter of the P&P, each procedure and policy in a chapter, and each
+part of a document, as deep as it goes.
+
+Each policy is kept beside the words it is read from. Each position, committee
+and procedure is kept beside the words that set it, as its `setIn` says, such
+as `bylaws/officers/president` or `pnp/board-resolutions/executive-director`.
+A `setIn` names the heading, not the folder: `pnp/` is the P&P, whichever
+body's folder a chapter is in, so it stays the same when a chapter changes
+hands.
+Only `organization.rego` and `checklist.rego` are at the top, beside a
+`page.md` that links to the four folders, and the distribution's `.manifest`
+names `handbook/<namespace>` among its roots. Nothing is JSON.
+
+## A page
+
+```md
+# Section 2.2: Meetings
+
+<!-- section: {
+  id: "meetings",
+  covers: "meetings",
+  policy: "the-annual-membership-meeting",
+  also: ["calling-a-special-meeting"]
+} -->
+
+The annual meeting of the Members (the "Annual Membership Meeting")
+for the election of the Directors
+…
+
+---
+
+[Comments on Section 2.2, which are not binding](./comments.md)
+```
+
+- **The heading** is as the documents print it, number and all, on one line:
+  `# Article 2: Members`, `# Section 2.2: Meetings`, `# Chapter 3: Fiscal
+  Sponsorship Agreement`. A part of a document is headed as the document heads
+  it: `# Article II: Donation Handling and MLT Administrative Fee`,
+  `# 2.2.1 Checks`.
+- **The comment under it** says what the heading is, by its ids, in YAML: one
+  line where it fits in 80, a key a line where it does not.
+
+  | Under | Says |
+  | --- | --- |
+  | an article | `id`, and `from` where it came from a parent's |
+  | a section, or a part of a document | `id`; `policy`, the one read from its words, and `also`, any more; `covers`, the checklist item it answers |
+  | a chapter | `id`; `owner`, the committee that looks after it; `adoptedBy: "membership"`, where the members adopted it; `standard`, the standard agreement it is; `policy` and `also`, read from its opening and closing words; `procedures` and `policies`, in the order they are printed; `from` |
+  | a committee's folder | `id` |
+
+- **The words** are as they were adopted. Where a section has no words of its
+  own, its policy's are printed there, written from it, after a comment that
+  says so: those are never read back, and are changed in the policy.
+- **Below the line**, `---`, are only links: the folders under it, in the
+  order they are printed in, under `## Procedures` and `## Policies` in a
+  chapter, and `## Chapters` in a body's folder; and the page's comments last.
+  Where nothing is below but comments, there is only the link to them.
+
+A document in the P&P, such as an agreement the organization signs with each
+of its members, lists its parts where they come in its words, between its
+opening and closing ones, under a heading of their own and a comment that says
+the list is them. A part with parts of its own lists them the same way:
+
+```md
+# Chapter 3: Fiscal Sponsorship Agreement
+
+<!-- chapter: {id: "fiscal-sponsorship-agreement"} -->
+
+This Fiscal Sponsorship Agreement (“Agreement”) is entered into on [Date],
+…
+
+## Parts
+
+<!-- parts -->
+
+1. [Article I: Introduction and Relationship to License Agreement](./introduction/page.md)
+2. [Article II: Donation Handling and MLT Administrative Fee](./donations/page.md)
+
+By signing below, the parties affirm their agreement
+to all terms stated in this Fiscal Sponsorship Agreement:
+```
+
+A document with no parts yet keeps the comment alone where they would come,
+`<!-- parts -->`, so its closing words stay closing words. A part closes the
+same way: words after its list of parts are a note on all of them, as a form's
+“(Check the applicable option and fill in only the relevant details.)” after
+its options.
+
+## The words
+
+The words are the ones adopted, exactly: their spelling, their capitals, even
+a parenthesis left open. What is binding is what the members voted for, and a
+page that reads better than that is a page that is wrong. The one thing to
+correct is a reference whose number is not the one the documents print for
+what it means, as one left at "Article 4" after the article became Article 2:
+see [References](#references).
+
+They name roles, never people: "the Treasurer", "the Chairperson of the
+Nominations Committee", "the Garden's President". Nobody's name, address or
+telephone number goes in the documents, since they outlast whoever holds the
+role. A blank the documents leave for each signer, as `[Garden Name]`, stays a
+blank.
+
+The words keep their layout too, where it says something. A box to tick is an
+item of its own, `- [ ] Approved`, under what it belongs to, and so is each
+choice of a form. A line that stands alone, as a signature line, is a paragraph
+of its own. A page break in the source never splits a sentence or a list. Words
+copied from a PDF lose its ligatures: `ﬁ` and `ﬂ` are written `fi` and `fl`.
+
+Every sentence that tells somebody to do something, or not to, has a policy
+behind it: see [A policy behind every sentence](/overview/agents#a-policy-behind-every-sentence).
+Where the words leave something for another to set, as "the Board may
+establish", the policy says which policies set it, as `setBy`. One the Board has
+not set yet can be kept as a heading with no words, in a document of the
+Board's, beside a policy that asks nothing (`always`) until it does.
+
+## Lines
+
+Every line keeps to 80 characters, and runs past only by what has no space to
+break at, as a long address. markdownlint checks it. The words read back
+exactly however their lines are broken, since Markdown reads them as it reads
+any paragraph:
+
+- A line break inside a paragraph is a space. A break the words themselves
+  have, as between the lines of an address, is a backslash at the end of the
+  line.
+- A line breaks where it reads best: after a sentence, then a clause, then a
+  phrase, then before a word that starts one (*and*, *which*, *unless*). The
+  last word of a paragraph is never left on a line alone.
+- A line never starts with what Markdown would read as something else: `-`,
+  `+`, `#`, `>`, `|`, a number and a full stop, as `1.`.
+- A link's words can break across lines, but a short one, as
+  `[Section 4.4](../election-of-directors/page.md)`, stays on one.
+- A list after a paragraph has an empty line before it. Markdown reads the
+  list the same without one, and so do the words.
+- An email address or web address alone is written as an autolink,
+  `<financial@example.org>`, and read back as the address.
+- A heading is on one line, however long: Markdown cannot break one.
+
+Where somebody has broken a paragraph's lines otherwise, and they keep to the
+width, those breaks are kept whenever the folder is written again: only words
+that change are wrapped again. In the Rego, a policy's words are in METADATA,
+where YAML folds them the same way.
+
+## References
+
+A reference to another part of the documents is a link to its page, with the
+heading it points at in its words where the reference has it. `write` adds
+every link, and reading a page takes them out again, so nobody keeps one by
+hand. A page that moves, or is numbered again, has its links written again.
+
+| Written | Links to |
+| --- | --- |
+| `Section 2.5`, `Article 3`, in the bylaws | that section or article of the bylaws |
+| `§ 2.2.1`, `Article III`, in a document of the P&P | that heading of the same document, as it numbers its own |
+| `Bylaws § 2.5`, anywhere | the bylaws' section 2.5 |
+| `Chapter 2`, `Policy 2.1`, `P&P § 2.1`, `Procedure 2.1`, anywhere | that chapter, policy or procedure of the P&P |
+| `Article 2 of these Bylaws`, `Section 4.4 of the Bylaws`, anywhere | the bylaws' own |
+
+A reference to something else, as `Article 6 of the State's law`, stays as it is
+written, and so does one to a heading the documents print none for. Neither
+does a reference to several, as `Articles I and II`, link yet.
+
+So the numbers in the words have to match the headings the documents print:
+where a draft's numbering was left behind when the printed copy was numbered,
+the reference links to the wrong page, and its number is corrected to the
+heading's.
+
+## Comments
+
+`comments.md` says how a program reads the words, and why. It starts with its
+title and a note that it is not binding:
+
+```md
+# Comments on [Section 2.2: Meetings](./page.md)
+
+> [!NOTE]
+> **Not binding.** How a program reads the words, and why.
+> Only the words in [page.md](./page.md) are binding,
+> and where these comments say otherwise, page.md governs.
+```
+
+and then each policy kept in the folder, under its title, with the same
+headings under each: *How it is read*, where the words it is read from are not
+its own; *Purpose*; *Text*, for a guideline; *Goes by*; *Set by*; *Notes*; and
+*Examples*. Write *Purpose* and *Notes* for members, who read them on the
+policy's page. Two policies in one folder need two titles, so that each links
+to its own.
+
+## Names
+
+Every id is kebab-case: lowercase words and numbers joined by hyphens, as
+`the-annual-budget`, `member-garden-in-good-standing`, `days-before-year-end`.
+That holds for policies, procedures, positions, committees, sections, chapters
+and parts, facts and requirements, and the values a fact can be (`yes-no`,
+`at-least`, `budget-line`).
+
+A policy is named for what it decides, not for where it is printed, so a
+heading can be renumbered or moved without renaming what refers to it: the
+policies that go by it, the services that ask it, and the organizations that
+follow these documents. Once anything refers to an id, it is not renamed. An
+organization can give a family of ids a word of its own to start with, as a
+land trust gives `garden-` to the policies its gardens keep to
+(`garden-annual-budget`), and not to those its own board keeps.
+
+The Rego is named from the ids:
+
+| What | Named |
+| --- | --- |
+| a policy's package | `handbook.<namespace>.policies["the-annual-budget"]` |
+| a position's, committee's or procedure's | `handbook.<namespace>.positions.treasurer`, `.committees["garden-operations"]` |
+| a policy's files | `the-annual-budget.rego`, and its tests in `the-annual-budget_test.rego` |
+| a record's file | `treasurer.position.rego`, `garden-operations.committee.rego`, `refilling-the-petty-cash.procedure.rego` |
+| a rule, or what another file imports it as | snake_case, as Rego names everything: `set_in`, `step_responsibilities`, `import data.handbook.mlt.policies["the-annual-budget"] as the_annual_budget` |
+
+A test file keeps Regal's `_test`, with an underscore, whatever the id. The
+namespace is `namespace` in `organization.rego`, so that the documents of an
+organization it follows, or that follows it, are never in the same packages.
+procedure ships Regal rules that check every name, which
+`pnpm dist policy setup` copies into the repository's `.regal/rules/procedure/`:
+that each package is kept in the file named for it, that its own id is an id
+and the one its METADATA says, and that every id in its METADATA is kebab-case.
+
+Some ids are made from others, and are not written: a committee's head chairs
+it, as `grounds-committee-chair`, and keeps its minutes, as
+`grounds-committee-minutes`; seeing that a routine is done is the routine's
+own id, and asking somebody to is `assigning-watering`; a budget line is spent
+as `spending-the-spring-fair-2025` and approved as
+`approving-the-spring-fair-2025`. See
+[Whose something is](/overview/compiled#whose-something-is).
+
+## Policies in Rego
+
+A policy's `<id>.rego` has, above its package, what it is, part by part, in
+METADATA under `custom.policy`: its kind, its facts, its requirements or cases,
+its terms, the standard it fills, and a link to its comments,
+`comments: "file://./comments.md#<its heading>"`. That is what is read. Under
+it, everything is written from it: the decision, with its words in English in
+its METADATA, and the rules a program asks. A rule whose value is words, as a
+requirement's reason, reads them from the METADATA above it with
+`rego.metadata.rule()`, so nothing is written twice.
+
+Its `<id>_test.rego` has an example in each test's METADATA, which is read;
+the test itself is written from it. Where the policy binds the organizations
+that follow these documents, as `bindsFollowers`, it has tests too that what it
+refuses, who it says decides, and what it settles still stand in the standard
+it answers: see
+[Following another organization](/overview/compiled#following-another-organization).
+
+Which standard a policy fills is said once, in its METADATA, and the build
+writes the standard's package from it: see
+[Standard policies](/overview/compiled#standard-policies) and
+[Standard agreements](/overview/compiled#standard-agreements).
+
+## Positions, committees and procedures
+
+Each is a record, in METADATA above its package, beside the words that set it:
+
+```rego
+# METADATA
+# title: "Nominations Committee"
+# custom:
+#   committee:
+#     id: "nominations"
+#     name: "Nominations Committee"
+#     purpose: "Three to seven people, most of them gardeners,
+#       elected by the Members each year, who prepare the slates for the Board."
+#     handles:
+#       - "Asks the Member Gardens for nominations to the Board"
+#     head: "nominations-chairperson"
+#     setIn: "bylaws/committees/nominations-committee"
+package handbook.mlt.committees.nominations
+```
+
+A committee's `head` is a position on it, which chairs its meetings and keeps
+its minutes unless the committee names a `secretary` of its own. A procedure
+that carries out a routine says so, as `carriesOut: {policy, term}`, and who
+asks somebody to do it each time, as `assignedBy`. Whose each task and step is
+is worked out from what each record says, and written below it as
+`responsibilities` and `step_responsibilities`: never read, so never changed
+there. See [Positions and groups](/overview/groups).
+
+A procedure set by a document's words has no page of its own: its steps are
+comments on those words. Where nothing says where a record is set, a position
+is kept with the section the same item of the checklist wrote, a committee in
+its own folder, and a procedure in a folder of its own, with its steps as its
+words.
+
+## Terms
+
+A policy's terms are what a program needs of it besides its answer:
+
+- a **schedule**, for what is done again and again, and who sees that it is
+  done, as `by`: see [Routines](/overview/compiled#routines);
+- a **budget line**, money expected to come in or go out, with its category,
+  its reason, and who may spend it, and the budget's **fiscal year**, by its
+  first day: see [The budget](/overview/compiled#the-budget).
+
+A budget is a policy the members adopt for one fiscal year. Two are kept at
+most, `the-budget` and `the-previous-budget`: adopting another moves the newest
+to the previous, and the one before goes, since git keeps every version. A
+committee's own rule on who approves what it spends says so, as `spendingOf`.
+
+## Following, and being followed
+
+An organization that follows another, as a garden follows its land trust, keeps
+the other's folder as a submodule, and its own documents are built on top: see
+[Following another organization](/overview/compiled#following-another-organization).
+What binds the organizations that follow these documents says so, as
+`bindsFollowers`; everything else binds nobody else.
+
+A parent's policy can ask what the documents can answer by themselves, as
+whether a garden's budget has every part. Those facts are worked out from each
+organization's documents, and a service is never asked them: see *Standards*
+in the layers of [fg-policy](https://github.com/fairgarden/policy)'s docs.
+
+## Checking
+
+`pnpm handbook check policies` reads the folder, writes it again in memory,
+and fails on any file that would be written otherwise, then runs every check a
+draft has to pass and every example. Run it in CI.
+
+`pnpm dist policy lint` holds the Rego to [Regal](https://www.openpolicyagent.org/projects/regal)
+and the Markdown to [markdownlint](https://github.com/DavidAnson/markdownlint),
+as the repository's `.regal/config.yaml` and `.markdownlint.jsonc` set them: the
+same files their editor extensions read, so what the editor marks is what fails.
+`pnpm dist policy setup` writes both where a repository has none, and copies
+procedure's and fg-policy's Regal rules beside them: fg-policy's holds each
+decision to a title and a description. Regal refuses the functions that would
+make a decision turn on more than it is asked, as `http.send`. The
+configurations start with every rule but these:
+
+- Regal's `directory-package-mismatch`, since a package is named for what it
+  is, not for its folder;
+- references Regal cannot follow in an editor, to what only the build puts
+  beside the folder: each standard's package and each module's own policies,
+  under `data.org.fairgarden`, and the documents themselves, `data.handbook`;
+  and to settings, under `settings`, which are JSON;
+- markdownlint's line length for headings, since a heading is its words on one
+  line;
+- markdownlint's repeated headings, where they are not side by side, since
+  every policy's comments have the same headings under it.
+
+`pnpm handbook print policies` prints the bylaws from the pages, as Markdown,
+the way the app prints them, and `pnpm handbook print policies <chapter>` a
+document in the P&P. Reading that is the last check: it is what members will
+read.
+
+## In the code
+
+The pages are written and read with [unified](https://unifiedjs.com):
+remark-stringify writes each from a tree of its headings, comments, lists and
+links, escaping titles as it needs to, and remark-parse reads it back. The
+words are Markdown already, and are read back from where remark-parse says they
+are.
+
+| In `lib/handbook` | |
+| --- | --- |
+| `folder.ts` | The folder: what is written where, what is read back, and `staleIn` |
+| `pages.ts` | Each page, the comments under its heading, its parts, and its references |
+| `markdown.ts` | The words: wrapping, kept line breaks, lists, autolinks, and each policy's comments |
+| `breaks.ts` | Where a line breaks |
+| `rego.ts` | Each policy's Rego and tests, and their names |
+| `records.ts` | Positions, committees, procedures and the organization, in METADATA |
+
+The Regal rules on names are in `regal/rules/`, at the top of the app.

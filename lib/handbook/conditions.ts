@@ -1,4 +1,4 @@
-import type { Condition, DecidingPolicy, Id } from './model.ts'
+import { factOfQuantity, type Condition, type DecidingPolicy, type Id } from './model.ts'
 
 /** Every condition of a policy, its exceptions too. */
 export const conditionsOf = (policy: DecidingPolicy): Condition[] =>
@@ -8,4 +8,4 @@ export const conditionsOf = (policy: DecidingPolicy): Condition[] =>
 
 /** Every fact a condition reads: what it is about, and what that is held against. */
 export const factsIn = (condition: Condition): Id[] =>
-  condition.tests.flatMap((test) => [test.fact, ...('to' in test ? ('fact' in test.to ? [test.to.fact] : 'share' in test.to ? [test.to.share.of] : []) : [])])
+  condition.tests.flatMap((test) => [test.fact, ...('to' in test ? [factOfQuantity(test.to) ?? []].flat() : [])])

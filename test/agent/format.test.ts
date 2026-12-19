@@ -63,7 +63,7 @@ describe('the example an agent is given', () => {
     handbook.organization.timeZone = 'America/New_York'
     const after = withReply(handbook, reply)
     const { report } = await check(after)
-    expect(report.problems.filter(({ code }) => code !== 'chapter_unowned')).toEqual([])
+    expect(report.problems.filter(({ code }) => code !== 'chapter-unowned')).toEqual([])
     expect(report.examples.filter(({ passed }) => !passed)).toEqual([])
     expect(report.passed).toBe(true)
     expect(Object.keys(after.policies)).toHaveLength(3)
