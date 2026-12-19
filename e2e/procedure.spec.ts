@@ -384,8 +384,11 @@ test('it prints, and is written as files', async ({ browser }) => {
       FG_PROCEDURE_EMBEDDED_S3_PORT: '54431',
     },
   })
-  expect(JSON.parse(readFileSync(path.join(out, 'policies/who-may-borrow-a-power-tool.json'), 'utf8'))).toMatchObject({ kind: 'permission' })
-  expect(existsSync(path.join(out, 'rego/handbook/policies/who-may-borrow-a-power-tool.rego'))).toBe(true)
+  // Each policy in its chapter's folder: its words, and beside them its Rego and its examples as tests.
+  const policy = path.join(out, 'executive/how-we-do-things/who-may-borrow-a-power-tool')
+  expect(readFileSync(path.join(policy, 'page.md'), 'utf8')).toMatch(/^# Policy 1\.1: Who may borrow a power tool\n/)
+  expect(readFileSync(path.join(policy, 'who-may-borrow-a-power-tool.rego'), 'utf8')).toContain('#     kind: "permission"')
+  expect(existsSync(path.join(policy, 'who-may-borrow-a-power-tool_test.rego'))).toBe(true)
 })
 
 test('a member works on a draft once it is given to the membership, and a guest only reads', async ({ browser }) => {
