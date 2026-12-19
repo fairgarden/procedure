@@ -311,7 +311,7 @@ test('it is in force once somebody else approves it, and then it is what the API
   await expect(sam.getByRole('status').getByText('No.', { exact: true })).toBeVisible()
   await unfold(sam, 'For auditors')
   await sam.getByRole('button', { name: 'Read the Rego' }).click()
-  await expect(sam.getByText('package handbook.policies.who-may-borrow-a-power-tool')).toBeVisible()
+  await expect(sam.getByText('package handbook["maple-street-garden"].policies["who-may-borrow-a-power-tool"]')).toBeVisible()
   const [download] = await Promise.all([sam.waitForEvent('download'), sam.getByRole('link', { name: 'Download the Bundle' }).click()])
   expect(download.suggestedFilename()).toMatch(/^policies-[0-9a-f]{12}\.tar\.gz$/)
 })
@@ -356,7 +356,7 @@ test('what is in force is taken to an AI agent, by somebody signed in', async ({
   await expect(guest.getByRole('heading', { name: 'Ask an AI agent about “Who may borrow a power tool”', level: 1 })).toBeVisible()
   const prompt = await copying(guest, 'Copy the Prompt')
   expect(prompt).toContain('In force: version 2')
-  expect(prompt).toContain('package handbook.policies.who-may-borrow-a-power-tool')
+  expect(prompt).toContain('package handbook["maple-street-garden"].policies["who-may-borrow-a-power-tool"]')
   expect(prompt).toContain('I am asking about "Who may borrow a power tool"')
   // Who wrote or approved any of it is in no prompt.
   expect(prompt).not.toMatch(/\b(Ana|Sam)\b/)
