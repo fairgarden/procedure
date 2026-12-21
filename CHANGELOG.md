@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.1.0-alpha.4
+
 ## 0.1.0-alpha.3
 
 - Several organizations' documents can be kept side by side, each a tenant of one service, and an organization can go by a domain, as `11th.garden`. Its words can link to its parent's pages, and tests hold its rules to the parent's: stricter, never looser ([#6](https://github.com/fairgarden/procedure/pull/6))
