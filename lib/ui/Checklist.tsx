@@ -1,5 +1,5 @@
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
-import type { Listed } from '@fairgarden/procedure/lib/checklist-page'
+import { tally, type Listed } from '@fairgarden/procedure/lib/checklist-page'
 import { isOpen } from '@fairgarden/procedure/lib/handbook/checklist'
 import { Folded } from './Folds'
 import { Item, Items } from './Items'
@@ -12,7 +12,8 @@ const IN_VIEW = 8
 /**
  * The checklist: what a parent asks first, then what the bylaws settle beside
  * the procedures. `full` has all of it, and what each asks; without, what is
- * left to do leads, and what is done is folded away under it.
+ * left to do leads, then what is being drafted, and what is done is folded
+ * away under it.
  */
 export async function Checklist({ listed, full = false }: { listed: readonly Listed[]; full?: boolean }) {
   const parents = [...new Map(listed.flatMap(({ item: { from } }) => (from ? [[from.id, from.name] as const] : [])))]
@@ -25,8 +26,14 @@ export async function Checklist({ listed, full = false }: { listed: readonly Lis
   ]
   const items = (things: readonly Listed[]) => (
     <Items>
-      {things.map(({ item, standing, href, draft }) => (
-        <Item key={item.id} href={href} title={item.title} standing={standing} meta={draft ? <Locale.CheckInDraft title={draft} /> : undefined}>
+      {things.map(({ item, standing, href, draft, because }) => (
+        <Item
+          key={item.id}
+          href={href}
+          title={item.title}
+          standing={standing}
+          meta={draft ? <Locale.CheckInDraft title={draft} /> : because ? <Locale.CheckBecause because={because} /> : undefined}
+        >
           {full ? item.asks : undefined}
         </Item>
       ))}
@@ -35,24 +42,22 @@ export async function Checklist({ listed, full = false }: { listed: readonly Lis
   return (
     <div className={full ? styles.full : styles.columns}>
       {parts.map(({ id, label, things }) => {
-        const left = things.filter(({ standing }) => isOpen(standing))
-        const done = things.filter(({ standing }) => !isOpen(standing))
+        const left = things.filter(({ standing }) => standing !== 'drafting' && isOpen(standing))
+        // Written, and not yet adopted: nothing left to write, and still to be seen.
+        const drafting = things.filter(({ standing }) => standing === 'drafting')
+        const done = things.filter(({ standing }) => standing !== 'drafting' && !isOpen(standing))
         // One more is no longer than the line that would fold it away.
         const most = left.length <= IN_VIEW + 1 ? left.length : IN_VIEW
         return (
           <div key={id} className={styles.part}>
-            {/* What a group does without is not left to do. */}
-            <Progress
-              label={label}
-              settled={things.filter(({ standing }) => standing === 'settled').length}
-              total={things.filter(({ standing }) => standing !== 'unneeded').length}
-            />
+            <Progress label={label} {...tally(things)} />
             {full ? (
               items(things)
             ) : (
               <>
                 {left.length > 0 ? items(left.slice(0, most)) : null}
                 {left.length > most ? <Folded title={<Locale.ChecklistMore count={left.length - most} />}>{items(left.slice(most))}</Folded> : null}
+                {drafting.length > 0 ? items(drafting) : null}
                 {done.length > 0 ? <Folded title={<Locale.ChecklistDone count={done.length} />}>{items(done)}</Folded> : null}
               </>
             )}

@@ -225,6 +225,8 @@ export const readBylaws = (before: Handbook['bylaws'], fields: Fields, { verb, p
       votes: {
         ...(readShare(row(changes.votes), before.changes.votes) ?? { numerator: before.changes.votes.numerator, denominator: before.changes.votes.denominator }),
         atLeast: text(row(changes.votes).rule) === 'at-least',
+        // Of whom, as it was: the editor does not ask.
+        ...(before.changes.votes.of ? { of: before.changes.votes.of } : {}),
       },
       ...(text(changes.quorate) === 'yes'
         ? { quorum: readShare(row(changes.quorum), before.changes.quorum ?? A_TENTH) ?? before.changes.quorum ?? A_TENTH }

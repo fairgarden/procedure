@@ -1,6 +1,7 @@
 import { boardName, executiveName, hasBoard, hasExecutive } from './bodies.ts'
 import { notesInEnglish, policyText, shareName } from './english.ts'
 import { policiesIn, type Handbook, type Part } from './model.ts'
+import { INCONSISTENCIES } from './files.ts'
 
 /**
  * Each file of the documents as plain text, for showing what a draft changes:
@@ -45,13 +46,20 @@ export const textOf = (handbook: Handbook, path: string): string | undefined => 
   if (path === 'organization.json') return [organization.name, organization.currency, organization.timeZone, hasBoard(organization) && `Board: ${boardName(organization)}`, hasExecutive(organization) && hasBoard(organization) && 'An executive committee that acts for the board', organization.executive && `Executive committee: ${organization.executive}`].filter(Boolean).join('\n')
   if (path === 'bylaws/changes.json') {
     const { noticeDays, votes, quorum, withoutNotice } = bylaws.changes
-    return `Notice: ${noticeDays} days\nVotes: ${votes.atLeast ? 'at least' : 'more than'} ${fraction(votes)}\nQuorum: ${quorum ? fraction(quorum) : 'none'}${withoutNotice ? `\nWithout notice: more than ${fraction(withoutNotice)} of everyone entitled to vote` : ''}`
+    return `Notice: ${noticeDays} days\nVotes: ${votes.atLeast ? 'at least' : 'more than'} ${fraction(votes)}${votes.of === 'present' ? ' of the members present' : ''}\nQuorum: ${quorum ? fraction(quorum) : 'none'}${withoutNotice ? `\nWithout notice: more than ${fraction(withoutNotice)} of everyone entitled to vote` : ''}`
   }
   if (path === 'checklist.json') {
-    const { unneeded = [], local = [] } = handbook.checklist ?? {}
+    const { unneeded = [], because = {}, local = [] } = handbook.checklist ?? {}
     return paragraphs(
-      unneeded.length > 0 && `Does without: ${unneeded.map((id) => id.replaceAll('-', ' ')).join(', ')}`,
+      unneeded.length > 0 && `Does without: ${unneeded.map((id) => `${id.replaceAll('-', ' ')}${Object.hasOwn(because, id) ? ` (${because[id]})` : ''}`).join(', ')}`,
       local.length > 0 && ['Asks of its local groups:', ...local.map(({ title, asks }) => `- ${title}${asks ? `: ${asks}` : ''}`)].join('\n')
+    )
+  }
+  if (path === INCONSISTENCIES) {
+    return paragraphs(
+      ...(handbook.inconsistencies ?? []).map(({ title, question, says, reading, policies: named }) =>
+        [title, `To settle: ${question}`, says, reading && `Meanwhile: ${reading}`, named.length > 0 && `Policies: ${named.map((id) => policies[id]?.title ?? id).join(', ')}`].filter(Boolean).join('\n')
+      )
     )
   }
   if (path === 'bylaws/title.json') return bylaws.title
@@ -63,7 +71,7 @@ export const textOf = (handbook: Handbook, path: string): string | undefined => 
           `Article ${a + 1}: ${article.title}`,
           ...article.sections.map((section, s) =>
             [
-              `Section ${a + 1}.${s + 1}: ${section.title}`,
+              `Section ${a + 1}.${s + 1}${section.title ? `: ${section.title}` : ''}`,
               section.text,
               section.policy && `Policy: ${policies[section.policy]?.title ?? section.policy}`,
             ]
@@ -114,8 +122,8 @@ export const textOf = (handbook: Handbook, path: string): string | undefined => 
   return undefined
 }
 
-/** Files that list everything there is: the articles, and the chapters. */
-const LISTS = new Set(['bylaws/articles.json', 'pnp/chapters.json'])
+/** Files that list everything there is: the articles, the chapters, and where the documents disagree with themselves. */
+const LISTS = new Set(['bylaws/articles.json', 'pnp/chapters.json', INCONSISTENCIES])
 
 /**
  * Both sides of a file that differs, as they are worth reading. One section

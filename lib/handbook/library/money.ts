@@ -27,11 +27,18 @@ export interface Spending {
   /** Whether the executive committee can also agree to something that is not in the budget. */
   unplanned: 'members' | 'executive'
   holder: string
+  /** Routine, recurring bills, as water or supplies, are approved by whoever looks after the money, whatever they cost. */
+  routine?: boolean
+  /** An emergency, to protect people or property, is approved by the executive committee, whatever it costs, and reported at the next meeting. */
+  emergency?: boolean
 }
+
+const ROUTINE = yesNo('routine', 'it is a routine, recurring bill, as water or supplies', 'it is not')
+const EMERGENCY = yesNo('emergency', 'it is an emergency, to protect people or property', 'it is not')
 
 const USUAL_SPENDING: Spending = { small: 250, planned: 1000, unplanned: 'members', holder: 'the treasurer' }
 
-export const whoApprovesSpending = ({ small, planned, unplanned, holder }: Spending): ChoicePolicy => {
+export const whoApprovesSpending = ({ small, planned, unplanned, holder, routine = false, emergency = false }: Spending): ChoicePolicy => {
   const described = {
     id: 'who-approves-spending',
     title: 'Who approves spending',
@@ -43,7 +50,13 @@ export const whoApprovesSpending = ({ small, planned, unplanned, holder }: Spend
   const committee = planned > small
 
   const either = committee && unplanned === 'executive'
+  // Whether it is in the budget matters only where some limit asks it.
+  const budgeted = alone || (committee && !either)
+  // Asked first, before what it costs: a routine bill, and an emergency, which cannot wait.
+  const kinds = { ...(routine ? { routine: false } : {}), ...(emergency ? { emergency: false } : {}) }
   const cases: Case[] = [
+    ...(routine ? [{ id: 'routine', condition: all(holds('routine')), outcome: 'treasurer' }] : []),
+    ...(emergency ? [{ id: 'emergency', condition: all(holds('emergency')), outcome: 'executive-committee' }] : []),
     ...(alone ? [{ id: 'small-and-planned', condition: all(atMost('expense-cost', small), holds('in-budget')), outcome: 'treasurer' }] : []),
     ...(committee ? [{ id: 'planned', condition: either ? all(atMost('expense-cost', planned)) : all(atMost('expense-cost', planned), holds('in-budget')), outcome: 'executive-committee' }] : []),
   ]
@@ -57,25 +70,29 @@ export const whoApprovesSpending = ({ small, planned, unplanned, holder }: Spend
       : []),
     ...(committee
       ? [
-          answer('committee-limit', 'Exactly as much as the executive committee can approve, in the budget', 'executive-committee', { 'expense-cost': planned, 'in-budget': true }),
-          answer('too-much', 'A little more than that, in the budget', 'members', { 'expense-cost': planned + 0.01, 'in-budget': true }),
+          answer('committee-limit', `Exactly as much as the executive committee can approve${budgeted ? ', in the budget' : ''}`, 'executive-committee', { 'expense-cost': planned, 'in-budget': true }),
+          answer('too-much', `A little more than that${budgeted ? ', in the budget' : ''}`, 'members', { 'expense-cost': planned + 0.01, 'in-budget': true }),
         ]
       : []),
     answer('not-planned', 'Something small that nobody planned for', either ? 'executive-committee' : 'members', { 'expense-cost': Math.min(30, (small || planned) / 2), 'in-budget': false }),
+    ...(routine ? [answer('the-water-bill', 'The water bill, bigger than any limit', 'treasurer', { 'expense-cost': Math.max(small, planned) + 100, 'in-budget': false, routine: true, ...(emergency ? { emergency: false } : {}) })] : []),
+    ...(emergency ? [answer('a-burst-pipe', 'A burst pipe, bigger than any limit', 'executive-committee', { 'expense-cost': Math.max(small, planned) + 100, 'in-budget': false, emergency: true, ...(routine ? { routine: false } : {}) })] : []),
   ]
+    // Where nothing turns on what it costs, or on the budget, it is not asked.
+    .map((example) => ({ ...example, facts: Object.fromEntries(Object.entries({ ...kinds, ...example.facts }).filter(([id]) => (id !== 'expense-cost' || alone || committee) && (id !== 'in-budget' || budgeted))) }))
   return {
     ...described,
     kind: 'choice',
     lead: 'An expense is approved by',
     outcomes: [
-      ...(alone ? [{ id: 'treasurer', label: phrase(holder) }] : []),
-      ...(committee ? [{ id: 'executive-committee', label: 'the executive committee' }] : []),
+      ...(alone || routine ? [{ id: 'treasurer', label: phrase(holder) }] : []),
+      ...(committee || emergency ? [{ id: 'executive-committee', label: 'the executive committee' }] : []),
       { id: 'members', label: 'the members at a meeting' },
     ],
     cases,
     otherwise: 'members',
     // Nothing to ask where the answer is always the same.
-    facts: cases.length > 0 ? [EXPENSE_COST, IN_BUDGET] : [],
+    facts: cases.length > 0 ? [...(routine ? [ROUTINE] : []), ...(emergency ? [EMERGENCY] : []), ...(alone || committee ? [EXPENSE_COST] : []), ...(budgeted ? [IN_BUDGET] : [])] : [],
     examples: cases.length > 0 ? examples : [],
   }
 }
@@ -113,6 +130,8 @@ const SPENDING: Starter = asked({
       value: USUAL_SPENDING.unplanned,
     },
     { id: 'holder', more: true, kind: 'text', label: 'Who looks after the money?', value: USUAL_SPENDING.holder },
+    { id: 'routine', more: true, kind: 'choice', label: 'Are routine, recurring bills, as water or supplies, approved by whoever looks after the money, whatever they cost?', options: options({ yes: 'Yes', no: 'No' }), value: 'no' },
+    { id: 'emergency', more: true, kind: 'choice', label: 'Can the executive committee approve an emergency, whatever it costs, and report it at the next meeting?', options: options({ yes: 'Yes', no: 'No' }), value: 'no' },
   ],
   fill(answers) {
     const chosen: Spending = {
@@ -120,6 +139,8 @@ const SPENDING: Starter = asked({
       planned: answers.number('planned'),
       unplanned: answers.choice('unplanned') as Spending['unplanned'],
       holder: answers.text('holder'),
+      routine: answers.choice('routine') === 'yes',
+      emergency: answers.choice('emergency') === 'yes',
     }
     return { procedures: [buyingSomething(chosen.holder)], policies: [whoApprovesSpending(chosen)] }
   },

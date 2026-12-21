@@ -8,6 +8,18 @@ import { AGREEMENTS } from '../handbook/standards.ts'
  * something the app would not take.
  */
 
+/** Where the group's words disagree with themselves: a file of its own, which an agent looking for them gives back alone. */
+export const INCONSISTENCIES_TYPE = `// inconsistencies.json: where the group's words disagree with themselves, kept as they are until it settles which counts.
+// Nothing in it is binding. Put the whole list; take one off only when the words no longer disagree. An empty list is none.
+type Inconsistencies = {
+  id: Id
+  title: string // what it is about: "Who approves an expense above $60"
+  question: string // what the group would have to decide, in one sentence
+  says: string // what each passage says, and where: "Section D.1 says …; Section H.2 says …"
+  reading?: string // which reading the policies keep to meanwhile
+  policies: Id[] // the policies whose words disagree, or that keep to that reading
+}[]`
+
 export const TYPES = `// Lowercase words joined by "-", such as who-may-vote. 60 letters at most, and
 // none of these by itself: ${[...RESERVED].join(', ')}.
 // Named for what it is or decides, and never for its number or where it is printed, so that a heading can
@@ -45,7 +57,7 @@ type Order = Id[]
 // bylaws/changes.json: what it takes to change the bylaws. Changing this is a big thing: ask.
 interface BylawsChanges {
   noticeDays: number
-  votes: { numerator: number; denominator: number; atLeast: boolean } // of the votes cast. More than it, or at least it.
+  votes: { numerator: number; denominator: number; atLeast: boolean; of?: 'present' } // of the votes cast, or with of "present", of the members who took part, abstaining or not. More than it, or at least it.
   quorum?: { numerator: number; denominator: number } // of those entitled to vote
   withoutNotice?: { numerator: number; denominator: number } // more than this share of everyone, and no notice is needed
   setIn?: SetIn // the section that says so, where the bylaws have one: then the app prints no article of its own for it
@@ -180,7 +192,8 @@ interface ChoicePolicy extends Described {
   outcomes: {
     id: Id
     label: string // finishes the lead's sentence: "the treasurer"
-    authority?: Authority // worked out by the app. Leave it out of a new one.
+    authority?: Authority // who it is, where it is the members, the officers, the board, the executive committee, or one of the group's
+    // positions or committees by its id: the app compares who decides in one policy with who decides in another by it.
   }[]
   cases: { id: Id; condition: Condition; outcome: Id }[] // tried in order
   otherwise?: Id // the outcome when none fits. It has to have one.
@@ -292,8 +305,11 @@ interface Organization {
 // checklist.json
 interface Checklist {
   unneeded?: Id[] // items the group does without, by their id
+  because?: Record<Id, string> // why it does without some of them, by the item's id, where it says
   local?: { id: Id; title: string; asks?: string; place: 'bylaws' | 'pnp'; starter?: Id; procedure?: Id; policy?: Id }[] // what it asks of its local groups
-}`
+}
+
+${INCONSISTENCIES_TYPE}`
 
 /** A whole reply, for a group that lends tools: a rule of each kind, where each goes, and the steps that turn on them. */
 export const EXAMPLE = {

@@ -56,6 +56,18 @@ export interface Messages {
   AgentHaveLink: Message<Record<never, never>>
   /**
    * ```ftl
+   * agent-disagree = Could your documents disagree with themselves somewhere?
+   * ```
+   */
+  AgentDisagree: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * agent-disagree-link = Have an AI agent look for where
+   * ```
+   */
+  AgentDisagreeLink: Message<Record<never, never>>
+  /**
+   * ```ftl
    * agent-import = Bring in what you have on paper
    * ```
    */
@@ -90,6 +102,60 @@ export interface Messages {
    * ```
    */
   AgentImportStepNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * agent-review = Find where your documents disagree
+   * ```
+   */
+  AgentReview: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * agent-review-lede = An AI agent reads your documents and finds where they disagree with themselves, or say too little to apply alike. It changes none of their words: what it finds goes on your list of inconsistencies, after you have seen it.
+   * ```
+   */
+  AgentReviewLede: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * agent-review-note = It tells the agent how to write for this app, with everything in this draft. Whoever runs the agent gets to see that.
+   * ```
+   */
+  AgentReviewNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * agent-review-copied = Paste it into your AI agent.
+   * ```
+   */
+  AgentReviewCopied: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * agent-review-step = 2. Let it read them
+   * ```
+   */
+  AgentReviewStep: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * agent-review-step-note = Paste the prompt into your agent. It reads everything, tells you what it found, and asks which are right before it gives you anything to paste back.
+   * ```
+   */
+  AgentReviewStepNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * inconsistencies-find = Look for more
+   * ```
+   */
+  InconsistenciesFind: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * inconsistencies-find-note = An AI agent can read your documents and find where they disagree with themselves. It changes none of their words.
+   * ```
+   */
+  InconsistenciesFindNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * inconsistencies-find-start = Look for Them With an AI Agent
+   * ```
+   */
+  InconsistenciesFindStart: Message<Record<never, never>>
   /**
    * ```ftl
    * agent-reply = What your agent gave you
@@ -3542,6 +3608,70 @@ export interface Messages {
   DraftUpdatesLede: Message<Record<never, never>>
   /**
    * ```ftl
+   * draft-inconsistencies = Inconsistencies to resolve
+   * ```
+   */
+  DraftInconsistencies: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * draft-inconsistencies-lede = Change the words so that they agree: each policy it is about is linked. Then mark it resolved, and it comes off the list.
+   * ```
+   */
+  DraftInconsistenciesLede: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * inconsistency-settle = Mark It Resolved
+   * ```
+   */
+  InconsistencySettle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * inconsistency-reopen = It Is Not Resolved
+   * ```
+   */
+  InconsistencyReopen: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * inconsistencies-settled-here = { $count ->
+   *     [one] One resolved in this draft
+   *    *[other] { $count } resolved in this draft
+   * }
+   * ```
+   */
+  InconsistenciesSettledHere: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * inconsistencies-settled-note = They are gone from what is in force once this draft is adopted.
+   * ```
+   */
+  InconsistenciesSettledNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * inconsistencies-waiting = { $count ->
+   *     [one] One inconsistency to resolve
+   *    *[other] { $count } inconsistencies to resolve
+   * }
+   * ```
+   */
+  InconsistenciesWaiting: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * inconsistencies-waiting-note = These documents disagree with themselves in places. Nothing makes you resolve them in this draft.
+   * ```
+   */
+  InconsistenciesWaitingNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * inconsistencies-see = See the Inconsistencies
+   * ```
+   */
+  InconsistenciesSee: Message<Record<never, never>>
+  /**
+   * ```ftl
    * updates-waiting = { $count ->
    *     [one] One update to look over
    *    *[other] { $count } updates to look over
@@ -3913,6 +4043,33 @@ export interface Messages {
    * ```
    */
   ProblemSectionAlsoWithoutWords: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-inconsistency-twice = “{ $what }” is noted twice as an inconsistency.
+   * ```
+   */
+  ProblemInconsistencyTwice: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-inconsistency-unknown-policy = The inconsistency “{ $what }” is about a policy that is gone. If taking it out resolved it, mark it resolved.
+   * ```
+   */
+  ProblemInconsistencyUnknownPolicy: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-policies-disagree = In “{ $what }”, it has { $says } decide, and “{ $other }” has { $otherSays }. Both are your own: change one, or note it as an inconsistency to resolve later.
+   * ```
+   */
+  ProblemPoliciesDisagree: Message<{
+    other: string | number | NumberValue | Date | DateValue
+    otherSays: string | number | NumberValue | Date | DateValue
+    says: string | number | NumberValue | Date | DateValue
     what: string | number | NumberValue | Date | DateValue
   }>
 }

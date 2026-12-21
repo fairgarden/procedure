@@ -7,7 +7,7 @@ import { holderOf } from './inherit.ts'
 import { idFrom, type Handbook, type Id, type Policy, type Procedure, type Section, type Source } from './model.ts'
 import { freshIn, readAnswers, saidFor, usualAnswers, type Question } from './questions.ts'
 import { releaseOfBasic, releaseOfStarter } from './releases.ts'
-import { saidAs, STARTERS, type Starter } from './starters.ts'
+import { saidAs, sameNamed, settledFor, STARTERS, takenOver, type Starter } from './starters.ts'
 import { digestOfThing, thingAt, type Kind } from './written.ts'
 
 /**
@@ -91,13 +91,21 @@ const writes = (handbook: Handbook, template: Template): { policies: Policy[]; p
   const answers = said ? readAnswers(questions, (id) => said[id]) : usualAnswers(questions)
   if ('basic' in template) {
     const built = inTheirWords(handbook, structuredClone(template.basic.build(answers)))
-    const placing = { article: built.article, sections: built.sections, chapter: built.chapter ?? built.article, covers: template.basic.id }
-    return { policies: built.policies, procedures: built.procedures ?? [], placing }
+    // Over a rule of the group's own for the same thing, as it was written: see `buildBasic`.
+    const { written } =
+      template.basic.id === 'changing-the-bylaws'
+        ? { written: { policies: built.policies, procedures: built.procedures ?? [], bylaws: { article: built.article, sections: built.sections } } }
+        : takenOver(handbook, { policies: built.policies, procedures: built.procedures ?? [], bylaws: { article: built.article, sections: built.sections } })
+    const placing = { article: built.article, sections: written.bylaws?.sections ?? [], chapter: built.chapter ?? built.article, covers: template.basic.id }
+    return { policies: written.policies, procedures: written.procedures, placing }
   }
   const { starter } = template
-  const written = starter.fill ? starter.fill(answers, handbook) : starter
-  // What another writes too, or the bylaws settle, is not this one's to write over: see `buildStarter`.
-  const settled = new Set([...(starter.shares ?? []), ...(written.bylaws?.sections.flatMap(({ policy }) => policy ?? []) ?? [])])
+  const fresh = starter.fill ? starter.fill(answers, handbook) : starter
+  // What another writes too is not this one's to write over: see `buildStarter`.
+  const isSettled = settledFor(handbook, starter)
+  const settled = new Set(fresh.policies.flatMap(({ id }) => (isSettled(id) ? [id] : [])))
+  // Over a rule of the group's own for the same thing, as answering it writes: see `takenOver`.
+  const { written } = sameNamed(handbook, takenOver(handbook, fresh, (id, theirs) => !isSettled(id, theirs)).written)
   const { policies, procedures } = inTheirWords(handbook, structuredClone({ policies: written.policies, procedures: written.procedures }))
   const placing = { article: written.bylaws?.article, sections: written.bylaws?.sections ?? [], chapter: starter.chapter ?? starter.title }
   return { policies: policies.filter(({ id }) => !settled.has(id)), procedures, placing }

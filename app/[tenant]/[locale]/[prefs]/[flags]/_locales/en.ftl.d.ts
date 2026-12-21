@@ -304,6 +304,231 @@ export interface Messages {
   UpdatesNone: Message<Record<never, never>>
   /**
    * ```ftl
+   * inconsistencies-title = Inconsistencies to resolve
+   * ```
+   */
+  InconsistenciesTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * inconsistencies-lede = Places where your documents disagree with themselves, or say too little to be applied the same way twice. Until one is resolved, your policies keep to the reading noted under it. To resolve one, change the words in a draft so that they agree: only a draft your group agrees to changes what is in force.
+   * ```
+   */
+  InconsistenciesLede: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * inconsistencies-none = Nothing to resolve. Nobody has noted anywhere your documents disagree with themselves.
+   * ```
+   */
+  InconsistenciesNone: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * inconsistencies-reading-note = An officer, or anyone on a committee or in another group, can resolve these in a draft.
+   * ```
+   */
+  InconsistenciesReadingNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * inconsistencies-count = { $count ->
+   *     [one] One inconsistency to resolve
+   *    *[other] { $count } inconsistencies to resolve
+   * }
+   * ```
+   */
+  InconsistenciesCount: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * inconsistencies-about = Your documents disagree with themselves here. Your policies keep to one reading for now, and your group can settle which is right when it is ready.
+   * ```
+   */
+  InconsistenciesAbout: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * inconsistencies-see-all = See What Each One Says
+   * ```
+   */
+  InconsistenciesSeeAll: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * inconsistency-in-draft = Being resolved in “{ $title }”
+   * ```
+   */
+  InconsistencyInDraft: Message<{
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * inconsistency-see-draft = See the Draft
+   * ```
+   */
+  InconsistencySeeDraft: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * inconsistency-start = Resolve It in a Draft
+   * ```
+   */
+  InconsistencyStart: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * inconsistency-meanwhile = Until it is resolved
+   * ```
+   */
+  InconsistencyMeanwhile: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * inconsistency-policies = { $count ->
+   *     [one] The policy it is about
+   *    *[other] The policies it is about
+   * }
+   * ```
+   */
+  InconsistencyPolicies: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * inconsistencies-find-start = Look for Them With an AI Agent
+   * ```
+   */
+  InconsistenciesFindStart: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * inconsistencies-draft-title = Where our documents disagree
+   * ```
+   */
+  InconsistenciesDraftTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * inconsistencies-row = Inconsistencies to resolve
+   * ```
+   */
+  InconsistenciesRow: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * inconsistencies-row-none = None noted. An AI agent can look for them.
+   * ```
+   */
+  InconsistenciesRowNone: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * disagreement-title = { $policy } and { $other }
+   * ```
+   */
+  DisagreementTitle: Message<{
+    other: string | number | NumberValue | Date | DateValue
+    policy: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * disagreement-says = In “{ $example }”, { $policy } has { $says } decide, and { $other } has { $otherSays }.
+   * ```
+   */
+  DisagreementSays: Message<{
+    example: string | number | NumberValue | Date | DateValue
+    other: string | number | NumberValue | Date | DateValue
+    otherSays: string | number | NumberValue | Date | DateValue
+    policy: string | number | NumberValue | Date | DateValue
+    says: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * disagreement-other = The other:
+   * ```
+   */
+  DisagreementOther: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * suggestions-title = Easier to keep up to date
+   * ```
+   */
+  SuggestionsTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * suggestions-about = These parts of your bylaws are about running things day to day, or hold a sum of money that will want changing. In your policies and procedures they could be changed without notice and a vote of the members each time. Moving one keeps its words exactly as they are, and the members agree to the move once, in a draft.
+   * ```
+   */
+  SuggestionsAbout: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * suggestions-none = Nothing to suggest.
+   * ```
+   */
+  SuggestionsNone: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * suggestions-see-all = See All { $count }
+   * ```
+   */
+  SuggestionsSeeAll: Message<{
+    count: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * suggestions-all-aside = Keep Them All in the Bylaws
+   * ```
+   */
+  SuggestionsAllAside: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * suggestion-title = Section { $number }: { $title }
+   * ```
+   */
+  SuggestionTitle: Message<{
+    number: string | number | NumberValue | Date | DateValue
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * suggestion-rules = { $count ->
+   *     [one] One rule
+   *    *[other] { $count } rules
+   * }
+   * ```
+   */
+  SuggestionRules: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * suggestion-amount = It holds a sum of money, which will want changing.
+   * ```
+   */
+  SuggestionAmount: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * suggestion-move = Move It to the P&P
+   * ```
+   */
+  SuggestionMove: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * suggestion-aside = Keep It in the Bylaws
+   * ```
+   */
+  SuggestionAside: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * suggestion-draft-title = Moving “{ $title }” to the P&P
+   * ```
+   */
+  SuggestionDraftTitle: Message<{
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * disagreements-title = Found by comparing your policies
+   * ```
+   */
+  DisagreementsTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * disagreements-note = The checks asked two of your policies the same thing, and they have somebody different decide. Change one of them in a draft, or note it as an inconsistency to resolve later.
+   * ```
+   */
+  DisagreementsNote: Message<Record<never, never>>
+  /**
+   * ```ftl
    * update-untouched = Nobody here has changed it since it was written.
    * ```
    */
@@ -949,12 +1174,20 @@ export interface Messages {
   }>
   /**
    * ```ftl
-   * checked-off = { $settled } of { $total }
+   * checked-off = { $settled } of { $total }{ $drafting ->
+   *         [0] {""}
+   *        *[other] , { $drafting } being drafted
+   *     }{ $unneeded ->
+   *         [0] {""}
+   *        *[other] , { $unneeded } not needed
+   *     }
    * ```
    */
   CheckedOff: Message<{
+    drafting: number | NumberValue
     settled: string | number | NumberValue | Date | DateValue
     total: string | number | NumberValue | Date | DateValue
+    unneeded: number | NumberValue
   }>
   /**
    * { $title } is a draft's.
@@ -965,6 +1198,16 @@ export interface Messages {
    */
   CheckInDraft: Message<{
     title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * { $because } is why the group does without it, in its own words.
+   *
+   * ```ftl
+   * check-because = Done without: { $because }
+   * ```
+   */
+  CheckBecause: Message<{
+    because: string | number | NumberValue | Date | DateValue
   }>
   /**
    * Read out beside an item of the checklist, whose box only shows it.
@@ -980,6 +1223,12 @@ export interface Messages {
    * ```
    */
   CheckStarted: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * check-drafting = Being drafted, not yet adopted:
+   * ```
+   */
+  CheckDrafting: Message<Record<never, never>>
   /**
    * ```ftl
    * check-unneeded = Not needed:
@@ -1246,6 +1495,22 @@ export interface Messages {
    * ```
    */
   BylawsChangeAtLeast: Message<{
+    share: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * bylaws-change-present-more-than = It is adopted when more than { $share } of the members present, abstaining or not, are for it.
+   * ```
+   */
+  BylawsChangePresentMoreThan: Message<{
+    share: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * bylaws-change-present-at-least = It is adopted when at least { $share } of the members present, abstaining or not, are for it.
+   * ```
+   */
+  BylawsChangePresentAtLeast: Message<{
     share: string | number | NumberValue | Date | DateValue
   }>
   /**
@@ -1686,6 +1951,12 @@ export interface Messages {
    * ```
    */
   TheChecklist: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * the-inconsistencies = Inconsistencies to resolve
+   * ```
+   */
+  TheInconsistencies: Message<Record<never, never>>
   /**
    * ```ftl
    * structure = Positions and groups

@@ -50,7 +50,7 @@ export default async function NewForItemPage({ params }: Props) {
           <Locale.CheckInDraft title={draft} />
         </Note>
       ) : null}
-      {isOpen(standing) ? (
+      {standing === 'drafting' || isOpen(standing) ? (
         person.drafts ? (
           <Note>
             <LocaleDrafts.ItemStartsDraft />

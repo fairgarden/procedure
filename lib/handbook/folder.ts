@@ -26,6 +26,7 @@ import {
   setInFolder,
   structureFromPages,
   testsFile,
+  withoutParentLinks,
 } from './pages.ts'
 import { readRecord, recordRego, RecordError, type RecordShape } from './records.ts'
 import { anchorOf, fileLink, handbookToRego, IN_MARKDOWN } from './rego.ts'
@@ -65,7 +66,8 @@ import { anchorOf, fileLink, handbookToRego, IN_MARKDOWN } from './rego.ts'
  * change the bylaws in `bylaws/changes/changes.rego`, each committee in its folder's
  * `committee.rego`, each position in the `positions/` of the body it sits on,
  * each procedure in its folder's `procedure.rego`, and what the checklist and
- * its templates keep in `checklist.rego` and `templates.rego`. No JSON.
+ * its templates keep in `checklist.rego` and `templates.rego`, and where the
+ * documents disagree with themselves in `inconsistencies.rego`. No JSON.
  *
  * So the pages, and the Rego beside them, are enough to read the documents
  * back, exactly: that is all that is read of them, and the rest is written
@@ -98,6 +100,7 @@ const BUNDLE_RULES = /^handbook\/(policies|tests)\/([a-z][a-z0-9-]*?)(_test)?\.r
 const ORGANIZATION = 'organization.rego'
 const CHECKLIST = 'checklist.rego'
 const TEMPLATES = 'templates.rego'
+const INCONSISTENCIES = 'inconsistencies.rego'
 const CHANGES = 'changes.rego'
 
 /** What each kind of record is, as Rego, under the organization's namespace: see `records.ts`. */
@@ -106,6 +109,7 @@ const shapesIn = (namespace: Id) => ({
   changes: (): RecordShape => ({ kind: 'changes', pkg: `handbook${field(namespace)}.bylaws.changes`, title: 'What it takes to change the bylaws' }),
   checklist: (): RecordShape => ({ kind: 'checklist', pkg: `handbook${field(namespace)}.checklist`, title: 'The checklist' }),
   templates: (): RecordShape => ({ kind: 'templates', pkg: `handbook${field(namespace)}.templates`, title: 'What the checklist’s templates were answered, and wrote' }),
+  inconsistencies: (): RecordShape => ({ kind: 'inconsistencies', pkg: `handbook${field(namespace)}.inconsistencies`, title: 'Where the documents disagree with themselves, still to be settled' }),
   // In its own folder, its purpose is on its page; beside the words that make it, it is said with the rest of it.
   committee: (id: Id, title: string, own: boolean): RecordShape => ({ kind: 'committee', pkg: `handbook${field(namespace)}.committees${field(id)}`, title, ...(own ? { onPage: { purpose: 'purpose' } } : {}) }),
   position: (id: Id, title: string): RecordShape => ({ kind: 'position', pkg: `handbook${field(namespace)}.positions${field(id)}`, title }),
@@ -148,7 +152,14 @@ const manifestWith = (handbook: Handbook, existing: string | undefined): string 
     }
   }
   const roots = Array.isArray(manifest.roots) ? manifest.roots.filter((root): root is string => typeof root === 'string' && !FORMER_ROOTS.has(root)) : []
-  return `${JSON.stringify({ ...manifest, roots: [...roots, ...rootsOf(handbook).filter((root) => !roots.includes(root))] }, null, 2)}\n`
+  // Whose each root is, where the documents are one tenant's of several: the build takes each standard's answers for the tenant asking.
+  const metadata = (manifest.metadata && typeof manifest.metadata === 'object' && !Array.isArray(manifest.metadata) ? manifest.metadata : {}) as Record<string, unknown>
+  const before = (metadata.tenants && typeof metadata.tenants === 'object' && !Array.isArray(metadata.tenants) ? metadata.tenants : {}) as Record<string, unknown>
+  const own = Object.fromEntries(rootsOf(handbook).map((root) => [root, handbook.organization.tenants]))
+  const tenants = Object.fromEntries(Object.entries({ ...before, ...own }).filter(([, value]) => Array.isArray(value)))
+  const { tenants: _gone, ...rest } = metadata
+  const withTenants = Object.keys(tenants).length > 0 ? { ...manifest, metadata: { ...metadata, tenants } } : 'tenants' in metadata ? { ...manifest, metadata: rest } : manifest
+  return `${JSON.stringify({ ...withTenants, roots: [...roots, ...rootsOf(handbook).filter((root) => !roots.includes(root))] }, null, 2)}\n`
 }
 
 /** Every file the documents are kept as. The same documents always make the same files. Throws `PolicyError` for a policy that cannot be written as rules. */
@@ -185,7 +196,8 @@ export const folderOf = (given: Handbook, { manifest, existing }: { manifest?: s
   put(ORGANIZATION, recordRego(organization, { ...SHAPES.organization(handbook.organization.name || 'Our organization'), besides: { responsibleOtherwise: responsible.otherwise, stepOtherwise: responsible.noStep } }))
   put(`${changesFolder(handbook)}/${CHANGES}`, recordRego(handbook.bylaws.changes, SHAPES.changes()))
   if (handbook.checklist) put(CHECKLIST, recordRego(handbook.checklist, SHAPES.checklist()))
-  if (handbook.answers || handbook.written) put(TEMPLATES, recordRego({ answers: handbook.answers, written: handbook.written }, SHAPES.templates()))
+  if (handbook.inconsistencies?.length) put(INCONSISTENCIES, recordRego({ list: handbook.inconsistencies }, SHAPES.inconsistencies()))
+  if (handbook.answers || handbook.written) put(TEMPLATES, recordRego({ answers: handbook.answers, written: handbook.written && writtenByWhom(handbook.written) }, SHAPES.templates()))
   for (const committee of Object.values(handbook.committees)) {
     const folder = committeeRecordFolder(handbook, committee)
     put(
@@ -318,10 +330,40 @@ const recordIn = (folder: Folder, file: string, kind: string, onPage: readonly s
   }
 }
 
+/**
+ * What each template wrote, as `templates.rego` keeps it: by the template that
+ * wrote it, and which release, with a line for each file and its digest. A
+ * group that answers many templates keeps it short, as Regal would have it.
+ */
+type WrittenGroup = { of?: string; wrote: Record<string, string> }
+const writtenByWhom = (written: NonNullable<Handbook['written']>): Record<string, WrittenGroup> => {
+  const groups: Record<string, WrittenGroup> = {}
+  for (const [file, { by, digest, of }] of Object.entries(written)) {
+    // One release of a template to a group: another release of it, as one a rule was not written again by, has its own.
+    const key = Object.keys(groups).find((name) => name.split('@')[0] === by && groups[name].of === of) ?? (groups[by] ? `${by}@${of ?? ''}` : by)
+    groups[key] ??= { ...(of ? { of } : {}), wrote: {} }
+    groups[key].wrote[file] = digest
+  }
+  return groups
+}
+/** What each template wrote, read back from either way `templates.rego` has kept it. */
+const writtenAsKept = (kept: Record<string, unknown>): Handbook['written'] =>
+  Object.fromEntries(
+    Object.entries(kept).flatMap(([key, value]) => {
+      const group = value as Partial<WrittenGroup> & { by?: string; digest?: string }
+      if (!group.wrote) return [[key, value]]
+      const by = key.split('@')[0]
+      return Object.entries(group.wrote).map(([file, digest]) => [file, { by, digest, ...(group.of ? { of: group.of } : {}) }])
+    })
+  ) as Handbook['written']
+
 /** The documents in a folder. Throws `FolderError` for anything that is not documents this release can read. */
-export const handbookFromFolder = (folder: Folder): Handbook => {
-  if (!folder.has(ORGANIZATION)) throw new FolderError(`There is no ${ORGANIZATION}: these are not documents.`)
-  const { policyChanges, origins = [], ...organization } = (recordIn(folder, ORGANIZATION, 'organization') ?? {}) as Record<string, unknown> & { policyChanges?: unknown; origins?: Array<{ id: Id }> }
+export const handbookFromFolder = (given: Folder): Handbook => {
+  if (!given.has(ORGANIZATION)) throw new FolderError(`There is no ${ORGANIZATION}: these are not documents.`)
+  const { policyChanges, origins = [], ...organization } = (recordIn(given, ORGANIZATION, 'organization') ?? {}) as Record<string, unknown> & { policyChanges?: unknown; origins?: Array<{ id: Id }> }
+  // Every page and comment as its words read: a link into a parent's documents is the words that mean it.
+  const unlinked = withoutParentLinks({ origins: Object.fromEntries(origins.map((origin) => [origin.id, origin])) as Handbook['origins'] })
+  const folder: Folder = new Map([...given].map(([file, text]) => [file, file.endsWith('.md') ? unlinked(text, file) : text]))
   const committees: Record<Id, unknown> = {}
   const positions: Record<Id, unknown> = {}
   const procedures: Record<Id, unknown> = {}
@@ -362,6 +404,7 @@ export const handbookFromFolder = (folder: Folder): Handbook => {
   }
   const checklist = folder.has(CHECKLIST) ? recordIn(folder, CHECKLIST, 'checklist') : undefined
   const templates = folder.has(TEMPLATES) ? recordIn(folder, TEMPLATES, 'templates') : undefined
+  const inconsistencies = folder.has(INCONSISTENCIES) ? recordIn(folder, INCONSISTENCIES, 'inconsistencies')?.list : undefined
   let structure: ReturnType<typeof structureFromPages>
   try {
     structure = structureFromPages(folder, { organization: organization as Handbook['organization'], committees: committees as Handbook['committees'] })
@@ -379,8 +422,9 @@ export const handbookFromFolder = (folder: Folder): Handbook => {
     positions,
     origins: Object.fromEntries(origins.map((origin) => [origin.id, origin])),
     ...(checklist ? { checklist } : {}),
+    ...(inconsistencies ? { inconsistencies } : {}),
     ...(templates?.answers ? { answers: templates.answers } : {}),
-    ...(templates?.written ? { written: templates.written } : {}),
+    ...(templates?.written ? { written: writtenAsKept(templates.written as Record<string, unknown>) } : {}),
   })
   if (!read.success) {
     const [issue] = read.error.issues
@@ -396,7 +440,7 @@ export const handbookFromFolder = (folder: Folder): Handbook => {
  */
 export const ownedIn = (folder: Folder): string[] =>
   [...folder.keys()].filter((file) => {
-    if ([MANIFEST, PAGE, ORGANIZATION, CHECKLIST, TEMPLATES].includes(file)) return true
+    if ([MANIFEST, PAGE, ORGANIZATION, CHECKLIST, TEMPLATES, INCONSISTENCIES].includes(file)) return true
     if (!OURS.test(file)) return false
     if (file.endsWith(`/${PAGE}`) || file.endsWith(`/${COMMENTS}`)) return true
     return file.endsWith('.rego') && isOurRego(folder.get(file)!)

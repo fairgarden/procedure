@@ -1,4 +1,4 @@
-import { askingPrompt, draftingPrompt, type DraftTold, type Told } from './agent/prompt.ts'
+import { askingPrompt, draftingPrompt, type DraftingPurpose, type DraftTold, type Told } from './agent/prompt.ts'
 import type { Adoption } from './documents.ts'
 import { draftHandbook, findDraft, inForce, isFinished, progressOf, type Draft } from './drafts.ts'
 import { dayOf } from './handbook/dates.ts'
@@ -53,12 +53,15 @@ export const promptForAskingOfDraft = (tenant: string, id: string): Promise<Resp
     return askingPrompt(handbook, told(handbook, adoption), { draft: { ...draftTold(draft), current } })
   })
 
-/** For changing a draft, or bringing into it what a group has on paper. The draft is kept as it is now: what comes back is of this, whatever has been changed meanwhile. */
-export const promptForDrafting = (tenant: string, id: string, { importing = false } = {}): Promise<Response> =>
-  forReader(tenant, importing ? 'bring-in-our-bylaws' : 'help-me-draft', async ({ site, standing }) => {
+/** The file each kind of drafting prompt downloads as. */
+const DRAFTING_FILES: Record<DraftingPurpose, string> = { change: 'help-me-draft', import: 'bring-in-our-bylaws', review: 'find-where-our-documents-disagree' }
+
+/** For changing a draft, bringing into it what a group has on paper, or finding where it disagrees with itself. The draft is kept as it is now: what comes back is of this, whatever has been changed meanwhile. */
+export const promptForDrafting = (tenant: string, id: string, { purpose = 'change' }: { purpose?: DraftingPurpose } = {}): Promise<Response> =>
+  forReader(tenant, DRAFTING_FILES[purpose], async ({ site, standing }) => {
     const draft = await findDraft(site.tenant, id)
     if (!draft) return 404
     if (isFinished(draft) || !worksOn(standing, draft)) return 403
     const [handbook, { adoption, handbook: current }] = await Promise.all([draftHandbook(draft), inForce(site.tenant)])
-    return draftingPrompt(handbook, told(handbook, adoption), { draft: draftTold(draft), base: await keepSeen(site.tenant, handbook), current, importing })
+    return draftingPrompt(handbook, told(handbook, adoption), { draft: draftTold(draft), base: await keepSeen(site.tenant, handbook), current, purpose })
   })

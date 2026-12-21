@@ -1,10 +1,10 @@
 import type { Basic } from '../basics.ts'
 import { idFrom, type Fact, type Position, type StatementPolicy } from '../model.ts'
-import { IN_GOOD_STANDING, VOTES_CAST } from '../library/facts.ts'
-import { all, atLeast, duration, fails, holds, share, yesNo } from '../library/helpers.ts'
+import { IN_GOOD_STANDING, KIND_OF_MEMBER, VOTES_CAST } from '../library/facts.ts'
+import { all, among, atLeast, duration, fails, holds, share, yesNo } from '../library/helpers.ts'
 import { ELECTING_AN_OFFICER, fillingAnOffice, OFFICES, REMOVING_AN_OFFICER, REMOVING_FOR_CAUSE, theOfficers, WHO_MAY_SERVE, type Officers } from '../library/officers.ts'
 import { oneOf } from '../library/terms.ts'
-import { factIn, inWords, MONTH_NAMES, MONTHS, months, options, permission, type Part } from './write.ts'
+import { factIn, inWords, MONTH_NAMES, MONTHS, months, options, orAlways, permission, type Part } from './write.ts'
 
 /**
  * The basics about officers: who they are, what they do and for how long,
@@ -83,6 +83,8 @@ export const OFFICERS_BASIC: Basic = {
       options: options({ no: 'No, one at a time', yes: 'Yes' }, 'no'),
       value: 'no',
     },
+    { id: 'volunteers', more: true, kind: 'choice', label: 'May someone who volunteers, but is not a member, serve as an officer?', options: options({ no: 'No: only members', yes: 'Yes' }), value: 'yes' },
+    { id: 'standing', more: true, kind: 'choice', label: 'Is an officer in good standing?', options: options({ yes: 'Yes', no: 'Not necessarily' }), value: 'yes' },
   ],
   build(answers) {
     // One office of each name: a second row with a title already given is the same office.
@@ -92,6 +94,7 @@ export const OFFICERS_BASIC: Basic = {
     const term = answers.number('term')
     const limit = answers.number('in-a-row')
     const one = answers.choice('two-offices') === 'no'
+    const membersOnly = answers.choice('volunteers') === 'no'
     const or = answers.choice('successors') === 'or'
 
     const taken: string[] = []
@@ -103,14 +106,17 @@ export const OFFICERS_BASIC: Basic = {
 
     const whoTheyAre = theOfficers({ offices: positions, term, until: or ? 'or' : 'and', begins: answers.choice('begins') as Officers['begins'], limit, two: !one })
 
-    const parts: Part[] = [
-      {
-        requirement: { id: 'good-standing', condition: all(holds('in-good-standing')) },
-        facts: [IN_GOOD_STANDING],
-        met: { 'in-good-standing': true },
-        no: [{ id: 'behind-on-dues', title: 'Behind on dues this year', facts: { 'in-good-standing': false } }],
-      },
-    ]
+    const parts: Part[] =
+      answers.choice('standing') === 'yes'
+        ? [
+            {
+              requirement: { id: 'good-standing', condition: all(holds('in-good-standing')) },
+              facts: [IN_GOOD_STANDING],
+              met: { 'in-good-standing': true },
+              no: [{ id: 'behind-on-dues', title: 'Behind on dues this year', facts: { 'in-good-standing': false } }],
+            },
+          ]
+        : []
     if (limit > 0) {
       const served = servedTerms(limit)
       parts.push({
@@ -132,7 +138,15 @@ export const OFFICERS_BASIC: Basic = {
         no: [{ id: 'already-an-officer', title: 'Already holds one office, and stands for another', facts: { 'holds-another-office': true } }],
       })
     }
-    const mayServe = permission(
+    if (membersOnly) {
+      parts.push({
+        requirement: { id: 'a-member', condition: all(among('kind', 'member')), reason: 'Only members serve as officers: volunteers do not.' },
+        facts: [KIND_OF_MEMBER],
+        met: { kind: 'member' },
+        no: [{ id: 'a-volunteer', title: 'A volunteer, keen to help run things', facts: { kind: 'volunteer' } }],
+      })
+    }
+    const mayServe = orAlways(permission(
       {
         id: 'who-may-serve',
         title: 'Who may serve as an officer',
@@ -143,7 +157,7 @@ export const OFFICERS_BASIC: Basic = {
       },
       parts,
       { id: 'never-held-office', title: 'A member who has never held office' }
-    )
+    ))
     return {
       article: 'Officers',
       sections: [

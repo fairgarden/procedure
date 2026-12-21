@@ -6,7 +6,8 @@ import { holderOf } from './inherit.ts'
 import { idFrom, policiesIn, type Handbook, type Id, type Origin, type Policy, type Procedure, type Section } from './model.ts'
 import type { Place } from './placement.ts'
 import { answeredAs, saidFor, type Answers, type Question } from './questions.ts'
-import { buildStarter, isAdded, saidAs, STARTERS, type Starter } from './starters.ts'
+import { readBack } from './readback.ts'
+import { buildStarter, isAdded, saidAs, STARTERS, writtenByStarter, type Starter } from './starters.ts'
 import type { Candidate } from './suggest.ts'
 
 /**
@@ -53,8 +54,22 @@ const formOf = (basic: Basic): Form => ({ questions: basic.questions, saidAs: ba
 export const formFor = (example: Starter): Form | undefined =>
   example.questions && { questions: example.questions, saidAs: saidAs(example), build: (handbook, answers) => buildStarter(handbook, example, answers) }
 
-/** Its questions, answered already as the group did the last time, or else the way most do. */
-export const questionsIn = (handbook: Handbook, { questions, saidAs }: Form): Question[] => answeredAs(questions, saidFor(handbook, saidAs))
+/**
+ * Its questions, answered already as the group did the last time; or, where it
+ * never has, with each number its own rule for the same thing says (see
+ * `readback.ts`), and else the way most do.
+ */
+export const questionsIn = (handbook: Handbook, { questions, saidAs, build }: Form): Question[] => {
+  const said = saidFor(handbook, saidAs)
+  if (said) return answeredAs(questions, said)
+  const { numbers, units, choices, several } = readBack(handbook, questions, build)
+  return questions.map((question): Question => {
+    if (question.kind === 'choice' && Object.hasOwn(choices, question.id)) return { ...question, value: choices[question.id] }
+    if (question.kind === 'several' && Object.hasOwn(several, question.id)) return { ...question, value: several[question.id] }
+    if (question.kind !== 'number' || !Object.hasOwn(numbers, question.id)) return question
+    return { ...question, value: numbers[question.id], ...(question.units && Object.hasOwn(units, question.id) ? { units: { ...question.units, value: units[question.id] } } : {}) }
+  })
+}
 
 const starter = (id: Id): Starter[] => STARTERS.filter((candidate) => candidate.id === id)
 
@@ -71,6 +86,11 @@ const PROCEDURES: readonly { id: Id; title: string; asks: string; starter: Id; p
   { id: 'looking-after-the-space', title: 'Looking after the space', asks: 'What has to be done again and again, how often, and who sees that it is?', starter: 'the-space', prompts: ['What has to be done every day, or every week?', 'In which months?', 'Who asks people to do it, and finds someone when they cannot?', 'How does the next person know when it was last done?'] },
   { id: 'keeping-records', title: 'Keeping records', asks: 'What is kept, for how long, and where?', starter: 'records', prompts: ['Who keeps the minutes and the accounts?', 'How long is each kept?', 'Who can see what is about a person?'] },
   { id: 'starting-a-committee', title: 'Starting a committee', asks: 'How does a piece of the work get people of its own?', starter: 'committees', prompts: ['Who can propose one?', 'How is its head chosen?', 'How does it report?'] },
+  { id: 'sharing-things-out', title: 'Sharing things out', asks: 'Who gets what the group has only so many of, and what keeping one asks?', starter: 'sharing-a-resource', prompts: ['What is shared out: plots, beds, lockers?', 'Who can have one, and in what order?', 'What does keeping one ask, and when does it go back?'] },
+  { id: 'each-members-share', title: 'Each member’s share', asks: 'What does each member give the group in a year?', starter: 'doing-ones-share', prompts: ['How many hours, and of what?', 'How many meetings?', 'Who keeps count, and reminds people?'] },
+  { id: 'when-rules-are-broken', title: 'When rules are broken', asks: 'What happens when a member breaks a rule, the first time and after?', starter: 'steps-of-discipline', prompts: ['Who gives a warning?', 'When is there a fine, or a suspension?', 'How can a member appeal?'] },
+  { id: 'opening-and-closing', title: 'Opening and closing', asks: 'When is the space open, when does it go quiet, and when is it locked?', starter: 'closing-time', prompts: ['When does music stop?', 'When does everyone leave?', 'Who locks up?'] },
+  { id: 'taking-on-projects', title: 'Taking on projects', asks: 'How does something new for the space get proposed, paid for and built?', starter: 'projects', prompts: ['What goes in a proposal?', 'Who approves it?', 'Who sees it through?'] },
 ]
 
 const DEFAULT: readonly Item[] = [
@@ -118,7 +138,8 @@ export const checklistOf = ({ organization, origins }: Handbook): Item[] => {
 /** Where the questions are that a policy or a procedure was written from, under `drafts/…`: changing an answer is easier than changing it. */
 export const askedFor = (handbook: Handbook, kind: 'policies' | 'procedures', id: Id): string | undefined => {
   const answered = (form?: Form) => form !== undefined && saidFor(handbook, form.saidAs) !== undefined
-  const has = (example: Starter) => example[kind].some((thing) => thing.id === id) && !example.bylaws?.sections.some(({ policy }) => policy === id)
+  // Its own, or a group's it wrote over in its place (see `takenOver`).
+  const has = (example: Starter) => (example[kind].some((thing) => thing.id === id) || (kind === 'policies' && writtenByStarter(handbook, example).includes(id))) && !example.bylaws?.sections.some(({ policy }) => policy === id)
   const item = checklistOf(handbook).find(
     ({ form, basic, starters }) => answered(form) && (kind === 'policies' && basic ? [...basic.policies, ...(basic.more ?? [])].includes(id) : !basic && starters.some(has))
   )
@@ -176,6 +197,45 @@ export const writtenFor = (handbook: Handbook, item: Item): Written => {
 }
 
 export const isOpen = (standing: Standing): boolean => standing === 'open' || standing === 'started'
+
+/*
+ * A draft's title, while it is the one the checklist gave it.
+ */
+
+/** What a draft settles of the checklist that `base`, what it started from, does not: in the list's order. What it puts aside it writes nothing for. */
+export const draftedItems = (handbook: Handbook, base: Handbook): Item[] =>
+  checklistOf(handbook).filter((item) => {
+    if (standingOfItem(handbook, item) !== 'settled') return false
+    const before = itemIn(base, item.id)
+    return !before || standingOfItem(base, before) !== 'settled'
+  })
+
+/** As many as are named in a title; the rest are counted. */
+const NAMED = 3
+
+/** A title after the first, as it reads inside a sentence: "meetings", but "MLT reports" as it is. */
+const inSentence = (title: string) => (/^\p{Lu}\p{Ll}/u.test(title) ? title[0].toLowerCase() + title.slice(1) : title)
+
+/**
+ * A draft's title, from what it settles of the checklist: "Electing
+ * officers", "Electing officers and meetings", "Electing officers, meetings
+ * and committees", "Electing officers, meetings and 2 more". Nothing, for
+ * nothing.
+ */
+export const titleFor = (items: readonly Pick<Item, 'title'>[]): string => {
+  const titles = items.map(({ title }, index) => (index === 0 ? title : inSentence(title)))
+  if (titles.length <= 1) return titles.join('')
+  if (titles.length <= NAMED) return `${titles.slice(0, -1).join(', ')} and ${titles.at(-1)}`
+  return `${titles.slice(0, NAMED - 1).join(', ')} and ${titles.length - (NAMED - 1)} more`
+}
+
+/**
+ * The title of a draft the checklist started, after a change: what it settles
+ * now, or the title it had where that is nothing. Only for one the app
+ * named (its `kind` is `checklist`): one somebody named, even the same, is
+ * theirs.
+ */
+export const retitled = (title: string, after: Handbook, base: Handbook): string => titleFor(draftedItems(after, base)) || title
 
 /*
  * Checking one off by hand.

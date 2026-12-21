@@ -18,10 +18,10 @@ import './handbook/fixtures.ts'
  */
 const ALLOWED_ADVICE = new Set(['chapter-unowned', 'organization-without-time-zone'])
 
-const verify = async (handbook: Handbook, what: string) => {
+const verify = async (handbook: Handbook, what: string, allowed: ReadonlySet<string> = ALLOWED_ADVICE) => {
   expect(HandbookSchema.safeParse(handbook).success, `${what} is a valid handbook`).toBe(true)
   const { report } = await check(handbook)
-  const unexpected = report.problems.filter((problem) => problem.level === 'error' || !ALLOWED_ADVICE.has(problem.code))
+  const unexpected = report.problems.filter((problem) => problem.level === 'error' || !allowed.has(problem.code))
   expect(unexpected, what).toEqual([])
   expect(report.compiler, what).toBeNull()
   expect(report.examples.filter(({ passed }) => !passed), what).toEqual([])
@@ -117,7 +117,8 @@ describe('the library of starters', () => {
     // One that says a rule another way is offered beside it, and never as what comes next.
     for (const starter of STARTERS.filter(({ replaces }) => !replaces)) expect(isAdded(handbook, starter), starter.id).toBe(true)
     expect(nextStarters(handbook)).toEqual([])
-    await verify(handbook, 'every starter')
+    // No group adopts the whole library, so its bylaws run long: that is worth a thought for a real group, and here only says how much there is.
+    await verify(handbook, 'every starter', new Set([...ALLOWED_ADVICE, 'bylaws-long']))
   })
 
   it('suggests them in stage order, a few at a time', () => {

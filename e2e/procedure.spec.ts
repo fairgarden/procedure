@@ -83,7 +83,8 @@ test('a group has a first draft from one page of questions, and changes a rule w
   await page.getByRole('button', { name: 'Write Our First Draft' }).click()
   await expect(page.getByRole('heading', { name: 'Our first bylaws', level: 1, exact: true })).toBeVisible()
   const at = new URL(page.url()).pathname
-  await expect(page.getByRole('meter', { name: 'In the bylaws' })).toHaveAttribute('aria-valuetext', '10 of 16')
+  // Written, and not adopted yet: being drafted, not checked off.
+  await expect(page.getByRole('meter', { name: 'In the bylaws' })).toHaveAttribute('aria-valuetext', '0 of 16, 10 being drafted')
   // Each button is where it can be pressed, whatever is beside it.
   const buttons = await Promise.all([page.getByRole('button', { name: 'Send It for Review' }), page.getByRole('link', { name: /^Go On: / })].map((button) => button.boundingBox()))
   expect(buttons[0]!.x + buttons[0]!.width).toBeLessThanOrEqual(buttons[1]!.x)
@@ -184,12 +185,35 @@ test('what an AI agent made of bylaws on paper is looked over, put right, and th
   expect(told).toContain('The organization has no "name".')
 
   await unfold(page, 'Paste its new answer')
-  await paste(reply({ 'organization.json': { name: 'Maple Street Garden', currency: 'USD' } }))
+  // Where what is on paper disagrees with itself, it says so rather than choosing.
+  const noted = {
+    id: 'how-many-tools',
+    title: 'How many tools at once',
+    question: 'Is it two tools at once, or three?',
+    says: 'Section 2 says two; the sign on the shed says three.',
+    reading: 'The policy keeps to two.',
+    policies: ['who-may-borrow-a-power-tool'],
+  }
+  await paste(reply({ 'organization.json': { name: 'Maple Street Garden', currency: 'USD' }, 'inconsistencies.json': [noted] }))
   await expect(page.getByText('It all fits together')).toBeVisible()
   await expect(page.getByText('7 examples were tried, and each came out as it should.')).toBeVisible()
   await expect(page.locator('ins').filter({ hasText: 'A member may borrow a power tool only if all of these are true:' }).first()).toBeVisible()
   await press(page, 'Put It in the Draft')
   await expect(page).toHaveURL(new RegExp(`${at}$`))
+
+  // What disagrees is the group's to settle, in the draft: once the words agree, it comes off the list. Noted in this draft, and in force nowhere, it is simply gone.
+  await expect(page.getByRole('heading', { name: 'One inconsistency to resolve' })).toBeVisible()
+  await page.getByRole('link', { name: 'See the Inconsistencies' }).click()
+  await expect(page.getByRole('heading', { name: 'Inconsistencies to resolve', level: 1 })).toBeVisible()
+  await expect(page.getByText('Is it two tools at once, or three?')).toBeVisible()
+  await expect(page.getByText('The policy keeps to two.')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Who may borrow a power tool' })).toHaveAttribute('href', /\/policies\/who-may-borrow-a-power-tool$/)
+  await press(page, 'Mark It Resolved')
+  await expect(page.getByText('Nothing to resolve.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'How many tools at once' })).toHaveCount(0)
+  await page.goto(at)
+  await expect(page.getByRole('heading', { name: 'One inconsistency to resolve' })).toHaveCount(0)
+
   await unfold(page, 'Everything written so far')
   await expect(page.getByRole('link', { name: 'Borrowing a power tool' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Use an AI Agent' })).toBeVisible()
@@ -519,7 +543,7 @@ test('a draft starts from what its title is about, and checks it off', async ({ 
   await expect(page.getByText('The officers are elected at the members’ meeting in March, which is the annual meeting.')).toBeVisible()
 
   await page.goto(`${at}/checklist`)
-  await expect(page.getByRole('listitem').filter({ hasText: 'Electing officers' }).getByText('Settled:')).toBeAttached()
+  await expect(page.getByRole('listitem').filter({ hasText: 'Electing officers' }).getByText('Being drafted, not yet adopted:')).toBeAttached()
   // By the answers that are picked already, and by saying the group does without it.
   await page.getByRole('link', { name: 'Keeping records' }).click()
   await press(page, 'Write It From These Answers')
@@ -544,13 +568,16 @@ test('a draft starts from what its title is about, and checks it off', async ({ 
 test('the checklist leads the overview, and an answer there starts the draft', async ({ browser }) => {
   const page = await signIn(browser, ANA)
   await expect(page.getByRole('heading', { name: 'Checklist' })).toBeVisible()
-  await expect(page.getByRole('meter', { name: 'In the bylaws' })).toHaveAttribute('aria-valuetext', '0 of 16')
+  // Nothing in the bylaws is in force; what drafts have settled is being drafted.
+  await expect(page.getByRole('meter', { name: 'In the bylaws' })).toHaveAttribute('aria-valuetext', /^0 of 16, \d+ being drafted$/)
   // What a draft has settled already is there to go on with, and not to write again.
   const item = (title: string) => page.getByRole('listitem').filter({ has: page.getByRole('link', { name: title, exact: true }) }).first()
-  await expect(item('Electing officers')).toContainText('On its way in “Electing officers”')
+  // Named for the item it started from, and then for the next it settled.
+  await expect(item('Electing officers')).toContainText('On its way in “Electing officers and keeping records”')
   // The first few are in view, and the rest are a press away.
   await expect(page.getByRole('link', { name: 'Committees', exact: true })).toHaveCount(0)
-  await unfold(page, '8 more')
+  // As many as are left to do, apart from what is being drafted.
+  await unfold(page, '\\d+ more')
   await expect(item('Committees')).not.toContainText('On its way')
 
   await page.getByRole('link', { name: 'Grievances' }).click()
@@ -560,7 +587,8 @@ test('the checklist leads the overview, and an answer there starts the draft', a
   await expect(page).toHaveURL(/\/drafts\/[0-9a-f]+\/checklist\/grievances$/)
   await expect(page.getByRole('heading', { name: 'What your bylaws say' })).toBeVisible()
   await page.goto('/checklist')
-  await expect(page.getByRole('listitem').filter({ hasText: 'What happens when one member has a complaint' })).toContainText('On its way in “Grievances”')
+  // Named for what its answers settled: the procedure for a complaint comes with them.
+  await expect(page.getByRole('listitem').filter({ hasText: 'What happens when one member has a complaint' })).toContainText('On its way in “Grievances and handling a complaint”')
 
   // Somebody in no group reads it, and is not asked to write.
   const guest = await signIn(browser, 'guest-1@example.com')

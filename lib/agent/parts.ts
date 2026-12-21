@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { Handbook, Id } from '../handbook/model.ts'
-import { Article, BylawsChanges, Chapter, Checklist, Committee, Id as IdSchema, MAX_ID, Organization, Policy, Position, Procedure, ProceduresChanges } from '../handbook/model.ts'
+import { Article, BylawsChanges, Chapter, Checklist, Committee, Id as IdSchema, Inconsistency, MAX_ID, Organization, Policy, Position, Procedure, ProceduresChanges } from '../handbook/model.ts'
 
 /**
  * The documents as somebody's AI agent is given them, and gives them back: the
@@ -35,6 +35,7 @@ export const ONE = {
   'pnp/order.json': Order,
   'pnp/changes.json': ProceduresChanges,
   'checklist.json': Checklist,
+  'inconsistencies.json': z.array(Inconsistency).max(60),
 } as const
 export type One = keyof typeof ONE
 
@@ -43,7 +44,7 @@ export const partPath = (kind: Many, id: Id): string => `${MANY[kind].at}/${id}.
 const each = (kind: Many, things: readonly { id: Id }[]): Parts => Object.fromEntries(things.map((thing) => [partPath(kind, thing.id), thing]))
 const ids = (things: readonly { id: Id }[]): Id[] => things.map(({ id }) => id)
 
-export const partsOf = ({ organization, bylaws, pnp, policies, procedures, positions, committees, checklist }: Handbook): Parts => ({
+export const partsOf = ({ organization, bylaws, pnp, policies, procedures, positions, committees, checklist, inconsistencies }: Handbook): Parts => ({
   'organization.json': organization,
   'bylaws/order.json': ids(bylaws.articles),
   ...each('articles', bylaws.articles),
@@ -56,6 +57,7 @@ export const partsOf = ({ organization, bylaws, pnp, policies, procedures, posit
   ...each('positions', Object.values(positions)),
   ...each('committees', Object.values(committees)),
   ...(checklist ? { 'checklist.json': checklist } : {}),
+  ...(inconsistencies ? { 'inconsistencies.json': inconsistencies } : {}),
 })
 
 export type PartName = { one: One } | { many: Many; id: Id }

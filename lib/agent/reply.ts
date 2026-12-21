@@ -191,6 +191,12 @@ export const withReply = (handbook: Handbook, { put, remove }: Reply): Handbook 
     if (path === 'bylaws/changes.json') after.bylaws.changes = read.data as Handbook['bylaws']['changes']
     if (path === 'pnp/changes.json') after.pnp.changes = read.data as Handbook['pnp']['changes']
     if (path === 'checklist.json') after.checklist = read.data as Handbook['checklist']
+    // An empty list is none: everything on it is settled.
+    if (path === 'inconsistencies.json') {
+      const list = read.data as NonNullable<Handbook['inconsistencies']>
+      if (list.length > 0) after.inconsistencies = list
+      else delete after.inconsistencies
+    }
     if (path === 'bylaws/order.json') orders.articles = read.data as Id[]
     if (path === 'pnp/order.json') orders.chapters = read.data as Id[]
   }

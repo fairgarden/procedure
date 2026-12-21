@@ -98,6 +98,14 @@ item-have = You have it already
 item-have-label = What settles it?
 item-have-button = Check It Off With This
 item-skip = We Do Not Need This
+item-skip-why = Why does your group do without it?
+item-skip-why-note = Optional. Whoever asked for it reads this too.
+question-unit = Counted in
+left-out-status = Something of yours would be left out
+left-out-title = Your rule “{ $title }” goes by more than these questions ask
+left-out-note = Answered as they are, these questions write it again without what it also goes by. Change an answer that brings it back, put it back by hand afterwards, or keep yours as it is:
+# { $because } is what the group said, in its own words.
+item-because = Why: { $because }
 item-take-up = Take It Up After All
 item-reads = What your bylaws say
 item-written = Written down

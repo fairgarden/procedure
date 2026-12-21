@@ -2,14 +2,15 @@ import { describe, expect, it } from 'vitest'
 import { readFolder, exportHandbook } from '@fairgarden/procedure/lib/export'
 import { checklistOf } from '@fairgarden/procedure/lib/handbook/checklist'
 import { compileHandbook } from '@fairgarden/procedure/lib/handbook/compile'
+import { openBundle } from '@fairgarden/procedure/lib/handbook/evaluate'
 import { canonical, filesOf } from '@fairgarden/procedure/lib/handbook/files'
 import { FIRST_QUESTIONS, writeFirst } from '@fairgarden/procedure/lib/handbook/first'
 import { folderOf, FolderError, handbookFromFolder, ownedIn, policyFolder, staleIn } from '@fairgarden/procedure/lib/handbook/folder'
-import { commentsOf, escapeMarkdown, policyComments, policyWords, unescapeMarkdown } from '@fairgarden/procedure/lib/handbook/markdown'
+import { commentsOf, escapeMarkdown, policyComments, policyWords, readWords, unescapeMarkdown, wrapMarkdown } from '@fairgarden/procedure/lib/handbook/markdown'
 import { markdownOf } from '@fairgarden/procedure/lib/handbook/mdast'
 import { bylawsMarkdown, documentMarkdown, referenceTo } from '@fairgarden/procedure/lib/handbook/pages'
 import { policyTestRego, policyToRego, regoOptions } from '@fairgarden/procedure/lib/handbook/rego'
-import { emptyHandbook, type Handbook } from '@fairgarden/procedure/lib/handbook/model'
+import { emptyHandbook, namespaceOf, type Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import { spawnSync } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -70,6 +71,22 @@ describe('a policy as Rego, words and comments', () => {
     const comments = markdownOf(policyComments({ id: 'tricky', title: 'Tricky', topic: 'other', kind: 'statement', text: words, notes: 'Line one.\n\n## Notes\nMore.' }, USD, { ownWords: true }))
     expect(commentsOf(comments).get('tricky')?.get('text')).toBe(words)
     expect(commentsOf(comments).get('tricky')?.get('notes')).toBe('Line one.\n\n## Notes\nMore.')
+  })
+
+  it('makes a bare address a link, and leaves one inside a link’s own address as it is', () => {
+    expect(escapeMarkdown('Write to garden@example.org (or https://example.org).')).toBe('Write to <garden@example.org> (or <https://example.org>).')
+    for (const linked of ['[the treasurer](mailto:treasurer@example.org)', '[the form](https://example.org/form?to=a@b.org)']) expect(escapeMarkdown(linked)).toBe(linked)
+  })
+
+  it('keeps numbered lines that go on from an earlier list as lines, with their own numbers', () => {
+    const words = '1. A warning\n2. A written warning\n\nSerious issues:\n\n3. A suspension\n4. A longer suspension\n\n6. If to the city: the director\nThe Arsenal\n1. Its own list\n2. Numbered from 1\n\n7\\. Already escaped'
+    const markdown = wrapMarkdown(words)
+    expect(readWords(markdown)).toBe(words)
+    // Each line Markdown would take for an item of a list that starts at neither 0 nor 1 says its number as words, on a line of its own.
+    expect(markdown).toContain('3\\. A suspension\\\n4\\. A longer suspension\n')
+    expect(markdown).toContain('6\\. If to the city: the director\\\nThe Arsenal\n')
+    expect(markdown).toContain('1. Its own list\n2. Numbered from 1\n')
+    expect(markdown).toContain('7\\\\. Already escaped')
   })
 })
 
@@ -169,6 +186,47 @@ describe('the documents as a folder', () => {
     expect(canonical(filesOf(handbookFromFolder(folder)))).toBe(canonical(filesOf(handbook)))
     expect(staleIn(folder)).toEqual([])
     expect(ownedIn(folder).filter((file) => file.startsWith('fairgarden/') || ['package.json', 'Readme.md'].includes(file))).toEqual([])
+  })
+
+  it('keeps an organization’s domain as its namespace, in brackets, and compiles it', async () => {
+    const handbook = written()
+    handbook.organization.namespace = '11th.garden'
+    const folder = folderOf(handbook)
+    const [policy] = Object.keys(handbook.policies)
+    const rego = [...folder].find(([file]) => file.endsWith(`/${policy}.rego`))![1]
+    expect(rego).toContain(`\npackage handbook["11th.garden"].policies${policy.includes('-') ? `["${policy}"]` : `.${policy}`}\n`)
+    expect(folder.get('organization.rego')).toContain('\npackage handbook["11th.garden"].organization\n')
+    expect(canonical(filesOf(handbookFromFolder(folder)))).toBe(canonical(filesOf(handbook)))
+    const compiled = await compileHandbook(handbook)
+    expect(compiled.entrypoints.every((entrypoint) => entrypoint.startsWith('handbook/11th.garden/policies/'))).toBe(true)
+    // And asked, by each policy's id.
+    const evaluator = await openBundle(compiled.archive!)
+    expect(evaluator.policies).toEqual(expect.arrayContaining([policy]))
+    // Made from a name, it keeps the digits a name starts with.
+    expect(namespaceOf({ name: '11th Street Community Garden' })).toBe('11th-street-community-garden')
+  })
+
+  it('links the words that mean a parent’s document to its page, kept beside these as files, and reads them back as words', () => {
+    const handbook = written()
+    handbook.origins.trust = {
+      id: 'trust',
+      name: 'The Land Trust',
+      kind: 'parent',
+      folder: '../parents/trust/org/policies',
+      links: { 'license agreement': 'membership/license-agreement', 'Land Trust license agreement': 'membership/license-agreement' },
+    }
+    const article = handbook.bylaws.articles[0]
+    article.sections[0] = { ...article.sections[0], text: 'Each member abides by the Land Trust license agreement, and by the license agreement’s rules.' }
+    // In comments too: a policy's notes.
+    handbook.policies['who-may-serve'] = { ...handbook.policies['who-may-serve'], notes: 'As the license agreement asks of every member.' }
+    const folder = folderOf(handbook)
+    const page = folder.get(`bylaws/${article.id}/${article.sections[0].id}/page.md`)!
+    // The longest phrase that fits, and each once: never a link inside a link.
+    expect(page).toMatch(/\[Land Trust\s+license agreement\]\(\.\.\/\.\.\/\.\.\/\.\.\/parents\/trust\/org\/policies\/membership\/license-agreement\/page\.md\)/)
+    expect(page).toContain('[license agreement](../../../../parents/trust/org/policies/membership/license-agreement/page.md)’s')
+    expect(page).not.toContain('[Land Trust [license agreement]')
+    expect([...folder].find(([file]) => file.endsWith('comments.md') && file.includes('who-may-serve'))?.[1] ?? [...folder.values()].join('')).toContain('[license agreement](')
+    expect(canonical(filesOf(handbookFromFolder(folder)))).toBe(canonical(filesOf(handbook)))
   })
 
   it('has a page for each heading, whose parent sets its order, with the words under it, read back from there', () => {
@@ -428,11 +486,19 @@ const hasRegal = spawnSync(process.env.REGAL ?? 'regal', ['version']).status ===
 
 describe('the folder’s Markdown, as markdownlint reads it', () => {
   it('has nothing in it to fix, with the configuration a distribution starts with', async () => {
+    const handbook = written()
+    // Words as documents have them: a section with no title, addresses in a step and in brackets, and a list numbered on from an earlier one.
+    handbook.bylaws.articles[0].sections.push({ id: 'our-story', title: '', text: 'Neighbours started the garden (write to garden@example.org, or see https://example.org).' })
+    const [procedure] = Object.values(handbook.procedures)
+    procedure.steps[0] = { ...procedure.steps[0], action: 'signs up at https://example.org/sign-up, or writes to team@example.org' }
+    handbook.pnp.chapters[0].intro = 'Minor issues:\n1. A warning\n2. A written warning\n\nSerious issues:\n\n3. A suspension\n4. A longer suspension'
+    const folder = folderOf(handbook)
+    expect(canonical(filesOf(handbookFromFolder(folder)))).toBe(canonical(filesOf(handbook)))
     const root = mkdtempSync(path.join(tmpdir(), 'procedure-markdownlint-'))
     try {
       // As \`fg-dist policy setup\` writes it.
       writeFileSync(path.join(root, '.markdownlint.jsonc'), '{ "MD024": { "siblings_only": true }, "MD013": { "headings": false } }\n')
-      for (const [file, text] of folderOf(written())) {
+      for (const [file, text] of folder) {
         mkdirSync(path.dirname(path.join(root, 'policies', file)), { recursive: true })
         writeFileSync(path.join(root, 'policies', file), text)
       }

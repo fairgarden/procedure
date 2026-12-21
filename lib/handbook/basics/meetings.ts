@@ -100,11 +100,12 @@ const QUORUMS = {
 const MEMBERS = 14
 
 /** Percentages of a group's own choosing: so many there, and so many of the votes. */
-const ownRule = (quorumName: keyof typeof QUORUMS, votes: 'majority' | 'two-thirds' | 'three-quarters'): PermissionPolicy => {
-  const quorum = QUORUMS[quorumName]
-  const needed = wholeFor(quorum, MEMBERS)!
-  const facts = { 'voting-members': MEMBERS, 'members-present': MEMBERS, 'votes-for': 12, ...(votes === 'majority' ? { 'votes-against': 2 } : { 'votes-cast': 14 }) }
-  const parts: Part[] = [
+const ownRule = (quorumName: keyof typeof QUORUMS | 'none', votes: 'majority' | 'two-thirds' | 'three-quarters'): PermissionPolicy => {
+  // No quorum at all: whoever comes decides.
+  const quorum = quorumName === 'none' ? undefined : QUORUMS[quorumName]
+  const needed = quorum ? wholeFor(quorum, MEMBERS)! : 1
+  const facts = { ...(quorum ? { 'voting-members': MEMBERS, 'members-present': MEMBERS } : {}), 'votes-for': 12, ...(votes === 'majority' ? { 'votes-against': 2 } : { 'votes-cast': 14 }) }
+  const parts: Part[] = !quorum ? [] : [
     {
       requirement: {
         id: 'quorum',
@@ -155,12 +156,12 @@ const ownRule = (quorumName: keyof typeof QUORUMS, votes: 'majority' | 'two-thir
       topic: 'voting',
       purpose:
         'A meeting should not need every member, or nothing would ever be decided; but a handful of people should not decide for everyone either.',
-      notes: `With ${MEMBERS} members, ${needed} have to be there.`,
+      notes: quorum ? `With ${MEMBERS} members, ${needed} have to be there.` : 'Whoever comes to a properly called meeting decides.',
       subject: 'The members',
       action: 'pass a motion at a meeting',
     },
     parts,
-    { id: 'most-agree', title: `All ${MEMBERS} come, and 12 vote for it`, facts }
+    { id: 'most-agree', title: quorum ? `All ${MEMBERS} come, and 12 vote for it` : '12 vote for it, and 2 against', facts }
   )
 }
 
@@ -194,6 +195,7 @@ export const DECIDING_BASIC: Basic = {
       label: 'How many of the members have to be there?',
       when: { question: 'rule', is: ['own'] },
       options: options({
+        none: 'No quorum: whoever comes',
         tenth: '10%',
         fifth: '20%',
         quarter: '25%',
@@ -237,7 +239,7 @@ export const DECIDING_BASIC: Basic = {
         : rule === 'committee'
           ? DECIDING_WITH_THE_COMMITTEE
           : rule === 'own'
-            ? ownRule(answers.choice('own-quorum') as keyof typeof QUORUMS, answers.choice('own-votes') as 'majority' | ShareName)
+            ? ownRule(answers.choice('own-quorum') as keyof typeof QUORUMS | 'none', answers.choice('own-votes') as 'majority' | ShareName)
             : DECIDING_WITH_FEWER
     return {
       article: 'Meetings',

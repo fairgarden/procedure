@@ -464,6 +464,54 @@ export interface Messages {
   ItemSkip: Message<Record<never, never>>
   /**
    * ```ftl
+   * item-skip-why = Why does your group do without it?
+   * ```
+   */
+  ItemSkipWhy: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * item-skip-why-note = Optional. Whoever asked for it reads this too.
+   * ```
+   */
+  ItemSkipWhyNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * question-unit = Counted in
+   * ```
+   */
+  QuestionUnit: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * left-out-status = Something of yours would be left out
+   * ```
+   */
+  LeftOutStatus: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * left-out-title = Your rule “{ $title }” goes by more than these questions ask
+   * ```
+   */
+  LeftOutTitle: Message<{
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * left-out-note = Answered as they are, these questions write it again without what it also goes by. Change an answer that brings it back, put it back by hand afterwards, or keep yours as it is:
+   * ```
+   */
+  LeftOutNote: Message<Record<never, never>>
+  /**
+   * { $because } is what the group said, in its own words.
+   *
+   * ```ftl
+   * item-because = Why: { $because }
+   * ```
+   */
+  ItemBecause: Message<{
+    because: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
    * item-take-up = Take It Up After All
    * ```
    */

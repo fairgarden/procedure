@@ -7,9 +7,23 @@ settled one finds out in the middle of an argument.
 
 So the checklist leads the overview, and every draft. It has two parts: what the
 bylaws settle, and the procedures nearly every group ends up writing. What is
-left to do is in view, and what is done is folded away under it. Picking an item
-before there is a draft starts one. An item that another draft already settles
-says which, so nobody writes it twice.
+left to do is in view, then what is being drafted, and what is done is folded
+away under it. Picking an item before there is a draft starts one. An item that
+another draft already settles says which, so nobody writes it twice.
+
+An item a draft settles is not checked off until the draft is adopted: until
+then it is *being drafted*, its box half filled, in the draft and on the
+overview alike. Each part's meter fills a box for each item in force, and says
+how many more are being drafted, and how many the group does without:
+"3 of 16, 2 being drafted, 1 not needed".
+
+A draft started from an item, from the list or by picking the item as it is
+typed, is named for it, and marked as named by the app (its `kind` is
+`checklist`). Its name then follows what the draft settles: "Electing
+officers", then "Electing officers and meetings", then "Electing officers,
+meetings and committees", and after three, how many more. What it puts aside
+is not named. Once somebody names it themselves, it keeps their name, and a
+title somebody typed never changes, even one the same as an item's.
 
 Nothing on it is ever required. It is a list, and not a gate.
 
@@ -64,6 +78,9 @@ they may have been changed here.
 - **Write it yourself**, with what it could say beside it.
 - **Point to what is there already**, if something settles it under another name.
 - **We Do Not Need This** puts it aside, which a reviewer sees in the draft.
+  Why, where the group says, is kept beside it, as `because` in
+  `checklist.rego`, and shown on the list: a parent that asked for it reads it
+  too. Taking it up again forgets why it was put aside.
 
 What a [parent organization's](/overview/inheriting) bylaws settle is settled
 here too, and a group can write one of its own as well.
@@ -79,6 +96,80 @@ policy of its own.
 It reaches a group with the rest of the parent's documents, and comes first on
 its list. Each group settles it its own way. Starting from the parent's own
 makes a copy, which is the group's to change.
+
+## Where the documents disagree with themselves
+
+Documents a group had before it wrote them down here often disagree with
+themselves: one section says an expense above $60 takes two officers, another
+that the members vote on it. Whoever brings them in keeps every word as it
+was adopted, has the policies keep to one reading, and notes the rest as an
+inconsistency: what it is about, the question the group would have to decide,
+what each passage says, which reading the policies keep to meanwhile, and the
+policies it is about. A group that cannot change its documents yet, as one
+whose bylaws a garden adopted long ago, keeps them as they are and sees what
+is left to settle.
+
+They are on the home page, beside the checklist, and each in full under
+*Inconsistencies to resolve*, with its policies linked. *Resolve It in a
+Draft* starts a draft named for it. There, once the words agree, *Mark It
+Resolved* takes it off the list; the home page shows it as being resolved in
+that draft until the draft is adopted, and *It Is Not Resolved* puts it back.
+Only a draft that took it off the list it started from is resolving it: one
+started before it was noted never had it.
+
+They are kept as `inconsistencies.rego` (see [the files](/overview/files)).
+Nothing in them is binding, so settling one, or noting one, is agreed to by
+whoever acts between the members' meetings, as the checklist is. The checks
+say where one is noted twice, or names a policy that is gone. An agent bringing
+documents in is asked to note them, in `inconsistencies.json`, rather than to
+choose silently.
+
+### Found by the checks
+
+Some are found without anybody reading for them. Two standards can ask the
+same question, one about everything of a kind and one about a part of it: who
+decides what, and who approves spending. A group answers both, each with a
+policy of its own, and nothing else would notice them disagree, since each
+holds by its own examples. So the checks ask each example of the narrower
+policy of the broader one too, as the part it is about (its `decision-kind`
+choice for purchases, say), and where the two have somebody different decide,
+they say so: as advice in a draft, and on the home page, from the policies in
+force, under *Found by comparing your policies*. Who decides is compared as a
+role, an outcome's `authority`, or else read from its words as a step's are
+("the Treasurer", "the members"). What is noted already, as an inconsistency
+of the two policies, is not said again.
+
+Which standards overlap is said once, in `lib/handbook/overlaps.ts`, for every
+group: the decision table beside spending, emergencies, grants, activities that
+raise money, and changes to the space. A group names its own choices, so each
+overlap lists the ids a choice for the part may have.
+
+### Found by an AI agent
+
+The rest is in the words, and found by reading them: *Look for Them With an
+AI Agent* starts a draft, and the prompt there has an agent read everything,
+change nothing, and give back what it finds as `inconsistencies.json`, after
+asking which are right (see [with an AI agent](/overview/agents#finding-where-the-documents-disagree)).
+
+## Easier to keep up to date
+
+Some of what a group put in its bylaws is about running things day to day, or
+holds a sum of money that inflation alone will want changed. In the bylaws,
+each change to it takes notice and a vote of the members; in the policies and
+procedures, whoever adopts those can change it. The checks advise each such
+rule as `belongs-in-pnp`, and the home page, for whoever can write drafts,
+suggests each section of the bylaws whose every rule is one: a few at a time,
+and all of them under *Easier to keep up to date*.
+
+*Move It to the P&P* moves the section in a draft, the one being written or a
+new one named for it: its heading, its words exactly as they are, and the
+policies read from them become a chapter of the P&P, its words the chapter's
+own. An article left empty goes too. It is still a change to the bylaws, so the
+members agree to it once. *Keep It in the Bylaws* puts a suggestion aside for
+the site, as a kept update is, with no draft, since it changes nothing; *Keep
+Them All in the Bylaws* puts aside every one there is. A section is never
+suggested where any rule in it governs, where something is set by its words, as
+a position, or where it is a parent's; nor is what the group is for.
 
 ## Starting with a title
 
@@ -97,6 +188,11 @@ matched by words, in the browser, and nothing typed is sent anywhere.
 - `lib/handbook/basics/` has the questions of the bylaws, and what their answers
   write; those of the procedures are beside each example, in `library/`
 - `lib/handbook/suggest.ts` matches a title
+- `lib/handbook/suggestions.ts` finds the sections that would be easier to keep
+  in the P&P, and moves one there
+- `lib/handbook/inconsistencies.ts` settles inconsistencies and puts them
+  back, `lib/handbook/overlaps.ts` finds where overlapping policies disagree,
+  and `lib/checklist-page.ts` lists both with the checklist
 
 Whatever is written for an item says so in `covers`, so answering its questions
 again writes over what they wrote before, wherever it has been moved to.

@@ -38,6 +38,12 @@ export default async function AgentPage({ params }: { params: Promise<DraftParam
           <LocaleDrafts.AgentHaveLink />
         </Link>
       </Note>
+      <Note>
+        <LocaleDrafts.AgentDisagree />{' '}
+        <Link href={`${at}/review`}>
+          <LocaleDrafts.AgentDisagreeLink />
+        </Link>
+      </Note>
       <AgentSteps place={place} draft={draft} person={standing.sub} prompt={`${at}/prompt`} copied={<LocaleDrafts.AgentCopied />} talk={<LocaleDrafts.AgentStepTalk />}>
         <LocaleDrafts.AgentStepTalkNote />
       </AgentSteps>

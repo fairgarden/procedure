@@ -1,6 +1,6 @@
 import { addChapter, placePolicy } from '../forms/outline.ts'
 import { articleFor } from './articles.ts'
-import { drop } from './starters.ts'
+import { drop, noteWords, sameNamed, takenOver, type Written } from './starters.ts'
 import { BASICS } from './basics/index.ts'
 import { holderOf } from './inherit.ts'
 import { noteWritten } from './written.ts'
@@ -76,17 +76,24 @@ export const standingIn = ({ bylaws, checklist }: Handbook, basic: Basic): Stand
 }
 
 export const without = (handbook: Handbook, id: Id): void => {
-  const { unneeded = [], ...checklist } = handbook.checklist ?? {}
+  const { unneeded = [], because = {}, ...checklist } = handbook.checklist ?? {}
   const rest = unneeded.filter((other) => other !== id)
-  const kept = { ...checklist, ...(rest.length > 0 ? { unneeded: rest } : {}) }
+  const reasons = Object.fromEntries(Object.entries(because).filter(([other]) => other !== id))
+  const kept = { ...checklist, ...(rest.length > 0 ? { unneeded: rest } : {}), ...(Object.keys(reasons).length > 0 ? { because: reasons } : {}) }
   if (Object.keys(kept).length > 0) handbook.checklist = kept
   else delete handbook.checklist
 }
 
-/** Put it aside, or take it up again. */
-export const setUnneeded = (handbook: Handbook, id: Id, unneeded: boolean): void => {
+/** Put it aside, with why where the group says, or take it up again. */
+export const setUnneeded = (handbook: Handbook, id: Id, unneeded: boolean, because = ''): void => {
   without(handbook, id)
-  if (unneeded) handbook.checklist = { ...handbook.checklist, unneeded: [...(handbook.checklist?.unneeded ?? []), id] }
+  if (!unneeded) return
+  const reason = because.trim().slice(0, 400)
+  handbook.checklist = {
+    ...handbook.checklist,
+    unneeded: [...(handbook.checklist?.unneeded ?? []), id],
+    ...(reason ? { because: { ...handbook.checklist?.because, [id]: reason } } : {}),
+  }
 }
 
 /**
@@ -95,6 +102,15 @@ export const setUnneeded = (handbook: Handbook, id: Id, unneeded: boolean): void
  * the same name: the answers are what they have just said. A parent's rule is
  * never written over.
  */
+/** Written over a rule of theirs under its own name too, as under another: called what it was, its words looked over. See `sameNamed`. */
+const overTheirs = (handbook: Handbook, { written, renamed }: { written: Written; renamed: Map<Id, Id> }): { written: Written; renamed: Map<Id, Id> } => {
+  const same = sameNamed(handbook, written)
+  return { written: same.written, renamed: new Map([...renamed, ...same.ids]) }
+}
+
+/** The basic that says how the bylaws change: kept with them as well, so never written over another rule. */
+const CHANGING = 'changing-the-bylaws'
+
 export const buildBasic = (handbook: Handbook, basic: Basic, answers: Answers): void => {
   const built = structuredClone(basic.build(answers))
   without(handbook, basic.id)
@@ -104,9 +120,15 @@ export const buildBasic = (handbook: Handbook, basic: Basic, answers: Answers): 
     setLeads(handbook, built.leads)
     seatOfficers(handbook)
   }
-  const { article: title, sections, chapter: name, changes, positions = [], ...made } = inTheirWords(handbook, built)
-  const policies = made.policies.filter(({ id }) => !holderOf(handbook, { kind: 'policies', id }))
-  const procedures = (made.procedures ?? []).filter(({ id }) => !holderOf(handbook, { kind: 'procedures', id }))
+  const { article: title, sections: own, chapter: name, changes, positions = [], ...made } = inTheirWords(handbook, built)
+  // A rule of the group's own for the same thing is written over in its place, words and all left as they are: see `takenOver`.
+  // Not how the bylaws change, which is kept with them too, and in step with them.
+  const { written: taken, renamed } = basic.id === CHANGING
+    ? { written: { policies: made.policies, procedures: made.procedures ?? [], bylaws: { article: title, sections: own } }, renamed: new Map<Id, Id>() }
+    : overTheirs(handbook, takenOver(handbook, { policies: made.policies, procedures: made.procedures ?? [], bylaws: { article: title, sections: own } }))
+  const sections = taken.bylaws?.sections ?? []
+  const policies = taken.policies.filter(({ id }) => !holderOf(handbook, { kind: 'policies', id }))
+  const procedures = taken.procedures.filter(({ id }) => !holderOf(handbook, { kind: 'procedures', id }))
   if (changes) handbook.bylaws.changes = changes
 
   for (const { id, covers } of Object.values(handbook.positions)) if (covers === basic.id) delete handbook.positions[id]
@@ -146,6 +168,7 @@ export const buildBasic = (handbook: Handbook, basic: Basic, answers: Answers): 
   const fresh = procedures.filter(({ id }) => !handbook.pnp.chapters.some((chapter) => chapter.procedures.includes(id)))
   for (const procedure of procedures) handbook.procedures[procedure.id] = procedure
   noteWritten(handbook, `basic:${basic.id}`, releaseOfBasic(basic), { policies, procedures })
+  noteWords(handbook, basic, renamed)
   if (loose.length + fresh.length === 0) return
   const into = handbook.pnp.chapters.find((chapter) => chapter.title === (name ?? title)) ?? addChapter(handbook, name ?? title)
   for (const { id } of fresh) into.procedures.push(id)

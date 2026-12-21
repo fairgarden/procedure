@@ -10,6 +10,8 @@ import {
   Id,
   field,
   namespaceOf,
+  isNamespace,
+  type Namespace,
   termValue,
   type ChoicePolicy,
   type Condition,
@@ -66,12 +68,12 @@ const UNNAMED = 'organization'
 export { field }
 /** An id as a name of Rego's own, as a rule's or an import's is: `days_since`, from `days-since`. */
 export const ident = (id: Id): string => name(id).replaceAll('-', '_')
-export const packageFor = (namespace: Id, id: Id) => `handbook${field(namespace)}.policies${field(id)}`
-const testPackageFor = (namespace: Id, id: Id) => `handbook${field(namespace)}.tests${field(`${id}_test`)}`
+export const packageFor = (namespace: Namespace, id: Id) => `handbook${field(namespace)}.policies${field(id)}`
+const testPackageFor = (namespace: Namespace, id: Id) => `handbook${field(namespace)}.tests${field(`${id}_test`)}`
 export const policyPath = (id: Id) => `handbook/policies/${id}.rego`
 export const testPath = (id: Id) => `handbook/tests/${id}_test.rego`
 /** What a policy is asked as, in a bundle compiled to WebAssembly. */
-export const entrypointFor = (namespace: Id, id: Id) => `handbook/${namespace}/policies/${id}/decision`
+export const entrypointFor = (namespace: Namespace, id: Id) => `handbook/${namespace}/policies/${id}/decision`
 
 /*
  * Words from strangers, made safe for where they go.
@@ -557,6 +559,11 @@ const name = (id: Id) => {
   if (!isId(id)) throw new Error(`${JSON.stringify(String(id))} is not a name`)
   return id
 }
+/** A namespace, as a package keeps it: an id, or a domain, as `11th.garden`. */
+const namespaceName = (namespace: Namespace) => {
+  if (!isNamespace(namespace)) throw new Error(`${JSON.stringify(String(namespace))} is not a namespace`)
+  return namespace
+}
 
 /*
  * The rules.
@@ -651,6 +658,8 @@ export interface RegoOptions extends EnglishOptions {
   clauses?: ReadonlyMap<Id, Record<string, string[]>>
   /** Whose the task each policy makes somebody's is, by its id: kept in its package, for procedure's own policies to put together. */
   responsibilities?: ReadonlyMap<Id, Record<Id, Record<string, string>>>
+  /** Who a bundle of several organizations' documents asks these as, where it is one: their first tenant (see `Organization.tenants`). */
+  tenant?: string
 }
 
 /** What a handbook's policies are written with. */
@@ -691,7 +700,8 @@ export const regoOptions = (handbook: Pick<Handbook, 'organization' | 'policies'
       }
     }
   }
-  return { currency: handbook.organization.currency, namespace: namespaceOf(handbook.organization), imports, own: policies, standards, ...(clauses.size > 0 ? { clauses } : {}) }
+  const tenant = handbook.organization.tenants?.[0]
+  return { currency: handbook.organization.currency, namespace: namespaceOf(handbook.organization), imports, own: policies, standards, ...(clauses.size > 0 ? { clauses } : {}), ...(tenant ? { tenant } : {}) }
 }
 
 /** The fact's policy, where it is one the fact can be taken from. */
@@ -705,7 +715,7 @@ const linkedIn = (policy: DecidingPolicy, options: RegoOptions): Id[] => [
 
 /** `import data.handbook.policies.<id>`, for each policy it goes by. */
 const importsOf = (policy: DecidingPolicy, options: RegoOptions): string[] =>
-  linkedIn(policy, options).map((id) => `import data.${packageFor(name(options.namespace ?? UNNAMED), name(id))}${importedAs(id) === id ? '' : ` as ${importedAs(id)}`}`)
+  linkedIn(policy, options).map((id) => `import data.${packageFor(namespaceName(options.namespace ?? UNNAMED), name(id))}${importedAs(id) === id ? '' : ` as ${importedAs(id)}`}`)
 
 const typeCheck = (fact: Fact): string[] => {
   const value = `input.facts${field(name(fact.id))}`
@@ -831,7 +841,7 @@ export const sortedImports = (lines: string[]): string[] => {
 const header = (policy: Policy, options: RegoOptions): string[][] => {
   const kept = options.own ? (Object.hasOwn(options.own, policy.id) ? options.own[policy.id] : undefined) : policy
   return [
-    [...metadata({ title: policy.title || policy.id, description: policy.purpose }), ...(kept ? sourceLines(kept) : []), `package ${packageFor(name(options.namespace ?? UNNAMED), name(policy.id))}`],
+    [...metadata({ title: policy.title || policy.id, description: policy.purpose }), ...(kept ? sourceLines(kept) : []), `package ${packageFor(namespaceName(options.namespace ?? UNNAMED), name(policy.id))}`],
     sortedImports(['import rego.v1', ...(decides(policy) ? importsOf(policy, options) : [])]),
   ]
 }
@@ -1145,7 +1155,7 @@ export const policyTestRego = (policy: Policy, options: RegoOptions): string | u
           ? `The examples of ${policy.title || id}, as tests: opa test shows whether the rules give the answers the organization says they should.`
           : `What ${policy.title || id} settles, as tests: opa test shows it still stands where it is asked.`
       ),
-      `package ${testPackageFor(name(options.namespace ?? UNNAMED), id)}`,
+      `package ${testPackageFor(namespaceName(options.namespace ?? UNNAMED), id)}`,
     ],
   ]
   // Imported once the tests are written: only what they ask.
@@ -1161,10 +1171,15 @@ export const policyTestRego = (policy: Policy, options: RegoOptions): string | u
   const factsOf = (example: DecidingPolicy['examples'][number]) =>
     deciding!.facts.filter((fact) => Object.hasOwn(example.facts, fact.id)).map((fact) => `"${name(fact.id)}": ${factLiteral(example.facts[fact.id])}`)
   // Asked with these facts: on one line where it fits, else a fact a line, as `opa fmt` keeps it.
-  const askedWith = (head: string, facts: string[], depth: number, tail = ''): string[] => {
+  // As whom, too, where it says: a standard several organizations answer in one bundle hears each only for its own tenant.
+  const askedWith = (head: string, facts: string[], depth: number, tail = '', as?: string): string[] => {
     const indent = '\t'.repeat(depth)
-    const one = `${indent}${head}{"facts": {${facts.join(', ')}}}${tail}`
-    return withinWidth(one) || facts.length === 0 ? [one] : [`${indent}${head}{"facts": {`, ...facts.map((fact) => `${indent}\t${fact},`), `${indent}}}${tail}`]
+    const whom = as === undefined ? '' : `, "tenant": ${regoString(as)}`
+    const one = `${indent}${head}{"facts": {${facts.join(', ')}}${whom}}${tail}`
+    if (withinWidth(one) || facts.length === 0) return [one]
+    if (as === undefined) return [`${indent}${head}{"facts": {`, ...facts.map((fact) => `${indent}\t${fact},`), `${indent}}}${tail}`]
+    // Two keys, so each on a line of its own.
+    return [`${indent}${head}{`, `${indent}\t"facts": {`, ...facts.map((fact) => `${indent}\t\t${fact},`), `${indent}\t},`, `${indent}\t"tenant": ${regoString(as)},`, `${indent}}${tail}`]
   }
   for (const example of deciding?.examples ?? []) {
     const test = unique(`test_${ident(example.id)}`)
@@ -1180,6 +1195,24 @@ export const policyTestRego = (policy: Policy, options: RegoOptions): string | u
       `${test} if {`,
       ...askedWith('answer := policy.decision with input as ', factsOf(example), 1),
       ...checks.map((check) => `\t${check}`),
+      '}',
+    ])
+  }
+
+  // What it allows, nothing these documents follow refuses outright in the standard it answers: no organization they follow says no where they say yes.
+  const answered = options.standards?.get(policy.id)
+  const beneath = deciding?.kind === 'permission' && answered && !answeredByProcedure(answered) ? packageOfStandard(answered) : undefined
+  let agrees = false
+  for (const example of beneath ? deciding!.examples : []) {
+    if ((example.expect as { allow?: boolean }).allow !== true) continue
+    agrees = true
+    blocks.push([
+      ...comment(`What it allows in "${example.title || example.id}", nothing these documents follow refuses outright in the standard it answers.`),
+      `${unique(`test_${ident(example.id)}_nothing_beneath_refuses`)} if {`,
+      ...askedWith('answers := [answer | answer := standard.decision with input as ', factsOf(example), 1, ']', options.tenant),
+      '\tevery answer in answers {',
+      '\t\tnot refused_beneath(answer)',
+      '\t}',
       '}',
     ])
   }
@@ -1241,6 +1274,24 @@ export const policyTestRego = (policy: Policy, options: RegoOptions): string | u
     )
   }
   if (conflicted) blocks.push([...comment('Whether something it settles is settled otherwise by an organization that follows these documents.'), 'conflicted(answer) if count(answer.conflicts) > 0'])
+  if (agrees) {
+    blocks.push(
+      [...comment('This policy’s own answer, among those the standard puts together.'), `own := \`${packageFor(namespaceName(options.namespace ?? UNNAMED), id)}.decision\``],
+      [
+        // Only beside this one: where it is not among them, as where an organization that follows these documents may replace it, nothing is beneath it.
+        ...comment('Whether an answer beneath this one, of an organization these documents follow, refuses outright: for what it was told, and not for what it was not.'),
+        'refused_beneath(answer) if {',
+        '\tsome mine in answer.by',
+        '\tmine.by == own',
+        '\tsome other in answer.by',
+        '\tother.layer < mine.layer',
+        '\tother.decision.allow == false',
+        '\tnot lacking(other)',
+        '}',
+      ],
+      [...comment('Whether an answer wants facts it was not told.'), 'lacking(other) if count(other.decision.missing) > 0']
+    )
+  }
   if (blocks.length === importsAt) {
     if (!deciding) return undefined
     blocks.push(comment('It has no examples yet.'))
@@ -1250,8 +1301,9 @@ export const policyTestRego = (policy: Policy, options: RegoOptions): string | u
     importsAt,
     0,
     sortedImports([
-      ...(deciding && deciding.examples.length > 0 ? [`import data.${packageFor(name(options.namespace ?? UNNAMED), id)} as policy`] : []),
-      ...elsewhere.filter(({ alias }) => asked.has(alias)).map(({ alias, pkg }) => `import data.${pkg} as ${alias}`),
+      ...(deciding && deciding.examples.length > 0 ? [`import data.${packageFor(namespaceName(options.namespace ?? UNNAMED), id)} as policy`] : []),
+      ...elsewhere.filter(({ alias }) => asked.has(alias) || (agrees && alias === 'standard')).map(({ alias, pkg }) => `import data.${pkg} as ${alias}`),
+      ...(agrees && !elsewhere.some(({ alias }) => alias === 'standard') ? [`import data.${beneath} as standard`] : []),
       'import rego.v1',
     ])
   )

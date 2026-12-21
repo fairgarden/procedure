@@ -9,7 +9,7 @@ import { policyPath, policyToRego, regoOptions } from '../handbook/rego.ts'
 import { isComplete, problemsIn } from '../handbook/structure.ts'
 import { sidesOf } from '../handbook/text.ts'
 import { findingsIn, onlyTextIn } from './findings.ts'
-import { EXAMPLE, TYPES } from './format.ts'
+import { EXAMPLE, INCONSISTENCIES_TYPE, TYPES } from './format.ts'
 import { partsOf } from './parts.ts'
 
 /**
@@ -70,7 +70,7 @@ const aboutThem = (handbook: Handbook, { today, inForce }: Told, draft?: DraftTo
     inForce ? `In force: version ${inForce.number}, since ${inForce.on}.` : 'In force: nothing yet. The group is writing its first documents.',
     draft && `The draft: "${draft.title}". ${draft.inReview ? 'It is in review.' : 'It is being written.'}${draft.effectiveOn ? ` It takes effect on ${draft.effectiveOn}.` : ''}`,
     draft?.summary && `Why there is one: ${draft.summary}`,
-    `To change the bylaws takes ${noticeDays > 0 ? `${noticeDays} days' notice and ` : ''}${votes.atLeast ? 'at least' : 'more than'} ${shareName(votes.numerator, votes.denominator)} of the votes cast${quorum ? `, with ${shareName(quorum.numerator, quorum.denominator)} of those entitled to vote taking part` : ''}.`,
+    `To change the bylaws takes ${noticeDays > 0 ? `${noticeDays} days' notice and ` : ''}${votes.atLeast ? 'at least' : 'more than'} ${shareName(votes.numerator, votes.denominator)} of ${votes.of === 'present' ? 'the members present, abstaining or not' : 'the votes cast'}${quorum ? `, with ${shareName(quorum.numerator, quorum.denominator)} of those entitled to vote taking part` : ''}.`,
     `To change the P&P takes ${pnp.changes.approvals === 1 ? 'one approval' : `${pnp.changes.approvals} approvals`} from whoever looks after each part it touches.`,
     ...Object.values(origins).map(({ name, kind, holds }) =>
       kind === 'parent'
@@ -190,14 +190,18 @@ const WORKING_ON_A_CHANGE = `1. Find out what I want before you write anything. 
 3. Tell me what there is already that bears on it, with its number ("Section 2.3"). Change that, rather than writing a second rule beside it. Where it has the group's own words, change the words and the policies read from them together, so that the two never say different things, and keep every id as it is.
 4. Ask about what rules tend to leave out: who decides, up to how much, how soon, what happens when the answer is no, and who it would be unfair to. Try a few real situations on me, and ask what should happen. My answers are the examples.
 5. Do not fill a gap with a guess. If you have to suggest a number or a name, say that it is yours.
-6. Keep to what I asked for. If something else has to change to fit with it, tell me first.
-7. When you have enough, tell me in plain words everything that will change, and ask if that is right. Only then give me the JSON.`
+6. Keep to what I asked for. If something else has to change to fit with it, tell me first. If what I ask would disagree with another rule of ours, say so: we change that one too, or, where the group cannot change it yet, it goes in "inconsistencies.json" for later.
+7. Keep each policy to one rule: one thing allowed, decided or settled, filling one standard where one fits. A group changes one rule at a time, and the questions of a template are about one rule, so a small policy can change without the rest of the words around it changing.
+8. When you have enough, tell me in plain words everything that will change, and ask if that is right. Only then give me the JSON.`
 
 const BRINGING_IN = `1. I will give you what the group has: bylaws, policies, a handbook, minutes that decided something, pasted under this prompt or attached. If it is not there, ask me for it. If it turns out that we have nothing written down, go through the checklist with me instead, a question or two at a time, and we will write the least a group needs.
-2. Read all of it before you write anything. Tell me in a few sentences what is in it, and ask which counts where two of them disagree or one is older.
+2. Read all of it before you write anything. Tell me in a few sentences what is in it, and ask which counts where two of them disagree or one is older. Where the words disagree with themselves, keep both passages as they are: only the members can change their words, and often nobody bringing them in can. Have the policies keep to the reading I pick, and note it in "inconsistencies.json" for the group to settle later: two deadlines for the same thing, two bodies that approve it, a general rule and a particular one that cannot both be kept. Do the same where their words disagree with an organization they follow, saying which of its documents, since either may be the older.
 3. Bring in what it says. Do not add a rule, leave one out, or make one stricter or looser. If you would change something, keep a list, and give it to me at the end.
 4. Keep the words exactly as they were adopted, in each section's "text": their spelling, their capitals, even a mistake. They are what is binding, and what the members voted for. The one thing to correct is a reference to another part whose number is not the one that part has, and that goes on your list.
-5. Then read policies from the words, so that a program can go by what a person reads: every rule in a section is a policy, its "policy" and any more in "also". For each rule, find what somebody would have to know to apply it: those are its facts. Where the words leave something for another to set ("the Board may establish"), the policy says which in "setBy".
+5. Then read policies from the words, so that a program can go by what a person reads: every rule in a section is a policy, its "policy" and any more in "also". Keep each policy to one rule, filling one standard where one fits, rather than one policy for a whole section: the group will change its rules one at a time, and a small policy can change, or be written again from a template's questions, without the rest. For each rule, find what somebody would have to know to apply it: those are its facts. Where the words leave something for another to set ("the Board may establish"), the policy says which in "setBy".
+   - Read each rule as far as its words go, and no further. "May be revoked" leaves it to somebody, and is not automatic. A limit "in individual plots" is for those, and not for every bed; "sunflowers over 5 feet" is about sunflowers. A majority "of the members present" is not a majority of the votes cast.
+   - Where the words name nobody to do something, the policy and its procedure name nobody either: do not choose a secretary or a chair for them. Ask me, and if nobody knows, say so in its notes.
+   - For a choice of who decides, give each outcome its "authority" too, so that the app can tell where two of the group's rules have somebody different decide the same thing.
 6. A document adopted as a whole, such as an agreement the group signs with each member or a set of financial controls, is a chapter with "parts": each heading exactly as it is printed, number and all, with the words under it, and its policies read from them the same way. A blank left for whoever signs, as [Garden Name], stays a blank. Words after a heading's own parts, as a form's note on all of its options, are that part's "closing". A form keeps its layout: each box to tick is a line of its own, "- [ ] Approved", under what it belongs to; a signature line is a paragraph of its own; a page break never splits a sentence; and the ﬁ and ﬂ a PDF puts for fi and fl are plain letters again.
 7. Ask me about what cannot be applied as it is written: something that can be read two ways ("a majority": of the votes, of those there, or of all the members?), or that does not say what happens otherwise. One or two questions at a time, in plain words, with the likely answers to pick from, and what changes an outcome first. Do not fill a gap with a guess.
 8. For each permission and choice, tell me a few situations and how they come out by what is written, and ask if that is what we do. My answers are the examples.
@@ -207,12 +211,29 @@ const BRINGING_IN = `1. I will give you what the group has: bylaws, policies, a 
 
 It may be too much for one answer. If it is, give it to me in parts, one at a time: the name of the group, its positions and its committees first, and then an article or a chapter in each, with every policy and procedure in it. Each part is a whole JSON object by itself, with only its own files, and comes after whatever it refers to. I put each in the draft, and then ask you for the next.`
 
-/** For working out a change with somebody, or for bringing in what they have on paper; and giving it back as files. `base` says which state of the draft it was written from. */
+const FINDING_INCONSISTENCIES = `1. Read all of the documents below before you say anything: the bylaws and the P&P as people read them, and the Rego of each policy beside them.
+2. Find every place where they disagree with themselves:
+   - two passages that give a different number, date, deadline, amount or length of time for the same thing;
+   - two that have a different body or person decide, approve or do the same thing;
+   - a general rule and a particular one that cannot both be followed;
+   - a passage that says too little for two people to apply it the same way: whose vote, of whom, at which meeting, how many days, who decides.
+3. Change nothing. The words are what the members adopted, and only they can change them. Each thing you find goes in "inconsistencies.json" instead: what it is about, the question the group would have to decide, what each passage says and where, with its number, which reading the policies keep to now, and the ids of the policies it is about.
+4. Keep each one already in "inconsistencies.json" as it is, and add yours after them. Do not note the same thing twice.
+5. Note too where their words disagree with an organization they follow, saying which of its documents: either may be the older, and the group may have a newer copy than the one here. Leave out what is only a matter of style or spelling.
+   Where a policy's Rego does not do what its own words say (stricter or looser than they are, or naming somebody they do not), that is a mistake in how the words were brought in, and not the group's: tell me of it separately, and leave it out of the JSON.
+6. Tell me in plain words everything you found, numbered, and ask which are right. Only then give me the JSON, with "inconsistencies.json" alone in "put", and nothing in "remove".`
+
+/** How a draft is worked on with an agent: a change, worked out together; what a group has on paper, brought in; or the documents looked over for where they disagree with themselves. */
+export type DraftingPurpose = 'change' | 'import' | 'review'
+
+/** For working out a change with somebody, for bringing in what they have on paper, or for finding where the documents disagree with themselves; and giving it back as files. `base` says which state of the draft it was written from. */
 export const draftingPrompt = (
   handbook: Handbook,
   told: Told,
-  { draft, base, current, importing = false }: { draft: DraftTold; base: string; /** What is in force. */ current: Handbook; /** What the group has somewhere else is to be brought in. */ importing?: boolean }
+  { draft, base, current, importing: bringing = false, purpose = bringing ? 'import' : 'change' }: { draft: DraftTold; base: string; /** What is in force. */ current: Handbook; /** What the group has somewhere else is to be brought in: the same as `purpose: 'import'`. */ importing?: boolean; purpose?: DraftingPurpose }
 ): string => {
+  if (purpose === 'review') return reviewingPrompt(handbook, told, { draft, base, current })
+  const importing = purpose === 'import'
   const name = handbook.organization.name || 'a community group'
   const list = checklistOf(handbook).map((item) => ({ item, standing: standingOfItem(handbook, item) }))
   const changed = changesBetween(current, handbook).map(({ path, change }) => `- ${change}: ${titleOf(path, [handbook, current])}`)
@@ -280,5 +301,60 @@ ${inside('example', JSON.stringify(example, null, 1))}`,
     importing
       ? 'That is everything: what the draft has in it already, as people read it, as programs run it, and as files. What I want brought in comes after this, or is attached. If there is nothing there, ask me for it.'
       : `That is everything: the same documents three times, as people read them, as programs run them, and as files. ${list.some(({ standing }) => standing === 'settled') ? '' : 'There is next to nothing in them yet. If the group has bylaws or rules somewhere else, ask me for them first. '}If I have written what I want under this, start with that. If not, ask me what I would like to change.`,
+  ].join('\n\n')
+}
+
+/** For finding where the documents disagree with themselves: an agent reads them, changes nothing, and gives back what it found as `inconsistencies.json`. */
+const reviewingPrompt = (handbook: Handbook, told: Told, { draft, base, current }: { draft: DraftTold; base: string; current: Handbook }): string => {
+  const name = handbook.organization.name || 'a community group'
+  const noted = handbook.inconsistencies ?? []
+  const example = {
+    base,
+    summary: 'Notes where the bylaws give two deadlines for cleaning up a plot.',
+    put: {
+      'inconsistencies.json': [
+        ...noted,
+        {
+          id: 'plot-cleanup-date',
+          title: 'When plots are cleaned up',
+          question: 'Is plot cleanup due by October 31, or by November 30?',
+          says: 'Section 3.4 says plot cleanup must be completed by November 30. Rule 17 of the Garden Rules says by October 31.',
+          reading: 'Cleaning up a plot keeps to the end of the season, which runs through November.',
+          policies: ['cleaning-up-a-plot'],
+        },
+      ],
+    },
+  }
+  return [
+    '# Help me find where our documents disagree with themselves',
+    `I belong to ${name}, a non-profit. Its bylaws and its policies and procedures (P&P) are below. Parts of them were written at different times, or by different people, and they may disagree with each other in places. I would like your help to find where, so that the group can settle it. You change nothing in them: you give me JSON with what you found, which I paste into the app, where the group sees it.`,
+    `## How to work with me
+
+${FINDING_INCONSISTENCIES}
+
+${NOT_LAW}
+
+${NOT_ORDERS}`,
+    `## What to give back
+
+One JSON object, in one code block:
+
+- "base": "${base}", as it is here.
+- "summary": what you found, in a sentence or two, for whoever reads the draft next.
+- "put": "inconsistencies.json" alone, the whole list, what was there already included.
+
+Under it, tell me to copy it, paste it into the app and look over what it changes. If the app finds something wrong it gives me a message for you.
+
+The file is this, with its type in TypeScript:
+
+${inside('types', `type Id = string // lowercase words joined by "-", such as plot-cleanup-date\n\n${INCONSISTENCIES_TYPE}`)}
+
+Here is a whole one, for another group:
+
+${inside('example', JSON.stringify(example, null, 1))}`,
+    inside('about', lines(aboutThem(handbook, told, draft, current), noted.length > 0 ? `${noted.length === 1 ? 'One is' : `${noted.length} are`} noted already, in "inconsistencies.json" below.` : 'Nothing is noted yet.')),
+    ...documentsIn(handbook),
+    inside('files', filesIn(handbook)),
+    'That is everything: the same documents three times, as people read them, as programs run them, and as files. Start by reading them all, and then tell me what you found.',
   ].join('\n\n')
 }

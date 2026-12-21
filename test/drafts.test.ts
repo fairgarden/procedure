@@ -456,3 +456,84 @@ describe('promoting, while developing', () => {
     await expect(drafts.promote(TENANT, draft.id, 'ana')).rejects.toMatchObject({ code: 'checks_failed' })
   })
 })
+
+describe('a draft’s title', () => {
+  it('follows what it settles of the checklist, while it is the one the checklist gave it', async () => {
+    const { drafts } = on
+    const { buildBasic, usualAnswers } = await import('@fairgarden/procedure/lib/handbook/basics')
+    const { itemIn } = await import('@fairgarden/procedure/lib/handbook/checklist')
+    const now = (await drafts.inForce(TENANT)).handbook
+    const settle = (id: string) => (handbook: Parameters<typeof buildBasic>[0]) => {
+      const { basic } = itemIn(handbook, id)!
+      buildBasic(handbook, basic!, usualAnswers(basic!.questions))
+    }
+    // Started from an item, as the checklist starts one: named for it.
+    const electing = itemIn(now, 'electing')!.title
+    const draft = await drafts.createDraft(TENANT, 'ana', { title: electing, kind: 'checklist' })
+    await drafts.editDraft(TENANT, draft.id, 'ana', settle('electing'))
+    const titleOf = async (id: string) => (await drafts.findDraft(TENANT, id))!.title
+    expect(await titleOf(draft.id)).toBe(electing)
+    // Another item, and it says both.
+    await drafts.editDraft(TENANT, draft.id, 'ana', settle('meetings'))
+    expect(await titleOf(draft.id)).toBe(`${electing} and meetings`)
+    await drafts.editDraft(TENANT, draft.id, 'ana', settle('committees'))
+    expect(await titleOf(draft.id)).toBe(`${electing}, meetings and committees`)
+    // A change that settles nothing new leaves it as it is.
+    await drafts.editDraft(TENANT, draft.id, 'ana', () => undefined)
+    expect(await titleOf(draft.id)).toBe(`${electing}, meetings and committees`)
+
+    // One somebody wrote stays theirs, even where it is the same as the checklist would have it.
+    const own = await drafts.createDraft(TENANT, 'ana', { title: electing })
+    await drafts.editDraft(TENANT, own.id, 'ana', settle('electing'))
+    await drafts.editDraft(TENANT, own.id, 'ana', settle('meetings'))
+    expect(await titleOf(own.id)).toBe(electing)
+    // And one the checklist named is theirs once they name it.
+    await drafts.describeDraft(TENANT, draft.id, 'ana', { title: 'Officers and meetings', summary: null, groups: [] })
+    expect((await drafts.findDraft(TENANT, draft.id))!.kind).toBeNull()
+    await drafts.editDraft(TENANT, draft.id, 'ana', settle('grievances'))
+    expect(await titleOf(draft.id)).toBe('Officers and meetings')
+  })
+})
+
+describe('where what is in force disagrees with itself', () => {
+  it('is being resolved in the draft that took it off the list, and not in one that never had it', async () => {
+    const { drafts, people } = on
+    const { checklistNow } = await import('@fairgarden/procedure/lib/checklist-page')
+    const { reopenInconsistency, settleInconsistency } = await import('@fairgarden/procedure/lib/handbook/inconsistencies')
+    const noted = {
+      id: 'borrowing-age',
+      title: 'How old a borrower has to be',
+      question: 'Is it 18, or 21?',
+      says: 'One section says 18; another says 21.',
+      reading: 'The policy keeps to 18.',
+      policies: ['borrowing-tools'],
+    }
+    // Started before it was noted, and so without it.
+    const older = await drafts.createDraft(TENANT, 'ana', { title: 'Something else' })
+    await drafts.editDraft(TENANT, older.id, 'ana', (handbook) => {
+      handbook.organization.name = 'Maple Street Garden, as it is now'
+    })
+    const noting = await drafts.createDraft(TENANT, 'ana', { title: 'Noting it' })
+    await drafts.editDraft(TENANT, noting.id, 'ana', (handbook) => {
+      handbook.inconsistencies = [noted]
+    })
+    await drafts.promote(TENANT, noting.id, 'ana')
+
+    const ana = await people.standingOf(TENANT, 'ana')
+    expect((await checklistNow(TENANT, ana)).inconsistencies).toEqual([{ inconsistency: noted, standing: 'open', href: '/inconsistencies#borrowing-age' }])
+
+    const resolving = await drafts.createDraft(TENANT, 'ana', { title: noted.title })
+    await drafts.editDraft(TENANT, resolving.id, 'ana', (handbook) => settleInconsistency(handbook, noted.id))
+    expect((await checklistNow(TENANT, ana)).inconsistencies).toEqual([
+      { inconsistency: noted, standing: 'drafting', draft: noted.title, href: `/drafts/${resolving.id}/inconsistencies` },
+    ])
+    // Someone who does not work on it is shown the draft.
+    const lee = await people.standingOf(TENANT, 'lee')
+    expect((await checklistNow(TENANT, lee)).inconsistencies[0].href).toBe(`/drafts/${resolving.id}`)
+
+    // Not resolved after all: back as what it started from has it.
+    const base = await drafts.baseHandbook((await drafts.findDraft(TENANT, resolving.id))!)
+    await drafts.editDraft(TENANT, resolving.id, 'ana', (handbook) => reopenInconsistency(handbook, noted.id, base))
+    expect((await checklistNow(TENANT, ana)).inconsistencies.map(({ standing }) => standing)).toEqual(['open'])
+  })
+})

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Link as TextLink } from '@fairgarden/design/actions/link'
 import { Icon } from '@fairgarden/design/foundations/icon'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
-import type { Standing } from '@fairgarden/procedure/lib/handbook/basics'
+import type { ListedStanding } from '@fairgarden/procedure/lib/checklist-page'
 import { Link } from '@fairgarden/procedure/lib/link'
 import styles from './items.module.css'
 
@@ -11,15 +11,16 @@ export function Items({ children }: { children: ReactNode }) {
   return <ul className={styles.items}>{children}</ul>
 }
 
-const SAID: Record<Standing, ReactNode> = {
+const SAID: Record<ListedStanding, ReactNode> = {
   settled: <Locale.CheckSettled />,
+  drafting: <Locale.CheckDrafting />,
   started: <Locale.CheckStarted />,
   unneeded: <Locale.CheckUnneeded />,
   open: <Locale.CheckOpen />,
 }
 
-/** The box beside an item of a checklist: ticked, crossed through, or empty. What it says is written out for someone who hears it. */
-function Box({ standing }: { standing: Standing }) {
+/** The box beside an item of a checklist: ticked, half filled while it is being drafted, crossed through, or empty. What it says is written out for someone who hears it. */
+function Box({ standing }: { standing: ListedStanding }) {
   return (
     <span className={styles.box} data-standing={standing}>
       {standing === 'settled' ? <Icon name="check" weight="emphasis" /> : standing === 'unneeded' ? <Icon name="remove" /> : null}
@@ -39,7 +40,7 @@ export function Item({
   href?: string
   title: ReactNode
   /** On a checklist, whether it is checked off. */
-  standing?: Standing
+  standing?: ListedStanding
   meta?: ReactNode
   /** A form of its own, under it: what it says when it is refused takes the whole width. */
   action?: ReactNode

@@ -7,6 +7,8 @@ import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import { signInHref, type Place } from '@fairgarden/procedure/lib/href'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { Checklist } from '@fairgarden/procedure/lib/ui/Checklist'
+import { DisagreementList, InconsistencyList } from '@fairgarden/procedure/lib/ui/Inconsistencies'
+import { KeepAll, SuggestionList } from '@fairgarden/procedure/lib/ui/Suggestions'
 import { DraftState } from '@fairgarden/procedure/lib/ui/DraftState'
 import { Note, Page, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
 import { Row, Rows } from '@fairgarden/procedure/lib/ui/Rows'
@@ -45,7 +47,7 @@ export default async function Home({ params, searchParams }: PageProps & { searc
     )
   }
 
-  const { adoption, handbook, drafts, listed, writing } = await checklistNow(site.tenant, standing)
+  const { adoption, handbook, drafts, listed, inconsistencies, disagreements, suggestions, writing } = await checklistNow(site.tenant, standing)
   const { organization, bylaws, procedures, policies } = handbook
 
   // A group with nothing yet has one thing to do, and not twenty-five.
@@ -76,7 +78,7 @@ export default async function Home({ params, searchParams }: PageProps & { searc
     )
 
   // What there is to do leads; once there is nothing, what is in force does.
-  const left = listed.some(({ standing }) => isOpen(standing))
+  const left = listed.some(({ standing }) => standing !== 'drafting' && isOpen(standing))
   const checklist = (
     <Section title={<Locale.Checklist />}>
       <p>{adoption ? <Locale.ChecklistNote /> : writing ? <Locale.ChecklistWriting title={writing.title} /> : <Locale.StartLede />}</p>
@@ -95,6 +97,46 @@ export default async function Home({ params, searchParams }: PageProps & { searc
     </Section>
   )
 
+  // Where the documents disagree with themselves: something to settle, so beside what there is to do.
+  const disagreeing =
+    inconsistencies.length + disagreements.length > 0 ? (
+      <Section title={<Locale.InconsistenciesCount count={inconsistencies.length + disagreements.length} />}>
+        <p>
+          <Locale.InconsistenciesAbout />
+        </p>
+        {inconsistencies.length > 0 ? <InconsistencyList listed={inconsistencies} /> : null}
+        {disagreements.length > 0 ? <DisagreementList disagreements={disagreements} handbook={handbook} hrefOf={(id) => `/policies/${id}`} /> : null}
+        <Stack row>
+          <Button render={<Link href={writing ? `/drafts/${writing.id}/inconsistencies` : '/inconsistencies'} />} nativeButton={false}>
+            <Locale.InconsistenciesSeeAll />
+          </Button>
+        </Stack>
+      </Section>
+    ) : null
+
+  // What would be easier to keep up to date in the P&P: a few at a time, for whoever can move them, and each to keep where it is.
+  const SUGGESTED = 3
+  const suggesting =
+    standing.drafts && suggestions.length > 0 && (adoption || writing) ? (
+      <Section title={<Locale.SuggestionsTitle />}>
+        <p>
+          <Locale.SuggestionsAbout />
+        </p>
+        <SuggestionList suggestions={suggestions.slice(0, SUGGESTED)} place={place} draft={writing?.id ?? null} />
+        <KeepAll
+          place={place}
+          draft={writing?.id ?? null}
+          beside={
+            suggestions.length > SUGGESTED ? (
+              <Button render={<Link href="/suggestions" />} nativeButton={false}>
+                <Locale.SuggestionsSeeAll count={suggestions.length} />
+              </Button>
+            ) : undefined
+          }
+        />
+      </Section>
+    ) : null
+
   return (
     <Page
       title={<Locale.Overview />}
@@ -103,6 +145,8 @@ export default async function Home({ params, searchParams }: PageProps & { searc
       {failed}
       {start}
       {left ? checklist : null}
+      {disagreeing}
+      {suggesting}
       {adoption ? (
         <Section title={<Locale.NavInForce />}>
           <Note>
@@ -121,6 +165,12 @@ export default async function Home({ params, searchParams }: PageProps & { searc
               }
             />
             <Row level={3} href="/bylaws" title={<Locale.Bylaws />} meta={<Locale.CountArticles count={bylaws.articles.length} />} />
+            <Row
+              level={3}
+              href="/inconsistencies"
+              title={<Locale.InconsistenciesRow />}
+              meta={inconsistencies.length + disagreements.length > 0 ? <Locale.InconsistenciesCount count={inconsistencies.length + disagreements.length} /> : <Locale.InconsistenciesRowNone />}
+            />
           </Rows>
         </Section>
       ) : null}

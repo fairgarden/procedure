@@ -14,6 +14,7 @@ const FILES: Record<string, ReactNode> = {
   'bylaws/articles.json': <Locale.TheArticles />,
   'bylaws/changes.json': <Locale.TheBylawsChanges />,
   'checklist.json': <Locale.TheChecklist />,
+  'inconsistencies.json': <Locale.TheInconsistencies />,
   'pnp/chapters.json': <Locale.TheChapters />,
   'pnp/changes.json': <Locale.ThePnpChanges />,
 }

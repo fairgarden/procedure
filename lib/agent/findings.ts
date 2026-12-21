@@ -67,6 +67,7 @@ const ERRORS: Record<ErrorCode, (what: string) => string> = {
   'section-empty': (what) => `The section "${what}" has neither "text" nor a "policy".`,
   'section-unknown-policy': (what) => `The section "${what}" has a policy that does not exist.`,
   'section-also-without-words': (what) => `The section "${what}" has more than one policy but no words of its own: only a section with words can have more, each read from them.`,
+  'inconsistency-twice': (what) => `"${what}" is noted twice, under the same id.`,
 }
 
 const fileOf = (about: Subject): string => {
@@ -89,6 +90,8 @@ const fileOf = (about: Subject): string => {
       return 'bylaws/order.json'
     case 'origin':
       return 'The parent organization'
+    case 'inconsistencies':
+      return 'inconsistencies.json'
   }
 }
 

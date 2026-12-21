@@ -2,7 +2,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { exportHandbook } from '@fairgarden/procedure/lib/export'
+import { exportHandbook, readFolder } from '@fairgarden/procedure/lib/export'
+import { handbookFromFolder, staleIn } from '@fairgarden/procedure/lib/handbook/folder'
 import { emptyHandbook, type Handbook } from '@fairgarden/procedure/lib/handbook/model'
 
 let out: string
@@ -40,5 +41,25 @@ describe('exporting', () => {
     writeFileSync(path.join(out, 'executive/gates/gates.rego'), 'package fairgarden.gates')
     expect(() => exportHandbook(saying('gates'), out)).toThrow('executive/gates/gates.rego is there already')
     expect(read('executive/gates/gates.rego')).toBe('package fairgarden.gates')
+  })
+
+  it('keeps each tenant’s documents in a folder of their own, their roots and tenants in the distribution’s manifest', () => {
+    // A distribution's policies/ that serves two gardens, each a tenant of its own.
+    writeFileSync(path.join(out, '.manifest'), `${JSON.stringify({ roots: ['fairgarden'], metadata: { organization: 'MLT gardens' } }, null, 2)}\n`)
+    const garden = (name: string, namespace: string): Handbook => {
+      const handbook = saying('compost')
+      return { ...handbook, organization: { ...handbook.organization, name, namespace, tenants: [`${namespace}.example`] } }
+    }
+    exportHandbook(garden('Carver Community Garden', 'carver'), path.join(out, 'carver'))
+    exportHandbook(garden('Serenity Gardens', 'serenity'), path.join(out, 'serenity'))
+    expect(existsSync(path.join(out, 'carver/.manifest'))).toBe(false)
+    expect(JSON.parse(read('.manifest'))).toEqual({
+      roots: ['fairgarden', 'handbook/carver', 'handbook/serenity'],
+      metadata: { organization: 'MLT gardens', tenants: { 'handbook/carver': ['carver.example'], 'handbook/serenity': ['serenity.example'] } },
+    })
+    // Each reads back as it was, its folder saying what it should, the distribution's manifest and all.
+    const carver = readFolder(path.join(out, 'carver'))
+    expect(handbookFromFolder(carver).organization).toMatchObject({ name: 'Carver Community Garden', tenants: ['carver.example'] })
+    expect(staleIn(carver)).toEqual([])
   })
 })

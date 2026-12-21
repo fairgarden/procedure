@@ -34,7 +34,19 @@ interface Asked {
 export type Question =
   | (Asked & { kind: 'choice'; options: readonly Option[]; value: string })
   | (Asked & { kind: 'several'; options: readonly Option[]; value: readonly string[] })
-  | (Asked & { kind: 'number'; unit?: string; /** An amount, in the organization's currency. */ money?: true; min: number; max: number; value: number })
+  | (Asked & {
+      kind: 'number'
+      unit?: string
+      /** An amount, in the organization's currency. */
+      money?: true
+      /** Can be answered with a part of one, as an hour and a half. An amount always can. */
+      parts?: true
+      min: number
+      max: number
+      value: number
+      /** Where a group counts it its own way, as weeks or months: the units to pick between, and the usual one. In place of `unit`. Kept as `unitKey` says. */
+      units?: { options: readonly Option[]; value: string }
+    })
   /** One that is `needed` has no usual answer: there is nothing to write without it. */
   | (Asked & { kind: 'text'; lines?: number; optional?: boolean; needed?: true; example?: string; value: string })
   /** A short list of things with the same few parts: officers, each with a title and what they do. */
@@ -45,15 +57,23 @@ export interface Answers {
   choice(id: Id): string
   several(id: Id): string[]
   number(id: Id): number
+  /** The unit a number was answered in, of those it offers: its usual one where it was not said. */
+  unit(id: Id): string
   text(id: Id): string
   rows(id: Id): Record<string, string>[]
 }
 
 type NumberQuestion = Extract<Question, { kind: 'number' }>
 
+/** Where the unit a number was answered in is sent, and kept, beside it. */
+export const unitKey = (id: Id): Id => `${id}-unit`
+
 /** What was sent for a number, read as somebody types one; undefined where it is no number of the kind it asks. An amount can have cents. */
-const numberIn = ({ money }: NumberQuestion, sent: unknown): number | undefined =>
-  typeof sent === 'string' ? readNumber(sent.slice(0, 40), { whole: !money }) : undefined
+const numberIn = (question: NumberQuestion, sent: unknown): number | undefined =>
+  typeof sent === 'string' ? readNumber(sent.slice(0, 40), { whole: wholeOnly(question) }) : undefined
+
+/** Whether a number is answered only in whole ones: all but an amount, and one that says it takes parts. */
+export const wholeOnly = ({ money, parts }: Pick<NumberQuestion, 'money' | 'parts'>): boolean => !money && !parts
 
 /** What each question was answered, whatever was sent: one that does not fit is the one that was already picked. */
 export const readAnswers = (questions: readonly Question[], given: (id: Id) => unknown): Answers => {
@@ -72,6 +92,11 @@ export const readAnswers = (questions: readonly Question[], given: (id: Id) => u
       const { options } = of(id, 'several')
       const picked = [given(id)].flat()
       return options.filter((option) => picked.includes(option.value)).map((option) => option.value)
+    },
+    unit(id) {
+      const { units } = of(id, 'number')
+      const sent = given(unitKey(id))
+      return units?.options.some(({ value }) => value === sent) ? (sent as string) : (units?.value ?? '')
     },
     number(id) {
       const question = of(id, 'number')
@@ -140,8 +165,11 @@ const sent = ({ id, kind }: Question, answers: Answers): Said[string] => {
 
 /** Keep what was answered for `id`, an item of the checklist or an example. */
 export const remember = (handbook: Handbook, id: Id, questions: readonly Question[], answers: Answers): void => {
-  // Numbers as text, the way a form has them.
-  handbook.answers = { ...handbook.answers, [id]: Object.fromEntries(questions.map((question) => [question.id, sent(question, answers)])) }
+  // Numbers as text, the way a form has them; and the unit each was answered in, where it could be another.
+  handbook.answers = {
+    ...handbook.answers,
+    [id]: Object.fromEntries(questions.flatMap((question) => [[question.id, sent(question, answers)], ...(question.kind === 'number' && question.units ? [[unitKey(question.id), answers.unit(question.id)]] : [])])),
+  }
 }
 
 /** What was answered for it before, where it was. */
@@ -177,7 +205,7 @@ export const answeredAs = (questions: readonly Question[], said: Said | undefine
       case 'several':
         return { ...question, ...marked, value: answers.several(question.id) }
       case 'number':
-        return { ...question, ...marked, value: answers.number(question.id) }
+        return { ...question, ...marked, value: answers.number(question.id), ...(question.units ? { units: { ...question.units, value: answers.unit(question.id) } } : {}) }
       case 'text':
         return { ...question, ...marked, value: answers.text(question.id) }
       case 'rows':

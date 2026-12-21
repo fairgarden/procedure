@@ -58,6 +58,12 @@
   border-style: dashed;
 }
 
+/* Written, and not yet adopted: half checked off. The lower half is filled, on paper too. */
+.box[data-standing='drafting'] {
+  background-image: linear-gradient(to top, var(--primary12) 50%, transparent 50%);
+  print-color-adjust: exact;
+}
+
 .box[data-standing='unneeded'] {
   border-color: var(--role-rule);
   color: var(--role-muted);

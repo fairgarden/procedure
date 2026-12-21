@@ -30,12 +30,14 @@ import { decides, emptyHandbook, Id, isRefusal, type Handbook } from '@fairgarde
 import { chapterOf, homesOf } from '@fairgarden/procedure/lib/handbook/placement'
 import { agree, setTerms, takeOut, turn, unreadIn } from '@fairgarden/procedure/lib/handbook/adjust'
 import { setUnneeded } from '@fairgarden/procedure/lib/handbook/basics'
+import { inconsistencyIn, reopenInconsistency, settleInconsistency as settleIt } from '@fairgarden/procedure/lib/handbook/inconsistencies'
+import { moveToPnp, suggestionsIn } from '@fairgarden/procedure/lib/handbook/suggestions'
 import { tellAgent } from '@fairgarden/procedure/lib/agent/findings'
 import { readReply, ReplyError } from '@fairgarden/procedure/lib/agent/reply'
 import { addBlank, BLANKS } from '@fairgarden/procedure/lib/handbook/blanks'
 import { blankCandidates, candidatesIn, copyTheirs, formFor, itemIn, settleWith, writeItem } from '@fairgarden/procedure/lib/handbook/checklist'
 import { FIRST_QUESTIONS, writeFirst } from '@fairgarden/procedure/lib/handbook/first'
-import { readAnswers, unanswered, unreadable, type Answers, type Question } from '@fairgarden/procedure/lib/handbook/questions'
+import { readAnswers, unanswered, unreadable, wholeOnly, type Answers, type Question } from '@fairgarden/procedure/lib/handbook/questions'
 import { tryOut } from '@fairgarden/procedure/lib/handbook/trial'
 import { follow, holderOf, makeOwn, readPasted, readSent, stopFollowing, takeOver, UnreadableError } from '@fairgarden/procedure/lib/handbook/inherit'
 import { addStarter, STARTERS } from '@fairgarden/procedure/lib/handbook/starters'
@@ -166,7 +168,9 @@ export async function startDraft(place: Place, _state: ActionState, form: FormDa
     const title = from && !from.start.startsWith('blank:') && !typed.includes(' ') ? from.title : typed
     needed(title)
     const summary = text(String(form.get('summary') ?? '')).slice(0, 2000) || null
-    const draft = await drafts.createDraft(tenant, sub, { title, summary, groups: groupsIn(form) })
+    // Named for the item it starts from, as picked: it follows what it settles, as one the checklist starts does.
+    const named = from?.start.startsWith('item:') && title === from.title
+    const draft = await drafts.createDraft(tenant, sub, { title, summary, groups: groupsIn(form), ...(named ? { kind: 'checklist' as const } : {}) })
     if (form.get('with') === 'agent') return { to: `/drafts/${draft.id}/agent` }
     const [kind, id] = from?.start.split(':') ?? []
     if (kind === 'item') return { to: `/drafts/${draft.id}/checklist/${id}` }
@@ -180,7 +184,7 @@ export async function startDraft(place: Place, _state: ActionState, form: FormDa
 const answersIn = (questions: readonly Question[], form: FormData): Answers => {
   const given = row(fieldsOf(form).answers)
   const wrong = unreadable(questions, (question) => given[question])
-  if (wrong.length > 0) throw new NumbersError(wrong.map(({ label, min, max, money }) => ({ label, min, max, whole: !money })))
+  if (wrong.length > 0) throw new NumbersError(wrong.map((question) => ({ label: question.label, min: question.min, max: question.max, whole: wholeOnly(question) })))
   const answers = readAnswers(questions, (question) => given[question])
   if (unanswered(questions, answers).length > 0) throw new IncompleteError()
   return answers
@@ -615,7 +619,7 @@ const settle = (handbook: Handbook, id: string, form: FormData): Id | undefined 
       return writeItem(handbook, item)
     case 'skip':
     case 'take':
-      return void setUnneeded(handbook, id, verb === 'skip')
+      return void setUnneeded(handbook, id, verb === 'skip', verb === 'skip' ? text(fields.because) : '')
     case 'theirs':
       return void copyTheirs(handbook, item)
     case 'have':
@@ -645,13 +649,81 @@ export async function settleItem(place: Place, draft: string | null, id: string,
       const title = itemIn(handbook, id)?.title ?? ''
       // Tried first, so that a form with something missing leaves no empty draft behind.
       settle(handbook, id, form)
-      into = (await drafts.createDraft(tenant, sub, { title })).id
+      into = (await drafts.createDraft(tenant, sub, { title, kind: 'checklist' })).id
     }
     const made = await drafts.editDraft(tenant, into, sub, (handbook) => settle(handbook, id, form))
     if (verb === 'write') return { to: made ? `/drafts/${into}/procedures/${made}?from=new` : `/drafts/${into}/bylaws` }
     if (verb === 'skip') return { to: `/drafts/${into}/checklist` }
     return draft === null ? { to: `/drafts/${into}/checklist/${id}` } : undefined
   })
+}
+
+/**
+ * Where the documents disagree with themselves. `start`, from what is in
+ * force, starts a draft to settle it in, named for it; in a draft, `settle`
+ * takes it off the list, once the words agree, and `reopen` puts it back as
+ * the draft's base has it.
+ */
+export async function settleInconsistency(place: Place, draft: string | null, id: string, _state: ActionState, form: FormData): Promise<ActionState> {
+  return act(place, async ({ tenant, sub }) => {
+    const { verb } = intentOf(form)
+    if (draft === null) {
+      if (verb !== 'start') throw new DraftError('not_found')
+      const { handbook } = await drafts.inForce(tenant)
+      const noted = inconsistencyIn(handbook, id)
+      if (!noted) throw new DraftError('changed_meanwhile')
+      return { to: `/drafts/${(await drafts.createDraft(tenant, sub, { title: noted.title })).id}/inconsistencies` }
+    }
+    if (verb === 'settle') {
+      await drafts.editDraft(tenant, draft, sub, (handbook) => {
+        if (!inconsistencyIn(handbook, id)) throw new DraftError('changed_meanwhile')
+        settleIt(handbook, id)
+      })
+      return
+    }
+    if (verb !== 'reopen') throw new DraftError('not_found')
+    const found = await drafts.findDraft(tenant, draft)
+    if (!found) throw new DraftError('not_found')
+    const base = await drafts.baseHandbook(found)
+    await drafts.editDraft(tenant, draft, sub, (handbook) => reopenInconsistency(handbook, id, base))
+  })
+}
+
+/**
+ * A suggestion to move a section of the bylaws into the P&P. `move` moves it,
+ * in the draft being written, or else in a new one called `title`; `aside`
+ * puts it aside, and `all-aside` every one there is, for the site, since that
+ * changes no rule. `key` is the suggestion's, as `moveKey` makes it.
+ */
+export async function actOnSuggestion(place: Place, draft: string | null, key: string, title: string, _state: ActionState, form: FormData): Promise<ActionState> {
+  return act(place, async ({ tenant, sub }) => {
+    const { verb } = intentOf(form)
+    const found = draft === null ? undefined : await drafts.findDraft(tenant, draft)
+    if (draft !== null && !found) throw new DraftError('not_found')
+    const handbook = found ? await drafts.draftHandbook(found) : (await drafts.inForce(tenant)).handbook
+    const kept = await keptIn(tenant)
+    const offered = suggestionsIn(handbook, kept)
+    if (verb === 'all-aside' || verb === 'aside') {
+      if (!(await standingOf(tenant, sub)).drafts) throw new DraftError('not_allowed')
+      const keys = verb === 'all-aside' ? offered.map((suggestion) => suggestion.key) : offered.filter((suggestion) => suggestion.key === key).map((suggestion) => suggestion.key)
+      if (keys.length === 0) throw new DraftError('changed_meanwhile')
+      await keep(tenant, sub, keys)
+      return
+    }
+    if (verb !== 'move') throw new DraftError('not_found')
+    const suggestion = offered.find((each) => each.key === key)
+    if (!suggestion) throw new DraftError('changed_meanwhile')
+    const into = draft ?? (await drafts.createDraft(tenant, sub, { title })).id
+    await drafts.editDraft(tenant, into, sub, (writing) => {
+      if (!moveToPnp(writing, suggestion.article, suggestion.section)) throw new DraftError('changed_meanwhile')
+    })
+    return draft === null ? { to: `/drafts/${into}` } : undefined
+  })
+}
+
+/** A draft, called `title`, to find where what is in force disagrees with itself, with an AI agent. */
+export async function startReviewing(place: Place, title: string, _state: ActionState, _form: FormData): Promise<ActionState> {
+  return act(place, async ({ tenant, sub }) => ({ to: `/drafts/${(await drafts.createDraft(tenant, sub, { title })).id}/agent/review` }))
 }
 
 /** What this organization asks of its local groups. */

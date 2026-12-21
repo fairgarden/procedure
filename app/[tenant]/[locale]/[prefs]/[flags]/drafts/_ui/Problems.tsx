@@ -6,7 +6,7 @@ import { Link } from '@fairgarden/procedure/lib/link'
 import styles from '@fairgarden/procedure/lib/ui/editor.module.css'
 
 /** What is wrong, in words. */
-function Said({ problem: { code, what = '' } }: { problem: Problem }): ReactNode {
+function Said({ problem: { code, what = '', disagrees } }: { problem: Problem }): ReactNode {
   switch (code) {
     case 'organization-unnamed':
       return <Words.ProblemOrganizationUnnamed />
@@ -150,6 +150,12 @@ function Said({ problem: { code, what = '' } }: { problem: Problem }): ReactNode
       return <Words.ProblemSectionUnknownPolicy what={what} />
     case 'section-also-without-words':
       return <Words.ProblemSectionAlsoWithoutWords what={what} />
+    case 'inconsistency-twice':
+      return <Words.ProblemInconsistencyTwice what={what} />
+    case 'inconsistency-unknown-policy':
+      return <Words.ProblemInconsistencyUnknownPolicy what={what} />
+    case 'policies-disagree':
+      return <Words.ProblemPoliciesDisagree what={what} says={disagrees?.says ?? ''} other={disagrees?.other ?? ''} otherSays={disagrees?.otherSays ?? ''} />
   }
 }
 
@@ -175,6 +181,8 @@ const subjectOf = (about: Subject, handbook: Handbook, draft: string): { title: 
       return { title: handbook.committees[about.id]?.name, href: `${at}/structure` }
     case 'bylaws':
       return { title: undefined, href: `${at}/bylaws` }
+    case 'inconsistencies':
+      return { title: undefined, href: `${at}/inconsistencies` }
   }
 }
 
@@ -182,6 +190,7 @@ const subjectOf = (about: Subject, handbook: Handbook, draft: string): { title: 
 function Untitled({ about }: { about: Subject }) {
   if (about.kind === 'organization') return <Words.EditOutline />
   if (about.kind === 'bylaws') return <Words.WriteBylaws />
+  if (about.kind === 'inconsistencies') return <Words.DraftInconsistencies />
   return about.id
 }
 

@@ -1,10 +1,10 @@
 import type { Basic } from '../basics.ts'
 import type { PermissionPolicy, Policy, StatementPolicy } from '../model.ts'
 import { aFairHearing, BECOMING_A_MEMBER, ENDING_A_MEMBERSHIP, leaving, MEMBER_IN_GOOD_STANDING, WHO_MAY_VOTE, whoSetsTheDues } from '../library/bylaws.ts'
-import { IN_GOOD_STANDING, TIME_SINCE_JOINED, VOTES_CAST, VOTES_FOR } from '../library/facts.ts'
-import { all, atLeast, holds, yesNo } from '../library/helpers.ts'
+import { AGREEMENT_SIGNED, APPLICATION_REVIEWED, CAME_TO_A_MEETING, FEE_PAID, FORM_COMPLETED, IN_GOOD_STANDING, JOINED_A_COMMITTEE, MISSED_IN_A_ROW, TIME_SINCE_JOINED, VOTES_CAST, VOTES_FOR } from '../library/facts.ts'
+import { all, atLeast, count, fails, holds, lessThan, yesNo } from '../library/helpers.ts'
 import { words } from '../library/terms.ts'
-import { always, SHARES, days, enough, factIn, inWords, months, options, permission, sentence, shareTest, type Part, type ShareName } from './write.ts'
+import { always, SHARES, days, enough, factIn, inWords, months, options, orAlways, permission, sentence, shareTest, type Part, type ShareName } from './write.ts'
 
 /**
  * The basics about members: what the group is for, who belongs, who is in
@@ -110,6 +110,7 @@ export const WHO_BELONGS_BASIC: Basic = {
       kind: 'number',
       label: 'How many hours does someone volunteer before they join?',
       unit: 'hours',
+      parts: true,
       note: 'With 0, nobody has to volunteer first.',
       min: 0,
       max: 100,
@@ -123,6 +124,12 @@ export const WHO_BELONGS_BASIC: Basic = {
         mentor: 'Talk with a mentor about how the group works',
         orientation: 'Come to an orientation',
         vouched: 'Have a member vouch for them',
+        application: 'Hand in an application, which is reviewed',
+        committee: 'Join a committee',
+        meeting: 'Come to a members’ meeting',
+        fee: 'Pay the fee',
+        form: 'Fill in the membership form',
+        agree: 'Read and agree to the bylaws and the rules',
       }),
       value: ['mentor', 'orientation'],
     },
@@ -167,7 +174,7 @@ export const WHO_BELONGS_BASIC: Basic = {
         facts: [factIn(BECOMING_A_MEMBER, 'applicant-hours')],
         met: { 'applicant-hours': hours * 2 },
         yes: [{ id: 'hours-done', title: `Has volunteered exactly ${hours} hours`, facts: { 'applicant-hours': hours } }],
-        no: [{ id: 'hours-short', title: `Keen, but ${hours - 1} hours in`, facts: { 'applicant-hours': hours - 1 } }],
+        no: [{ id: 'hours-short', title: `Keen, but ${Math.max(0, hours - 1)} hours in`, facts: { 'applicant-hours': Math.max(0, hours - 1) } }],
       })
     }
     if (first.includes('mentor')) {
@@ -193,6 +200,19 @@ export const WHO_BELONGS_BASIC: Basic = {
         met: { 'vouched-by-member': true },
         no: [{ id: 'nobody-vouches', title: 'New to the area, and nobody knows them yet', facts: { 'vouched-by-member': false } }],
       })
+    }
+    // Whatever else the group asks of someone first, each a requirement of its own.
+    const steps = [
+      { option: 'application', id: 'application', fact: APPLICATION_REVIEWED, reason: 'Hand in an application first: it is reviewed before anything else.', title: 'Asked to join, no application yet' },
+      { option: 'committee', id: 'committee', fact: JOINED_A_COMMITTEE, reason: 'Join one of the committees first.', title: 'On no committee yet' },
+      { option: 'meeting', id: 'meeting', fact: CAME_TO_A_MEETING, reason: 'Come to a members’ meeting first.', title: 'Never been to a meeting' },
+      { option: 'fee', id: 'fee', fact: FEE_PAID, reason: 'Pay the fee first.', title: 'Everything done but the fee' },
+      { option: 'form', id: 'form', fact: FORM_COMPLETED, reason: 'Fill in the membership form first.', title: 'No form filled in' },
+      { option: 'agree', id: 'agreed', fact: AGREEMENT_SIGNED, reason: 'Read the bylaws and the rules, and agree to them, first.', title: 'Has not read the bylaws' },
+    ] as const
+    for (const { option, id, fact, reason, title } of steps) {
+      if (!first.includes(option)) continue
+      parts.push({ requirement: { id, condition: all(holds(fact.id)), reason }, facts: [fact], met: { [fact.id]: true }, no: [{ id: `without-${id}`, title, facts: { [fact.id]: false } }] })
     }
     if (decides === 'members') {
       parts.push({
@@ -272,6 +292,7 @@ export const GOOD_STANDING_BASIC: Basic = {
       kind: 'number',
       label: 'How many hours a year does a member volunteer?',
       unit: 'hours',
+      parts: true,
       note: 'With 0, nobody has to.',
       min: 0,
       max: 100,
@@ -288,8 +309,20 @@ export const GOOD_STANDING_BASIC: Basic = {
       max: 24,
       value: 0,
     },
+    { id: 'attendance', more: true, kind: 'choice', label: 'Does good standing depend on coming to meetings?', options: options({ yes: 'Yes, and a meeting they were excused from counts', present: 'Yes, counting only those they come to', no: 'No' }), value: 'no' },
+    { id: 'meetings', more: true, when: { question: 'attendance', is: ['yes', 'present'] }, kind: 'number', label: 'How many members’ meetings does a member come to each year?', note: 'With 0, none are asked of anyone.', min: 0, max: 24, value: 3 },
+    { id: 'missed', more: true, when: { question: 'attendance', is: ['yes', 'present'] }, kind: 'number', label: 'After how many meetings missed in a row is a member no longer in good standing?', note: 'With 0, never for that alone.', min: 0, max: 12, value: 4 },
+    { id: 'voters', more: true, kind: 'choice', label: 'Who may vote?', options: options({ standing: 'Every member in good standing', full: 'Only full members, as the bylaws say who those are', every: 'Every member, in good standing or not' }), value: 'standing' },
+    { id: 'in-person', more: true, kind: 'choice', label: 'Does a member vote in person, with no proxies or absentee ballots?', note: 'Robert’s Rules has it so, unless the bylaws say otherwise.', options: options({ yes: 'Yes', no: 'Not necessarily' }), value: 'no' },
   ],
   build(answers) {
+    // Only where good standing depends on them at all.
+    const attendance = answers.choice('attendance') !== 'no'
+    const excused = answers.choice('attendance') === 'yes'
+    const meetings = attendance ? answers.number('meetings') : 0
+    const missed = attendance ? answers.number('missed') : 0
+    const fullOnly = answers.choice('voters') === 'full'
+    const inPerson = answers.choice('in-person') === 'yes'
     const dues = answers.choice('dues') === 'yes'
     const byMembers = answers.choice('dues-set-by') === 'members'
     const waivable = answers.choice('waivable') === 'yes'
@@ -324,7 +357,23 @@ export const GOOD_STANDING_BASIC: Basic = {
         facts: [factIn(MEMBER_IN_GOOD_STANDING, 'member-hours')],
         met: { 'member-hours': hours + 20 },
         yes: [{ id: 'exactly-enough', title: `Exactly ${hours} hours this year`, facts: { 'member-hours': hours } }],
-        no: [{ id: 'busy-year', title: `A busy year: ${hours - 1} hours`, facts: { 'member-hours': hours - 1 } }],
+        no: [{ id: 'busy-year', title: `A busy year: ${Math.max(0, hours - 1)} hours`, facts: { 'member-hours': Math.max(0, hours - 1) } }],
+      })
+    }
+    if (meetings > 0) {
+      standing.push({
+        requirement: { id: 'meetings', condition: all(atLeast('meetings-attended', meetings)), reason: `Come to ${meetings === 1 ? 'a members’ meeting' : `${meetings} members’ meetings`} each year.` },
+        facts: [count('meetings-attended', excused ? 'the number of meetings they came to, or were excused from' : 'the number of meetings they came to')],
+        met: { 'meetings-attended': meetings },
+        no: [{ id: 'never-came', title: 'Never at a meeting this year', facts: { 'meetings-attended': 0 } }],
+      })
+    }
+    if (missed > 0) {
+      standing.push({
+        requirement: { id: 'not-away', condition: all(lessThan('meetings-missed-in-a-row', missed)), reason: `Missing ${missed === 1 ? 'a meeting' : `${missed} meetings in a row`} ends good standing until you are back.` },
+        facts: [MISSED_IN_A_ROW],
+        met: { 'meetings-missed-in-a-row': 0 },
+        no: [{ id: 'away', title: 'Away all spring', facts: { 'meetings-missed-in-a-row': missed } }],
       })
     }
     const describedStanding = {
@@ -343,14 +392,33 @@ export const GOOD_STANDING_BASIC: Basic = {
 
     const whoSets = whoSetsTheDues({ dues, byMembers, waivable })
 
-    const voting: Part[] = [
-      {
-        requirement: { id: 'good-standing', condition: all(holds('in-good-standing')), reason: reasonOf(WHO_MAY_VOTE, 'good-standing') },
-        facts: [IN_GOOD_STANDING],
-        met: { 'in-good-standing': true },
-        no: [{ id: 'lapsed', title: 'A long-time member who has let things lapse this year', facts: { 'in-good-standing': false } }],
-      },
-    ]
+    const voting: Part[] =
+      answers.choice('voters') === 'every'
+        ? []
+        : [
+            {
+              requirement: { id: 'good-standing', condition: all(holds('in-good-standing')), reason: reasonOf(WHO_MAY_VOTE, 'good-standing') },
+              facts: [IN_GOOD_STANDING],
+              met: { 'in-good-standing': true },
+              no: [{ id: 'lapsed', title: 'A long-time member who has let things lapse this year', facts: { 'in-good-standing': false } }],
+            },
+          ]
+    if (fullOnly) {
+      voting.push({
+        requirement: { id: 'full-member', condition: all(holds('voting-member')), reason: 'Only full members vote.' },
+        facts: [yesNo('voting-member', 'they are a full member, who may vote', 'they are not a full member yet')],
+        met: { 'voting-member': true },
+        no: [{ id: 'not-full-yet', title: 'A new member, not full yet', facts: { 'voting-member': false } }],
+      })
+    }
+    if (inPerson) {
+      voting.push({
+        requirement: { id: 'in-person', condition: all(holds('at-the-meeting'), fails('through-representative')), reason: 'Only in person: no proxies, and no absentee ballots.' },
+        facts: [yesNo('at-the-meeting', 'they are at the meeting', 'they are not there'), yesNo('through-representative', 'they vote by proxy or absentee ballot', 'they vote themselves')],
+        met: { 'at-the-meeting': true, 'through-representative': false },
+        no: [{ id: 'by-proxy', title: 'Away, and voting by proxy', facts: { 'at-the-meeting': false, 'through-representative': true } }],
+      })
+    }
     if (wait > 0) {
       voting.push({
         requirement: {
@@ -370,10 +438,11 @@ export const GOOD_STANDING_BASIC: Basic = {
         ],
       })
     }
-    const mayVote = permission(
-      { id: 'who-may-vote', title: 'Who may vote', topic: 'voting', purpose: WHO_MAY_VOTE.purpose, subject: 'A member', action: 'vote at a meeting' },
-      voting,
-      { id: 'long-time-member', title: 'A member of three years, in good standing' }
+    const mayVote = orAlways(
+      permission({ id: 'who-may-vote', title: 'Who may vote', topic: 'voting', purpose: WHO_MAY_VOTE.purpose, subject: 'A member', action: 'vote at a meeting' }, voting, {
+        id: 'long-time-member',
+        title: 'A member of three years, in good standing',
+      })
     )
 
     return {
@@ -446,8 +515,10 @@ export const MEMBERSHIP_ENDS_BASIC: Basic = {
       options: options({ majority: SHARES.majority.label, 'two-thirds': SHARES['two-thirds'].label, 'three-quarters': SHARES['three-quarters'].label }, 'two-thirds'),
       value: 'two-thirds',
     },
+    { id: 'cure', more: true, kind: 'choice', label: 'Does the member first have time to put the problem right?', options: options({ yes: 'Yes: only if it goes on after that', no: 'No' }), value: 'no' },
   ],
   build(answers) {
+    const cure = answers.choice('cure') === 'yes'
     const lapse = answers.number('lapse')
     const notice = answers.number('notice')
     const hearing = answers.choice('hearing') === 'yes'
@@ -472,6 +543,14 @@ export const MEMBERSHIP_ENDS_BASIC: Basic = {
         facts: [factIn(ENDING_A_MEMBERSHIP, 'offered-hearing')],
         met: { 'offered-hearing': true },
         no: [{ id: 'no-hearing', title: 'Never offered a hearing', facts: { 'offered-hearing': false } }],
+      })
+    }
+    if (cure) {
+      parts.push({
+        requirement: { id: 'after-the-cure', condition: all(holds('cure-period-over')), reason: 'Only if the problem goes on after the time they were given to put it right.' },
+        facts: [yesNo('cure-period-over', 'the problem went on after the time to put it right', 'that time is not over, or it was put right')],
+        met: { 'cure-period-over': true },
+        no: [{ id: 'still-curing', title: 'Still putting it right', facts: { 'cure-period-over': false } }],
       })
     }
     parts.push({

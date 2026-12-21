@@ -62,10 +62,17 @@ const anchor = (kind: string, id: Id) => `${kind}-${id.replaceAll('_', '-')}`
 export function ChangesInWords({ changes }: { changes: BylawsChanges }) {
   const { votes, quorum, noticeDays } = changes
   const majority = !votes.atLeast && votes.numerator * 2 === votes.denominator
+  const present = votes.of === 'present'
   return (
     <>
       <Locale.BylawsChangeNotice days={noticeDays} />{' '}
-      {majority ? (
+      {present ? (
+        votes.atLeast ? (
+          <Locale.BylawsChangePresentAtLeast share={shareName(votes.numerator, votes.denominator)} />
+        ) : (
+          <Locale.BylawsChangePresentMoreThan share={shareName(votes.numerator, votes.denominator)} />
+        )
+      ) : majority ? (
         <Locale.BylawsChangeMajority />
       ) : votes.atLeast ? (
         <Locale.BylawsChangeAtLeast share={shareName(votes.numerator, votes.denominator)} />
