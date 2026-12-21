@@ -185,8 +185,8 @@ importers:
         specifier: ^0.1.0-alpha.0
         version: 0.1.0-alpha.1(next@16.5.2(@babel/core@7.29.20)(@playwright/test@1.66.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@fairgarden/policy':
-        specifier: ^0.1.0-alpha.3
-        version: 0.1.0-alpha.3(drizzle-orm@0.45.4(@electric-sql/pglite@0.6.3)(@types/pg@8.23.1)(pg@8.23.1))
+        specifier: ^0.1.0-alpha.4
+        version: 0.1.0-alpha.4(drizzle-orm@0.45.4(@electric-sql/pglite@0.6.3)(@types/pg@8.23.1)(pg@8.23.1))
       '@open-policy-agent/opa-wasm':
         specifier: ^1.10.0
         version: 1.10.0
@@ -1157,8 +1157,8 @@ packages:
       react:
         optional: true
 
-  '@fairgarden/policy@0.1.0-alpha.3':
-    resolution: {integrity: sha512-ThIVGczZOPpNM12Ds4MEdxqfqf4SFebl4SiSG17gD4wFfULhLz1Fs+al4RSAxfbU1avweDvo3s9efCeXwq1lsg==}
+  '@fairgarden/policy@0.1.0-alpha.4':
+    resolution: {integrity: sha512-J8/tnrOe8VisxKAx3DdiK0FSry4gcuNtHqJNQCqEy0j5oz46RBWN2uXSupNjh6b30MAVfM66AMU7g8zHsHkP/A==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
@@ -5782,7 +5782,7 @@ snapshots:
       - pg-native
       - supports-color
 
-  '@fairgarden/policy@0.1.0-alpha.3(drizzle-orm@0.45.4(@electric-sql/pglite@0.6.3)(@types/pg@8.23.1)(pg@8.23.1))':
+  '@fairgarden/policy@0.1.0-alpha.4(drizzle-orm@0.45.4(@electric-sql/pglite@0.6.3)(@types/pg@8.23.1)(pg@8.23.1))':
     dependencies:
       '@open-policy-agent/opa-wasm': 1.10.0
       jose: 6.3.1
