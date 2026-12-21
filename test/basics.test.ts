@@ -31,11 +31,11 @@ const buildAll = (given: Record<string, Given> = {}, handbook = emptyHandbook('T
   return handbook
 }
 
-const verify = async (handbook: Handbook, built: readonly Basic[], what: string) => {
+const verify = async (handbook: Handbook, built: readonly Basic[], what: string, allowed: ReadonlySet<string> = ALLOWED_ADVICE) => {
   const parsed = HandbookSchema.safeParse(handbook)
   expect(parsed.success ? [] : parsed.error.issues, `${what} is a valid handbook`).toEqual([])
   const { report } = await check(handbook)
-  expect(report.problems.filter((problem) => problem.level === 'error' || !ALLOWED_ADVICE.has(problem.code)), what).toEqual([])
+  expect(report.problems.filter((problem) => problem.level === 'error' || !allowed.has(problem.code)), what).toEqual([])
   expect(report.compiler, what).toBeNull()
   expect(report.examples.filter(({ passed }) => !passed), what).toEqual([])
   expect(report.examples.length, what).toBe(Object.values(handbook.policies).filter(decides).reduce((sum, policy) => sum + policy.examples.length, 0))
@@ -132,7 +132,8 @@ describe('the basics', () => {
     await verify(handbook, BASICS, 'every basic')
     noTwoOfOneThing(handbook, 'every basic')
     for (const starter of STARTERS) addStarter(handbook, starter.id)
-    await verify(handbook, BASICS, 'every basic, then every starter')
+    // With the whole library, the bylaws run long, as no group's would.
+    await verify(handbook, BASICS, 'every basic, then every starter', new Set([...ALLOWED_ADVICE, 'bylaws-long']))
     noTwoOfOneThing(handbook, 'every basic, then every starter')
   })
 
@@ -140,7 +141,8 @@ describe('the basics', () => {
     const handbook = emptyHandbook('Test')
     for (const starter of STARTERS) addStarter(handbook, starter.id)
     buildAll({}, handbook)
-    await verify(handbook, BASICS, 'every starter, then every basic')
+    // With the whole library, the bylaws run long, as no group's would.
+    await verify(handbook, BASICS, 'every starter, then every basic', new Set([...ALLOWED_ADVICE, 'bylaws-long']))
     noTwoOfOneThing(handbook, 'every starter, then every basic')
   })
 

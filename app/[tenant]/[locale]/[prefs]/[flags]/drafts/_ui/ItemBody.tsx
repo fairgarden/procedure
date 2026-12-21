@@ -9,8 +9,9 @@ import { Folded } from '@fairgarden/procedure/lib/ui/Folds'
 import { InNumbers } from '@fairgarden/procedure/lib/ui/InNumbers'
 import { Item as Listed, Items } from '@fairgarden/procedure/lib/ui/Items'
 import { Note, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
+import { LeftOut } from './LeftOut'
 import { PolicyText, Prose } from '@fairgarden/procedure/lib/ui/PolicyText'
-import { BasicForm, HaveForm } from './BasicForm'
+import { BasicForm, HaveForm, SkipForm } from './BasicForm'
 import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
 
 /** A rule as it reads. */
@@ -129,6 +130,7 @@ export function ItemBody({
             <Section>
               <Folded title={ours ? <LocaleDrafts.ItemAgain /> : <LocaleDrafts.ItemOwn />}>
                 <Note>{ours ? <LocaleDrafts.ItemAgainNote /> : <LocaleDrafts.ItemOwnNote />}</Note>
+                <LeftOut handbook={handbook} form={item.form} questions={questionsIn(handbook, item.form)} />
                 <BasicForm questions={questionsIn(handbook, item.form)} currency={handbook.organization.currency} action={action} />
               </Folded>
               {ours && item.place === 'bylaws' ? (
@@ -155,6 +157,11 @@ export function ItemBody({
           <Note>
             <LocaleDrafts.ItemPutAside />
           </Note>
+          {handbook.checklist?.because?.[item.id] ? (
+            <p>
+              <LocaleDrafts.ItemBecause because={handbook.checklist.because[item.id]} />
+            </p>
+          ) : null}
           {action ? (
             <OneButton action={action} intent="take">
               <LocaleDrafts.ItemTakeUp />
@@ -186,6 +193,7 @@ export function ItemBody({
           ) : null}
           {item.form ? (
             <Section>
+              <LeftOut handbook={handbook} form={item.form} questions={questionsIn(handbook, item.form)} />
               <BasicForm questions={questionsIn(handbook, item.form)} currency={handbook.organization.currency} action={action} />
             </Section>
           ) : null}
@@ -233,9 +241,7 @@ export function ItemBody({
                 ) : null}
               </Stack>
             </Folded>
-            <OneButton action={action} intent="skip">
-              <LocaleDrafts.ItemSkip />
-            </OneButton>
+            <SkipForm action={action} />
           </Section>
         </>
       ) : null}

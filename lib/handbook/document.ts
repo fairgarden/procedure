@@ -39,7 +39,7 @@ export const bylawsText = (handbook: Handbook): string => {
     `ARTICLE ${articles.length + 1}. How these bylaws change`,
     [
       noticeDays > 0 ? `Members are told of a change at least ${noticeDays} days before they vote on it.` : 'No notice of a change has to be given.',
-      `It takes ${votes.atLeast ? 'at least' : 'more than'} ${share(votes)} of the votes cast.`,
+      `It takes ${votes.atLeast ? 'at least' : 'more than'} ${share(votes)} of ${votes.of === 'present' ? 'the members present, abstaining or not' : 'the votes cast'}.`,
       quorum && `At least ${share(quorum)} of everyone entitled to vote has to take part.`,
       withoutNotice && noticeDays > 0 && `With more than ${share(withoutNotice)} of everyone entitled to vote in favor, it takes no notice.`,
     ]

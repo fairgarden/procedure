@@ -429,7 +429,11 @@ const fewest = (of: number, { numerator, denominator }: { numerator: number; den
 
 /** What it takes to change the bylaws, as the rule kept with them has it: see `BylawsChanges`. */
 export const changingTheBylaws = ({ noticeDays, votes, quorum, withoutNotice }: BylawsChanges): PermissionPolicy => {
-  const [cast, entitled] = [12, 30]
+  // Of the members present, abstaining or not, as some bylaws count it, rather than of the votes cast: as many there as a quorum takes.
+  const present = votes.of === 'present'
+  const entitled = 30
+  const cast = present && quorum ? Math.max(12, fewest(entitled, quorum, true)) : 12
+  const takingPart = count('members-taking-part', 'the number of members who took part in the vote, abstaining or not')
   const needed = fewest(cast, votes, votes.atLeast)
   // Enough of everybody does without the notice, and without any other share.
   const enough = withoutNotice && { unless: all(share('votes-for', 'more-than', withoutNotice.numerator, withoutNotice.denominator, 'voting-members')) }
@@ -444,16 +448,19 @@ export const changingTheBylaws = ({ noticeDays, votes, quorum, withoutNotice }: 
             met: { 'change-notice': noticeDays + 7, ...(withoutNotice ? { 'voting-members': entitled } : {}) },
             yes: [
               { id: 'on-the-day', title: `Sent out exactly ${days(noticeDays)} ahead`, facts: { 'change-notice': noticeDays } },
-              ...(withoutNotice ? [{ id: 'most-of-everyone', title: `Thought of at the meeting, and ${most} of all ${entitled} members vote for it`, facts: { 'change-notice': 0, 'votes-for': most, 'votes-cast': most, ...(quorum ? { 'members-taking-part': Math.max(most, there) } : {}) } }] : []),
+              ...(withoutNotice
+                ? [{ id: 'most-of-everyone', title: `Thought of at the meeting, and ${most} of all ${entitled} members vote for it`, facts: { 'change-notice': 0, 'votes-for': most, ...(present ? { 'members-taking-part': Math.max(most, there) } : { 'votes-cast': most, ...(quorum ? { 'members-taking-part': Math.max(most, there) } : {}) }) } }]
+                : []),
             ],
             no: [{ id: 'a-day-late', title: 'Sent out a day too late', facts: { 'change-notice': noticeDays - 1 } }],
           },
         ]
       : []),
     {
-      requirement: { id: 'votes', condition: all(share('votes-for', votes.atLeast ? 'at-least' : 'more-than', votes.numerator, votes.denominator, 'votes-cast')), ...(noticeDays > 0 ? enough : {}) },
-      facts: [VOTES_FOR, VOTES_CAST],
-      met: { 'votes-for': cast, 'votes-cast': cast },
+      requirement: { id: 'votes', condition: all(share('votes-for', votes.atLeast ? 'at-least' : 'more-than', votes.numerator, votes.denominator, present ? 'members-taking-part' : 'votes-cast')), ...(noticeDays > 0 ? enough : {}) },
+      facts: present ? [VOTES_FOR, takingPart] : [VOTES_FOR, VOTES_CAST],
+      // Of everyone there, only as many for it as it takes: everyone, where so many take part, would be enough to do without the notice.
+      met: present ? { 'votes-for': needed, 'members-taking-part': cast } : { 'votes-for': cast, 'votes-cast': cast },
       yes: [{ id: 'just-enough', title: `${needed} of ${cast} vote for it`, facts: { 'votes-for': needed } }],
       no: [{ id: 'not-enough', title: `${needed - 1} of ${cast} vote for it`, facts: { 'votes-for': needed - 1 } }],
     },
@@ -461,9 +468,9 @@ export const changingTheBylaws = ({ noticeDays, votes, quorum, withoutNotice }: 
       ? [
           {
             requirement: { id: 'quorum', condition: all(share('members-taking-part', 'at-least', quorum.numerator, quorum.denominator, 'voting-members')), reason: 'Too few of the members took part for it to count.' },
-            facts: [count('members-taking-part', 'the number of members who took part in the vote, abstaining or not'), VOTING_MEMBERS],
+            facts: present ? [VOTING_MEMBERS] : [takingPart, VOTING_MEMBERS],
             met: { 'members-taking-part': Math.max(cast, there), 'voting-members': entitled },
-            no: [{ id: 'too-few', title: `Only ${there - 1} of ${entitled} members take part, and all of them agree`, facts: { 'members-taking-part': there - 1, 'votes-for': Math.min(cast, there - 1), 'votes-cast': Math.min(cast, there - 1) } }],
+            no: [{ id: 'too-few', title: `Only ${there - 1} of ${entitled} members take part, and all of them agree`, facts: { 'members-taking-part': there - 1, 'votes-for': Math.min(cast, there - 1), ...(present ? {} : { 'votes-cast': Math.min(cast, there - 1) }) } }],
           },
         ]
       : []),

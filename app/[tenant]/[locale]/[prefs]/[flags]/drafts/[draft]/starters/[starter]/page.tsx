@@ -5,6 +5,7 @@ import { writeStarter } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs
 import { editorOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
 import { BLANKS } from '@fairgarden/procedure/lib/handbook/blanks'
 import { formFor, questionsIn } from '@fairgarden/procedure/lib/handbook/checklist'
+import { LeftOut } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/LeftOut'
 import { STARTERS } from '@fairgarden/procedure/lib/handbook/starters'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { Item, Items } from '@fairgarden/procedure/lib/ui/Items'
@@ -51,6 +52,7 @@ export default async function StarterPage({ params }: Props) {
           </Items>
         </Section>
       ) : null}
+      {form ? <LeftOut handbook={handbook} form={form} questions={questionsIn(handbook, form)} /> : null}
       <BasicForm
         // Afresh once it is written: the answers are the ones it has now.
         key={written.length}

@@ -42,6 +42,14 @@ export const CHANGING_THE_BYLAWS_BASIC: Basic = {
       value: 'two-thirds',
     },
     {
+      id: 'of',
+      more: true,
+      kind: 'choice',
+      label: 'Of whom?',
+      options: options({ cast: ['Of the votes cast', 'Someone who abstains is not counted.'], present: ['Of the members present, abstaining or not', 'Someone who abstains counts as against.'] }, 'cast'),
+      value: 'cast',
+    },
+    {
       id: 'quorum',
       more: true,
       kind: 'choice',
@@ -50,6 +58,7 @@ export const CHANGING_THE_BYLAWS_BASIC: Basic = {
         none: 'No more than any decision needs',
         third: 'At least a third (about 33%) of the members who may vote',
         half: 'At least 50% of the members who may vote',
+        'two-thirds': 'At least two thirds (about 67%) of the members who may vote',
       }, 'none'),
       value: 'none',
     },
@@ -64,6 +73,7 @@ export const CHANGING_THE_BYLAWS_BASIC: Basic = {
       }),
       value: 'no',
     },
+    { id: 'in-writing', more: true, kind: 'choice', label: 'Is a change handed in writing to the leadership, and reviewed by it, before it goes to the members?', options: options({ yes: 'Yes', no: 'No' }), value: 'no' },
   ],
   build(answers) {
     const notice = answers.number('notice')
@@ -72,14 +82,25 @@ export const CHANGING_THE_BYLAWS_BASIC: Basic = {
     const without = notice > 0 && answers.choice('without-notice') === 'most'
     const changes: BylawsChanges = {
       noticeDays: notice,
-      votes: VOTE_SHARES[votes],
+      votes: { ...VOTE_SHARES[votes], ...(answers.choice('of') === 'present' ? { of: 'present' as const } : {}) },
       ...(without ? { withoutNotice: { numerator: 1, denominator: 2 } } : {}),
-      ...(quorum === 'third' ? { quorum: { numerator: 1, denominator: 3 } } : quorum === 'half' ? { quorum: { numerator: 1, denominator: 2 } } : {}),
+      ...(quorum === 'third' ? { quorum: { numerator: 1, denominator: 3 } } : quorum === 'half' ? { quorum: { numerator: 1, denominator: 2 } } : quorum === 'two-thirds' ? { quorum: { numerator: 2, denominator: 3 } } : {}),
+    }
+    const policy = changingTheBylaws(changes)
+    // Proposed in writing, and looked at first: the group's own beside the numbers, which the bylaws keep.
+    if (answers.choice('in-writing') === 'yes') {
+      const written = { 'proposed-in-writing': true, 'leadership-reviewed': true }
+      policy.facts = [...policy.facts, yesNo('proposed-in-writing', 'it was handed in writing to the leadership', 'it was not'), yesNo('leadership-reviewed', 'the leadership reviewed it', 'it has not')]
+      policy.requirements = [{ id: 'in-writing', condition: all(holds('proposed-in-writing'), holds('leadership-reviewed')), reason: 'It is handed in writing to the leadership, and reviewed by it, before it goes to the members.' }, ...policy.requirements]
+      policy.examples = [
+        ...policy.examples.map((example) => ({ ...example, facts: { ...written, ...example.facts } })),
+        { id: 'proposed-aloud', title: 'Proposed aloud at the meeting', facts: { ...policy.examples.find(({ expect }) => expect.allow)!.facts, ...written, 'proposed-in-writing': false }, expect: { allow: false, because: ['in-writing'] } },
+      ]
     }
     return {
       article: 'About these bylaws',
       sections: [{ id: 'changing-the-bylaws', title: 'Changing the bylaws', policy: 'changing-the-bylaws' }],
-      policies: [changingTheBylaws(changes)],
+      policies: [policy],
       changes,
     }
   },

@@ -25,9 +25,10 @@ const RULE_LIKE = /^( {0,3})(\\*([-*_=])(?: *\3){2,} *)$/
 /**
  * A web or email address alone in the words, outside a link: written as an
  * autolink, `<financial@example.org>`, which Markdown shows as the address
- * itself, and read back without its brackets.
+ * itself, and read back without its brackets. Never inside a link's own
+ * address, as `mailto:` or `?to=` puts one.
  */
-const BARE_ADDRESS = /(?<![<(\[/\w.+@-])(https?:\/\/[^\s<>()]*[^\s<>().,;:!?'"’”]|[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,})(?![\w>)@-])/g
+const BARE_ADDRESS = /(?<![<\[/\w.+@:=-])(?<!\]\()(https?:\/\/[^\s<>()]*[^\s<>().,;:!?'"’”]|[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,})(?![\w>@-])/g
 const AUTOLINK = /<(https?:\/\/[^\s<>]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,})>/g
 
 /**
@@ -43,12 +44,51 @@ const REFERENCE_LINK = /\[((?:Bylaws §|P\\?&P §|Section|Article|Chapter|Policy
 /** What links a reference on a line of words, as `REFERENCE` finds them: see `pagesOf`. */
 export type Refer = (line: string) => string
 
+/** A line Markdown could take for an item of a numbered list: its indent, its number, and its mark with any backslashes before it. */
+const NUMBERED_LIKE = /^( {0,3})(\d{1,9})(\\*[.)])(?= |$)/
+
+/**
+ * Numbered lines of words that Markdown would read as the items of a list
+ * starting at neither 0 nor 1, as one that goes on from an earlier list:
+ * kept as lines, with a backslash before each mark, as markdownlint numbers
+ * every list from 0 or 1 and the words keep their own numbers. Inside a
+ * paragraph Markdown starts no such list, and the line is left as it is. A
+ * line that has a backslash there already has another put before it.
+ */
+const numberedLines = (lines: readonly string[]): string[] => {
+  // In a list Markdown reads already; and in a run of lines kept as lines.
+  let listed = false
+  let kept = false
+  return lines.map((line, at) => {
+    const numbered = NUMBERED_LIKE.exec(line)
+    const previous = lines[at - 1]
+    if (!numbered) {
+      kept = false
+      // An empty line, or one under an item, leaves a list as it was; and so does a line right after an item, which Markdown
+      // reads as more of its words. A line after an empty one ends it.
+      if (line.trim() && !line.startsWith(' ')) listed &&= Boolean(previous?.trim())
+      return line
+    }
+    const [lead, indent, number, mark] = numbered
+    const escaped = mark.startsWith('\\')
+    if (!escaped && (listed || Number(number) <= 1)) {
+      listed = true
+      return line
+    }
+    // Where Markdown would start a list with it: first, after an empty line, or after a line kept as one.
+    if (!escaped && previous?.trim() && !kept) return line
+    kept = true
+    return `${indent}${number}\\${mark}${line.slice(lead.length)}`
+  })
+}
+
 export const escapeMarkdown = (text: string): string =>
-  text
-    .replace(/\r\n?/g, '\n')
-    .split('\n')
-    .map((line) => line.replace(HEADING_LIKE, '$1\\$2').replace(RULE_LIKE, '$1\\$2').replace(BARE_ADDRESS, '<$1>'))
-    .join('\n')
+  numberedLines(
+    text
+      .replace(/\r\n?/g, '\n')
+      .split('\n')
+      .map((line) => line.replace(HEADING_LIKE, '$1\\$2').replace(RULE_LIKE, '$1\\$2').replace(BARE_ADDRESS, '<$1>'))
+  ).join('\n')
 const escape = escapeMarkdown
 export const unescapeMarkdown = (text: string): string =>
   text
@@ -57,6 +97,7 @@ export const unescapeMarkdown = (text: string): string =>
       line
         .replace(/^( {0,3})\\(\\*#)/, '$1$2')
         .replace(/^( {0,3})\\(\\*([-*_=])(?: *\3){2,} *)$/, '$1$2')
+        .replace(/^( {0,3})(\d{1,9})\\(\\*[.)])(?= |$)/, '$1$2$3')
         .replace(AUTOLINK, '$1')
         .replace(REFERENCE_LINK, '$1')
     )
@@ -257,6 +298,10 @@ export const PARTS = '<!-- parts -->'
 /** The node types that are not words: what is between them is. */
 const STRUCTURE = new Set(['heading', 'html', 'thematicBreak', 'blockquote', 'definition'])
 
+type Tree = { type: string; ordered?: boolean | null; start?: number | null; children?: unknown[] }
+/** Whether Markdown has a numbered list that starts at neither 0 nor 1, as words written before `numberedLines` kept to: written again. */
+const numberedAfterOne = (node: Tree): boolean => (node.type === 'list' && Boolean(node.ordered) && (node.start ?? 1) > 1) || ((node.children ?? []) as Tree[]).some(numberedAfterOne)
+
 /** Each block of words in some Markdown, and each item of its lists, as they are laid out there. */
 export const layoutsIn = (texts: Iterable<string>): Layouts => {
   const layouts: Layouts = { words: new Map(), items: new Map() }
@@ -270,7 +315,7 @@ export const layoutsIn = (texts: Iterable<string>): Layouts => {
       const raw = text.slice(run[0].position!.start.offset, run.at(-1)!.position!.end.offset)
       const words = readWords(raw)
       // Kept as it is laid out, where it keeps to the width.
-      if (!layouts.words.has(words) && keepsTo(raw, MARKDOWN_WIDTH)) layouts.words.set(words, raw)
+      if (!layouts.words.has(words) && keepsTo(raw, MARKDOWN_WIDTH) && !run.some(numberedAfterOne)) layouts.words.set(words, raw)
       run = []
     }
     let previous: RootContent | undefined
@@ -342,8 +387,27 @@ export const wrapLines = (markdown: string, width = MARKDOWN_WIDTH): string =>
     .flatMap((line) => wrapLine(line, width))
     .join('\n')
 
+/**
+ * Words with each address alone in them as a link to itself, which
+ * remark-stringify writes as an autolink: as `escapeMarkdown` writes one.
+ */
+const addressed = (node: PhrasingContent): PhrasingContent[] => {
+  if (node.type !== 'text') return [node]
+  const nodes: PhrasingContent[] = []
+  let at = 0
+  for (const match of node.value.matchAll(BARE_ADDRESS)) {
+    const address = match[1]
+    if (match.index > at) nodes.push(text(node.value.slice(at, match.index)))
+    nodes.push(link(address.includes('://') ? address : `mailto:${address}`, address))
+    at = match.index + address.length
+  }
+  if (at === 0) return [node]
+  if (at < node.value.length) nodes.push(text(node.value.slice(at)))
+  return nodes
+}
+
 /** Phrasing as Markdown, written by remark-stringify, escaped as it needs: for words a link sits among. */
-export const phrasingMarkdown = (...nodes: PhrasingContent[]): string => markdownOf([paragraph(...nodes)]).trimEnd()
+export const phrasingMarkdown = (...nodes: PhrasingContent[]): string => markdownOf([paragraph(...nodes.flatMap(addressed))]).trimEnd()
 
 /** Words written already as Markdown, as an item of a list `indent` in: as it is laid out already, else wrapped line by line. */
 export const item = (markdown: string, indent = 2, layouts?: Layouts) => {

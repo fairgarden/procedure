@@ -1,13 +1,15 @@
 import { describe, expect, test } from 'vitest'
 import { readLocal } from '../lib/forms/outline.ts'
 import { buildBasic, setUnneeded, usualAnswers } from '../lib/handbook/basics.ts'
-import { candidatesIn, checklistOf, copyTheirs, couldSettle, isOpen, itemIn, settleWith, standingOfItem, writeItem, writtenFor } from '../lib/handbook/checklist.ts'
+import { candidatesIn, checklistOf, copyTheirs, couldSettle, draftedItems, isOpen, itemIn, retitled, settleWith, standingOfItem, titleFor, writeItem, writtenFor } from '../lib/handbook/checklist.ts'
 import { follow } from '../lib/handbook/inherit.ts'
 import { emptyHandbook, Handbook } from '../lib/handbook/model.ts'
 import { setLeads } from '../lib/handbook/bodies.ts'
 import { addStarter } from '../lib/handbook/starters.ts'
 import { problemsIn } from '../lib/handbook/structure.ts'
 import { suggest } from '../lib/handbook/suggest.ts'
+import { listedIn, tally } from '../lib/checklist-page.ts'
+import { folderOf, handbookFromFolder } from '../lib/handbook/folder.ts'
 
 const blank = (name = 'Elm Street') => {
   const handbook = emptyHandbook()
@@ -116,6 +118,82 @@ describe('the checklist', () => {
     expect(handbook.policies['filling-an-office']).toMatchObject({ outcomes: [{ label: 'the vice president' }, { label: 'the Board of Directors' }] })
     setLeads(handbook, { leads: 'both', board: 'Board of Trustees' })
     expect(handbook.policies['filling-an-office']).toMatchObject({ outcomes: [{ label: 'the vice president' }, { label: 'the executive committee' }] })
+  })
+})
+
+describe('a draft’s checklist', () => {
+  test('is being drafted where the draft settles what is not in force, and is half checked off', () => {
+    const adopted = blank()
+    settle(adopted, 'who-belongs')
+    const draft = structuredClone(adopted)
+    settle(draft, 'meetings')
+    setUnneeded(draft, 'officers', true)
+    const listed = listedIn(draft, 'd1', adopted)
+    const of = (id: string) => listed.find(({ item }) => item.id === id)!.standing
+    // In force already, it is settled; settled only in the draft, it is being drafted until it is adopted.
+    expect([of('who-belongs'), of('meetings'), of('officers')]).toEqual(['settled', 'drafting', 'unneeded'])
+    expect(listed.find(({ item }) => item.id === 'meetings')!.href).toBe('/drafts/d1/checklist/meetings')
+    // Not left to write, and not checked off yet: a group's progress counts it apart.
+    expect(isOpen(standing(draft, 'meetings'))).toBe(false)
+    const counted = tally(listed)
+    expect(counted).toMatchObject({ settled: 1, drafting: 1, unneeded: 1 })
+    expect(counted.total).toBe(listed.length - 1)
+    // Without what is in force to set it beside, the draft is all there is.
+    expect(listedIn(draft, 'd1').find(({ item }) => item.id === 'meetings')!.standing).toBe('settled')
+    // With nothing in force yet, all it settles is still being drafted.
+    expect(listedIn(draft, 'd1', blank()).find(({ item }) => item.id === 'who-belongs')!.standing).toBe('drafting')
+  })
+})
+
+describe('a draft’s title from the checklist', () => {
+  test('names what it settles, a few and then how many more', () => {
+    const titled = (...titles: string[]) => titleFor(titles.map((title) => ({ title })))
+    expect(titled()).toBe('')
+    expect(titled('Electing officers')).toBe('Electing officers')
+    expect(titled('Electing officers', 'Meetings')).toBe('Electing officers and meetings')
+    expect(titled('Electing officers', 'Meetings', 'Committees')).toBe('Electing officers, meetings and committees')
+    expect(titled('Electing officers', 'Meetings', 'Committees', 'Grievances', 'Dues')).toBe('Electing officers, meetings and 3 more')
+    // A name that starts with capitals is kept as it is.
+    expect(titled('Meetings', 'MLT reports')).toBe('Meetings and MLT reports')
+  })
+
+  test('follows what a draft settles of what it started from', () => {
+    const base = blank()
+    settle(base, 'who-belongs')
+    const one = structuredClone(base)
+    settle(one, 'electing')
+    const two = structuredClone(one)
+    settle(two, 'meetings')
+    // What was in force already is none of the draft's.
+    expect(draftedItems(two, base).map(({ id }) => id)).toEqual(['electing', 'meetings'])
+    const first = itemIn(base, 'electing')!.title
+    expect(retitled(first, two, base)).toBe(`${first} and meetings`)
+    // What it puts aside it writes nothing for: a draft started by doing without one keeps its name until it settles something.
+    const aside = structuredClone(base)
+    setUnneeded(aside, 'electing', true)
+    expect(retitled(first, aside, base)).toBe(first)
+    settle(aside, 'meetings')
+    expect(retitled(first, aside, base)).toBe(itemIn(base, 'meetings')!.title)
+    // Nothing left to say: it keeps the title it had.
+    expect(retitled(first, base, base)).toBe(first)
+  })
+})
+
+describe('an item a group does without', () => {
+  test('keeps why, where the group says, until it is taken up again; and reads back from files', () => {
+    const handbook = blank()
+    setUnneeded(handbook, 'committees', true, '  We are six people, and meet as one.  ')
+    setUnneeded(handbook, 'grievances', true)
+    expect(handbook.checklist).toEqual({ unneeded: ['committees', 'grievances'], because: { committees: 'We are six people, and meet as one.' } })
+    expect(listedIn(handbook, 'd1').find(({ item }) => item.id === 'committees')).toMatchObject({ standing: 'unneeded', because: 'We are six people, and meet as one.' })
+    expect(listedIn(handbook, 'd1').find(({ item }) => item.id === 'grievances')).not.toHaveProperty('because')
+    const read = handbookFromFolder(folderOf(handbook))
+    expect(read.checklist).toEqual(handbook.checklist)
+    // Taken up again, why it was put aside goes with it.
+    setUnneeded(handbook, 'committees', false)
+    expect(handbook.checklist).toEqual({ unneeded: ['grievances'] })
+    setUnneeded(handbook, 'grievances', false)
+    expect(handbook.checklist).toBeUndefined()
   })
 })
 

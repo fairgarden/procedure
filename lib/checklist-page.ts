@@ -1,23 +1,83 @@
-import { draftHandbook, draftsOf, inForce, type InForce } from '@fairgarden/procedure/lib/drafts'
+import { baseHandbook, draftHandbook, draftsOf, inForce, type InForce } from '@fairgarden/procedure/lib/drafts'
 import { checklistOf, isOpen, itemIn, standingOfItem, type Item } from '@fairgarden/procedure/lib/handbook/checklist'
 import type { Standing } from '@fairgarden/procedure/lib/handbook/basics'
-import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
+import { evaluatorFor } from '@fairgarden/procedure/lib/bundles'
+import { inconsistenciesOf, settledSince } from '@fairgarden/procedure/lib/handbook/inconsistencies'
+import { disagreementsIn, type Disagreement } from '@fairgarden/procedure/lib/handbook/overlaps'
+import { suggestionsIn, type MoveSuggestion } from '@fairgarden/procedure/lib/handbook/suggestions'
+import { keptIn } from '@fairgarden/procedure/lib/kept'
+import type { Handbook, Inconsistency } from '@fairgarden/procedure/lib/handbook/model'
 import { worksOn, type Standing as Person } from '@fairgarden/procedure/lib/people'
 import type { Draft } from '@fairgarden/procedure/lib/schema'
+
+/**
+ * Where an item stands on a list: as `standingOfItem` says, or `drafting`,
+ * settled in a draft and not yet in what is in force. Until the members adopt
+ * it, it is not quite checked off.
+ */
+export type ListedStanding = Standing | 'drafting'
 
 /** An item as a page lists it. */
 export interface Listed {
   item: Item
-  standing: Standing
+  standing: ListedStanding
   /** Where it is taken care of, or could be. */
   href: string
   /** The draft that has it settled, where what is in force does not. */
   draft?: string
+  /** Why the group does without it, where it said. */
+  because?: string
 }
 
-/** A draft's checklist, with each item where that draft settles it. */
-export const listedIn = (handbook: Handbook, draft: string): Listed[] =>
-  checklistOf(handbook).map((item) => ({ item, standing: standingOfItem(handbook, item), href: `/drafts/${draft}/checklist/${item.id}` }))
+/** Why a group does without an item, where it said. */
+const becauseIn = (handbook: Handbook, id: string): { because?: string } => {
+  const because = handbook.checklist?.because
+  return because && Object.hasOwn(because, id) ? { because: because[id] } : {}
+}
+
+/**
+ * A draft's checklist, with each item where that draft settles it. Beside
+ * what is in force, `adopted`, what the draft settles and that does not is
+ * still being drafted.
+ */
+export const listedIn = (handbook: Handbook, draft: string, adopted?: Handbook): Listed[] =>
+  checklistOf(handbook).map((item) => {
+    const standing = standingOfItem(handbook, item)
+    const before = adopted && itemIn(adopted, item.id)
+    const drafting = adopted !== undefined && standing === 'settled' && (!before || standingOfItem(adopted, before) !== 'settled')
+    return { item, standing: drafting ? 'drafting' : standing, href: `/drafts/${draft}/checklist/${item.id}`, ...(standing === 'unneeded' ? becauseIn(handbook, item.id) : {}) }
+  })
+
+/** How much of a list is checked off: adopted, being drafted, and done without, of everything on it. */
+export const tally = (listed: readonly Pick<Listed, 'standing'>[]) => ({
+  settled: listed.filter(({ standing }) => standing === 'settled').length,
+  drafting: listed.filter(({ standing }) => standing === 'drafting').length,
+  unneeded: listed.filter(({ standing }) => standing === 'unneeded').length,
+  // What a group does without is not left to do.
+  total: listed.filter(({ standing }) => standing !== 'unneeded').length,
+})
+
+/** Somewhere the documents disagree with themselves, as a page lists it. */
+export interface ListedInconsistency {
+  inconsistency: Inconsistency
+  /** `drafting` once a draft has settled it and what is in force has not. */
+  standing: 'open' | 'drafting'
+  /** Where it is settled, or could be. */
+  href: string
+  /** The draft that has it settled. */
+  draft?: string
+}
+
+/** Where two policies in force disagree, asked of the compiled policies in force; none, where they cannot be had just now. */
+const disagreementsInForce = async (tenant: string, { adoption, handbook }: InForce): Promise<Disagreement[]> => {
+  if (!adoption?.bundle) return []
+  try {
+    return disagreementsIn(handbook, await evaluatorFor(tenant, adoption.bundle))
+  } catch (error) {
+    console.error('[procedure] the policies in force could not be compared', error)
+    return []
+  }
+}
 
 /** While nothing is in force: the draft somebody is writing, their own first, or one of their group's. */
 export const writingOf = (drafts: readonly Draft[], person: Person): Draft | undefined => {
@@ -31,6 +91,12 @@ const READ = 10
 export interface ChecklistNow extends InForce {
   drafts: Draft[]
   listed: Listed[]
+  /** Where what is in force disagrees with itself, or the draft they are writing does. */
+  inconsistencies: ListedInconsistency[]
+  /** Where two policies in force have somebody different decide the same thing, as the compiled policies answer: see `overlaps.ts`. */
+  disagreements: Disagreement[]
+  /** Sections of the bylaws that would be easier to keep up to date in the P&P, but what the group put aside: see `suggestions.ts`. */
+  suggestions: MoveSuggestion[]
   /** While nothing is in force yet, the draft they are writing: what they check off goes in it, and the list is of it. */
   writing?: Draft
 }
@@ -42,11 +108,16 @@ export interface ChecklistNow extends InForce {
  * draft for each thing on the list.
  */
 export const checklistNow = async (tenant: string, person: Person): Promise<ChecklistNow> => {
-  const [now, drafts] = await Promise.all([inForce(tenant), draftsOf(tenant)])
+  const [now, drafts, kept] = await Promise.all([inForce(tenant), draftsOf(tenant), keptIn(tenant)])
   const writing = now.adoption ? undefined : writingOf(drafts, person)
-  if (writing) return { ...now, drafts, writing, listed: listedIn(await draftHandbook(writing), writing.id) }
+  if (writing) {
+    const handbook = await draftHandbook(writing)
+    const inconsistencies = inconsistenciesOf(handbook).map((inconsistency): ListedInconsistency => ({ inconsistency, standing: 'open', href: `/drafts/${writing.id}/inconsistencies` }))
+    return { ...now, drafts, writing, listed: listedIn(handbook, writing.id, now.handbook), inconsistencies, disagreements: [], suggestions: suggestionsIn(handbook, kept) }
+  }
   const open = checklistOf(now.handbook).map((item) => ({ item, standing: standingOfItem(now.handbook, item) }))
-  const underway = open.some(({ standing }) => isOpen(standing))
+  const noted = inconsistenciesOf(now.handbook)
+  const underway = open.some(({ standing }) => isOpen(standing)) || noted.length > 0
     ? await Promise.all(drafts.slice(0, READ).map(async (draft) => ({ draft, handbook: await draftHandbook(draft) })))
     : []
   const listed = open.map(({ item, standing }): Listed => {
@@ -56,9 +127,25 @@ export const checklistNow = async (tenant: string, person: Person): Promise<Chec
           return same !== undefined && standingOfItem(handbook, same) === 'settled'
         })
       : undefined
-    if (!there) return { item, standing, href: `/drafts/new/${item.id}` }
+    if (!there) return { item, standing, href: `/drafts/new/${item.id}`, ...(standing === 'unneeded' ? becauseIn(now.handbook, item.id) : {}) }
     const { id, title } = there.draft
-    return { item, standing: 'started', draft: title, href: worksOn(person, there.draft) ? `/drafts/${id}/checklist/${item.id}` : `/drafts/${id}` }
+    return { item, standing: 'drafting', draft: title, href: worksOn(person, there.draft) ? `/drafts/${id}/checklist/${item.id}` : `/drafts/${id}` }
   })
-  return { ...now, drafts, listed }
+  // Settled in a draft is what it took off the list that it started from: one started before it was noted never had it to take off.
+  const settling =
+    noted.length > 0
+      ? await Promise.all(
+          underway.map(async ({ draft, handbook }) => {
+            const base = draft.base === (now.adoption?.commit ?? null) ? now.handbook : await baseHandbook(draft)
+            return { draft, settled: new Set(settledSince(handbook, base).map(({ id }) => id)) }
+          })
+        )
+      : []
+  const inconsistencies = noted.map((inconsistency): ListedInconsistency => {
+    const there = settling.find(({ settled }) => settled.has(inconsistency.id))
+    if (!there) return { inconsistency, standing: 'open', href: `/inconsistencies#${inconsistency.id}` }
+    const { id, title } = there.draft
+    return { inconsistency, standing: 'drafting', draft: title, href: worksOn(person, there.draft) ? `/drafts/${id}/inconsistencies` : `/drafts/${id}` }
+  })
+  return { ...now, drafts, listed, inconsistencies, disagreements: await disagreementsInForce(tenant, now), suggestions: suggestionsIn(now.handbook, kept) }
 }

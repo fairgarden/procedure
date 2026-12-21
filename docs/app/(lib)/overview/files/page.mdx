@@ -27,7 +27,7 @@ made there by hand is written over:
 | `comments.md` | under each policy, its *Purpose*, *Text* and *Notes* | its title and note, and each policy's *How it is read*, *Goes by*, *Set by* and *Examples* |
 | `<id>.rego` | the METADATA above its package | the rules under it |
 | `<id>_test.rego` | each test's example, in its METADATA | the tests |
-| `<id>.position.rego`, `<id>.committee.rego`, `<id>.procedure.rego`, `organization.rego`, `checklist.rego` | the METADATA above its package | the rules under it, and what is worked out from it, under *Worked out from it: never read back* |
+| `<id>.position.rego`, `<id>.committee.rego`, `<id>.procedure.rego`, `organization.rego`, `checklist.rego`, `inconsistencies.rego` | the METADATA above its package | the rules under it, and what is worked out from it, under *Worked out from it: never read back* |
 
 So to change what a policy asks, change its METADATA and write the folder: its
 rules, its words in English, its comments and its tests follow. To change the
@@ -51,7 +51,21 @@ body's folder a chapter is in, so it stays the same when a chapter changes
 hands.
 Only `organization.rego` and `checklist.rego` are at the top, beside a
 `page.md` that links to the four folders, and the distribution's `.manifest`
-names `handbook/<namespace>` among its roots. Nothing is JSON.
+names `handbook/<namespace>` among its roots. So is `templates.rego`, where a
+group has answered the checklist's templates: what it answered, and what each
+template wrote, a line for each file under the template and release that wrote
+it. So is `inconsistencies.rego`, where the documents disagree with themselves
+(see [the checklist](/overview/checklist#where-the-documents-disagree-with-themselves)):
+each as `list` in its METADATA, and as data for a program at
+`data.handbook.<namespace>.inconsistencies.list`. It is gone once every one is
+settled. Nothing is JSON.
+
+A distribution that serves several organizations keeps each one's documents
+in a folder of its own, as `policies/serenity/` and `policies/carver/`, with
+one `.manifest` above them all. Where the organization says which tenants its
+documents are for, as `tenants` in `organization.rego`, writing the folder
+puts them under `metadata.tenants` there, by its root, and each tenant is
+held to its own documents alone.
 
 ## A page
 
@@ -175,8 +189,13 @@ any paragraph:
 - A list after a paragraph has an empty line before it. Markdown reads the
   list the same without one, and so do the words.
 - An email address or web address alone is written as an autolink,
-  `<financial@example.org>`, and read back as the address.
-- A heading is on one line, however long: Markdown cannot break one.
+  `<financial@example.org>`, and read back as the address: in a procedure's
+  steps too.
+- Numbered lines that go on from an earlier list, as `3.` after a heading
+  between, keep their numbers as words: `3\.`, each on a line of its own.
+  markdownlint numbers every list from 1.
+- A heading is on one line, however long: Markdown cannot break one. A
+  section with no title is its number alone, `Section 1.2`, with no colon.
 
 Where somebody has broken a paragraph's lines otherwise, and they keep to the
 width, those breaks are kept whenever the folder is written again: only words

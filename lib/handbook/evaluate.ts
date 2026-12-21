@@ -66,8 +66,8 @@ const MAX_FACTS = 100
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-// Under the organization's namespace; a bundle compiled before there were namespaces has none.
-const ENTRYPOINT = /^handbook\/(?:[a-z][a-z0-9]*(?:-[a-z0-9]+)*\/)?policies\/([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\/decision$/
+// Under the organization's namespace, an id or a domain; a bundle compiled before there were namespaces has none.
+const ENTRYPOINT = /^handbook\/(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)*\/)?policies\/([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\/decision$/
 /** A standard policy's name: `procedure.fairgarden.org/policies/membership`. */
 export const STANDARD_NAME = /^[a-z0-9.-]+\/policies\/[a-z0-9-]+$/
 

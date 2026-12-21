@@ -23,6 +23,7 @@ const NAMED = {
   Committee: 'Committee',
   Organization: 'Organization',
   Checklist: 'Checklist',
+  Inconsistencies: 'Inconsistency[]',
 }
 
 /** What tsc says of the types with something after them. */

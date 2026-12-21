@@ -34,9 +34,9 @@ export function Page({
 }
 
 /** A titled part of a page. */
-export function Section({ title, children }: { title?: ReactNode; children?: ReactNode }) {
+export function Section({ title, id, children }: { title?: ReactNode; /** For a link to it. */ id?: string; children?: ReactNode }) {
   return (
-    <section className={styles.section}>
+    <section className={styles.section} id={id}>
       {title ? <h2 className={type.typeSubhead}>{title}</h2> : null}
       {children}
     </section>

@@ -29,6 +29,7 @@ export type Subject =
   | { kind: 'position'; id: Id }
   | { kind: 'committee'; id: Id }
   | { kind: 'origin'; id: Id }
+  | { kind: 'inconsistencies' }
 
 export const PROBLEMS = {
   'organization-unnamed': 'error',
@@ -102,6 +103,9 @@ export const PROBLEMS = {
   'section-empty': 'error',
   'section-unknown-policy': 'error',
   'section-also-without-words': 'error',
+  'inconsistency-twice': 'error',
+  'inconsistency-unknown-policy': 'advice',
+  'policies-disagree': 'advice',
 } as const satisfies Record<string, 'error' | 'advice'>
 
 export type ProblemCode = keyof typeof PROBLEMS
@@ -112,6 +116,8 @@ export interface Problem {
   about: Subject
   /** What in it: a fact's words, a step's, an outcome's. */
   what?: string
+  /** For two policies that disagree: who this one has decide, and who the other, by its title, does. See `overlaps.ts`. */
+  disagrees?: { says: string; other: string; otherSays: string }
 }
 
 type Found = Omit<Problem, 'level' | 'about'>
@@ -249,6 +255,14 @@ export const problemsIn = (handbook: Handbook): Problem[] => {
   if (!handbook.organization.name) add({ kind: 'organization' }, [{ code: 'organization-unnamed' }])
 
   if (!handbook.organization.timeZone) add({ kind: 'organization' }, [{ code: 'organization-without-time-zone' }])
+
+  // Where the documents disagree with themselves: each noted once, about policies there are. One taken out since may have settled it.
+  const noted = new Set<Id>()
+  for (const inconsistency of handbook.inconsistencies ?? []) {
+    if (noted.has(inconsistency.id)) add({ kind: 'inconsistencies' }, [{ code: 'inconsistency-twice', what: inconsistency.title }])
+    noted.add(inconsistency.id)
+    if (inconsistency.policies.some((id) => !Object.hasOwn(handbook.policies, id))) add({ kind: 'inconsistencies' }, [{ code: 'inconsistency-unknown-policy', what: inconsistency.title }])
+  }
 
   for (const origin of Object.values(handbook.origins)) {
     if (origin.kind !== 'parent') continue

@@ -15,6 +15,7 @@ import { candidatesIn, isOpen } from '@fairgarden/procedure/lib/handbook/checkli
 import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import type { Handbook, Organization } from '@fairgarden/procedure/lib/handbook/model'
 import { holderOf } from '@fairgarden/procedure/lib/handbook/inherit'
+import { inconsistenciesOf, settledSince } from '@fairgarden/procedure/lib/handbook/inconsistencies'
 import { problemsIn } from '@fairgarden/procedure/lib/handbook/structure'
 import { suggest } from '@fairgarden/procedure/lib/handbook/suggest'
 import type { Place } from '@fairgarden/procedure/lib/href'
@@ -207,6 +208,9 @@ export default async function DraftPage({ params }: Props) {
   ])
   // What it was written from that has been improved since, for whoever is writing it.
   const improved = editable && draft.state === 'open' ? countOf(updatesIn(handbook, kept)) : 0
+  // Where its documents disagree with themselves, and what of that it has settled of what is in force.
+  const disagreeing = editable && draft.state === 'open' ? inconsistenciesOf(handbook).length : 0
+  const settledHere = editable && draft.state === 'open' ? settledSince(handbook, progress.current).length : 0
   const { checks, conflicts, needs, reviews, vote, changed, touched } = progress
   const names = await namesOf(site.tenant, [
     draft.author,
@@ -230,8 +234,9 @@ export default async function DraftPage({ params }: Props) {
   // What is wrong with it as it is now, rather than when it was last saved.
   const errors = finished || !editable ? [] : problemsIn(handbook).filter(({ level }) => level === 'error')
   const written = saved || draft.working !== null
-  const listed = listedIn(handbook, draft.id)
-  const open = listed.find(({ standing }) => isOpen(standing))
+  // What it settles and is not in force yet is still being drafted.
+  const listed = listedIn(handbook, draft.id, progress.current)
+  const open = listed.find(({ standing }) => standing !== 'drafting' && isOpen(standing))
   // Until something is written, and for a title that says something: otherwise it would be the list again.
   const offered = candidatesIn(handbook)
   const fitting = !written && suggest(draft.title, offered, offered.length).length < offered.length ? suggest(draft.title, offered, 3) : []
@@ -343,6 +348,17 @@ export default async function DraftPage({ params }: Props) {
           <Stack row>
             <Button render={<Link href={`/drafts/${draft.id}/updates`} />} nativeButton={false}>
               <LocaleDraft.UpdatesSee />
+            </Button>
+          </Stack>
+        </Section>
+      ) : null}
+
+      {disagreeing > 0 || settledHere > 0 ? (
+        <Section title={disagreeing > 0 ? <LocaleDraft.InconsistenciesWaiting count={disagreeing} /> : <LocaleDraft.InconsistenciesSettledHere count={settledHere} />}>
+          <Note>{disagreeing > 0 ? <LocaleDraft.InconsistenciesWaitingNote /> : <LocaleDraft.InconsistenciesSettledNote />}</Note>
+          <Stack row>
+            <Button render={<Link href={`/drafts/${draft.id}/inconsistencies`} />} nativeButton={false}>
+              <LocaleDraft.InconsistenciesSee />
             </Button>
           </Stack>
         </Section>

@@ -67,6 +67,47 @@ updates-underway = They are being looked over in the draft “{ $title }”.
 updates-underway-see = See the Draft
 updates-reading-note = An officer, or anyone on a committee or in another group, can look these over.
 updates-none = Nothing your documents were written from has been improved since.
+inconsistencies-title = Inconsistencies to resolve
+inconsistencies-lede = Places where your documents disagree with themselves, or say too little to be applied the same way twice. Until one is resolved, your policies keep to the reading noted under it. To resolve one, change the words in a draft so that they agree: only a draft your group agrees to changes what is in force.
+inconsistencies-none = Nothing to resolve. Nobody has noted anywhere your documents disagree with themselves.
+inconsistencies-reading-note = An officer, or anyone on a committee or in another group, can resolve these in a draft.
+inconsistencies-count = { $count ->
+    [one] One inconsistency to resolve
+   *[other] { $count } inconsistencies to resolve
+}
+inconsistencies-about = Your documents disagree with themselves here. Your policies keep to one reading for now, and your group can settle which is right when it is ready.
+inconsistencies-see-all = See What Each One Says
+inconsistency-in-draft = Being resolved in “{ $title }”
+inconsistency-see-draft = See the Draft
+inconsistency-start = Resolve It in a Draft
+inconsistency-meanwhile = Until it is resolved
+inconsistency-policies = { $count ->
+    [one] The policy it is about
+   *[other] The policies it is about
+}
+inconsistencies-find-start = Look for Them With an AI Agent
+inconsistencies-draft-title = Where our documents disagree
+inconsistencies-row = Inconsistencies to resolve
+inconsistencies-row-none = None noted. An AI agent can look for them.
+disagreement-title = { $policy } and { $other }
+disagreement-says = In “{ $example }”, { $policy } has { $says } decide, and { $other } has { $otherSays }.
+disagreement-other = The other:
+suggestions-title = Easier to keep up to date
+suggestions-about = These parts of your bylaws are about running things day to day, or hold a sum of money that will want changing. In your policies and procedures they could be changed without notice and a vote of the members each time. Moving one keeps its words exactly as they are, and the members agree to the move once, in a draft.
+suggestions-none = Nothing to suggest.
+suggestions-see-all = See All { $count }
+suggestions-all-aside = Keep Them All in the Bylaws
+suggestion-title = Section { $number }: { $title }
+suggestion-rules = { $count ->
+    [one] One rule
+   *[other] { $count } rules
+}
+suggestion-amount = It holds a sum of money, which will want changing.
+suggestion-move = Move It to the P&P
+suggestion-aside = Keep It in the Bylaws
+suggestion-draft-title = Moving “{ $title }” to the P&P
+disagreements-title = Found by comparing your policies
+disagreements-note = The checks asked two of your policies the same thing, and they have somebody different decide. Change one of them in a draft, or note it as an inconsistency to resolve later.
 update-untouched = Nobody here has changed it since it was written.
 update-edited = Your group has changed it since it was written. Using the new one undoes that change.
 update-maybe-edited = It may have been changed here since it was written. Using the new one undoes any such change.
@@ -197,12 +238,21 @@ checklist-done = { $count } done
 checklist-bylaws = In the bylaws
 checklist-procedures = As procedures
 checklist-asked = Asked by { $name }
-checked-off = { $settled } of { $total }
+checked-off = { $settled } of { $total }{ $drafting ->
+        [0] {""}
+       *[other] , { $drafting } being drafted
+    }{ $unneeded ->
+        [0] {""}
+       *[other] , { $unneeded } not needed
+    }
 # { $title } is a draft's.
 check-in-draft = On its way in “{ $title }”
+# { $because } is why the group does without it, in its own words.
+check-because = Done without: { $because }
 # Read out beside an item of the checklist, whose box only shows it.
 check-settled = Settled:
 check-started = Started:
+check-drafting = Being drafted, not yet adopted:
 check-unneeded = Not needed:
 check-open = Not yet:
 drafts-underway = Drafts underway
@@ -253,6 +303,8 @@ bylaws-change-notice = { $days ->
 bylaws-change-majority = It is adopted when more votes are for it than against.
 bylaws-change-more-than = It is adopted when more than { $share } of the votes cast are for it.
 bylaws-change-at-least = It is adopted when at least { $share } of the votes cast are for it.
+bylaws-change-present-more-than = It is adopted when more than { $share } of the members present, abstaining or not, are for it.
+bylaws-change-present-at-least = It is adopted when at least { $share } of the members present, abstaining or not, are for it.
 bylaws-change-quorum = The vote counts when at least { $share } of those entitled to vote take part.
 bylaws-change-unannounced = Without that notice, it is adopted when more than { $share } of all those entitled to vote are for it.
 bylaws-change-abstain = Someone who abstains takes part, and is neither for nor against.
@@ -336,6 +388,7 @@ the-bylaws-changes = How the bylaws change
 the-chapters = The chapters of the policies and procedures
 the-pnp-changes = How the policies and procedures change
 the-checklist = The checklist
+the-inconsistencies = Inconsistencies to resolve
 
 ## Positions and groups: what there is to be, and never who is it
 

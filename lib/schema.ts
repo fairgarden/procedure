@@ -128,7 +128,12 @@ export const bundles = pgTable(
 export const DRAFT_STATES = ['open', 'review', 'adopted', 'closed'] as const
 export type DraftState = (typeof DRAFT_STATES)[number]
 
-export type DraftKind = 'updates'
+/**
+ * What the app started a draft for: `updates`, to take in what has been
+ * improved; `checklist`, from an item of the checklist, named for what it
+ * settles of it until somebody names it themselves.
+ */
+export type DraftKind = 'updates' | 'checklist'
 
 /** A proposed change: a branch off the version in force. */
 export const drafts = pgTable(

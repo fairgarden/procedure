@@ -96,6 +96,13 @@ export const STANDARDS: readonly Standard[] = [
       'is-organization': yes,
       'runs-a-space': yes,
       'agreement-signed': yes,
+      'came-to-a-meeting': yes,
+      'days-before-meeting': number,
+      'commitments-agreed': yes,
+      'application-reviewed': yes,
+      'joined-a-committee': yes,
+      'fee-paid': yes,
+      'form-completed': yes,
     },
     { usual: 'becoming-a-member' }
   ),
@@ -107,22 +114,27 @@ export const STANDARDS: readonly Standard[] = [
     'is-director': yes,
     honorary: yes,
     'is-gardener': yes,
-  }),
+    'voted-full': yes,
+    reduced: yes,
+    'voted-new': yes,
+    'on-probation': yes,
+    'voted-friend': yes,
+  }, { usual: 'the-kinds-of-member' }),
   standard(
     'membership',
     'good-standing',
     'A member in good standing',
     'permission',
-    { 'dues-paid': yes, 'dues-waived': yes, 'dues-waived-by-executive': yes, 'member-hours': number, 'follows-rules': yes, 'agreement-kept': yes, 'takes-part': yes },
+    { 'dues-paid': yes, 'dues-waived': yes, 'dues-waived-by-executive': yes, 'member-hours': number, 'follows-rules': yes, 'agreement-kept': yes, 'takes-part': yes, 'meetings-attended': number, 'meetings-missed-in-a-row': number },
     { usual: 'member-in-good-standing' }
   ),
-  standard('membership', 'voting', 'Who may vote', 'permission', { ...MEMBER, present: yes, 'through-representative': yes }, { usual: 'who-may-vote' }),
+  standard('membership', 'voting', 'Who may vote', 'permission', { ...MEMBER, 'voting-member': yes, present: yes, 'through-representative': yes, 'bylaws-amendment': yes, 'at-the-meeting': yes }, { usual: 'who-may-vote' }),
   standard(
     'membership',
     'holding-office',
     'Who may serve as an officer',
     'permission',
-    { ...MEMBER, 'served-two-terms': yes, 'holds-another-office': yes, 'is-director': yes, 'president-and-secretary': yes, 'set-aside-votes': number, 'entire-body': number },
+    { ...MEMBER, 'served-two-terms': yes, 'holds-another-office': yes, 'is-director': yes, 'president-and-secretary': yes, 'set-aside-votes': number, 'entire-body': number, kind: choice },
     { usual: 'who-may-serve' }
   ),
   standard('membership', 'directorship', 'Who may be a director', 'permission', { 'candidate-age': number, 'is-representative': yes, 'served-two-terms': yes, 'set-aside-votes': number, 'all-members': number }),
@@ -142,7 +154,7 @@ export const STANDARDS: readonly Standard[] = [
   standard('documents', 'membership-list', 'Using a membership list', 'permission', { 'for-notices': yes, 'group-approved': yes, 'board-approved': yes }),
 
   // The public interface.
-  standard('www', 'political-activity', 'Political activity', 'permission', { 'for-or-against-a-candidate': yes, 'in-own-name': yes }),
+  standard('www', 'political-activity', 'Political activity', 'permission', { 'for-or-against-a-candidate': yes, 'in-own-name': yes, 'political-activity': yes }, { usual: 'no-political-activity' }),
 
   // Procedure.
   standard(
@@ -150,39 +162,39 @@ export const STANDARDS: readonly Standard[] = [
     'amending-the-bylaws',
     'Amending the bylaws',
     'permission',
-    { 'change-notice': number, 'votes-for': number, 'votes-cast': number, 'members-taking-part': number, 'voting-members': number, 'quorum-present': yes, 'quorum-votes': number },
+    { 'change-notice': number, 'votes-for': number, 'votes-cast': number, 'members-taking-part': number, 'voting-members': number, 'quorum-present': yes, 'quorum-votes': number, 'discussed-first': yes, 'voted-at-subsequent-meeting': yes, 'proposed-in-writing': yes, 'leadership-reviewed': yes },
     { usual: 'changing-the-bylaws' }
   ),
 
   // Meetings.
   standard('meetings', 'notice', 'Notice of a meeting', 'permission', { 'notice-days': number, 'annual-meeting': yes, 'nominees-listed': yes, 'special-meeting': yes, 'purpose-stated': yes }),
-  standard('meetings', 'quorum', 'A quorum', 'permission', { 'members-present': number, 'voting-members': number }),
+  standard('meetings', 'quorum', 'A quorum', 'permission', { 'members-present': number, 'voting-members': number, 'executive-present': number }, { usual: 'a-quorum' }),
   standard(
     'meetings',
     'deciding',
     'Deciding at a meeting',
     'permission',
-    { 'members-present': number, 'voting-members': number, 'votes-for': number, 'votes-against': number, 'votes-cast': number, 'committee-size': number, 'committee-present': number },
+    { 'members-present': number, 'voting-members': number, 'votes-for': number, 'votes-against': number, 'votes-cast': number, 'committee-size': number, 'committee-present': number, 'quorum-present': yes },
     { usual: 'deciding-at-a-meeting' }
   ),
-  standard('meetings', 'decision-threshold', 'What a decision takes', 'choice', { matter: choice }),
+  standard('meetings', 'decision-threshold', 'What a decision takes', 'choice', { matter: choice, 'decision-kind': choice }, { usual: 'who-decides-what' }),
   standard('meetings', 'supermajority', 'Passing what takes two-thirds', 'permission', { 'quorum-present': yes, 'votes-for': number, 'votes-cast': number, 'quorum-votes': number }),
   standard('meetings', 'elections', 'Electing someone', 'permission', { 'candidate-may-serve': yes, nominated: yes, 'quorum-present': yes, 'secret-ballot': yes, 'candidate-votes': number, 'votes-cast': number }, { usual: 'electing-an-officer' }),
   standard('meetings', 'board-decisions', 'Deciding at a board meeting', 'permission', { present: number, 'entire-body': number, 'votes-for': number, 'all-assets': yes }),
   standard('meetings', 'executive-committee', 'When the executive committee acts', 'permission', { 'board-without-quorum': yes, 'members-present': number, 'officers-present': number, 'votes-for': number, reserved: yes }),
 
   // Finances.
-  standard('finances', 'spending-approval', 'Who approves spending', 'choice', { 'expense-cost': money, 'in-budget': yes }, { usual: 'who-approves-spending' }),
+  standard('finances', 'spending-approval', 'Who approves spending', 'choice', { 'expense-cost': money, 'in-budget': yes, routine: yes, emergency: yes }, { usual: 'who-approves-spending' }),
   standard('finances', 'sponsored-expenses', 'Who approves a sponsored member’s expense', 'choice', { banking: choice, 'approve-everything': yes, 'has-threshold': yes, 'expense-cost': money, threshold: money }),
   standard('finances', 'reimbursement', 'Paying somebody back', 'permission', { 'approved-first': yes, 'receipt-given': yes, 'receipt-days': number }, { usual: 'paying-back' }),
   standard('finances', 'approval-requests', 'A complete request for approval', 'permission', { 'names-the-member': yes, 'says-what-kind': yes, 'says-the-cost': yes, 'says-why': yes, 'says-when': yes }),
   standard('finances', 'approval-responses', 'Answering a request in time', 'permission', { 'business-days': number }),
   standard('finances', 'approvals', 'An approval in effect', 'permission', { 'confirmed-in-writing': yes, 'changed-since': yes }),
-  standard('finances', 'check-signing', 'Signing a check', 'permission', { 'authorized-signatures': number, 'sponsor-signer-required': yes, 'sponsor-signed': yes }),
+  standard('finances', 'check-signing', 'Signing a check', 'permission', { 'authorized-signatures': number, 'sponsor-signer-required': yes, 'sponsor-signed': yes }, { usual: 'signing-a-check' }),
   standard('finances', 'debit-cards', 'Using a debit card', 'permission', { 'cards-approved': yes, 'held-by-cosigner': yes, cash: yes, suspended: yes }),
   standard('finances', 'minimum-balance', 'Keeping the minimum balance', 'permission', { 'balance-after': money, 'minimum-balance': money, 'restoring-funds': yes }),
   standard('finances', 'additional-controls', 'Tightening a member’s controls', 'permission', { 'compliance-issue': yes, 'suspected-misuse': yes }),
-  standard('finances', 'petty-cash-fund', 'A petty cash fund', 'permission', { 'petty-cash-approved': yes, 'fund-size': money, 'largest-fund': money }),
+  standard('finances', 'petty-cash-fund', 'A petty cash fund', 'permission', { 'petty-cash-approved': yes, 'fund-size': money, 'largest-fund': money }, { usual: 'keeping-petty-cash' }),
   standard('finances', 'petty-cash-spending', 'Spending petty cash', 'permission', { 'small-and-immediate': yes, 'petty-cost': money, 'petty-limit': money, logged: yes }),
   standard('finances', 'petty-cash-refills', 'Refilling petty cash', 'permission', { 'log-reviewed': yes, 'by-check': yes }),
   standard('finances', 'petty-cash-ledger', 'The petty cash ledger', 'permission', { 'custodian-recorded': yes, 'days-since-reconciled': number }),
@@ -197,26 +209,26 @@ export const STANDARDS: readonly Standard[] = [
 
   // Donations.
   standard('donations', 'cash-deposits', 'Depositing cash donations', 'permission', { 'days-since-received': number, 'designated-account': yes }),
-  standard('donations', 'checks', 'Donations by check', 'permission', { 'payable-to-sponsor': yes, 'notes-the-member': yes }),
-  standard('donations', 'donation-boxes', 'Donation boxes', 'permission', { portable: yes, labeled: yes, lockable: yes, monitored: yes, 'approved-first': yes, supervised: yes }),
+  standard('donations', 'checks', 'Donations by check', 'permission', { 'payable-to-sponsor': yes, 'notes-the-member': yes }, { usual: 'donation-checks' }),
+  standard('donations', 'donation-boxes', 'Donation boxes', 'permission', { portable: yes, labeled: yes, lockable: yes, monitored: yes, 'approved-first': yes, supervised: yes, 'box-approved': yes }, { usual: 'donation-boxes' }),
   standard('donations', 'online-platforms', 'Collecting donations online', 'permission', { 'platform-approved': yes }),
 
   // Events.
   standard('events', 'activity-approval', 'Approving an activity that raises money', 'choice', { 'formal-fundraiser': yes, 'charges-or-sells': yes }),
-  standard('events', 'permits', 'An event that needs a permit', 'permission', { 'asked-in-writing': yes, 'days-ahead': number, 'committee-approved': yes, 'insurance-shared': yes }),
-  standard('events', 'fundraising', 'Raising money', 'permission', { approved: yes, 'all-to-charity': yes }),
+  standard('events', 'permits', 'An event that needs a permit', 'permission', { 'asked-in-writing': yes, 'days-ahead': number, 'committee-approved': yes, 'insurance-shared': yes, 'needs-a-permit': yes }, { usual: 'proposing-in-time' }),
+  standard('events', 'fundraising', 'Raising money', 'permission', { approved: yes, 'all-to-charity': yes, 'results-reported': yes }, { usual: 'raising-money-in-the-groups-name' }),
 
   // Operations: the places a group looks after.
-  standard('operations', 'public-hours', 'Open to the public', 'permission', { 'weekly-open-hours': number, 'in-season': yes, 'bad-weather': yes, 'hours-posted': yes }),
-  standard('operations', 'space-use', 'Using the space', 'permission', { 'for-private-gain': yes, alcohol: yes, 'illegal-or-nuisance': yes }),
+  standard('operations', 'public-hours', 'Open to the public', 'permission', { 'weekly-open-hours': number, 'in-season': yes, 'bad-weather': yes, 'hours-posted': yes, 'posted-hours': number, 'weekend-posted-hours': number }, { usual: 'keeping-the-garden-open' }),
+  standard('operations', 'space-use', 'Using the space', 'permission', { 'for-private-gain': yes, alcohol: yes, 'illegal-or-nuisance': yes, litter: yes, stealing: yes, loud: yes, respectful: yes, smoking: yes }, { usual: 'what-the-space-allows' }),
   standard('operations', 'space-changes', 'Changing the space', 'choice', { change: choice, 'tree-height': number }),
   standard('operations', 'hazardous-storage', 'Storing hazardous substances', 'permission', { hazardous: yes, 'small-fuel': yes, 'garden-chemical': yes, 'locked-away': yes }),
-  standard('operations', 'animals', 'Animals', 'permission', { 'group-allows-dogs': yes, 'on-a-leash': yes, 'guardian-responsible': yes, 'cleans-up': yes }),
-  standard('operations', 'incident-reports', 'Reporting an injury or loss', 'permission', { 'days-since': number, 'to-the-right-person': yes }),
+  standard('operations', 'animals', 'Animals', 'permission', { 'group-allows-dogs': yes, 'on-a-leash': yes, 'guardian-responsible': yes, 'cleans-up': yes, 'is-a-pet': yes }, { usual: 'pets-in-the-garden' }),
+  standard('operations', 'incident-reports', 'Reporting an injury or loss', 'permission', { 'days-since': number, 'to-the-right-person': yes, 'says-who-when-where': yes, 'says-what-happened': yes, 'says-resolution': yes }, { usual: 'a-complete-incident-report' }),
   standard('operations', 'keys', 'Keys', 'permission', { 'key-procedures-adopted': yes, 'sponsor-has-current-key': yes, 'members-have-access': yes }),
 
   // Governance any nonprofit has: its purposes, which document governs, conflicts of interest, its records.
-  standard('procedure', 'mission', 'Within the organization’s purposes', 'permission', { purpose: choice }),
+  standard('procedure', 'mission', 'Within the organization’s purposes', 'permission', { purpose: choice }, { usual: 'within-the-mission' }),
   standard('procedure', 'principal-office', 'The principal office', 'statement', {}, { terms: ['county', 'state'] }),
   standard('procedure', 'precedence', 'Which document governs', 'choice', { conflict: choice }),
   standard('procedure', 'conflicts-of-interest', 'Deciding with a conflict of interest', 'permission', { disclosed: yes, 'left-the-room': yes, 'disinterested-votes-for': number, 'disinterested-present': number }),
@@ -225,25 +237,25 @@ export const STANDARDS: readonly Standard[] = [
   standard('procedure', 'annual-disclosures', 'Annual conflict of interest statements', 'permission', { 'received-policy': yes, 'read-policy': yes, 'agreed-to-comply': yes, 'understands-charitable-purpose': yes }),
   standard('procedure', 'periodic-reviews', 'Periodic reviews', 'permission', { 'compensation-reviewed': yes, 'arrangements-reviewed': yes }),
   standard('procedure', 'agreement-changes', 'Changing an agreement', 'permission', { 'in-writing': yes, 'signed-by-both': yes }),
-  standard('procedure', 'disputes', 'Settling a dispute', 'choice', { 'talked-in-good-faith': yes, mediated: yes }),
+  standard('procedure', 'disputes', 'Settling a dispute', 'choice', { 'talked-in-good-faith': yes, mediated: yes }, { usual: 'settling-a-dispute' }),
   standard('procedure', 'committee-makeup', 'A committee’s make-up', 'permission', { 'committee-size': number, 'members-on-it': number, 'directors-on-it': number, 'elected-by-majority': yes }),
   standard('procedure', 'advisory-committees', 'An advisory committee', 'permission', { 'acts-for-the-organization': yes }),
   standard('documents', 'records', 'The organization’s records', 'permission', { 'has-certificate': yes, 'has-bylaws': yes, 'has-policies': yes, 'has-minutes': yes, 'has-contact-lists': yes }),
 
   // Meetings any nonprofit holds.
   standard('meetings', 'annual-meeting', 'The annual meeting', 'permission', { 'days-before-year-end': number, 'before-the-board': yes }),
-  standard('meetings', 'special-meetings', 'Calling a special meeting', 'permission', { 'directors-calling': number, 'officer-calling': yes, 'members-demanding': number, 'voting-members': number }),
+  standard('meetings', 'special-meetings', 'Calling a special meeting', 'permission', { 'directors-calling': number, 'officer-calling': yes, 'members-demanding': number, 'voting-members': number, 'officers-agree': yes, 'notice-days': number }, { usual: 'calling-a-special-meeting' }),
   standard('meetings', 'presiding', 'Who presides', 'choice', { 'president-present': yes, 'vice-president-present': yes, 'treasurer-present': yes, 'secretary-present': yes }),
   standard('meetings', 'materials', 'What members get before a meeting', 'permission', { 'business-days-ahead': number, 'voter-list-ready': yes }),
   standard('meetings', 'acting-without-a-meeting', 'Acting without a meeting', 'permission', { consenting: number, eligible: number, 'consents-kept': yes }),
   standard('meetings', 'board-meetings', 'The board’s meetings', 'permission', { 'regular-meetings': number, 'days-before-year-end': number, 'after-the-members': yes }),
   standard('meetings', 'board-notice', 'Notice of a board meeting', 'permission', { 'fixed-by-the-board': yes, 'regular-meeting': yes, 'must-be-held-sooner': yes, 'notice-hours': number, 'agenda-sent': yes, waived: yes }),
-  standard('meetings', 'board-quorum', 'A quorum of the board', 'permission', { present: number, 'entire-body': number }),
+  standard('meetings', 'board-quorum', 'A quorum of the board', 'permission', { present: number, 'entire-body': number, 'officers-present': number }, { usual: 'a-quorum-of-the-executive' }),
   standard('meetings', 'remote-participation', 'Taking part from elsewhere', 'permission', { 'all-can-hear': yes }),
 
   // The board and its people.
   standard('membership', 'board-makeup', 'The board’s make-up', 'permission', { directors: number, 'member-directors': number }),
-  standard('membership', 'resignation', 'Resigning', 'permission', { 'in-writing': yes }),
+  standard('membership', 'resignation', 'Resigning', 'permission', { 'in-writing': yes, 'notice-days': number, 'circumstances-prevent': yes, 'resignation-notice': number }, { usual: 'an-officer-resigning' }),
   standard('membership', 'vacancies', 'Filling a vacancy on the board', 'permission', { 'votes-for': number, 'in-office': number, 'can-represent': yes }),
   standard('membership', 'removal-by-members', 'The members removing a director', 'permission', { 'votes-for': number, 'all-members': number, 'notice-given': yes }),
   standard('membership', 'office-vacancies', 'Filling an office', 'permission', { 'votes-for': number, 'entire-body': number }),
@@ -251,19 +263,127 @@ export const STANDARDS: readonly Standard[] = [
   standard('membership', 'sanctions', 'Suspending a member’s rights', 'permission', { 'on-probation': yes, 'weeks-on-probation': number, 'members-written-to': yes, heard: yes }),
   standard('membership', 'grievances', 'Hearing a member’s grievance', 'permission', { 'brought-to-committee': yes, 'president-told': yes, 'president-referred': yes, 'votes-to-hear': number, 'votes-cast': number }),
   standard('membership', 'renewal', 'Renewing a member’s agreement', 'permission', { 'days-before-expiry': number }),
-  standard('membership', 'non-discrimination', 'Treating everyone fairly', 'permission', { 'protected-grounds': yes }),
+  standard('membership', 'non-discrimination', 'Treating everyone fairly', 'permission', { 'protected-grounds': yes }, { usual: 'treating-everyone-fairly' }),
   // What each member gives, how a newcomer joins on trial, and what happens when a rule is broken.
-  standard('membership', 'contribution', 'A member’s share of the work', 'permission', { 'scheduled-hours': number, 'work-hours': number, 'meetings-attended': number, 'meetings-held': number, 'on-a-committee': yes }, { usual: 'a-members-share' }),
+  standard('membership', 'committee-membership', 'Joining a committee', 'permission', { 'in-good-standing': yes, 'attended-a-committee-meeting': yes }, { usual: 'joining-a-committee' }),
+  standard('membership', 'committee-service', 'Serving on a committee', 'permission', { 'on-a-committee': yes, 'on-the-executive': yes }, { usual: 'serving-on-a-committee' }),
+  standard('membership', 'contribution', 'A member’s share of the work', 'permission', { 'scheduled-hours': number, 'work-hours': number, 'meetings-attended': number, 'meetings-held': number, 'on-a-committee': yes, 'workdays-attended': number, 'led-an-event': yes }, { usual: 'a-members-share' }),
   standard(
     'membership',
     'trial-membership',
     'Finishing a trial membership',
     'permission',
-    { 'months-on-trial': number, 'hours-volunteered': number, trained: yes, 'sponsor-reported': yes, 'members-approved': yes, 'meetings-attended': number },
+    { 'months-on-trial': number, 'hours-volunteered': number, trained: yes, 'kept-the-guidelines': yes, 'sponsor-reported': yes, 'members-approved': yes, 'meetings-attended': number, 'joining-as': choice, 'weeks-on-trial': number },
     { usual: 'finishing-a-trial' }
   ),
   standard('membership', 'discipline', 'The next step of discipline', 'choice', { severity: choice, 'last-step': choice }, { usual: 'the-next-step' }),
-  standard('growth', 'member-limit', 'Room for another member', 'permission', { members: number }),
+  // The kinds of member, and how one becomes another: full, new, reduced, or a friend of the group.
+  standard('membership', 'leadership', 'Who may lead', 'permission', { kind: choice }, { usual: 'who-may-lead' }),
+  standard('membership', 'friends', 'Becoming a friend of the group', 'permission', { 'members-voted': yes }, { usual: 'becoming-a-friend' }),
+  standard(
+    'membership',
+    'full-membership',
+    'Becoming a full member',
+    'permission',
+    { 'months-since-joining': number, 'sped-up': yes, 'meetings-attended': number, 'meetings-held': number, 'kept-their-hours': yes, 'took-part': yes, 'members-approved': yes },
+    { usual: 'becoming-a-full-member' }
+  ),
+  standard('membership', 'stages', 'The stages of membership', 'statement', {}, { usual: 'the-stages-of-membership' }),
+  standard(
+    'membership',
+    'staying-active',
+    'Staying a full member',
+    'permission',
+    { 'on-a-committee': yes, 'months-as-full-member': number, 'meetings-missed-in-a-row': number, 'meetings-attended': number, 'meetings-held': number },
+    { usual: 'staying-a-full-member' }
+  ),
+  standard('membership', 'reduced-membership', 'Removing a member who was reduced', 'permission', { 'months-since-reduced': number }, { usual: 'removing-a-reduced-member' }),
+  standard('membership', 'monthly-contribution', 'A member’s share this month', 'permission', { 'in-season': yes, 'scheduled-this-month': number, 'worked-this-month': number }, { usual: 'this-months-share' }),
+  // Dues: when they are collected, and what a newcomer pays.
+  standard('membership', 'dues-collection', 'Collecting dues', 'permission', { 'in-collection-month': yes, 'arranged-otherwise': yes }, { usual: 'collecting-dues' }),
+  standard('membership', 'dues-timing', 'When a newcomer’s dues are due', 'permission', { 'days-since-joining': number }, { usual: 'when-dues-are-due' }),
+  standard('membership', 'dues-proration', 'What a newcomer pays', 'choice', { 'joined-in-season': yes }, { usual: 'what-a-newcomer-pays' }),
+  // Discipline beyond the next step: how serious, suspensions, appeals, expulsion, and due process.
+  standard('membership', 'offense-severity', 'How serious an offense is', 'choice', { offense: choice }, { usual: 'how-serious-it-is' }),
+  standard('membership', 'suspension', 'During a suspension', 'permission', { suspension: choice, 'at-an-event': yes, 'on-the-property': yes, 'has-key': yes }, { usual: 'during-a-suspension' }),
+  standard('membership', 'suspension-breach', 'Breaking a suspension', 'choice', { suspended: yes }, { usual: 'breaking-a-suspension' }),
+  standard('membership', 'appeals', 'Appealing a suspension', 'permission', { appealed: yes, 'executive-voted-to-reverse': yes }, { usual: 'appealing-a-suspension' }),
+  standard('membership', 'appeal-waiting', 'Waiting on an appeal', 'permission', { 'chair-agrees': yes, 'coordinator-agrees': yes, 'members-agreeing': number, 'voting-members': number }, { usual: 'waiting-on-an-appeal' }),
+  standard(
+    'membership',
+    'expulsion',
+    'Expelling a member',
+    'permission',
+    { 'notice-given': number, 'offered-hearing': yes, 'votes-for': number, 'votes-cast': number, stole: yes, harassed: yes, 'raised-money-unapproved': yes, 'results-unreported': yes, consensus: yes, 'cure-period-over': yes, 'told-in-writing': yes },
+    { usual: 'ending-a-membership' }
+  ),
+  standard('membership', 'due-process', 'Due process', 'statement', {}, { usual: 'the-right-to-be-heard' }),
+  standard('membership', 'emergency-action', 'Acting in an emergency', 'statement', {}, { usual: 'acting-in-an-emergency' }),
+  // Officers: missing meetings, vacancies, and how they are removed.
+  standard('membership', 'officer-standing', 'An officer in good standing', 'permission', { 'meetings-missed-in-a-row': number, 'meetings-attended': number, 'meetings-held': number }, { usual: 'an-officer-in-good-standing' }),
+  standard('membership', 'officer-absence', 'An officer who misses meetings', 'permission', { 'meetings-missed-in-a-row': number, 'told-in-writing': yes, 'meetings-attended': number, 'meetings-held': number }, { usual: 'asking-an-officer-to-step-down' }),
+  standard('membership', 'vacancy-elections', 'Filling a vacancy by election', 'permission', { 'members-notified': yes, 'office-empty': yes, 'elected-at-next-meeting': yes }, { usual: 'electing-to-a-vacancy' }),
+  standard('membership', 'removal-procedures', 'How someone is removed from office', 'statement', {}, { usual: 'removing-from-office' }),
+  standard('growth', 'membership-priority', 'Who is offered membership first', 'permission', { 'member-elsewhere': yes }, { usual: 'offered-membership-first' }),
+  // The space: keys, locking up, what is left behind, planting, water, trash and food.
+  standard('operations', 'children', 'Children in the space', 'permission', { 'guardian-permission': yes, 'adults-in-charge': number, 'child-age': number, 'guardian-present': yes, 'adult-supervising': yes }, { usual: 'children-at-activities' }),
+  standard('operations', 'looking-after', 'Looking after the space', 'statement', {}, { usual: 'looking-after-the-space' }),
+  standard(
+    'operations',
+    'key-holding',
+    'Who holds a key',
+    'permission',
+    { 'volunteer-hours': number, 'volunteer-oriented': yes, 'vouched-for': yes, 'agreed-key-rules': yes, kind: choice, 'sponsorship-done': yes, 'group-agreed': yes, 'requirements-completed': yes, 'fee-paid': yes },
+    { usual: 'getting-a-key' }
+  ),
+  standard('operations', 'key-care', 'Keeping a key', 'permission', { 'copied-or-handed-on': yes, 'lost-one': yes, 'paid-for-lost': yes, 'gate-locked': yes, 'property-secured': yes }, { usual: 'keeping-a-key' }),
+  standard('operations', 'locking-up', 'Locking up', 'permission', { 'gate-locked': yes, 'property-secured': yes, 'present-while-open': yes }, { usual: 'locking-up' }),
+  standard('operations', 'resource-return', 'Giving back a shared resource', 'permission', { 'signed-a-letter': yes }, { usual: 'giving-back-a-resource' }),
+  standard('operations', 'resource-review', 'Reviewing who holds what', 'statement', {}, { usual: 'reviewing-the-shares' }),
+  standard('operations', 'abandoned-items', 'Things left behind', 'permission', { 'left-overnight': yes, warnings: number, 'members-voted': yes }, { usual: 'things-left-behind' }),
+  standard('operations', 'planting-approval', 'Planting in shared ground', 'permission', { 'planting-approved': yes }, { usual: 'planting-in-shared-ground' }),
+  standard('operations', 'water-use', 'Watering from a hydrant', 'permission', { 'permit-in-effect': yes, 'in-season': yes, hour: number, 'before-hours': yes }, { usual: 'using-a-hydrant' }),
+  standard('operations', 'trash', 'Putting out trash', 'permission', { night: choice, hour: number, recycling: yes }, { usual: 'when-trash-goes-out' }),
+  standard('operations', 'food', 'Serving food', 'permission', { 'temporary-food-permit': yes, 'home-processed-safe': yes }, { usual: 'serving-food' }),
+  standard('operations', 'open-hours', 'The open hours', 'statement', {}, { usual: 'the-open-hours' }),
+  // Meetings: the regular meeting, taking part, the rules of order, and the executive's say.
+  standard('meetings', 'regular-meetings', 'Holding the regular meeting', 'permission', { 'in-season': yes, 'on-the-set-day': yes, 'on-the-fallback-day': yes, 'notice-posted': yes }, { usual: 'holding-the-regular-meeting' }),
+  standard('meetings', 'participation', 'Taking part in a meeting', 'permission', { 'follows-posted-rules': yes }, { usual: 'taking-part-in-a-meeting' }),
+  standard('meetings', 'attendance-load', 'The meetings each role attends', 'choice', { role: choice }, { usual: 'meetings-each-role-attends' }),
+  standard('meetings', 'floor', 'Having the floor', 'permission', { 'given-the-floor': yes }, { usual: 'having-the-floor' }),
+  standard('meetings', 'chair-in-debate', 'The chair in debate', 'permission', { 'temporary-chair-asked': yes }, { usual: 'the-chair-in-debate' }),
+  standard('meetings', 'chair-motions', 'The chair making motions', 'statement', {}, { usual: 'the-chair-making-motions' }),
+  standard('meetings', 'order-of-business', 'The order of business', 'statement', {}, { usual: 'the-order-of-business' }),
+  standard('meetings', 'chair-votes', 'When the chair votes', 'permission', { tied: yes }, { usual: 'when-the-chair-votes' }),
+  standard('meetings', 'veto', 'Vetoing a decision of the members', 'permission', { 'votes-for': number, 'executive-members': number }, { usual: 'vetoing-a-decision' }),
+  standard('meetings', 'nominations', 'Nominating a candidate', 'permission', { 'at-the-nominating-meeting': yes, 'for-a-vacancy': yes, seconded: yes, 'candidate-may-serve': yes, nominated: yes }, { usual: 'nominating-a-candidate' }),
+  // Procedure: the parliamentary authority, the committees, and the rules above the group's own.
+  standard('procedure', 'parliamentary-authority', 'The parliamentary authority', 'statement', {}, { usual: 'rules-of-order' }),
+  standard(
+    'procedure',
+    'committee-creation',
+    'Starting a committee',
+    'permission',
+    { 'purpose-written': yes, 'committee-members': number, 'has-head': yes, 'votes-for': number, 'votes-cast': number, 'head-on-the-executive': yes },
+    { usual: 'starting-a-committee' }
+  ),
+  standard('procedure', 'committees', 'The committees', 'statement', {}, { usual: 'the-committees' }),
+  standard('procedure', 'additional-committees', 'Committees the members added', 'statement', {}, { usual: 'committees-the-members-created' }),
+  standard('procedure', 'compliance', 'Keeping to the rules above the group’s own', 'permission', { 'keeps-the-bylaws': yes, 'keeps-the-license': yes, lawful: yes }, { usual: 'keeping-to-the-rules-above' }),
+  standard('procedure', 'parent-work', 'Taking part in a parent’s work', 'statement', {}, { usual: 'taking-part-in-the-parents-work' }),
+  // Records: the minutes, the seal, and the secretary.
+  standard('documents', 'minutes', 'Complete minutes', 'permission', { 'lists-who-came': yes, 'lists-motions': yes, 'minutes-posted': yes }, { usual: 'complete-minutes' }),
+  standard('documents', 'minutes-timing', 'Notices and minutes on time', 'permission', { 'notice-days': number, 'days-to-minutes': number }, { usual: 'the-secretary-on-time' }),
+  standard('documents', 'seal', 'Who keeps the seal', 'choice', { 'secretary-holds-it': yes }, { usual: 'keeping-the-seal' }),
+  standard('documents', 'secretary-duties', 'The duties of the secretary', 'statement', {}, { usual: 'the-secretarys-duties' }),
+  standard('finances', 'report-checks', 'A quarterly report ready to send', 'permission', { 'balance-matches': yes, 'money-missing': yes, 'shortfall-noted': yes, 'transactions-valid': yes, 'receipts-attached': yes, 'checks-cleared': yes }, { usual: 'a-report-ready' }),
+  // Publicity: flyers, photos, and the group's chat.
+  standard('www', 'flyers', 'A flyer', 'permission', { 'name-written-right': yes, serif: yes, 'black-ink': yes, 'text-editable': yes, 'margin-inches': number }, { usual: 'a-flyer' }),
+  standard('www', 'photos', 'A photo to post', 'permission', { 'awkward-faces': yes, 'clutter-in-frame': yes, 'empty-audience': yes, 'plants-in-frame': yes }, { usual: 'a-photo-to-post' }),
+  standard('www', 'chat-rooms', 'Where a message goes', 'choice', { topic: choice }, { usual: 'where-a-message-goes' }),
+  standard('events', 'amplified-sound', 'Amplified sound', 'permission', { 'sound-permit': yes, 'hours-of-music': number, 'ends-at': number }, { usual: 'amplified-sound' }),
+  standard('events', 'event-proposals', 'An event proposal', 'permission', { 'charges-entry': yes, 'donations-to-group': yes, alcohol: yes, 'member-supervising': yes }, { usual: 'an-event-proposal' }),
+  standard('growth', 'member-limit', 'Room for another member', 'permission', { members: number }, { usual: 'room-for-a-member' }),
   // Events and projects: what goes beyond the everyday, and who says yes to it.
   standard(
     'events',
@@ -281,10 +401,13 @@ export const STANDARDS: readonly Standard[] = [
       alcohol: yes,
       'amplified-sound': yes,
       'sound-permit': yes,
+      'joint-effort': yes,
+      'discussed-at-meeting': yes,
     },
     { usual: 'holding-an-event' }
   ),
   standard('projects', 'project-approval', 'Taking on a project', 'permission', { 'regular-upkeep': yes, 'proposal-complete': yes, 'steward-named': yes, funded: yes, 'project-approved': yes }, { usual: 'taking-on-a-project' }),
+  standard('projects', 'proposals', 'A complete project proposal', 'permission', Object.fromEntries(['description', 'sketch', 'benefits', 'challenges', 'maintenance', 'funding', 'tools', 'space', 'timeline', 'steward', 'alternatives', 'details'].map((part) => [`answers-${part}`, yes])), { usual: 'a-complete-project-proposal' }),
   standard('meetings', 'agenda', 'Adding to an agenda', 'permission', { 'days-before-meeting': number, urgent: yes, 'members-agreed': yes }, { usual: 'adding-to-the-agenda' }),
 
   // Money any nonprofit handles.
@@ -301,8 +424,8 @@ export const STANDARDS: readonly Standard[] = [
   standard('operations', 'upkeep', 'Keeping a space up', 'permission', { 'kept-clean': yes, 'plants-cared-for': yes, 'repairs-reported': yes }),
   standard('operations', 'insurance', 'Helping with the insurance', 'permission', { 'forms-assisted': yes }),
   // Shared resources: whatever a group shares out and lends, as garden plots, beds, lockers or tools, and what having one asks.
-  standard('operations', 'resource-allocation', 'Sharing out a resource', 'permission', { 'eligible-for-it': yes, 'holds-one-already': yes, 'next-in-line': yes, 'resource-approved': yes }, { usual: 'assigning-a-shared-resource' }),
-  standard('operations', 'resource-keeping', 'Keeping a shared resource', 'permission', { 'kept-up': yes, 'notified-in-writing': yes, 'days-since-notice': number }, { usual: 'keeping-a-shared-resource' }),
+  standard('operations', 'resource-allocation', 'Sharing out a resource', 'permission', { 'eligible-for-it': yes, 'holds-one-already': yes, 'sharing-it': yes, 'next-in-line': yes, 'resource-approved': yes, 'household-holds': number, 'second-requests-open': yes }, { usual: 'assigning-a-shared-resource' }),
+  standard('operations', 'resource-keeping', 'Keeping a shared resource', 'permission', { 'kept-up': yes, 'notified-in-writing': yes, 'days-since-notice': number, notices: number }, { usual: 'keeping-a-shared-resource' }),
   standard(
     'operations',
     'resource-lending',
@@ -311,8 +434,96 @@ export const STANDARDS: readonly Standard[] = [
     { 'in-good-standing': yes, 'tools-out': number, 'shown-how': yes, 'tool-kind': choice, 'leaves-the-space': yes, cleared: yes },
     { usual: 'borrowing-a-tool' }
   ),
+  standard('operations', 'resource-terms', 'What holding a shared resource gives', 'statement', {}, { usual: 'the-plots' }),
+  standard('operations', 'early-reservation', 'Reserving a shared resource early', 'permission', { 'only-hours-or-meeting-left': yes, 'days-to-next-chance': number, 'executive-agreed': yes }, { usual: 'reserving-a-plot-early' }),
+  standard('operations', 'planting-deadline', 'Putting a resource to use by the deadline', 'permission', { planted: yes }, { usual: 'planting-by-the-deadline' }),
+  standard('operations', 'cleanup-deadline', 'Cleaning up at the end of the season', 'permission', { 'cleaned-up': yes }, { usual: 'cleaning-up-by-the-deadline' }),
+  standard('operations', 'others-resources', 'Using a resource someone else holds', 'permission', { 'own-resource': yes, 'owner-permission': yes }, { usual: 'tending-only-your-own' }),
+  standard('operations', 'structures', 'Building a structure', 'permission', { 'structure-approved': yes, 'structure-height': number }, { usual: 'building-on-a-plot' }),
+  standard('operations', 'planting-limits', 'What may be planted', 'permission', { invasive: yes, 'in-raised-bed': yes, 'plant-kind': choice, annual: yes, 'plant-height': number, 'changes-shared-beds': yes }, { usual: 'what-may-be-planted' }),
+  standard('operations', 'organic', 'Growing organically', 'permission', { 'chemicals-used': yes }, { usual: 'growing-organically' }),
+  standard('operations', 'shared-supplies', 'Using shared supplies', 'permission', { supply: choice, 'written-permission': yes }, { usual: 'using-shared-supplies' }),
+  standard('operations', 'personal-storage', 'Leaving personal things in the space', 'permission', { 'storage-allowed': yes }, { usual: 'storing-personal-items' }),
+  standard('operations', 'compost', 'Using the compost', 'permission', { 'compost-trained': yes }, { usual: 'using-the-compost' }),
+  standard('operations', 'produce', 'Giving away produce', 'permission', { 'produce-items': number, 'members-voted': yes, reserved: yes, 'grown-here': yes }, { usual: 'giving-away-produce' }),
+  // The space through the year: its seasons, who opens it, guests, booking it, and private use.
+  standard('operations', 'seasons', 'The seasons', 'statement', {}, { usual: 'the-seasons' }),
+  standard('operations', 'winter-access', 'Using the space out of season', 'statement', {}, { usual: 'out-of-season' }),
+  standard('operations', 'open-gate', 'Keeping the gate open', 'permission', { 'minutes-working': number, daylight: yes }, { usual: 'keeping-the-gate-open' }),
+  standard('operations', 'opening-duties', 'Whoever opens the space', 'statement', {}, { usual: 'whoever-opens' }),
+  standard('operations', 'guests', 'Guests', 'permission', { 'accompanied-by-member': yes }, { usual: 'bringing-a-guest' }),
+  standard('operations', 'space-booking', 'Booking part of the space', 'permission', { 'space-free': yes, 'will-clean-up': yes, 'days-ahead': number }, { usual: 'using-the-space' }),
+  standard('operations', 'private-use', 'Private use of the space', 'permission', { 'proposal-submitted': yes, 'executive-approved': yes, 'promoted-as-official': yes }, { usual: 'private-use' }),
+  standard('operations', 'design-approval', 'Approving a design or a structure', 'permission', { 'design-approved': yes }, { usual: 'changing-the-design' }),
+  standard('operations', 'water-and-litter', 'Water and litter', 'statement', {}, { usual: 'water-and-litter' }),
+  // Members: what they do and may expect, volunteers, organizations as members, rejoining, and hardship.
+  standard('membership', 'member-responsibilities', 'What members do', 'statement', {}, { usual: 'what-members-do' }),
+  standard('membership', 'member-rights', 'Members’ rights', 'statement', {}, { usual: 'members-rights' }),
+  standard('membership', 'volunteers', 'Volunteers', 'statement', {}, { usual: 'what-volunteers-do' }),
+  standard('membership', 'volunteer-logging', 'Logging volunteer work', 'statement', {}, { usual: 'logging-volunteer-work' }),
+  standard('membership', 'signatures', 'Signing the bylaws', 'statement', {}, { usual: 'signing-the-bylaws' }),
+  standard(
+    'membership',
+    'group-membership',
+    'An organization joining as a member',
+    'permission',
+    { representatives: number, 'applicant-hours': number, 'joined-a-committee': yes, 'came-to-a-meeting': yes, 'fee-paid': yes, 'form-completed': yes, 'agreement-signed': yes },
+    { usual: 'an-organization-joining' }
+  ),
+  standard(
+    'membership',
+    'sponsored-organizations',
+    'Being a sponsored organization',
+    'permission',
+    { 'group-requirements-met': yes, 'representative-meetings': number, 'in-touch': yes, 'terms-kept': yes, 'contribution-accepted': yes },
+    { usual: 'a-sponsored-organization' }
+  ),
+  standard('membership', 'sponsorship-terms', 'What being a sponsored organization gives', 'statement', {}, { usual: 'what-sponsorship-gives' }),
+  standard('membership', 'readmission', 'Rejoining after removal', 'permission', { 'next-season': yes, 'requirements-met': yes, 'problem-allows': yes, 'members-voted': yes }, { usual: 'rejoining-after-removal' }),
+  standard('membership', 'emergency-suspension', 'Suspending in an emergency', 'permission', { 'immediate-risk': yes, 'executive-approving': number, 'involved-recused': yes, 'reviewed-at-next-meeting': yes }, { usual: 'suspending-in-an-emergency' }),
+  standard('membership', 'dues-relief', 'Dues in hardship', 'choice', { 'unable-to-afford': yes }, { usual: 'dues-in-hardship' }),
+  standard('membership', 'grievance-presiding', 'Who presides over a grievance', 'choice', { 'against-the-president': yes }, { usual: 'who-presides-over-a-grievance' }),
+  standard('membership', 'interim-officers', 'Filling an office until the next election', 'permission', { contested: yes, elected: yes }, { usual: 'filling-an-office-for-now' }),
+  // Meetings and committees: the executive's own meetings, conflicts, and staffing the committees.
+  standard('meetings', 'executive-meetings', 'The executive’s meetings', 'statement', {}, { usual: 'the-executives-meetings' }),
+  standard('meetings', 'conflicts-at-a-meeting', 'Settling a conflict at a meeting', 'permission', { 'conflict-resolved': yes, 'on-the-next-agenda': yes }, { usual: 'settling-a-conflict-at-a-meeting' }),
+  standard('procedure', 'committee-staffing', 'Staffing the committees', 'statement', {}, { usual: 'staffing-the-committees' }),
+  standard('procedure', 'outside-help', 'Help from outside groups', 'statement', {}, { usual: 'help-from-outside' }),
+  standard('procedure', 'liability', 'Assuming the risk', 'statement', {}, { usual: 'assuming-the-risk' }),
+  standard(
+    'procedure',
+    'partnerships',
+    'Taking on a partnership',
+    'permission',
+    { 'executive-approved': yes, 'committee-approved': yes, 'discussed-at-meeting': yes, 'discloses-the-terms': yes, 'parent-requirements-met': yes },
+    { usual: 'taking-on-a-partnership' }
+  ),
+  // Activities: proposing one, changing it, announcing it, its organizer, and what members are charged.
+  standard('events', 'programming', 'Programming', 'statement', {}, { usual: 'programming' }),
+  standard(
+    'events',
+    'proposal-contents',
+    'A complete activity proposal',
+    'permission',
+    { 'describes-the-activity': yes, 'says-what-it-uses': yes, 'says-who-else': yes, 'says-what-is-sold': yes, 'lists-approvals': yes },
+    { usual: 'a-complete-activity-proposal' }
+  ),
+  standard('events', 'proposal-changes', 'Changing an approved proposal', 'permission', { 'executive-told': yes, 'change-approved': yes }, { usual: 'changing-an-approved-proposal' }),
+  standard('events', 'announcements', 'Announcing an activity', 'permission', { 'activity-approved': yes }, { usual: 'announcing-an-activity' }),
+  standard('events', 'organizer-duties', 'The organizer’s duties', 'statement', {}, { usual: 'the-organizers-duties' }),
+  standard('events', 'member-fees', 'Charging members for an activity', 'permission', { 'covers-direct-costs': yes, 'executive-approved': yes, nominal: yes, 'excludes-for-inability': yes }, { usual: 'charging-members' }),
+  standard('events', 'small-events', 'A small event by donation', 'permission', { 'rules-followed': yes, 'space-stays-open': yes }, { usual: 'small-events-by-donation' }),
+  // Money: the account, every transaction, a second look at the books, the budget, and the sponsor's rules.
+  standard('finances', 'account-signatures', 'Using the bank account', 'permission', { 'authorized-signatures': number, 'opening-an-account': yes }, { usual: 'using-the-account' }),
+  standard('finances', 'transaction-records', 'Recording every transaction', 'statement', {}, { usual: 'recording-every-transaction' }),
+  standard('finances', 'personal-use', 'Spending on personal things', 'permission', { 'personal-item': yes }, { usual: 'no-personal-spending' }),
+  standard('finances', 'oversight', 'A second look at the books', 'statement', {}, { usual: 'a-second-look-at-the-books' }),
+  standard('finances', 'financial-updates', 'The treasurer’s update at each meeting', 'statement', {}, { usual: 'the-treasurers-update' }),
+  standard('finances', 'budget-preparation', 'Preparing the annual budget', 'statement', {}, { usual: 'preparing-the-budget' }),
+  standard('finances', 'sponsor-guidelines', 'Following the fiscal sponsor’s guidelines', 'statement', {}, { usual: 'following-the-sponsors-guidelines' }),
+  standard('donations', 'sponsor-fee', 'The sponsor’s fee on donations', 'statement', {}, { terms: ['fee'], usual: 'the-sponsors-fee' }),
   // When the space is used, and how loudly.
-  standard('operations', 'hours-of-use', 'Being in the space at an hour', 'permission', { hour: number, 'weekend-night': yes, 'making-noise': yes, 'is-member': yes, 'with-a-member': yes }, { usual: 'using-the-space-at-a-time' }),
+  standard('operations', 'hours-of-use', 'Being in the space at an hour', 'permission', { hour: number, 'weekend-night': yes, 'making-noise': yes, 'is-member': yes, 'with-a-member': yes, 'during-open-hours': yes }, { usual: 'using-the-space-at-a-time' }),
   // Routines: whether one is due, by how often the policy that sets it says. Who sees that it is done is the authorities standard's, with the routine as the task.
   standard('operations', 'routines', 'Whether a routine is due', 'choice', { routine: choice, 'days-since': number, month: choice }, { usual: 'when-routines-are-done' }),
   standard(
@@ -402,6 +613,7 @@ const agreement = (module: Module, id: Id, title: string): Agreement => ({ modul
 export const AGREEMENTS: readonly Agreement[] = [
   agreement('finances', 'fiscal-sponsorship-agreement', 'A fiscal sponsorship agreement with a member'),
   agreement('membership', 'member-agreement', 'An agreement a member signs to belong'),
+  agreement('procedure', 'partnership-agreement', 'An agreement with an organization that supports the group'),
 ]
 
 export const agreementNamed = (name: string): Agreement | undefined => AGREEMENTS.find((candidate) => candidate.name === name)

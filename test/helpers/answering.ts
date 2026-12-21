@@ -12,8 +12,9 @@ export type Given = Record<string, unknown>
 export const answering = (questions: readonly Question[], changed: Given = {}): Answers =>
   readAnswers(questions, (id) => {
     if (Object.hasOwn(changed, id)) return changed[id]
-    const question = questions.find((candidate) => candidate.id === id)!
-    return question.kind === 'number' ? String(question.value) : question.value
+    // A unit a number is answered in is not a question of its own: left out, it is the usual one.
+    const question = questions.find((candidate) => candidate.id === id)
+    return question?.kind === 'number' ? String(question.value) : question?.value
   })
 
 /** What a group still has to say for itself: which committee looks after each chapter, and its time zone. */

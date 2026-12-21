@@ -11,12 +11,23 @@ agent-step-paste = 3. Paste what it gives you
 # Before a link to the page for that.
 agent-have = Does your group have bylaws on paper, or in a file?
 agent-have-link = Bring them in with an AI agent
+agent-disagree = Could your documents disagree with themselves somewhere?
+agent-disagree-link = Have an AI agent look for where
 agent-import = Bring in what you have on paper
 agent-import-lede = An AI agent reads your bylaws with you, and makes rules of them that can be tried out. You see all of it before any is in the draft.
 agent-import-note = It tells the agent how to write for this app, with whatever is in this draft already. Whoever runs the agent gets to see that, and the bylaws you give it.
 agent-import-copied = Paste it into your AI agent, with your bylaws under it or attached.
 agent-import-step = 2. Give it your bylaws
 agent-import-step-note = Paste the prompt into your agent, and paste your bylaws under it, or attach them. It asks about whatever could be read two ways, and tells you where each paragraph went. If they are long it may give you them in parts: do step 3 with one, put it in the draft, and come back for the next.
+agent-review = Find where your documents disagree
+agent-review-lede = An AI agent reads your documents and finds where they disagree with themselves, or say too little to apply alike. It changes none of their words: what it finds goes on your list of inconsistencies, after you have seen it.
+agent-review-note = It tells the agent how to write for this app, with everything in this draft. Whoever runs the agent gets to see that.
+agent-review-copied = Paste it into your AI agent.
+agent-review-step = 2. Let it read them
+agent-review-step-note = Paste the prompt into your agent. It reads everything, tells you what it found, and asks which are right before it gives you anything to paste back.
+inconsistencies-find = Look for more
+inconsistencies-find-note = An AI agent can read your documents and find where they disagree with themselves. It changes none of their words.
+inconsistencies-find-start = Look for Them With an AI Agent
 agent-reply = What your agent gave you
 agent-reply-note = Its whole answer will do.
 agent-look = See What It Changes
@@ -635,6 +646,21 @@ problem-belongs-in-pnp = It may be better in the policies and procedures.
 problem-votes-outside-meeting = It has people voting outside of a meeting, where both sides have not been heard. Only the bylaws can allow that. If it is a few people saying yes to something, say that they agree to it or approve it.
 draft-updates = What has been improved
 draft-updates-lede = Some of what this draft was written from would be written differently now. Use what is better, and keep what is not. Using one changes this draft, like any other change.
+draft-inconsistencies = Inconsistencies to resolve
+draft-inconsistencies-lede = Change the words so that they agree: each policy it is about is linked. Then mark it resolved, and it comes off the list.
+inconsistency-settle = Mark It Resolved
+inconsistency-reopen = It Is Not Resolved
+inconsistencies-settled-here = { $count ->
+    [one] One resolved in this draft
+   *[other] { $count } resolved in this draft
+}
+inconsistencies-settled-note = They are gone from what is in force once this draft is adopted.
+inconsistencies-waiting = { $count ->
+    [one] One inconsistency to resolve
+   *[other] { $count } inconsistencies to resolve
+}
+inconsistencies-waiting-note = These documents disagree with themselves in places. Nothing makes you resolve them in this draft.
+inconsistencies-see = See the Inconsistencies
 updates-waiting = { $count ->
     [one] One update to look over
    *[other] { $count } updates to look over
@@ -691,3 +717,6 @@ problem-chapter-unknown-content = Something in it is gone.
 problem-section-empty = The section “{ $what }” is empty.
 problem-section-unknown-policy = The section “{ $what }” is a policy that is gone.
 problem-section-also-without-words = The section “{ $what }” has more than one policy and no words of its own. Only a section with words can have more, each read from them.
+problem-inconsistency-twice = “{ $what }” is noted twice as an inconsistency.
+problem-inconsistency-unknown-policy = The inconsistency “{ $what }” is about a policy that is gone. If taking it out resolved it, mark it resolved.
+problem-policies-disagree = In “{ $what }”, it has { $says } decide, and “{ $other }” has { $otherSays }. Both are your own: change one, or note it as an inconsistency to resolve later.

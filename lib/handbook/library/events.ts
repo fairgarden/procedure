@@ -27,7 +27,8 @@ const EVENTS: Starter = asked({
       options: options({ committee: 'An events committee, or the members', members: 'The members, at a meeting', executive: 'The executive committee' }),
       value: 'committee',
     },
-    { id: 'ahead', kind: 'number', label: 'How long beforehand are people told?', unit: 'days', min: 1, max: 180, value: 14 },
+    { id: 'ahead', kind: 'number', label: 'How long beforehand are people told?', unit: 'days', note: 'With 0, it can be the same day.', min: 0, max: 180, value: 14 },
+    { id: 'takes', more: true, kind: 'several', label: 'What does every event take first?', options: options({ 'in-charge': 'A member who agrees to be in charge on the day', costs: 'Every cost approved' }), value: ['in-charge', 'costs'] },
     {
       id: 'look-back',
       more: true,
@@ -36,10 +37,13 @@ const EVENTS: Starter = asked({
       options: options({ yes: 'Yes, a few lines for the next members’ meeting', no: 'No' }),
       value: 'yes',
     },
+    { id: 'together', more: true, kind: 'several', label: 'What else does an event take?', options: options({ joint: 'It is a joint effort of the members', meeting: 'It is presented at a members’ meeting first' }), value: [] },
   ],
   fill(answers) {
+    const together = answers.several('together')
     const endorser = ENDORSERS[answers.choice('endorsed-by') as keyof typeof ENDORSERS]
     const ahead = answers.number('ahead')
+    const takes = answers.several('takes')
     const steps: Step[] = [
       { id: 'propose', actor: 'The member with the idea', action: 'writes a few lines: what, when, where, who it is for, and what it costs', policies: [] },
       { id: 'endorse', actor: endorser.actor, action: `${endorser.actor === 'The members' ? 'endorse' : 'endorses'} it, or ${endorser.actor === 'The members' ? 'say' : 'says'} what would make it work`, ...(endorser.none ? { details: endorser.none } : {}), policies: [] },
@@ -49,7 +53,7 @@ const EVENTS: Starter = asked({
         action: 'checks the event is ready to go ahead',
         policies: [{ policy: 'holding-an-event', otherwise: 'It does not go ahead yet. Fix what is missing, or pick a later date.' }],
       },
-      { id: 'publish', actor: 'The member in charge', action: `tells every member, and puts it on the notice board, at least ${days(ahead)} ahead`, policies: [] },
+      { id: 'publish', actor: 'The member in charge', action: `tells every member, and puts it on the notice board${ahead > 0 ? `, at least ${days(ahead)} ahead` : ''}`, policies: [] },
       { id: 'hold', actor: 'The member in charge', action: 'is there on the day, from setting up to clearing away', policies: [] },
       ...(answers.choice('look-back') === 'yes'
         ? [{ id: 'look-back', actor: 'The member in charge', action: 'writes a few lines for the next members’ meeting: who came, what went well, and what to change', policies: [] }]
@@ -78,31 +82,63 @@ const EVENTS: Starter = asked({
             action: "hold an event in the group's name",
           },
           [
+            ...(together.includes('joint')
+              ? [
+                  {
+                    requirement: { id: 'joint', condition: all(holds('joint-effort')), reason: 'It is a joint effort of the members, and nobody’s own.' },
+                    facts: [yesNo('joint-effort', 'it is a joint effort of the members', 'it is one member’s own')],
+                    met: { 'joint-effort': true },
+                    no: [{ id: 'one-members-party', title: 'One member’s birthday party', facts: { 'joint-effort': false } }],
+                  },
+                ]
+              : []),
+            ...(together.includes('meeting')
+              ? [
+                  {
+                    requirement: { id: 'presented', condition: all(holds('discussed-at-meeting')), reason: 'It is presented at a members’ meeting first.' },
+                    facts: [yesNo('discussed-at-meeting', 'it was presented at a members’ meeting', 'it has not been')],
+                    met: { 'discussed-at-meeting': true },
+                    no: [{ id: 'never-presented', title: 'Never brought to a meeting', facts: { 'discussed-at-meeting': false } }],
+                  },
+                ]
+              : []),
             {
               requirement: { id: 'endorsed', condition: all(holds('event-endorsed')), reason: endorser.ask },
               facts: [yesNo('event-endorsed', `${endorser.by} endorsed the event`, 'nobody has endorsed the event yet')],
               met: { 'event-endorsed': true },
               no: [{ id: 'not-endorsed', title: 'A movie night nobody has endorsed yet', facts: { 'event-endorsed': false } }],
             },
-            {
-              requirement: { id: 'time', condition: all(atLeast('days-until-event', ahead)), reason: 'Leave time to tell people about it, so they can plan to come. Pick a later date.' },
-              facts: [duration('days-until-event', 'the time until the event', 'days')],
-              met: { 'days-until-event': ahead + 16 },
-              yes: [{ id: 'just-in-time', title: 'A seed swap, with just enough time to tell people', facts: { 'days-until-event': ahead } }],
-              no: [{ id: 'too-soon', title: 'A plant sale, a day too soon', facts: { 'days-until-event': ahead - 1 } }],
-            },
-            {
-              requirement: { id: 'in-charge', condition: all(holds('person-in-charge')), reason: 'Someone has to agree to be in charge on the day.' },
-              facts: [yesNo('person-in-charge', 'a member has agreed to be in charge on the day', 'no member has agreed to be in charge on the day')],
-              met: { 'person-in-charge': true },
-              no: [{ id: 'nobody-to-run-it', title: 'Everyone likes the idea, and nobody can run it', facts: { 'person-in-charge': false } }],
-            },
-            {
-              requirement: { id: 'costs', condition: all(holds('costs-approved')), reason: 'Get every cost approved first.' },
-              facts: [yesNo('costs-approved', 'every cost of the event has been approved', 'some cost of the event has not been approved')],
-              met: { 'costs-approved': true },
-              no: [{ id: 'band-unpaid', title: 'A band that nobody approved paying', facts: { 'costs-approved': false } }],
-            },
+            ...(ahead > 0
+              ? [
+                  {
+                    requirement: { id: 'time', condition: all(atLeast('days-until-event', ahead)), reason: 'Leave time to tell people about it, so they can plan to come. Pick a later date.' },
+                    facts: [duration('days-until-event', 'the time until the event', 'days')],
+                    met: { 'days-until-event': ahead + 16 },
+                    yes: [{ id: 'just-in-time', title: 'A seed swap, with just enough time to tell people', facts: { 'days-until-event': ahead } }],
+                    no: [{ id: 'too-soon', title: 'A plant sale, a day too soon', facts: { 'days-until-event': ahead - 1 } }],
+                  },
+                ]
+              : []),
+            ...(takes.includes('in-charge')
+              ? [
+                  {
+                    requirement: { id: 'in-charge', condition: all(holds('person-in-charge')), reason: 'Someone has to agree to be in charge on the day.' },
+                    facts: [yesNo('person-in-charge', 'a member has agreed to be in charge on the day', 'no member has agreed to be in charge on the day')],
+                    met: { 'person-in-charge': true },
+                    no: [{ id: 'nobody-to-run-it', title: 'Everyone likes the idea, and nobody can run it', facts: { 'person-in-charge': false } }],
+                  },
+                ]
+              : []),
+            ...(takes.includes('costs')
+              ? [
+                  {
+                    requirement: { id: 'costs', condition: all(holds('costs-approved')), reason: 'Get every cost approved first.' },
+                    facts: [yesNo('costs-approved', 'every cost of the event has been approved', 'some cost of the event has not been approved')],
+                    met: { 'costs-approved': true },
+                    no: [{ id: 'band-unpaid', title: 'A band that nobody approved paying', facts: { 'costs-approved': false } }],
+                  },
+                ]
+              : []),
           ],
           { id: 'harvest-supper', title: 'A harvest supper, with everything ready' }
         ),

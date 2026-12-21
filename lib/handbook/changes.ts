@@ -61,6 +61,8 @@ export const touchedBy = (before: Handbook, after: Handbook): Touched => {
     positions.some((id) => !isOffice(id)) ||
     differs(before.pnp.changes, after.pnp.changes) ||
     differs(before.checklist, after.checklist) ||
+    // Noting where the documents disagree with themselves, or that they no longer do, changes none of their words.
+    differs(before.inconsistencies, after.inconsistencies) ||
     // Where the documents came from, and what of a parent's is held as it came: what the checks go by.
     differs(before.origins, after.origins) ||
     // Which chapters there are, and in what order.

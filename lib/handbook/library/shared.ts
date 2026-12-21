@@ -110,8 +110,10 @@ const TOOLS: Starter = asked({
       value: 'risky',
     },
     { id: 'holder', more: true, kind: 'text', label: 'Who lends them out?', value: 'a key holder' },
+    { id: 'ask-first', more: true, kind: 'choice', label: 'Does a member ask before borrowing one?', options: options({ yes: 'Yes', no: 'No' }), value: 'no' },
   ],
   fill(answers) {
+    const askFirst = answers.choice('ask-first') === 'yes'
     const most = answers.number('most')
     const shown = answers.choice('shown')
     const holder = phrase(answers.text('holder'))
@@ -149,6 +151,16 @@ const TOOLS: Starter = asked({
             action: 'borrow a tool',
           },
           [
+            ...(askFirst
+              ? [
+                  {
+                    requirement: { id: 'asked', condition: all(holds('cleared')), reason: 'They ask first.' },
+                    facts: [yesNo('cleared', 'they asked first, and were told yes', 'they did not ask')],
+                    met: { cleared: true },
+                    no: [{ id: 'just-took-it', title: 'Took the saw without asking', facts: { cleared: false } }],
+                  },
+                ]
+              : []),
             {
               requirement: { id: 'good-standing', condition: all(holds('in-good-standing')), reason: 'Tools are for members in good standing.' },
               facts: [IN_GOOD_STANDING],

@@ -44,6 +44,8 @@ expected(["checklist"]) := "checklist.rego"
 
 expected(["templates"]) := "templates.rego"
 
+expected(["inconsistencies"]) := "inconsistencies.rego"
+
 expected(["bylaws", "changes"]) := "changes.rego"
 
 # A package under `handbook`, and the shape after its namespace.

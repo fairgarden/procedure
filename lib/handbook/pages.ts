@@ -268,7 +268,11 @@ const commentsLink = (label = 'Comments on it, which are not binding') => paragr
  */
 
 export const articleHeading = (a: number, article: Pick<Article, 'title'>): string => `Article ${a + 1}: ${oneLine(article.title)}`
-export const sectionHeading = (a: number, s: number, section: Pick<Section, 'title'>): string => `Section ${a + 1}.${s + 1}: ${oneLine(section.title)}`.trimEnd()
+/** An untitled section is its number alone: a heading ends in no colon. */
+export const sectionHeading = (a: number, s: number, section: Pick<Section, 'title'>): string => {
+  const title = oneLine(section.title).trimEnd()
+  return `Section ${a + 1}.${s + 1}${title ? `: ${title}` : ''}`
+}
 export const changesHeading = (handbook: Pick<Handbook, 'bylaws'>): string => `Article ${handbook.bylaws.articles.length + 1}: How these bylaws change`
 const BYLAWS_TITLE = 'Bylaws'
 export const bylawsHeading = (handbook: Pick<Handbook, 'bylaws'>): string => oneLine(handbook.bylaws.title ?? BYLAWS_TITLE)
@@ -282,11 +286,11 @@ export const sectionWords = (handbook: Handbook, section: Section, options: Word
 
 /** What it takes to change the bylaws, in the words the app prints it in. */
 export const changesInWords = ({ noticeDays, votes, quorum, withoutNotice }: BylawsChanges): string => {
-  const majority = !votes.atLeast && votes.numerator * 2 === votes.denominator
+  const majority = !votes.atLeast && votes.numerator * 2 === votes.denominator && votes.of !== 'present'
   const share = shareName(votes.numerator, votes.denominator)
   return [
     noticeDays === 0 ? 'A change may be voted on as soon as it is proposed.' : `A change is in front of the members for ${noticeDays} ${noticeDays === 1 ? 'day' : 'days'} before they vote.`,
-    majority ? 'It is adopted when more votes are for it than against.' : `It is adopted when ${votes.atLeast ? 'at least' : 'more than'} ${share} of the votes cast are for it.`,
+    majority ? 'It is adopted when more votes are for it than against.' : `It is adopted when ${votes.atLeast ? 'at least' : 'more than'} ${share} of ${votes.of === 'present' ? 'the members present, abstaining or not,' : 'the votes cast'} are for it.`,
     quorum && `The vote counts when at least ${shareName(quorum.numerator, quorum.denominator)} of those entitled to vote take part.`,
     withoutNotice && noticeDays > 0 && `Without that notice, it is adopted when more than ${shareName(withoutNotice.numerator, withoutNotice.denominator)} of all those entitled to vote are for it.`,
     'Someone who abstains takes part, and is neither for nor against.',
@@ -838,13 +842,12 @@ const pageOf = (raw: string, file: string, kind: string, title: RegExp, shape: s
   return { title: named[1] ?? '', kept, words: theirs || !words ? undefined : words, below: line >= 0 ? top.nodes.slice(line + 1) : [] }
 }
 
-/** The articles and chapters, read back from their pages: their order, words, and what is said of each. */
 /**
- * A page's text with each link into a parent's documents, as the words that
- * mean them are written, back as those words: see `parentLinksOf`. Any other
- * link is the words' own.
+ * A page's text, or its comments', with each link into a parent's documents,
+ * as the words that mean them are written, back as those words: see
+ * `parentLinksOf`. Any other link is the words' own.
  */
-const withoutParentLinks = (handbook: Partial<Pick<Handbook, 'origins'>>) => {
+export const withoutParentLinks = (handbook: Partial<Pick<Handbook, 'origins'>>) => {
   const folders = Object.values(handbook.origins ?? {}).flatMap((origin) => (origin.kind === 'parent' && origin.folder ? [origin.folder] : []))
   return (text: string, file: string): string => {
     let read = text
@@ -856,13 +859,8 @@ const withoutParentLinks = (handbook: Partial<Pick<Handbook, 'origins'>>) => {
   }
 }
 
-export const structureFromPages = (
-  given: ReadonlyMap<string, string>,
-  handbook: Pick<Handbook, 'organization' | 'committees'> & Partial<Pick<Handbook, 'origins'>>
-): { title?: string; articles: Article[]; chapters: Chapter[] } => {
-  // Each page as its words read, links into a parent's documents and all.
-  const unlinked = withoutParentLinks(handbook)
-  const folder = new Map([...given].map(([file, text]) => [file, file.endsWith(`/${PAGE}`) || file === PAGE ? unlinked(text, file) : text]))
+/** The articles and chapters, read back from their pages: their order, words, and what is said of each. */
+export const structureFromPages = (folder: ReadonlyMap<string, string>, handbook: Pick<Handbook, 'organization' | 'committees'>): { title?: string; articles: Article[]; chapters: Chapter[] } => {
   const pageAt = (file: string, from: string, id: Id) => {
     const text = folder.get(file)
     if (text === undefined) throw new PageError(from, `It lists ${id}, which has no ${file}.`)
@@ -878,7 +876,7 @@ export const structureFromPages = (
       const page = pageOf(pageAt(file, bylawsFile, id), file, 'article', /^Article \d+: (.*)$/, 'Article 1: …')
       const sections = listedIn(page.below).map((sectionId): Section => {
         const sectionFile = `${sectionFolder(id, sectionId)}/${PAGE}`
-        const section = pageOf(pageAt(sectionFile, file, sectionId), sectionFile, 'section', /^Section \d+\.\d+:(?: (.*))?$/, 'Section 1.1: …')
+        const section = pageOf(pageAt(sectionFile, file, sectionId), sectionFile, 'section', /^Section \d+\.\d+(?::(?: (.*))?)?$/, 'Section 1.1: …')
         const ids = section.kept
         const sectionIdSaid = one(ids?.id)
         if (!sectionIdSaid) throw new PageError(sectionFile, `It does not say what section it is, as <!-- section: {id: "…"} --> under its heading.`)

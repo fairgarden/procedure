@@ -29,7 +29,7 @@ const shareIn = (test: Test | undefined, fact: string, of: string, compares: rea
 }
 
 /** What the numbers of a rule for changing the bylaws are, whether or not they are ones that can be kept with them. */
-export type Numbers = { noticeDays: number; votes: Share & { atLeast: boolean }; quorum?: Share; withoutNotice?: Share }
+export type Numbers = { noticeDays: number; votes: Share & { atLeast: boolean; of?: 'present' }; quorum?: Share; withoutNotice?: Share }
 
 /**
  * The numbers a policy holds for changing the bylaws, whatever they are:
@@ -41,7 +41,8 @@ export const numbersIn = (policy: Policy | undefined): Numbers | undefined => {
   const requirement = (id: string) => policy.requirements.find((each) => each.id === id)
   const [votes, notice, quorum] = [requirement('votes'), requirement('notice'), requirement('quorum')]
 
-  const cast = shareIn(only(votes?.condition), 'votes-for', 'votes-cast', ['at-least', 'more-than'])
+  const ofCast = shareIn(only(votes?.condition), 'votes-for', 'votes-cast', ['at-least', 'more-than'])
+  const cast = ofCast ?? shareIn(only(votes?.condition), 'votes-for', 'members-taking-part', ['at-least', 'more-than'])
   if (!cast) return undefined
   let noticeDays = 0
   let withoutNotice: Share | undefined
@@ -63,7 +64,7 @@ export const numbersIn = (policy: Policy | undefined): Numbers | undefined => {
   }
   return {
     noticeDays,
-    votes: { numerator: cast.numerator, denominator: cast.denominator, atLeast: cast.compare === 'at-least' },
+    votes: { numerator: cast.numerator, denominator: cast.denominator, atLeast: cast.compare === 'at-least', ...(ofCast ? {} : { of: 'present' as const }) },
     ...(taking ? { quorum: taking } : {}),
     ...(withoutNotice ? { withoutNotice } : {}),
   }
@@ -83,6 +84,7 @@ const sameShare = (a: Share | undefined, b: Share | undefined) =>
 export const sameChanges = (a: BylawsChanges, b: BylawsChanges): boolean =>
   a.noticeDays === b.noticeDays &&
   a.votes.atLeast === b.votes.atLeast &&
+  a.votes.of === b.votes.of &&
   sameShare(a.votes, b.votes) &&
   sameShare(a.quorum, b.quorum) &&
   (a.noticeDays === 0 || sameShare(a.withoutNotice, b.withoutNotice))

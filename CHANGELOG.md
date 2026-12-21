@@ -2,6 +2,15 @@
 
 ## 0.1.0-alpha.3
 
+- Several organizations' documents can be kept side by side, each a tenant of one service, and an organization can go by a domain, as `11th.garden`. Its words can link to its parent's pages, and tests hold its rules to the parent's: stricter, never looser ([#6](https://github.com/fairgarden/procedure/pull/6))
+- Where a group's documents disagree with themselves, its dashboard says so, for the group to settle: noted by whoever brought them in, found by comparing its policies, or found by an AI agent with a prompt to copy. Their words are never changed ([#6](https://github.com/fairgarden/procedure/pull/6))
+- Templates and standards for what community gardens write down: plots and beds, keys, work and meetings, trial memberships, discipline, closing time, activities, partners, special meetings, and more ([#6](https://github.com/fairgarden/procedure/pull/6))
+- Templates bend to a group: numbers in the unit it counts in, limits for some plants of their own, steps and lists of its own, and what a template asks out of habit left out. Questions start from the rule a group already has, and say what answering them would leave out ([#6](https://github.com/fairgarden/procedure/pull/6))
+- Answering a template writes over the group's own rule for the same thing, in its place and under its name, and writes again what the template keeps in the bylaws. Before, answering one again changed nothing there ([#6](https://github.com/fairgarden/procedure/pull/6))
+- The dashboard suggests which parts of the bylaws would be easier to keep up to date in the policies and procedures, to move with a button or put aside ([#6](https://github.com/fairgarden/procedure/pull/6))
+- The checklist shows what a draft has started and not settled, and a draft named by it is titled by what it settles ([#6](https://github.com/fairgarden/procedure/pull/6))
+- A change to the bylaws can take a share of the members present, rather than of the votes cast ([#6](https://github.com/fairgarden/procedure/pull/6))
+
 ## 0.1.0-alpha.2
 
 - The documents are kept as files: each heading's words in `page.md`, comments on them in `comments.md`, each policy's Rego and tests beside the words it is read from, and positions, committees and procedures beside the words that set them. `pnpm handbook export`, `write`, `check`, `print` and `build` work on the folder, and the build compiles `policies/` for the service. A document adopted as written is a chapter with parts. Policies can bind the organizations that follow these documents, answer FairGarden's standards, set routines and spend from a budget, and every committee has a head. Two Regal rules ship in `regal/` ([#4](https://github.com/fairgarden/procedure/pull/4))

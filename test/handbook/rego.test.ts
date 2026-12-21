@@ -72,8 +72,18 @@ describe('a policy as Rego', () => {
 
   it('tests that what it refuses, and what it settles, still stand in the standard it answers, whatever follows these documents', () => {
     const standards = new Map([['becoming-a-member', 'membership.fairgarden.org/policies/joining']])
-    // One that is this organization's alone keeps nothing for anyone else.
-    expect(policyTestRego(membership(), { ...USD, namespace: 'trust', standards })).not.toContain('standard')
+    // One that is this organization's alone keeps nothing for anyone else; but what it allows, nothing beneath it in the standard may refuse outright.
+    const alone = policyTestRego(membership(), { ...USD, namespace: 'trust', standards })!
+    expect(alone).not.toMatch(/_stands|conflicted/)
+    expect(alone).toContain('import data.org.fairgarden.membership.policies.joining as standard\n')
+    expect(alone).toMatch(/test_adult_neighbor_nothing_beneath_refuses if \{\n\tanswers := \[answer \| answer := standard\.decision with input as /)
+    expect(alone).toContain('\tevery answer in answers {\n\t\tnot refused_beneath(answer)\n\t}')
+    expect(alone).toContain('own := `handbook.trust.policies["becoming-a-member"].decision`')
+    // Beneath this one's own answer, and nothing where it is not among them.
+    expect(alone).toContain('refused_beneath(answer) if {\n\tsome mine in answer.by\n\tmine.by == own\n\tsome other in answer.by\n\tother.layer < mine.layer\n\tother.decision.allow == false\n\tnot lacking(other)\n}')
+    expect(alone).toContain('lacking(other) if count(other.decision.missing) > 0')
+    // Only what it allows: what it refuses, those beneath may refuse too.
+    expect(alone).not.toMatch(/test_teen\w*_nothing_beneath_refuses/)
     const tests = policyTestRego({ ...membership(), bindsFollowers: true }, { ...USD, namespace: 'trust', standards })!
     expect(policyToRego({ ...membership(), bindsFollowers: true }, { ...USD, standards })).toContain('#   standard: "membership.fairgarden.org/policies/joining"\n#   binds_followers: true\n')
     expect(tests).toContain('import data.handbook.trust.policies["becoming-a-member"] as policy\nimport data.org.fairgarden.membership.policies.joining as standard\nimport rego.v1\n')

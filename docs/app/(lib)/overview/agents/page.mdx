@@ -13,12 +13,14 @@ pastes back what they are given.
 | Asking about a draft | *Use an AI Agent* on a draft | What it says, and what it would change |
 | Drafting | The same page, for whoever works on the draft | A change, which comes back as JSON |
 | Importing | *We Have Bylaws Already*, or *Bring in what you have* | Bylaws on paper, as policies |
+| Finding inconsistencies | *Look for Them With an AI Agent*, under *Inconsistencies to resolve* | Where the documents disagree with themselves, as `inconsistencies.json` |
 
 Each has the bylaws and the P&P as people read them, with their numbers; the Rego
 of every policy; and what the documents do not say themselves: which version is in
 force, what it takes to change each part, which policies go by another, what is
-still open on the checklist. The drafting and importing prompts add the documents
-as files, the types those are written in, and a whole reply as an example.
+still open on the checklist. The drafting, importing and finding prompts add the
+documents as files, the types those are written in, and a whole reply as an
+example.
 
 It names no one. Who wrote a draft, approved it or holds a position is not in it.
 
@@ -44,6 +46,39 @@ is a reference whose number is not the one its part has, and it lists each.
 Ids are named for what each thing decides, and never change. The prompts give
 the same rules as [writing the files by hand](/overview/files) does, as far as
 an agent's JSON has them.
+
+What bringing in two gardens' bylaws taught us is in the importing prompt too:
+
+- **Only the members change their words.** Whoever brings them in, an agent or
+  a person, often has no power to, so where the words disagree with
+  themselves both passages stay, the policies keep to one reading, and the
+  rest is noted in `inconsistencies.json` for the group to settle (see
+  [the checklist](/overview/checklist#where-the-documents-disagree-with-themselves)).
+  The same goes for words that disagree with an organization the group
+  follows: either document may be the older.
+- **A rule goes as far as its words, and no further.** "May be revoked" leaves
+  it to somebody; a limit "in individual plots" is for those alone; a
+  majority "of the members present" is not one of the votes cast.
+- **Nobody is named whom the words do not name.** Where they say nothing of
+  who gives out the combination, neither do the policy and its procedure.
+- **One rule to a policy.** Each fills one standard where one fits, so that a
+  group can change one rule at a time, or write it again from a template's
+  questions, without the words around it changing.
+- **Who decides is said as a role.** Each outcome of a choice of who decides
+  has its `authority`, so that the checks can tell where two rules have
+  somebody different decide the same thing.
+
+## Finding where the documents disagree
+
+The finding prompt has an agent read everything and change nothing. What it
+finds goes in `inconsistencies.json` alone, the whole list with what was noted
+already: two deadlines for one thing, two bodies that approve it, a general
+rule and a particular one that cannot both be kept, a passage that says too
+little to apply alike, or words that disagree with a parent's. A policy whose
+Rego is stricter or looser than its own words is a mistake in how they were
+brought in, and the agent says so apart from the list. It tells you what it
+found and asks which are right before it gives you anything to paste back,
+which goes in a draft like any reply.
 
 ## What comes back
 

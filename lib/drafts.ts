@@ -8,6 +8,7 @@ import { touchedBy, type Touched } from './handbook/changes.ts'
 import { check, type Checked, type Report } from './handbook/checks.ts'
 import { changedFiles, digestOf, filesOf, handbookOf, sameTree, treeOf, type ChangeKind, type Files, type Tree } from './handbook/files.ts'
 import { keepInStep, stepOf } from './handbook/in-step.ts'
+import { retitled } from './handbook/checklist.ts'
 import { mergeHandbooks, type Conflict, type Side } from './handbook/merge.ts'
 import { emptyHandbook, type Handbook } from './handbook/model.ts'
 import type { GroupRef } from './groups.ts'
@@ -154,6 +155,9 @@ export const draftHandbook = async (draft: Draft): Promise<Handbook> => {
   return draft.working ? readTree(database, draft.tenant, draft.working) : handbookAt(database, draft.tenant, draft.head)
 }
 
+/** The documents in force that the draft started from, or last caught up with: what it changes. */
+export const baseHandbook = async (draft: Pick<Draft, 'tenant' | 'base'>): Promise<Handbook> => handbookAt(await db(), draft.tenant, draft.base)
+
 /** The draft's documents as last saved. */
 export const savedHandbook = async (draft: Draft): Promise<Handbook> => handbookAt(await db(), draft.tenant, draft.head)
 
@@ -221,11 +225,14 @@ export const editDraft = async <T>(
     // Read back as it will be: what does not fit the model is refused here rather than kept.
     const tree = await writeFiles(tx, tenant, filesOf(handbookOf(filesOf(handbook))))
     const unchanged = sameTree(tree, saved ?? treeOf(filesOf(emptyHandbook())))
+    // A title the checklist gave follows what the draft checks off of it.
+    const title = draft.kind === 'checklist' ? retitled(draft.title, handbook, await handbookAt(tx, tenant, draft.base)) : draft.title
     await tx
       .update(drafts)
       .set({
         working: unchanged ? null : tree,
         editors: unchanged ? [] : [...new Set([...draft.editors, by])],
+        ...(title !== draft.title ? { title } : {}),
         updatedAt: sql`now()`,
       })
       .where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
@@ -256,7 +263,16 @@ export const describeDraft = async (
     }
     await tx
       .update(drafts)
-      .set({ title, summary, groups, effectiveOn: on, ...(moved ? { announcedCommit: null, announcedAt: null, scopeBy: null } : {}), updatedAt: sql`now()` })
+      .set({
+        title,
+        summary,
+        groups,
+        effectiveOn: on,
+        ...(moved ? { announcedCommit: null, announcedAt: null, scopeBy: null } : {}),
+        // Named by somebody now, and theirs from here on: it no longer follows the checklist.
+        ...(draft.kind === 'checklist' && title !== draft.title ? { kind: null } : {}),
+        updatedAt: sql`now()`,
+      })
       .where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
   })
 }

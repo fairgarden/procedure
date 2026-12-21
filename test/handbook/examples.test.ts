@@ -63,8 +63,8 @@ describe('running examples', () => {
     })
     const verdicts = new Map(
       tested
-        // What still stands where else a policy is asked is not one of its examples.
-        .filter((test) => !/_stands(_in_the_agreement)?$|^test_its_terms_stand/.test(test.name))
+        // What still stands where else a policy is asked, and what nothing beneath it refuses there, is not one of its examples.
+        .filter((test) => !/_stands(_in_the_agreement)?$|^test_its_terms_stand|_nothing_beneath_refuses$/.test(test.name))
         // Its tests are named for its examples, in Rego's own names: `test_old_enough` for `old-enough`.
         .map((test) => [`${/\.tests(?:\.|\[")([a-z0-9-]+?)_test"?\]?$/.exec(test.package)?.[1]} ${test.name.replace(/^test_/, '').replaceAll('_', '-')}`, !test.fail && !test.error])
     )

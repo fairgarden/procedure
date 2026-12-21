@@ -23,17 +23,33 @@ export class NotOursError extends Error {
   }
 }
 
+/**
+ * Where the documents' `.manifest` is: in their own folder, or, for one
+ * tenant's documents in a folder of a distribution's `policies/` that serves
+ * several, the distribution's, a folder or two up and in the same repository.
+ */
+export const manifestHome = (dir: string): string => {
+  const own = path.resolve(dir)
+  if (existsSync(path.join(own, MANIFEST))) return own
+  for (let at = path.dirname(own), up = 0; up < 3 && at !== path.dirname(at); at = path.dirname(at), up += 1) {
+    if (existsSync(path.join(at, MANIFEST))) return at
+    if (existsSync(path.join(at, '.git'))) break
+  }
+  return own
+}
+
 /** Write the documents to `out`. Returns the files written. */
 export const exportHandbook = (handbook: Handbook, out: string): string[] => {
-  // The folder's manifest gains what the documents need, and keeps the rest.
-  const manifest = existsSync(path.join(out, MANIFEST)) ? readFileSync(path.join(out, MANIFEST), 'utf8') : undefined
+  // The folder's manifest gains what the documents need, and keeps the rest: the distribution's, for one tenant's documents of several.
+  const home = manifestHome(out)
+  const manifest = existsSync(path.join(home, MANIFEST)) ? readFileSync(path.join(home, MANIFEST), 'utf8') : undefined
   const there = existsSync(out) ? readFolder(out) : new Map<string, string>()
   // Words that are there already keep the line breaks they have.
   const files = folderOf(handbook, { manifest, existing: there })
   const before = new Set(ownedIn(there))
   // Before anything is changed, so it is all or nothing.
   for (const file of files.keys()) {
-    if (existsSync(path.join(out, file)) && !before.has(file)) throw new NotOursError(file)
+    if (file !== MANIFEST && existsSync(path.join(out, file)) && !before.has(file)) throw new NotOursError(file)
   }
   for (const file of before) {
     if (files.has(file)) continue
@@ -41,8 +57,9 @@ export const exportHandbook = (handbook: Handbook, out: string): string[] => {
     for (let folder = path.dirname(path.join(out, file)); folder !== path.resolve(out) && existsSync(folder) && readdirSync(folder).length === 0; folder = path.dirname(folder)) rmdirSync(folder)
   }
   for (const [file, text] of files) {
-    mkdirSync(path.dirname(path.join(out, file)), { recursive: true })
-    writeFileSync(path.join(out, file), text)
+    const to = file === MANIFEST ? path.join(home, MANIFEST) : path.join(out, file)
+    mkdirSync(path.dirname(to), { recursive: true })
+    writeFileSync(to, text)
   }
   return [...files.keys()].sort()
 }
@@ -63,5 +80,8 @@ export const readFolder = (dir: string): Map<string, string> => {
     }
   }
   walk('')
+  // One tenant's documents of several: the distribution's manifest is theirs.
+  const home = manifestHome(dir)
+  if (!files.has(MANIFEST) && home !== path.resolve(dir)) files.set(MANIFEST, readFileSync(path.join(home, MANIFEST), 'utf8'))
   return files
 }

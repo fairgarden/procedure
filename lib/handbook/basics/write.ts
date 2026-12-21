@@ -143,3 +143,10 @@ export const always = (described: Omit<PermissionPolicy, 'kind' | 'facts' | 'req
   requirements: [],
   examples: [],
 })
+
+/** A permission that, as answered, asks nothing of anyone: one that always holds, rather than one with no requirements, which the checks refuse. */
+export const orAlways = (policy: PermissionPolicy): PermissionPolicy => {
+  if (policy.requirements.length > 0) return policy
+  const { kind: _kind, facts: _facts, requirements: _requirements, examples: _examples, ...described } = policy
+  return always(described)
+}

@@ -25,6 +25,9 @@ const MANY = { procedures: 'procedures', policies: 'policies', committees: 'comm
 
 export const pathOf = (kind: keyof typeof MANY, id: string): string => `${MANY[kind]}/${id}.json`
 
+/** Where the documents disagree with themselves: see `inconsistencies.ts`. */
+export const INCONSISTENCIES = 'inconsistencies.json'
+
 /** What was answered, which what it wrote already says: no change of its own. */
 export const ANSWERS = 'answers.json'
 
@@ -41,6 +44,7 @@ export const filesOf = (handbook: Handbook): Files => ({
   'bylaws/articles.json': handbook.bylaws.articles,
   'bylaws/changes.json': handbook.bylaws.changes,
   ...(handbook.checklist ? { 'checklist.json': handbook.checklist } : {}),
+  ...(handbook.inconsistencies ? { [INCONSISTENCIES]: handbook.inconsistencies } : {}),
   ...(handbook.answers ? { [ANSWERS]: handbook.answers } : {}),
   ...(handbook.written ? { [WRITTEN]: handbook.written } : {}),
   'pnp/chapters.json': handbook.pnp.chapters,
@@ -74,6 +78,7 @@ export const handbookOf = (files: Files): Handbook => {
     positions: many('positions'),
     origins: many('origins'),
     ...(files['checklist.json'] ? { checklist: files['checklist.json'] } : {}),
+    ...(files[INCONSISTENCIES] ? { inconsistencies: files[INCONSISTENCIES] } : {}),
     ...(files[ANSWERS] ? { answers: files[ANSWERS] } : {}),
     ...(files[WRITTEN] ? { written: files[WRITTEN] } : {}),
   })

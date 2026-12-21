@@ -655,11 +655,12 @@ export type Article = z.infer<typeof Article>
 export const BylawsChanges = z.object({
   /** How long a change is in front of the members before they vote. */
   noticeDays: z.number().int().min(0).max(365),
-  /** The share of the votes cast it takes; more than it, or at least it. */
+  /** The share of the votes cast it takes, or, as `present`, of the members who take part, abstaining or not; more than it, or at least it. */
   votes: z.object({
     numerator: z.number().int().min(1),
     denominator: z.number().int().min(1),
     atLeast: z.boolean(),
+    of: z.enum(['present']).optional(),
   }),
   /** The share of those entitled to vote who have to have, when there is a quorum. */
   quorum: z.object({ numerator: z.number().int().min(1), denominator: z.number().int().min(1) }).optional(),
@@ -756,6 +757,14 @@ export const Organization = z.object({
    * left out: see `namespaceOf`.
    */
   namespace: Namespace.optional(),
+  /**
+   * The tenants its documents are for, where one distribution serves several
+   * organizations, each from a folder of its own: what a service asks with as
+   * `tenant`, as a site's hostname. Kept in the distribution's `.manifest`, so
+   * each standard takes the answers of the tenant asking. For every tenant when
+   * left out.
+   */
+  tenants: z.array(z.string().trim().min(1).max(253).regex(/^[a-z0-9.-]+$/)).min(1).max(20).optional(),
   /** ISO 4217. */
   currency: z.string().regex(/^[A-Z]{3}$/),
   /** Who acts between the members' meetings: see `bodies.ts`. An executive committee when left out. */
@@ -816,10 +825,34 @@ export type Ask = z.infer<typeof Ask>
 export const Checklist = z.object({
   /** Items it does without. */
   unneeded: z.array(Id).max(200).optional(),
+  /** Why it does without some of them, by the item's id, where it says: for a parent that asked, as much as for itself. */
+  because: z.record(Id, line(400)).optional(),
   /** What it asks of its local groups. */
   local: z.array(Ask).max(60).optional(),
 })
 export type Checklist = z.infer<typeof Checklist>
+
+/**
+ * Somewhere the documents disagree with themselves, or say too little for two
+ * people to apply them alike: found when they were written down as they
+ * stand, and kept for the group to settle when it can, by changing them.
+ * Until it does, the policies keep to one reading, and say which. See
+ * `inconsistencies.ts`.
+ */
+export const Inconsistency = z.object({
+  id: Id,
+  /** What it is about: "Who approves an expense above $60". */
+  title: line(),
+  /** What the group would have to decide: "Does an expense above $60 take two officers, or the Executive Committee?" */
+  question: line(400),
+  /** What each of the passages that disagree says, and where. */
+  says: prose(4000),
+  /** Which reading the policies keep to meanwhile. */
+  reading: prose(2000).optional(),
+  /** The policies whose words disagree, or that keep to that reading. */
+  policies: z.array(Id).max(20),
+})
+export type Inconsistency = z.infer<typeof Inconsistency>
 
 /**
  * An organization some of this came from: a previous group, whose documents
@@ -899,6 +932,8 @@ export const Handbook = z.object({
   positions: z.record(Id, Position),
   origins: z.record(Id, Origin),
   checklist: Checklist.optional(),
+  /** Where the documents disagree with themselves, still to be settled. */
+  inconsistencies: z.array(Inconsistency).max(60).optional(),
   answers: z.record(Id, Said).optional(),
   written: z.record(z.string().max(200), Written).optional(),
 })

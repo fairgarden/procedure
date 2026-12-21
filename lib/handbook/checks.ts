@@ -3,6 +3,7 @@ import { CompileError, compileHandbook } from './compile.ts'
 import { openBundle } from './evaluate.ts'
 import { runExamples, type ExampleResult } from './examples.ts'
 import { holderOf } from './inherit.ts'
+import { disagreementsIn } from './overlaps.ts'
 import { type Handbook, type Id } from './model.ts'
 import { problemsIn, type Problem } from './structure.ts'
 
@@ -86,8 +87,13 @@ export const check = async (handbook: Handbook, { conflicts = [] }: { conflicts?
   }
   if (!compiled.archive) return { report }
 
-  report.examples = await runExamples(await openBundle(compiled.archive), handbook)
+  const evaluator = await openBundle(compiled.archive)
+  report.examples = await runExamples(evaluator, handbook)
   problems.push(...unshown(handbook, report.examples))
+  // Two of its own policies that have somebody different decide the same thing.
+  for (const { policy, example, says, other, otherSays } of disagreementsIn(handbook, evaluator)) {
+    problems.push({ code: 'policies-disagree', level: 'advice', about: { kind: 'policy', id: policy }, what: example.title, disagrees: { says, other: handbook.policies[other]?.title || other, otherSays } })
+  }
   report.bundle = compiled.digest
   report.revision = compiled.revision
   report.holds = report.examples.every(({ passed }) => passed)

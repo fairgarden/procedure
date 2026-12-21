@@ -67,10 +67,30 @@ describe('the prompt for drafting', () => {
   it('brings in what a group has on paper, adding nothing to it', () => {
     const prompt = draftingPrompt(emptyHandbook(), { today: '2026-12-17' }, { draft, base: 'f00', current: emptyHandbook(), importing: true })
     expect(prompt).toMatch(/^# Help me bring our bylaws into an app/)
+    // Asked for by its purpose, as the page's route asks, it is the same.
+    expect(draftingPrompt(emptyHandbook(), { today: '2026-12-17' }, { draft, base: 'f00', current: emptyHandbook(), purpose: 'import' })).toBe(prompt)
     expect(prompt).toContain('tell me where each paragraph went')
     expect(prompt).toContain('## Every rule is something a program can use')
     // What is pasted comes after it.
     expect(prompt.trimEnd()).toMatch(/If there is nothing there, ask me for it\.$/)
+  })
+
+  it('looks for where the documents disagree with themselves, changing none of their words', () => {
+    const handbook = written()
+    const noted = { id: 'tools-at-once', title: 'How many tools at once', question: 'Two, or three?', says: 'Section 2 says two; the sign says three.', policies: [] }
+    handbook.inconsistencies = [noted]
+    const prompt = draftingPrompt(handbook, told, { draft, base: 'f00', current: handbook, purpose: 'review' })
+    expect(prompt).toMatch(/^# Help me find where our documents disagree with themselves/)
+    expect(prompt).toContain('3. Change nothing.')
+    expect(prompt).toContain('"put": "inconsistencies.json" alone')
+    // What is noted already is kept, in the example as in the files.
+    expect(within(prompt, 'about')).toContain('One is noted already')
+    expect(JSON.parse(within(prompt, 'example')!).put['inconsistencies.json'][0]).toEqual(noted)
+    expect(within(prompt, 'files')).toContain('inconsistencies.json')
+    expect(within(prompt, 'types')).toContain('type Inconsistencies = {')
+    // The documents, as people read them and as programs run them; and nothing about writing new rules.
+    expect(within(prompt, 'bylaws')).toBeTruthy()
+    expect(prompt).not.toContain('## Every rule is something a program can use')
   })
 
   it('keeps what somebody wrote inside the documents', () => {

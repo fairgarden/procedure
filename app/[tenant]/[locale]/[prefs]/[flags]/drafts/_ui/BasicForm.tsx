@@ -86,7 +86,15 @@ function Answer({ question, currency, onPick }: { question: Question; currency: 
     case 'several':
       return <ChecksField name={name} label={label} note={note} items={question.options} defaultValue={question.value} />
     case 'number':
-      return <TextField name={name} label={label} note={note} numeric chars={question.money ? 9 : 6} suffix={question.money ? currency : question.unit} defaultValue={question.value} />
+      // Counted the group's own way: the number, and beside it the unit it is in.
+      return question.units ? (
+        <>
+          <TextField name={name} label={label} note={note} numeric chars={6} defaultValue={question.value} />
+          <SelectField name={`${name}-unit`} label={<LocaleDrafts.QuestionUnit />} items={question.units.options.map((option) => ({ value: option.value, label: option.label }))} defaultValue={question.units.value} />
+        </>
+      ) : (
+        <TextField name={name} label={label} note={note} numeric chars={question.money ? 9 : 6} suffix={question.money ? currency : question.unit} defaultValue={question.value} />
+      )
     case 'text':
       return (
         <TextField
@@ -182,6 +190,20 @@ export function HaveForm({ things, action }: { things: readonly { value: string;
       <div>
         <IntentButton intent="have">
           <LocaleDrafts.ItemHaveButton />
+        </IntentButton>
+      </div>
+    </EditorForm>
+  )
+}
+
+/** Putting an item aside, with why if the group says: a parent that asked for it reads it too. */
+export function SkipForm({ action }: { action: EditorAction }) {
+  return (
+    <EditorForm action={action}>
+      <TextField name="because" label={<LocaleDrafts.ItemSkipWhy />} note={<LocaleDrafts.ItemSkipWhyNote />} optional chars={60} />
+      <div>
+        <IntentButton intent="skip">
+          <LocaleDrafts.ItemSkip />
         </IntentButton>
       </div>
     </EditorForm>

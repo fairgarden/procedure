@@ -3,7 +3,7 @@ import type { ChoicePolicy, PermissionPolicy, Procedure } from '../model.ts'
 import { saidFor } from '../questions.ts'
 import type { Starter } from '../starters.ts'
 import { asked } from './asked.ts'
-import { EXPENSE_COST } from './facts.ts'
+import { EXPENSE_COST, IN_GOOD_STANDING } from './facts.ts'
 import { all, among, answer, atLeast, atMost, choice, count, holds, no, yes, yesNo } from './helpers.ts'
 import { either, oneOf, shareOf } from './terms.ts'
 
@@ -282,6 +282,99 @@ const URGENT: Starter = asked({
   },
 })
 
+/**
+ * Joining a committee: a member in good standing, who comes to one of its
+ * meetings first where the group asks it, so they know its work before they
+ * take a part in it.
+ */
+const JOINING_A_COMMITTEE: Starter = asked({
+  id: 'committee-membership',
+  stage: 'committees',
+  title: 'Joining a committee',
+  description: 'Who may join a committee, and whether they come to one of its meetings first, so they know its work before they take a part in it.',
+  topic: 'meetings',
+  chapter: 'Committees',
+  questions: [
+    { id: 'meeting', kind: 'choice', label: 'Does someone come to one of its meetings before joining?', options: options({ yes: 'Yes', no: 'No' }), value: 'yes' },
+    { id: 'everyone', more: true, kind: 'choice', label: 'Is every member on a committee, or on the executive committee?', options: options({ yes: 'Yes', no: 'No' }), value: 'no' },
+  ],
+  fill(answers) {
+    const meeting = answers.choice('meeting') === 'yes'
+    const everyone = answers.choice('everyone') === 'yes'
+    return {
+      procedures: [
+        {
+          id: 'signing-up-for-a-committee',
+          title: 'Signing up for a committee',
+          purpose: 'So a member joins a committee knowing what it does, and the committee knows who is on it.',
+          trigger: 'A member wants to join a committee',
+          outcome: 'They are on the committee, or know what to do first',
+          steps: [
+            ...(meeting ? [{ id: 'come', actor: 'The member', action: 'comes to one of the committee’s meetings', policies: [] }] : []),
+            { id: 'ask', actor: 'The member', action: 'asks the committee’s head to join', policies: [] },
+            { id: 'add', actor: 'The committee’s head', action: 'adds them to the committee’s list of members', policies: [{ policy: 'joining-a-committee', otherwise: 'Tell them what to do first.' }] },
+          ],
+        },
+      ],
+      policies: [
+        permission(
+          {
+            id: 'joining-a-committee',
+            title: 'Joining a committee',
+            topic: 'meetings',
+            purpose: 'A committee is the members who do a part of the group’s work. Anyone in good standing can take a part in it, once they know what it does.',
+            subject: 'A member',
+            action: 'join a committee',
+          },
+          [
+            {
+              requirement: { id: 'standing', condition: all(holds('in-good-standing')), reason: 'Only a member in good standing joins a committee.' },
+              facts: [IN_GOOD_STANDING],
+              met: { 'in-good-standing': true },
+              no: [{ id: 'lapsed', title: 'A member whose dues are unpaid', facts: { 'in-good-standing': false } }],
+            },
+            ...(meeting
+              ? [
+                  {
+                    requirement: { id: 'came', condition: all(holds('attended-a-committee-meeting')), reason: 'They come to one of its meetings first.' },
+                    facts: [yesNo('attended-a-committee-meeting', 'they came to one of the committee’s meetings', 'they have not come to one of its meetings')],
+                    met: { 'attended-a-committee-meeting': true },
+                    no: [{ id: 'never-came', title: 'Signed up online, never came', facts: { 'attended-a-committee-meeting': false } }],
+                  },
+                ]
+              : []),
+          ],
+          { id: 'came-to-a-meeting', title: 'A member who came to its last meeting' }
+        ),
+        ...(everyone
+          ? [
+              permission(
+                { id: 'serving-on-a-committee', title: 'Serving on a committee', topic: 'meetings', purpose: 'The work is shared: every member takes a part of it.', subject: 'A member', verb: 'is', action: 'doing their part' },
+                [
+                  {
+                    requirement: { id: 'on-one', condition: { match: 'any' as const, tests: [holds('on-a-committee'), holds('on-the-executive')] }, reason: 'Every member is on a committee, or on the executive committee.' },
+                    facts: [yesNo('on-a-committee', 'they are on a committee', 'they are on no committee'), yesNo('on-the-executive', 'they serve on the executive committee', 'they do not')],
+                    met: { 'on-a-committee': true, 'on-the-executive': false },
+                    yes: [{ id: 'on-the-executive', title: 'The treasurer, on no committee but the executive', facts: { 'on-a-committee': false, 'on-the-executive': true } }],
+                    no: [{ id: 'on-none', title: 'A member on no committee at all', facts: { 'on-a-committee': false } }],
+                  },
+                ],
+                { id: 'on-the-compost-committee', title: 'A member of the compost committee' }
+              ),
+            ]
+          : []),
+      ],
+      bylaws: {
+        article: 'Committees',
+        sections: [
+          { id: 'joining-a-committee', title: 'Joining a committee', policy: 'joining-a-committee' },
+          ...(everyone ? [{ id: 'serving-on-a-committee', title: 'Serving on a committee', policy: 'serving-on-a-committee' }] : []),
+        ],
+      },
+    }
+  },
+})
+
 export const COMMITTEES_STARTERS: readonly Starter[] = [
   asked({
     id: 'committees',
@@ -321,5 +414,6 @@ export const COMMITTEES_STARTERS: readonly Starter[] = [
       }
     },
   }),
+  JOINING_A_COMMITTEE,
   URGENT,
 ]

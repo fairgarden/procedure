@@ -1,4 +1,4 @@
-import { always, capitalize, days, options, permission, phrase, sentence, type Part } from '../basics/write.ts'
+import { always, capitalize, days, options, orAlways, permission, phrase, sentence, type Part } from '../basics/write.ts'
 import { idFrom } from '../model.ts'
 import type { Starter } from '../starters.ts'
 import { asked } from './asked.ts'
@@ -17,14 +17,18 @@ const CHILDREN: Starter = asked({
   topic: 'safety',
   chapter: 'Safety',
   questions: [
-    { id: 'alone', kind: 'number', label: 'From what age can a child come without a parent or guardian?', unit: 'years', note: 'With 18, a parent or guardian always comes too.', min: 1, max: 18, value: 12 },
-    { id: 'adults', kind: 'number', label: 'How many adults look after the children, at the least?', note: 'With two, nobody is ever alone with a child.', min: 1, max: 20, value: 2 },
+    { id: 'alone', kind: 'number', label: 'From what age can a child come without a parent or guardian?', unit: 'years', note: 'With 18, a parent or guardian always comes too. With 0, the group sets no age.', min: 0, max: 18, value: 12 },
+    { id: 'adults', kind: 'number', label: 'How many adults look after the children, at the least?', note: 'With two, nobody is ever alone with a child. With 0, the group sets no number.', min: 0, max: 20, value: 2 },
+    { id: 'permission', more: true, kind: 'choice', label: 'Does a parent or guardian say the child may take part first?', options: options({ yes: 'Yes', no: 'No' }), value: 'yes' },
     { id: 'reviewer', more: true, kind: 'text', label: 'After an accident, who finds out what caused it?', value: 'the president' },
     { id: 'reviewed', more: true, kind: 'number', label: 'Within how long?', unit: 'days', min: 1, max: 90, value: 7 },
+    { id: 'supervised', more: true, kind: 'choice', label: 'Is a child always supervised by an adult?', options: options({ yes: 'Yes', no: 'No' }), value: 'no' },
   ],
   fill(answers) {
+    const supervised = answers.choice('supervised') === 'yes'
     const age = answers.number('alone')
     const adults = answers.number('adults')
+    const permitted = answers.choice('permission') === 'yes'
     return {
       procedures: [
         {
@@ -34,7 +38,7 @@ const CHILDREN: Starter = asked({
           trigger: 'An activity is planned that children might come to',
           outcome: 'Every child was looked after, and went home with a parent or guardian, or with their say-so',
           steps: [
-            { id: 'say', actor: 'The member running the activity', action: 'says on the notice whether children are welcome, and from what age', policies: [] },
+            { id: 'say', actor: 'The member running the activity', action: age > 0 ? 'says on the notice whether children are welcome, and from what age' : 'says on the notice whether children are welcome', policies: [] },
             { id: 'sign-in', actor: 'A parent or guardian', action: 'signs the child in, with a number to reach them', policies: [] },
             {
               id: 'check',
@@ -42,7 +46,7 @@ const CHILDREN: Starter = asked({
               action: 'checks the child may take part',
               policies: [{ policy: 'children-at-activities', otherwise: 'The child cannot take part this time. Tell the parent or guardian why, and how it could work next time.' }],
             },
-            { id: 'look-after', actor: 'The adults in charge', action: 'stay with the children, in sight of each other, and are never alone with one child', policies: [] },
+            { id: 'look-after', actor: 'The adults in charge', action: adults > 1 ? 'stay with the children, in sight of each other, and are never alone with one child' : 'stay with the children', policies: [] },
             { id: 'sign-out', actor: 'A parent or guardian', action: 'signs the child out', policies: [] },
           ],
         },
@@ -61,7 +65,7 @@ const CHILDREN: Starter = asked({
         },
       ],
       policies: [
-        permission(
+        orAlways(permission(
           {
             id: 'children-at-activities',
             title: 'Children at activities',
@@ -72,28 +76,50 @@ const CHILDREN: Starter = asked({
             action: 'take part in an activity',
           },
           [
-            {
-              requirement: { id: 'permission', condition: all(holds('guardian-permission')) },
-              facts: [yesNo('guardian-permission', 'a parent or guardian has said the child may take part', 'no parent or guardian has said the child may take part')],
-              met: { 'guardian-permission': true },
-              no: [{ id: 'no-form', title: 'Came along with friends, and nobody at home knows', facts: { 'guardian-permission': false } }],
-            },
-            {
-              requirement: { id: 'enough-adults', condition: all(atLeast('adults-in-charge', adults)) },
-              facts: [count('adults-in-charge', 'the number of adults looking after the children')],
-              met: { 'adults-in-charge': adults },
-              no: [{ id: 'one-too-few', title: 'One adult too few', facts: { 'adults-in-charge': adults - 1 } }],
-            },
-            {
-              requirement: { id: 'age', condition: all(atLeast('child-age', age)), unless: all(holds('guardian-present')) },
-              facts: [duration('child-age', "the child's age", 'years'), yesNo('guardian-present', 'a parent or guardian of the child is there', 'no parent or guardian of the child is there')],
-              met: { 'child-age': age, 'guardian-present': false },
-              yes: [{ id: 'with-dad', title: 'A younger child who came with her dad', facts: { 'child-age': Math.min(5, age - 1), 'guardian-present': true } }],
-              no: [{ id: 'dropped-off', title: 'A child a year too young, dropped off for the afternoon', facts: { 'child-age': age - 1 } }],
-            },
+            ...(supervised
+              ? [
+                  {
+                    requirement: { id: 'supervised', condition: all(holds('adult-supervising')), reason: 'An adult supervises them the whole time.' },
+                    facts: [yesNo('adult-supervising', 'an adult is supervising them', 'nobody is supervising them')],
+                    met: { 'adult-supervising': true },
+                    no: [{ id: 'on-their-own', title: 'Playing by the beds, nobody watching', facts: { 'adult-supervising': false } }],
+                  },
+                ]
+              : []),
+            ...(permitted
+              ? [
+                  {
+                    requirement: { id: 'permission', condition: all(holds('guardian-permission')) },
+                    facts: [yesNo('guardian-permission', 'a parent or guardian has said the child may take part', 'no parent or guardian has said the child may take part')],
+                    met: { 'guardian-permission': true },
+                    no: [{ id: 'no-form', title: 'Came along with friends, and nobody at home knows', facts: { 'guardian-permission': false } }],
+                  },
+                ]
+              : []),
+            ...(adults > 0
+              ? [
+                  {
+                    requirement: { id: 'enough-adults', condition: all(atLeast('adults-in-charge', adults)) },
+                    facts: [count('adults-in-charge', 'the number of adults looking after the children')],
+                    met: { 'adults-in-charge': adults },
+                    no: [{ id: 'one-too-few', title: 'One adult too few', facts: { 'adults-in-charge': adults - 1 } }],
+                  },
+                ]
+              : []),
+            ...(age > 0
+              ? [
+                  {
+                    requirement: { id: 'age', condition: all(atLeast('child-age', age)), unless: all(holds('guardian-present')) },
+                    facts: [duration('child-age', "the child's age", 'years'), yesNo('guardian-present', 'a parent or guardian of the child is there', 'no parent or guardian of the child is there')],
+                    met: { 'child-age': age, 'guardian-present': false },
+                    yes: [{ id: 'with-dad', title: 'A younger child who came with her dad', facts: { 'child-age': Math.max(0, Math.min(5, age - 1)), 'guardian-present': true } }],
+                    no: [{ id: 'dropped-off', title: 'A child a year too young, dropped off for the afternoon', facts: { 'child-age': age - 1 } }],
+                  },
+                ]
+              : []),
           ],
           { id: 'old-enough', title: 'A child just old enough to come alone, with a signed form' }
-        ),
+        )),
       ],
     }
   },

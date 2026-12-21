@@ -1,9 +1,10 @@
-import { capitalize, days, options, permission, phrase, sentence, type Part } from '../basics/write.ts'
+import { capitalize, days, options, orAlways, permission, phrase, sentence, type Part } from '../basics/write.ts'
 import type { PermissionPolicy, Procedure } from '../model.ts'
 import type { Starter } from '../starters.ts'
 import { asked } from './asked.ts'
 import { days as daysTerm, oneOf } from './terms.ts'
-import { all, atLeast, atMost, duration, holds, no, yes, yesNo } from './helpers.ts'
+import { all, among, atLeast, atMost, duration, holds, no, yes, yesNo } from './helpers.ts'
+import { FEE_PAID, KIND_OF_MEMBER } from './facts.ts'
 
 /**
  * Growing: teaching each other, trusting new people with the place, and what
@@ -96,16 +97,23 @@ const KEYS: Starter = asked({
       id: 'first',
       kind: 'several',
       label: 'What else is needed?',
-      options: options({ orientation: 'They have been to an orientation', vouched: 'Someone who has a key vouches for them' }),
+      options: options({
+        orientation: 'They have been to an orientation',
+        vouched: 'Someone who has a key vouches for them',
+        member: 'They are a member, or someone the group agrees may have one',
+        joined: 'They have done everything joining takes',
+        fee: 'Their fee is paid',
+      }),
       value: ['orientation', 'vouched'],
     },
-    { id: 'rules', kind: 'text', lines: 3, label: 'What do they agree to?', value: 'Lock up when you leave, never lend the key, and say so at once if it is lost.' },
+    { id: 'rules', kind: 'text', lines: 3, optional: true, label: 'What do they agree to?', note: 'Leave it empty where nobody agrees to key rules.', value: 'Lock up when you leave, never lend the key, and say so at once if it is lost.' },
     { id: 'keeper', more: true, kind: 'text', label: 'Who keeps the list of keys?', value: 'the secretary' },
   ],
   fill(answers) {
     const hours = answers.number('hours')
     const first = answers.several('first')
     const keeper = capitalize(phrase(answers.text('keeper')))
+    const rules = answers.text('rules')
     const parts: Part[] = [
       ...(hours > 0
         ? [
@@ -138,12 +146,47 @@ const KEYS: Starter = asked({
             },
           ]
         : []),
-      {
-        requirement: { id: 'key-rules', condition: all(holds('agreed-key-rules')), reason: 'Go through the key rules, and agree to them.' },
-        facts: [yesNo('agreed-key-rules', 'the volunteer has agreed to the key rules', 'the volunteer has not agreed to the key rules')],
-        met: { 'agreed-key-rules': true },
-        no: [{ id: 'rules-not-read', title: 'Has not been through the key rules yet', facts: { 'agreed-key-rules': false } }],
-      },
+      ...(first.includes('member')
+        ? [
+            {
+              requirement: { id: 'member', condition: all(among('kind', 'member')), unless: all(holds('group-agreed')), reason: 'Keys are for members, and anyone else the group agrees to.' },
+              facts: [KIND_OF_MEMBER, yesNo('group-agreed', 'the group agreed they may have one', 'the group has not agreed')],
+              met: { kind: 'member', 'group-agreed': false },
+              no: [{ id: 'a-volunteer', title: 'A volunteer, not agreed to', facts: { kind: 'volunteer' } }],
+              yes: [{ id: 'agreed', title: 'A volunteer the group agreed to', facts: { kind: 'volunteer', 'group-agreed': true } }],
+            },
+          ]
+        : []),
+      ...(first.includes('joined')
+        ? [
+            {
+              requirement: { id: 'joined', condition: all(holds('requirements-completed')), reason: 'Only once everything joining takes is done.' },
+              facts: [yesNo('requirements-completed', 'they have done everything joining takes', 'something is left to do')],
+              met: { 'requirements-completed': true },
+              no: [{ id: 'half-joined', title: 'Halfway through joining', facts: { 'requirements-completed': false } }],
+            },
+          ]
+        : []),
+      ...(first.includes('fee')
+        ? [
+            {
+              requirement: { id: 'fee', condition: all(holds('fee-paid')), reason: 'Only once the fee is paid.' },
+              facts: [FEE_PAID],
+              met: { 'fee-paid': true },
+              no: [{ id: 'unpaid', title: 'Everything done but the fee', facts: { 'fee-paid': false } }],
+            },
+          ]
+        : []),
+      ...(rules
+        ? [
+            {
+              requirement: { id: 'key-rules', condition: all(holds('agreed-key-rules')), reason: 'Go through the key rules, and agree to them.' },
+              facts: [yesNo('agreed-key-rules', 'the volunteer has agreed to the key rules', 'the volunteer has not agreed to the key rules')],
+              met: { 'agreed-key-rules': true },
+              no: [{ id: 'rules-not-read', title: 'Has not been through the key rules yet', facts: { 'agreed-key-rules': false } }],
+            },
+          ]
+        : []),
     ]
     return {
       procedures: [
@@ -160,7 +203,7 @@ const KEYS: Starter = asked({
               action: first.includes('vouched') ? 'asks a key holder they have worked with to vouch for them' : 'asks for a key',
               policies: [],
             },
-            { id: 'rules', actor: 'A key holder', action: 'goes through the key rules with them', details: sentence(answers.text('rules')), policies: [] },
+            ...(rules ? [{ id: 'rules', actor: 'A key holder', action: 'goes through the key rules with them', details: sentence(rules), policies: [] }] : []),
             {
               id: 'check',
               actor: keeper,
@@ -173,7 +216,7 @@ const KEYS: Starter = asked({
         },
       ],
       policies: [
-        permission(
+        orAlways(permission(
           {
             id: 'getting-a-key',
             title: 'Getting a key',
@@ -184,7 +227,7 @@ const KEYS: Starter = asked({
           },
           parts,
           { id: 'every-saturday', title: 'Comes every Saturday, two months in' }
-        ),
+        )),
       ],
     }
   },
