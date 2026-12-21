@@ -407,7 +407,69 @@ export interface Messages {
   NextFix: Message<Record<never, never>>
   /**
    * { $title } is an item of the checklist.
+   * A draft of a group that has something in force: what it changes comes before what it could add.
    *
+   * ```ftl
+   * next-change = Nothing is changed yet. What is in force stays as it is until this draft is adopted.
+   * ```
+   */
+  NextChange: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * next-changed = Everything is kept as you go. Send it for review when it says what you mean.
+   * ```
+   */
+  NextChanged: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * change-it = Change “{ $title }”
+   * ```
+   */
+  ChangeIt: Message<{
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * change-also = You have this about it too
+   * ```
+   */
+  ChangeAlso: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * changed-so-far = Changed so far
+   * ```
+   */
+  ChangedSoFar: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * changed-nothing = Nothing yet: it all says what it did.
+   * ```
+   */
+  ChangedNothing: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * changed-more = { $count ->
+   *     [one] And one more.
+   *    *[other] And { $count } more.
+   * }
+   * ```
+   */
+  ChangedMore: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * add-more = Add something new
+   * ```
+   */
+  AddMore: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * add-more-note = The checklist, and what others have written.
+   * ```
+   */
+  AddMoreNote: Message<Record<never, never>>
+  /**
    * ```ftl
    * start-with-item = Start With “{ $title }”
    * ```
@@ -1168,8 +1230,8 @@ export interface Messages {
   /**
    * ```ftl
    * need-notice = { $days ->
-   *     [one] { $days } day in front of the members
-   *    *[other] { $days } days in front of the members
+   *     [one] { $days } day in front of everyone who votes
+   *    *[other] { $days } days in front of everyone who votes
    *   }
    * ```
    */
@@ -1186,7 +1248,7 @@ export interface Messages {
   }>
   /**
    * ```ftl
-   * need-notice-waived = Not needed: enough of all the members voted for it
+   * need-notice-waived = Not needed: enough of everyone who votes was for it
    * ```
    */
   NeedNoticeWaived: Message<Record<never, never>>
@@ -1212,7 +1274,7 @@ export interface Messages {
   }>
   /**
    * ```ftl
-   * need-vote = A vote of the members at a meeting, since it changes the bylaws
+   * need-vote = A vote at a meeting, since it changes the bylaws
    * ```
    */
   NeedVote: Message<Record<never, never>>
@@ -1247,7 +1309,7 @@ export interface Messages {
   NeedVoteInquorate: Message<Record<never, never>>
   /**
    * ```ftl
-   * need-vote-early = It was held before the members had their notice.
+   * need-vote-early = It was held before everyone had their notice.
    * ```
    */
   NeedVoteEarly: Message<Record<never, never>>
@@ -1399,7 +1461,7 @@ export interface Messages {
   Scope: Message<Record<never, never>>
   /**
    * ```ftl
-   * scope-note = The members were told of this on { DATETIME($date, dateStyle: "long") }, and it has been changed since. If the change goes no further than what they were told, their notice still counts: dues that were to go up by $10 can go up by $5, and not by $20. Otherwise notice starts over with this version.
+   * scope-note = Everyone was told of this on { DATETIME($date, dateStyle: "long") }, and it has been changed since. If the change goes no further than what they were told, their notice still counts: dues that were to go up by $10 can go up by $5, and not by $20. Otherwise notice starts over with this version.
    * ```
    */
   ScopeNote: Message<{
@@ -1804,6 +1866,18 @@ export interface Messages {
    * ```
    */
   TopicMoney: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * topic-staff = People who are paid
+   * ```
+   */
+  TopicStaff: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * topic-programs = Programs, and people the group helps
+   * ```
+   */
+  TopicPrograms: Message<Record<never, never>>
   /**
    * ```ftl
    * topic-conduct = Conduct
@@ -2423,6 +2497,74 @@ export interface Messages {
    */
   TakeOut: Message<Record<never, never>>
   /**
+   * Adding to a rule in a line: one more thing it takes, or one more case.
+   *
+   * ```ftl
+   * also-title = Something else it takes
+   * ```
+   */
+  AlsoTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * also-title-choice = Another case
+   * ```
+   */
+  AlsoTitleChoice: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * also-so = It also has to be true that
+   * ```
+   */
+  AlsoSo: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * also-so-example = they have signed the waiver
+   * ```
+   */
+  AlsoSoExample: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * also-told = What is somebody told when it is not?
+   * ```
+   */
+  AlsoTold: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * also-told-example = Sign the waiver first. It is by the door.
+   * ```
+   */
+  AlsoToldExample: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * also-when = When it is true that
+   * ```
+   */
+  AlsoWhen: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * also-when-example = it is for a repair that cannot wait
+   * ```
+   */
+  AlsoWhenExample: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * also-then = then it is
+   * ```
+   */
+  AlsoThen: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * also-then-example = any two officers
+   * ```
+   */
+  AlsoThenExample: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * also-add = Add It
+   * ```
+   */
+  AlsoAdd: Message<Record<never, never>>
+  /**
    * One of the ways a policy can go, where it then says nothing about it.
    *
    * ```ftl
@@ -2722,7 +2864,7 @@ export interface Messages {
   SaveExample: Message<Record<never, never>>
   /**
    * ```ftl
-   * placed-in-bylaws = This is in your bylaws. Changing it takes a vote of the members.
+   * placed-in-bylaws = This is in your bylaws. Changing it takes a vote at a meeting.
    * ```
    */
   PlacedInBylaws: Message<Record<never, never>>
@@ -2740,13 +2882,13 @@ export interface Messages {
   AdviceBylawsTitle: Message<Record<never, never>>
   /**
    * ```ftl
-   * advice-bylaws-topic = It is about how the group governs itself: who belongs, who votes, who leads. Members should be able to count on that staying put, so it usually goes in the bylaws, where it takes a vote to change.
+   * advice-bylaws-topic = It is about how the group governs itself: who belongs, who votes, who leads. People should be able to count on that staying put, so it usually goes in the bylaws, where it takes a vote to change.
    * ```
    */
   AdviceBylawsTopic: Message<Record<never, never>>
   /**
    * ```ftl
-   * advice-bylaws-word = It speaks of “{ $word }”, which is about how the group governs itself. Members should be able to count on that staying put, so it usually goes in the bylaws, where it takes a vote to change.
+   * advice-bylaws-word = It speaks of “{ $word }”, which is about how the group governs itself. People should be able to count on that staying put, so it usually goes in the bylaws, where it takes a vote to change.
    * ```
    */
   AdviceBylawsWord: Message<{
@@ -2760,7 +2902,7 @@ export interface Messages {
   AdvicePnpTitle: Message<Record<never, never>>
   /**
    * ```ftl
-   * advice-pnp-topic = It is about how something is done rather than who decides. In the bylaws, changing it takes a vote of the members.
+   * advice-pnp-topic = It is about how something is done rather than who decides. In the bylaws, changing it takes a vote at a meeting.
    * ```
    */
   AdvicePnpTopic: Message<Record<never, never>>
@@ -2866,7 +3008,7 @@ export interface Messages {
   ChangesNote: Message<Record<never, never>>
   /**
    * ```ftl
-   * notice-days = Days in front of the members before a vote
+   * notice-days = Days in front of everyone before a vote
    * ```
    */
   NoticeDays: Message<Record<never, never>>
@@ -3044,7 +3186,7 @@ export interface Messages {
   StructureLede: Message<Record<never, never>>
   /**
    * ```ftl
-   * leads = Between the members' meetings
+   * leads = Between meetings
    * ```
    */
   Leads: Message<Record<never, never>>
@@ -3110,7 +3252,7 @@ export interface Messages {
   Positions: Message<Record<never, never>>
   /**
    * ```ftl
-   * positions-note = An officer is a position that sits on the officers, and a director one that sits on the board. The bylaws say which there are, so adding one takes a vote of the members.
+   * positions-note = An officer is a position that sits on the officers, and a director one that sits on the board. The bylaws say which there are, so adding one takes a vote at a meeting.
    * ```
    */
   PositionsNote: Message<Record<never, never>>
@@ -3272,7 +3414,7 @@ export interface Messages {
   CommitteeOf: Message<Record<never, never>>
   /**
    * ```ftl
-   * committee-of-organization = The organization's: it answers to the members
+   * committee-of-organization = The organization's: it answers to everyone who votes
    * ```
    */
   CommitteeOfOrganization: Message<Record<never, never>>
@@ -3368,7 +3510,7 @@ export interface Messages {
   StartersTitle: Message<Record<never, never>>
   /**
    * ```ftl
-   * starters-lede = Fill in a blank one, or start from what other groups have written. Nothing here is advice on the law where you are.
+   * starters-lede = Start from what other groups have written, or fill in a blank one. Nothing here is advice on the law where you are.
    * ```
    */
   StartersLede: Message<Record<never, never>>
@@ -3394,12 +3536,78 @@ export interface Messages {
    * { $count } examples that a group comes to need later on.
    *
    * ```ftl
-   * starters-later = { $count } more, for when you need them
+   * subject-running = How the group runs itself
    * ```
    */
-  StartersLater: Message<{
+  SubjectRunning: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * subject-money = Money
+   * ```
+   */
+  SubjectMoney: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * subject-people = People: volunteers, staff, and getting along
+   * ```
+   */
+  SubjectPeople: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * subject-programs = Programs and events
+   * ```
+   */
+  SubjectPrograms: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * subject-places = Safety, and looking after places and things
+   * ```
+   */
+  SubjectPlaces: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * subject-records = Records, and speaking for the group
+   * ```
+   */
+  SubjectRecords: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * starters-rest = For other kinds of groups
+   * ```
+   */
+  StartersRest: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * starters-rest-note = { $count } more. They go by what you said your group does.
+   * ```
+   */
+  StartersRestNote: Message<{
     count: string | number | NumberValue | Date | DateValue
   }>
+  /**
+   * ```ftl
+   * starters-find = Find one
+   * ```
+   */
+  StartersFind: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * starters-find-example = refunds, a bank card, somebody new
+   * ```
+   */
+  StartersFindExample: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * starters-find-clear = Clear
+   * ```
+   */
+  StartersFindClear: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * starters-find-none = Nothing here is about that. There are blank ones to fill in below.
+   * ```
+   */
+  StartersFindNone: Message<Record<never, never>>
   /**
    * ```ftl
    * use-starter-instead = Use It Instead
@@ -4011,7 +4219,7 @@ export interface Messages {
   ProblemChapterUnknownOwner: Message<Record<never, never>>
   /**
    * ```ftl
-   * problem-chapter-unowned = No committee looks after it, so whoever acts between the members' meetings does.
+   * problem-chapter-unowned = No committee looks after it, so whoever acts between meetings does.
    * ```
    */
   ProblemChapterUnowned: Message<Record<never, never>>

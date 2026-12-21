@@ -457,7 +457,7 @@ const EXECUTIVE: Starter = asked({
     { id: 'vacancy', kind: 'choice', more: true, label: 'When is someone elected to an office between elections?', options: options({ told: 'When it falls vacant: the members are told, and elect someone at the next meeting', empty: 'Whenever an office is empty, or held by someone never voted in: at the next meeting' }), value: 'told' },
     { id: 'decides', kind: 'choice', more: true, label: 'How does the group say who decides what?', options: options({ kinds: 'Policy is for the members, and running things for the executive committee', lists: 'In lists of its own' }), value: 'kinds' },
     { id: 'members-decide', kind: 'text', lines: 4, optional: true, more: true, when: { question: 'decides', is: ['lists'] }, label: 'What do the members decide? One to a line.', example: 'Amending the bylaws', value: '' },
-    { id: 'executive-decides', kind: 'text', lines: 4, optional: true, more: true, when: { question: 'decides', is: ['lists'] }, label: 'What does the executive committee decide? One to a line.', example: 'Assigning plots', value: '' },
+    { id: 'executive-decides', kind: 'text', lines: 4, optional: true, more: true, when: { question: 'decides', is: ['lists'] }, label: 'What does the executive committee decide? One to a line.', example: 'Assigning plots, or lockers', value: '' },
     {
       id: 'anything-else',
       kind: 'choice',
@@ -1266,7 +1266,8 @@ const PUBLICITY: Starter = asked({
   topic: 'communications',
   chapter: 'Publicity',
   questions: [
-    { id: 'name', kind: 'text', label: 'How is the group’s name always written?', value: 'Maple Street Community Garden' },
+    { id: 'name', kind: 'text', label: 'How is the group’s name always written?', named: true, value: 'Maple Street Community Garden' },
+    { id: 'plants', kind: 'choice', more: true, label: 'Do its photos show a space full of plants?', options: options({ yes: 'Yes', no: 'No' }), value: 'yes', elsewhere: 'no' },
     {
       id: 'rooms',
       kind: 'rows',
@@ -1286,6 +1287,7 @@ const PUBLICITY: Starter = asked({
   ],
   fill(answers) {
     const name = answers.text('name').trim()
+    const plants = answers.choice('plants') === 'yes'
     const takenRooms: string[] = []
     const takenTopics: string[] = []
     const rows = answers.rows('rooms').flatMap((row) => {
@@ -1376,10 +1378,10 @@ const PUBLICITY: Starter = asked({
           { id: 'concert', title: 'The concert flyer' }
         ),
         permission(
-          { id: 'a-photo-to-post', title: 'A photo to post', topic: 'communications', purpose: 'The group’s photos show its space full of plants and people enjoying it.', subject: 'A photo of an event', verb: 'is', action: 'one to post' },
+          { id: 'a-photo-to-post', title: 'A photo to post', topic: 'communications', purpose: plants ? 'The group’s photos show its space full of plants and people enjoying it.' : 'The group’s photos show people enjoying what it does.', subject: 'A photo of an event', verb: 'is', action: 'one to post' },
           [
             {
-              requirement: { id: 'faces', condition: all(fails('awkward-faces')), reason: 'No awkward faces: better a back turned, or a plant in front.' },
+              requirement: { id: 'faces', condition: all(fails('awkward-faces')), reason: plants ? 'No awkward faces: better a back turned, or a plant in front.' : 'No awkward faces: better a back turned.' },
               facts: [yesNo('awkward-faces', 'someone’s face is caught awkwardly', 'nobody is caught awkwardly')],
               met: { 'awkward-faces': false },
               no: [{ id: 'mid-bite', title: 'Someone mid-bite', facts: { 'awkward-faces': true } }],
@@ -1396,12 +1398,12 @@ const PUBLICITY: Starter = asked({
               met: { 'empty-audience': false },
               no: [{ id: 'empty', title: 'Three people and empty chairs', facts: { 'empty-audience': true } }],
             },
-            {
+            ...(plants ? [{
               requirement: { id: 'green', condition: all(holds('plants-in-frame')), reason: 'It shows the space surrounded by plants, landscape, with a main subject in the middle.' },
               facts: [yesNo('plants-in-frame', 'it shows the space surrounded by plants', 'it shows no plants')],
               met: { 'plants-in-frame': true },
               no: [{ id: 'bare', title: 'A bare wall, no plants in sight', facts: { 'plants-in-frame': false } }],
-            },
+            }] : []),
           ],
           { id: 'roses', title: 'A guitarist under the roses' }
         ),
@@ -1479,7 +1481,7 @@ const MUSIC: Starter = asked({
               ? [
                   {
                     requirement: { id: 'hours', condition: all(atMost('hours-of-music', hours)), reason: `For ${hours === 1 ? 'an hour' : `${hours} hours`} at most.` },
-                    facts: [duration('hours-of-music', 'how long the music plays', 'hours')],
+                    facts: [duration('hours-of-music', 'the time the music plays', 'hours')],
                     met: { 'hours-of-music': hours },
                     no: [{ id: 'too-long', title: 'An hour too long', facts: { 'hours-of-music': hours + 1 } }],
                   },

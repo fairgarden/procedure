@@ -1,10 +1,11 @@
 import { boardName, hasBoard } from '@fairgarden/procedure/lib/handbook/bodies'
-import { shareName } from '@fairgarden/procedure/lib/handbook/english'
+import { scheduleInEnglish, shareName } from '@fairgarden/procedure/lib/handbook/english'
 import type { ReactNode } from 'react'
 import type from '@fairgarden/design/utils/type.module.css'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import type { BylawsChanges, Handbook, Id, Part, Policy } from '@fairgarden/procedure/lib/handbook/model'
 import { homesOf, type Home } from '@fairgarden/procedure/lib/handbook/placement'
+import { scheduleOf } from '@fairgarden/procedure/lib/handbook/routines'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { Handles } from './Handles'
 import { PolicyText, Prose } from './PolicyText'
@@ -145,9 +146,23 @@ export function BylawsDocument({ handbook, hrefOf }: DocumentProps) {
 export function ProcedureSteps({ handbook, id, homes, hrefOf }: DocumentProps & { id: Id; homes: Map<Id, Home> }) {
   const procedure = handbook.procedures[id]
   const numbers = new Map(procedure.steps.map((step, index) => [step.id, index + 1]))
+  // How often is the policy's to say, and not the procedure's: said here from there, for whoever is to do it.
+  const due = scheduleOf(handbook, procedure)
   return (
     <>
       <Prose>{procedure.purpose}</Prose>
+      {due ? (
+        <p className={styles.prose}>
+          <strong>
+            <Locale.DoneEvery />
+          </strong>{' '}
+          {scheduleInEnglish(due.term.value)}
+          {' · '}
+          <Titled href={hrefOf?.('policies', due.policy)}>
+            <Reference home={homes.get(due.policy)} /> · {handbook.policies[due.policy].title}
+          </Titled>
+        </p>
+      ) : null}
       {procedure.trigger ? (
         <p className={styles.prose}>
           <strong>
@@ -252,7 +267,7 @@ export function ProceduresDocument({ handbook, hrefOf }: DocumentProps) {
                     <span className={styles.number}>
                       <Locale.ProcedureNumber chapter={c + 1} number={p + 1} />
                     </span>{' '}
-                    {handbook.procedures[id].title}
+                    <Titled href={hrefOf?.('procedures', id)}>{handbook.procedures[id].title}</Titled>
                   </h3>
                   <ProcedureSteps handbook={handbook} id={id} homes={homes} hrefOf={hrefOf} />
                 </section>

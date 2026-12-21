@@ -1,4 +1,5 @@
 import { addArticle } from '../forms/outline.ts'
+import { inTheirWords } from './bodies.ts'
 import { holderOf } from './inherit.ts'
 import type { Article, Handbook } from './model.ts'
 
@@ -28,9 +29,12 @@ export const articleFor = (handbook: Handbook, title: string): Article => {
   const ours = (article: Article) => !holderOf(handbook, { kind: 'articles', id: article.id })
   const there = articles.find((article) => article.title === title && ours(article))
   if (there) return there
-  const made = addArticle(handbook, title)
-  const rank = ORDER.indexOf(title)
-  const after = rank < 0 ? -1 : articles.findIndex((article) => article !== made && ours(article) && ORDER.indexOf(article.title) > rank)
+  // As this group says them: its directors’, where another has its members’. Kept under the same id whatever it is called.
+  const order = inTheirWords(handbook, ORDER)
+  const rank = order.indexOf(title)
+  const made = addArticle(handbook, rank < 0 ? title : ORDER[rank])
+  made.title = title
+  const after = rank < 0 ? -1 : articles.findIndex((article) => article !== made && ours(article) && order.indexOf(article.title) > rank)
   if (after >= 0) {
     articles.pop()
     articles.splice(after, 0, made)

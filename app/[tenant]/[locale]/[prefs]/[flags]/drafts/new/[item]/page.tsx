@@ -25,9 +25,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function NewForItemPage({ params }: Props) {
   const { item: id } = await params
   const { site, place, standing: person } = await readerOf(params, `/drafts/new/${encodeURIComponent(id)}`)
-  const { handbook, drafts, listed } = await checklistNow(site.tenant, person)
+  const { handbook, drafts, listed, others } = await checklistNow(site.tenant, person)
   const item = itemIn(handbook, id) ?? notFound()
-  const { standing, draft } = listed.find((other) => other.item.id === item.id)!
+  const { standing, draft } = [...listed, ...others].find((other) => other.item.id === item.id)!
   const theirs = drafts.filter((open) => worksOn(person, open)).slice(0, 5)
 
   return (

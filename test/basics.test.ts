@@ -276,7 +276,7 @@ const randomAnswer = (question: Question, random: () => number): unknown => {
     }
     case 'text':
       // What a body is called is changed wherever it is named, so nothing else here has the same name.
-      return pick(question.id === 'board' ? ['', 'Board of Trustees', 'Stewards'] : question.id === 'executive' ? ['', 'the Steering Committee', 'Coordinating Circle'] : TEXTS)
+      return pick(question.id === 'called' ? ['', 'residents', 'owners', 'families'] : question.id === 'board' ? ['', 'Board of Trustees', 'Stewards'] : question.id === 'executive' ? ['', 'the Steering Committee', 'Coordinating Circle'] : TEXTS)
     case 'rows': {
       const count = Math.floor(random() * (question.most + 1))
       return Array.from({ length: count }, () => ({ title: pick(TITLES), duties: random() < 0.7 ? 'Looks after what the members ask.' : '' }))

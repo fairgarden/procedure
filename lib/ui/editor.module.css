@@ -43,6 +43,18 @@
   color: var(--role-muted);
 }
 
+/* A number, and beside it the unit it is in, while there is room for both. */
+.counted {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--size-px-4);
+}
+
+.counted > :last-child {
+  flex: 0 1 12rem;
+}
+
 .rows {
   display: flex;
   flex-direction: column;
@@ -94,6 +106,12 @@
 
 .columns > * {
   flex: 1 1 12rem;
+}
+
+/* One of a list of them, told from the next by more than the words over its fields. */
+.entry + .entry {
+  padding-block-start: var(--size-px-4);
+  border-block-start: var(--border-size-1) solid var(--role-hairline);
 }
 
 .inner,

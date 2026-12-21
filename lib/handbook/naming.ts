@@ -9,7 +9,7 @@ import { digestOfThing } from './written.ts'
  * for it, in what they write and in what it had before it chose the name.
  */
 
-const everywhere = <T>(value: T, change: (text: string) => string): T => {
+export const everywhere = <T>(value: T, change: (text: string) => string): T => {
   if (typeof value === 'string') return change(value) as T
   if (Array.isArray(value)) return value.map((item) => everywhere(item, change)) as T
   if (value === null || typeof value !== 'object') return value
@@ -33,8 +33,11 @@ export const saying = <T>(written: T, names: Names): T => (changing(names).size 
 
 /** The same, for everything that is the group's own to change. */
 export const rename = (handbook: Handbook, names: Names): void => {
-  if (changing(names).size === 0) return
-  const change = renaming(names)
+  if (changing(names).size > 0) reword(handbook, renaming(names))
+}
+
+/** Everything that is the group's own to change, in other words. */
+export const reword = (handbook: Handbook, change: (text: string) => string): void => {
   for (const kind of ['policies', 'procedures'] as const) {
     const things = handbook[kind]
     for (const id of Object.keys(things)) {

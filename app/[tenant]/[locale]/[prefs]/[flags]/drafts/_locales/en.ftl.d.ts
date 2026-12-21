@@ -30,42 +30,36 @@ export interface Messages {
   DraftTitle: Message<Record<never, never>>
   /**
    * ```ftl
-   * draft-title-note = As you type, what others have written about it comes up. Pick one to start from it.
+   * draft-title-note = As you type, what you have about it comes up, and what others have written. Pick one to start from it.
    * ```
    */
   DraftTitleNote: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * draft-title-clear = Clear
-   * ```
-   */
-  DraftTitleClear: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * draft-title-none = Nothing like that yet. Pick one of the shapes below to fill in.
-   * ```
-   */
-  DraftTitleNone: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * draft-starts-with = Starts with: { $title }
-   * ```
-   */
-  DraftStartsWith: Message<{
-    title: string | number | NumberValue | Date | DateValue
-  }>
-  /**
-   * ```ftl
-   * draft-starts-blank = Start Blank Instead
-   * ```
-   */
-  DraftStartsBlank: Message<Record<never, never>>
   /**
    * ```ftl
    * draft-suggested = What groups often start with
    * ```
    */
   DraftSuggested: Message<Record<never, never>>
+  /**
+   * Over what the group has already that a title is about, and then what it could add.
+   *
+   * ```ftl
+   * draft-had = You have this already
+   * ```
+   */
+  DraftHad: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * draft-change-this = Change This
+   * ```
+   */
+  DraftChangeThis: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * draft-to-add = Something new
+   * ```
+   */
+  DraftToAdd: Message<Record<never, never>>
   /**
    * ```ftl
    * draft-shapes = Fill in one of these
@@ -162,7 +156,7 @@ export interface Messages {
   }>
   /**
    * ```ftl
-   * group-membership = The membership
+   * group-membership = Everyone who votes
    * ```
    */
   GroupMembership: Message<Record<never, never>>
@@ -182,7 +176,7 @@ export interface Messages {
    * The same, inside a sentence: an approval from the executive committee.
    *
    * ```ftl
-   * group-membership-in-sentence = the membership
+   * group-membership-in-sentence = everyone who votes
    * ```
    */
   GroupMembershipInSentence: Message<Record<never, never>>

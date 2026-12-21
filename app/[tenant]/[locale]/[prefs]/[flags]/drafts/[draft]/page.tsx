@@ -5,19 +5,21 @@ import { Alert } from '@fairgarden/design/feedback/alert'
 import { Badge } from '@fairgarden/design/feedback/badge'
 import type from '@fairgarden/design/utils/type.module.css'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
-import { draftHandbook, findDraft, historyOf, isFinished, progressOf } from '@fairgarden/procedure/lib/drafts'
+import { baseHandbook, draftHandbook, findDraft, historyOf, isFinished, progressOf } from '@fairgarden/procedure/lib/drafts'
 import { draftOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
 import { committeeRef, type KnownGroups, knownIn } from '@fairgarden/procedure/lib/groups'
 import { leadOf } from '@fairgarden/procedure/lib/handbook/bodies'
 import { LEAD_APPROVES, type Need } from '@fairgarden/procedure/lib/handbook/approval'
 import { listedIn } from '@fairgarden/procedure/lib/checklist-page'
-import { candidatesIn, isOpen } from '@fairgarden/procedure/lib/handbook/checklist'
+import { changesBetween } from '@fairgarden/procedure/lib/handbook/changes'
+import { candidatesIn, isOpen, oursIn } from '@fairgarden/procedure/lib/handbook/checklist'
 import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import type { Handbook, Organization } from '@fairgarden/procedure/lib/handbook/model'
 import { holderOf } from '@fairgarden/procedure/lib/handbook/inherit'
 import { inconsistenciesOf, settledSince } from '@fairgarden/procedure/lib/handbook/inconsistencies'
+import { inOrder } from '@fairgarden/procedure/lib/handbook/placement'
 import { problemsIn } from '@fairgarden/procedure/lib/handbook/structure'
-import { suggest } from '@fairgarden/procedure/lib/handbook/suggest'
+import { suggest, suggestOurs } from '@fairgarden/procedure/lib/handbook/suggest'
 import type { Place } from '@fairgarden/procedure/lib/href'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { namesOf, adHocGroupsOf } from '@fairgarden/procedure/lib/people'
@@ -31,11 +33,12 @@ import { GroupName, groupInSentence, groupsIn } from '@fairgarden/procedure/app/
 import { Fold, Folded, Folds } from '@fairgarden/procedure/lib/ui/Folds'
 import { Note, Page, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
 import { Prose } from '@fairgarden/procedure/lib/ui/PolicyText'
+import { CHANGES, changedTitle } from '@fairgarden/procedure/lib/ui/Changes'
 import { Checklist } from '@fairgarden/procedure/lib/ui/Checklist'
 import { Item, Items } from '@fairgarden/procedure/lib/ui/Items'
 import { siteOf } from '@fairgarden/procedure/lib/site-request'
 import { countOf, updatesIn } from '@fairgarden/procedure/lib/handbook/updates'
-import { keptIn } from '@fairgarden/procedure/lib/kept'
+import { asTheyAre, keptIn } from '@fairgarden/procedure/lib/kept'
 import { LocaleDrafts } from '../_locales'
 import { LocaleDrafts as LocaleDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import { catchUp, moveDraft, saveDetails, saveReview, saveScope, saveVersion, saveVote, writeProcedure } from '../actions'
@@ -109,7 +112,7 @@ async function NeedItem({ need, known, names, organization }: { need: Need; know
 /** What is written so far, to open and change. */
 async function Written({ draft, handbook }: { draft: string; handbook: Handbook }) {
   const at = `/drafts/${draft}`
-  const [procedures, policies] = [Object.values(handbook.procedures), Object.values(handbook.policies)]
+  const [procedures, policies] = [inOrder(handbook, 'procedures'), inOrder(handbook, 'policies')]
   return (
     <>
       <Stack tight>
@@ -144,6 +147,52 @@ async function Written({ draft, handbook }: { draft: string; handbook: Handbook 
           </Note>
         )}
       </Stack>
+    </>
+  )
+}
+
+/** Where a file of the documents is changed, for one that is not a policy or a procedure. */
+const EDITORS: readonly (readonly [start: string, page: string])[] = [
+  ['bylaws/', 'bylaws'],
+  ['pnp/', 'outline'],
+  ['checklist', 'checklist'],
+  ['inconsistencies', 'inconsistencies'],
+  ['origins/', 'inherit'],
+  ['', 'structure'],
+]
+
+/** How many changes are listed before it is the page of them that says the rest. */
+const LISTED = 12
+
+/** What a draft changes of what is in force, each to go on with. */
+function ChangedSoFar({ draft, before, handbook }: { draft: string; before: Handbook; handbook: Handbook }) {
+  const changes = changesBetween(before, handbook)
+  const at = new Map(oursIn(handbook).map(({ start, to }) => [start, to]))
+  const hrefOf = (path: string): string | undefined => {
+    const [, kind, id] = /^(policies|procedures)\/(.+)\.json$/.exec(path) ?? []
+    if (kind) return at.get(`${kind}:${id}`)
+    return EDITORS.find(([start]) => path.startsWith(start))![1]
+  }
+  if (changes.length === 0) {
+    return (
+      <Note>
+        <LocaleDraft.ChangedNothing />
+      </Note>
+    )
+  }
+  return (
+    <>
+      <Items>
+        {changes.slice(0, LISTED).map(({ path, change }) => {
+          const to = change === 'removed' ? undefined : hrefOf(path)
+          return <Item key={path} href={to && `/drafts/${draft}/${to}`} title={changedTitle(path, [handbook, before])} meta={CHANGES[change]} />
+        })}
+      </Items>
+      {changes.length > LISTED ? (
+        <Note>
+          <LocaleDraft.ChangedMore count={changes.length - LISTED} />
+        </Note>
+      ) : null}
     </>
   )
 }
@@ -200,7 +249,7 @@ const REVIEWED = {
 export default async function DraftPage({ params }: Props) {
   const { site, place, standing, draft, editable } = await draftOf(params)
   const [handbook, progress, history, adHoc, kept] = await Promise.all([
-    draftHandbook(draft),
+    draftHandbook(draft).then((written) => asTheyAre(site.tenant, written)),
     progressOf(draft),
     historyOf(draft),
     adHocGroupsOf(site.tenant),
@@ -237,6 +286,12 @@ export default async function DraftPage({ params }: Props) {
   // What it settles and is not in force yet is still being drafted.
   const listed = listedIn(handbook, draft.id, progress.current)
   const open = listed.find(({ standing }) => standing !== 'drafting' && isOpen(standing))
+  // After the first, a draft most often changes something there is already: that leads, and the list of what there could be is folded away.
+  const later = Boolean(progress.inForce) && draft.kind !== 'checklist' && editable && draft.state === 'open'
+  const ours = later && !written ? oursIn(handbook) : []
+  const quoted = ours.filter(({ title }) => draft.title === title || draft.title.includes(`“${title}”`)).slice(0, 1)
+  const meant = quoted.length > 0 ? quoted : suggestOurs(draft.title, ours)
+  const changing = later && (written || meant.length > 0)
   // Until something is written, and for a title that says something: otherwise it would be the list again.
   const offered = candidatesIn(handbook)
   const fitting = !written && suggest(draft.title, offered, offered.length).length < offered.length ? suggest(draft.title, offered, 3) : []
@@ -267,8 +322,13 @@ export default async function DraftPage({ params }: Props) {
     />
   ) : null
   // To the next thing on the list: the one thing to do while there is nothing yet, and one of two after that.
-  const goOn =
-    editable && open ? (
+  const goOn = changing ? (
+    written ? null : (
+      <Button variant="solid" render={<Link href={`/drafts/${draft.id}/${meant[0].to}`} />} nativeButton={false}>
+        <LocaleDraft.ChangeIt title={meant[0].title} />
+      </Button>
+    )
+  ) : editable && open ? (
       <Button variant={written ? undefined : 'solid'} render={<Link href={open.href} />} nativeButton={false}>
         {written ? <LocaleDraft.GoOnWith title={open.item.title} /> : <LocaleDraft.StartWithItem title={open.item.title} />}
       </Button>
@@ -291,6 +351,36 @@ export default async function DraftPage({ params }: Props) {
         </Button>
       ) : null}
       {editable && draft.state === 'open' ? null : agent}
+    </>
+  )
+
+  const adding = (
+    <>
+      {/* What its title is about comes first; and then the list. */}
+      {fitting.length > 0 ? (
+        <Stack tight>
+          <h3 className={type.typeSubhead}>
+            <LocaleDraft.ForThisDraft title={draft.title} />
+          </h3>
+          <Items>
+            {fitting.map(({ start, title: named, about }) => (
+              <Item key={start} href={start.startsWith('item:') ? `/drafts/${draft.id}/checklist/${start.slice('item:'.length)}` : `/drafts/${draft.id}/starters/${start.slice('starter:'.length)}`} title={named}>
+                {about}
+              </Item>
+            ))}
+          </Items>
+        </Stack>
+      ) : null}
+      <Checklist listed={listed} />
+      <Stack row>
+        <Button render={<Link href={`/drafts/${draft.id}/starters`} />} nativeButton={false}>
+          <LocaleDraft.SomethingElse />
+        </Button>
+        <Button render={<Link href={`/drafts/${draft.id}/checklist`} />} nativeButton={false}>
+          <LocaleDraft.ChecklistAll />
+        </Button>
+        {agent}
+      </Stack>
     </>
   )
 
@@ -378,7 +468,7 @@ export default async function DraftPage({ params }: Props) {
               <Problems problems={errors} handbook={handbook} draft={draft.id} />
             </>
           ) : (
-            <p>{!written ? <LocaleDraft.NextNothing /> : open ? <LocaleDraft.NextMore /> : <LocaleDraft.NextDone />}</p>
+            <p>{changing ? written ? <LocaleDraft.NextChanged /> : <LocaleDraft.NextChange /> : !written ? <LocaleDraft.NextNothing /> : open ? <LocaleDraft.NextMore /> : <LocaleDraft.NextDone />}</p>
           )}
           {editable && written && errors.length === 0 && !behind ? (
             <OneButton
@@ -400,41 +490,33 @@ export default async function DraftPage({ params }: Props) {
               {written || !editable ? reading : null}
             </Stack>
           )}
-          {checking ? said : null}
-        </Section>
-      ) : null}
-
-      {finished ? <Stack row>{reading}</Stack> : null}
-
-      {editable && draft.state === 'open' ? (
-        <Section title={<Locale.Checklist />}>
-          {/* What its title is about comes first; and then the list. */}
-          {fitting.length > 0 ? (
+          {changing && meant.length > 1 ? (
             <Stack tight>
               <h3 className={type.typeSubhead}>
-                <LocaleDraft.ForThisDraft title={draft.title} />
+                <LocaleDraft.ChangeAlso />
               </h3>
               <Items>
-                {fitting.map(({ start, title: named, about }) => (
-                  <Item key={start} href={start.startsWith('item:') ? `/drafts/${draft.id}/checklist/${start.slice('item:'.length)}` : `/drafts/${draft.id}/starters/${start.slice('starter:'.length)}`} title={named}>
+                {meant.slice(1).map(({ start, title, about, to }) => (
+                  <Item key={start} href={`/drafts/${draft.id}/${to}`} title={title}>
                     {about}
                   </Item>
                 ))}
               </Items>
             </Stack>
           ) : null}
-          <Checklist listed={listed} />
-          <Stack row>
-            <Button render={<Link href={`/drafts/${draft.id}/starters`} />} nativeButton={false}>
-              <LocaleDraft.SomethingElse />
-            </Button>
-            <Button render={<Link href={`/drafts/${draft.id}/checklist`} />} nativeButton={false}>
-              <LocaleDraft.ChecklistAll />
-            </Button>
-            {agent}
-          </Stack>
+          {checking ? said : null}
         </Section>
       ) : null}
+
+      {changing && written ? (
+        <Section title={<LocaleDraft.ChangedSoFar />}>
+          <ChangedSoFar draft={draft.id} before={await baseHandbook(draft)} handbook={handbook} />
+        </Section>
+      ) : null}
+
+      {finished ? <Stack row>{reading}</Stack> : null}
+
+      {editable && draft.state === 'open' && !changing ? <Section title={<Locale.Checklist />}>{adding}</Section> : null}
 
       {draft.state === 'review' ? (
         <Section title={<LocaleDraft.Review />}>
@@ -530,6 +612,11 @@ export default async function DraftPage({ params }: Props) {
       ) : null}
 
       <Folds>
+        {changing ? (
+          <Fold value="adding" title={<LocaleDraft.AddMore />} note={<LocaleDraft.AddMoreNote />}>
+            {adding}
+          </Fold>
+        ) : null}
         {editable ? (
           <Fold value="written" title={<LocaleDraft.SoFar />} note={<LocaleDraft.SoFarNote procedures={Object.keys(handbook.procedures).length} policies={Object.keys(handbook.policies).length} />}>
             <Written draft={draft.id} handbook={handbook} />

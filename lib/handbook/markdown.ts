@@ -1,4 +1,4 @@
-import { fillIn, letterFor, policyText, situationInEnglish, type EnglishOptions } from './english.ts'
+import { fillIn, letterFor, policyInEnglish, policyText, situationInEnglish, type EnglishOptions } from './english.ts'
 import { decides, type Policy } from './model.ts'
 import type { Blockquote, Heading, List, ListItem, PhrasingContent, RootContent } from 'mdast'
 import { breakWords } from './breaks.ts'
@@ -419,8 +419,10 @@ export const item = (markdown: string, indent = 2, layouts?: Layouts) => {
 export type WordsOptions = EnglishOptions & { layouts?: Layouts; refer?: Refer }
 
 /** The policy's words as Markdown: its lead, and each requirement or case as an item, at the depth it has. */
-const ruleAsMarkdown = (text: string, layouts?: Layouts): RootContent[] => {
-  const [lead, ...lines] = text.split('\n')
+const ruleAsMarkdown = (text: string, layouts?: Layouts, waived?: string): RootContent[] => {
+  const [lead, ...rest] = text.split('\n')
+  // What lets somebody off all of it is said after the list, and is no item of it.
+  const lines = waived === undefined ? rest : rest.slice(0, -1)
   // Each depth of indent one level deeper in the list, however many spaces the words use for it.
   const indents = [...new Set(lines.map((line) => /^ */.exec(line)![0].length))].sort((a, b) => a - b)
   const entries = lines.map((line) => ({ depth: indents.indexOf(/^ */.exec(line)![0].length), text: line.trim() }))
@@ -436,14 +438,20 @@ const ruleAsMarkdown = (text: string, layouts?: Layouts): RootContent[] => {
     return items.length > 0 ? list(false, items) : undefined
   }
   const nested = nest(entries, 0)
-  return [words(layouts?.items.get(escape(lead)) ?? layouts?.words.get(lead) ?? wrapLines(escape(lead))), ...(nested ? [nested] : [])]
+  const said = (line: string) => words(layouts?.items.get(escape(line)) ?? layouts?.words.get(line) ?? wrapLines(escape(line)))
+  return [said(lead), ...(nested ? [nested] : []), ...(waived === undefined ? [] : [said(waived)])]
 }
 
 /** A policy in its own words: the rule it sets, or a statement's text with what it settles filled in. What is binding where they are a section's, or its page's. */
 export const policyWords = (policy: Policy, options: WordsOptions): RootContent[] =>
   policy.kind === 'statement'
     ? [words(layoutOf(policy.terms?.length ? fillIn(policy.text, policy.terms, options) : policy.text, options.layouts, MARKDOWN_WIDTH, options.refer))]
-    : ruleAsMarkdown(policyText(policy, options), options.layouts)
+    : ruleAsMarkdown(policyText(policy, options), options.layouts, waivedIn(policy, options))
+
+const waivedIn = (policy: Policy, options: EnglishOptions): string | undefined => {
+  const english = policyInEnglish(policy, options)
+  return english.kind === 'permission' ? english.waived : undefined
+}
 
 const examplesAsMarkdown = (policy: Policy, options: WordsOptions): List | undefined => {
   if (!decides(policy) || policy.examples.length === 0) return undefined

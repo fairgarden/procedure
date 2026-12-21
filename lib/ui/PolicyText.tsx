@@ -3,14 +3,39 @@ import { notesInEnglish, policyInEnglish, type ConditionInEnglish } from '@fairg
 import type { Policy } from '@fairgarden/procedure/lib/handbook/model'
 import styles from './policy-text.module.css'
 
-/** Words with a blank line between paragraphs, as paragraphs. */
+/** Words with a blank line between paragraphs, as paragraphs; and a list, as a list. */
 export function Prose({ children }: { children: string | undefined }) {
   if (!children) return null
-  return children.split(/\n\s*\n/).map((paragraph, index) => (
-    <p key={index} className={styles.prose}>
-      {paragraph}
-    </p>
-  ))
+  return children.split(/\n\s*\n/).map((paragraph, index) => {
+    const { lead, items } = listIn(paragraph)
+    return (
+      <Fragment key={index}>
+        {lead ? <p className={styles.prose}>{lead}</p> : null}
+        {items.length > 0 ? (
+          <ul className={styles.list}>
+            {items.map((item, at) => (
+              <li key={at}>{item}</li>
+            ))}
+          </ul>
+        ) : null}
+      </Fragment>
+    )
+  })
+}
+
+/** A paragraph that is a list, or ends in one: each line of it with a dash, as people type one, is an item. */
+const listIn = (paragraph: string): { lead: string; items: string[] } => {
+  const lines = paragraph.split('\n')
+  const first = lines.findIndex((line) => /^\s*[-•*] /.test(line))
+  // A dash in the middle of something else is no list.
+  if (first < 0 || lines.slice(first).some((line) => !/^\s*[-•*] |^\s+\S/.test(line))) return { lead: paragraph, items: [] }
+  const items: string[] = []
+  for (const line of lines.slice(first)) {
+    const item = /^\s*[-•*] (.*)$/.exec(line)
+    if (item) items.push(item[1])
+    else items[items.length - 1] += ` ${line.trim()}`
+  }
+  return { lead: lines.slice(0, first).join('\n'), items }
 }
 
 /** A condition: its one test in the sentence, or every one of them in a list under whether all or any are asked. */
@@ -42,7 +67,7 @@ export function PolicyText({ policy, currency }: { policy: Policy; currency: str
     const items = said.items.map((item) => (
       <Fragment key={item.id}>
         <Condition condition={item.condition} />
-        {item.exception ? (
+        {item.exception && !item.waived ? (
           // After a list, on a line of its own: an exception is to all of it, and not to its last item.
           <span className={item.condition.lead === null ? undefined : styles.line}>
             {item.condition.lead === null ? ', unless ' : 'unless '}
@@ -66,6 +91,7 @@ export function PolicyText({ policy, currency }: { policy: Policy; currency: str
               <li key={said.items[index].id}>{item}</li>
             ))}
           </ol>
+          {said.waived ? <p>{said.waived}</p> : null}
         </>
       )
   } else {

@@ -73,9 +73,9 @@ export const rulesOfOrder = ({ roberts, small, runBy = 'whoever runs the meeting
     }),
     either(
       'small',
-      'Whether the board and the committees go by its simpler rules for small boards',
+      'Whether a board or a committee goes by its simpler rules for small boards',
       small,
-      'The board, the executive committee and the committees go by its simpler rules for small boards, while they have about a dozen people or fewer.'
+      'A board or a committee goes by its simpler rules for small boards, while it has about a dozen people or fewer.'
     ),
     words('run-by', 'Who says what the rules mean', runBy),
   ],

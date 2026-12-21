@@ -204,7 +204,7 @@ const PURPOSES_AND_POLITICS: Starter = asked({
   topic: 'events',
   chapter: 'Our Purposes',
   questions: [
-    { id: 'purposes', kind: 'rows', label: 'What is the group for?', columns: [{ id: 'purpose', label: 'Purpose' }], value: [{ purpose: 'Growing food together' }, { purpose: 'Green space for the neighborhood' }, { purpose: 'Teaching gardening' }], most: 10 },
+    { id: 'purposes', kind: 'rows', label: 'What is the group for?', columns: [{ id: 'purpose', label: 'Purpose' }], value: [{ purpose: 'Growing food together' }, { purpose: 'Green space for the neighborhood' }, { purpose: 'Teaching gardening' }], elsewhere: [{ purpose: 'Helping our neighbors' }, { purpose: 'Bringing people together' }, { purpose: 'Teaching what we know' }], most: 10 },
     { id: 'signs', kind: 'choice', label: 'Are political signs and organized political activity kept out of the space as well?', options: yesOrNo, value: 'yes' },
   ],
   fill(answers) {

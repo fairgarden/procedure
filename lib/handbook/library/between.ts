@@ -39,7 +39,7 @@ export const actingBetweenMeetings = ({ leads, board, directors, direct, executi
   const sitting = capitalize(listInEnglish(['the officers', ...(heads ? ['the heads of the committees'] : []), ...(atLarge ? ['members elected to it at large'] : [])], 'and'))
   const withBoard = leads !== 'executive'
   // Two, which every committee of more than one has: three could be all of a small one, or more than there are.
-  const called = 'whenever two of its members, or the person who runs the members’ meetings, call it together'
+  const called = 'whenever two of the people on it, or the person who runs the members’ meetings, call it together'
   return {
     id: 'acting-between-meetings',
     title: `The ${withBoard ? board : executive}`,
@@ -50,7 +50,7 @@ export const actingBetweenMeetings = ({ leads, board, directors, direct, executi
     text: [
       withBoard ? `The members elect the ${board}, of {directors}{officers-direct}.` : `${sitting} are the ${executive}.`,
       '{leads} {powers}',
-      'It meets {meets}. To decide anything it takes {quorum} of its members being there.',
+      'It meets {meets}. To decide anything it takes {quorum} of the people on it being there.',
       'It tells each members’ meeting what it has done since the last.',
       leads === 'both'
         ? `${sitting} are the ${executive}, which acts for the ${board} between the board’s own meetings, tells the next one what it did, and cannot change what the board has decided.`
@@ -72,7 +72,7 @@ export const actingBetweenMeetings = ({ leads, board, directors, direct, executi
         full: 'It may do whatever the members could, except change these bylaws or go against what the members have decided.',
       }),
       oneOf('meets', 'How often it meets', meets, { monthly: `every month, and ${called}`, quarterly: `four times a year, and ${called}`, called }),
-      shareOf('quorum', 'How many of its members have to be there', 'majority'),
+      shareOf('quorum', 'How many of the people on it have to be there', 'majority'),
     ],
   }
 }

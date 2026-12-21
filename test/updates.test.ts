@@ -28,11 +28,11 @@ const led = (): Handbook => {
 }
 const acting = (handbook: Handbook) => handbook.policies[ACTING] as StatementPolicy
 
-/** As an earlier release of the basic wrote it: three of its members could call the committee together. */
+/** As an earlier release of the basic wrote it: three of the people on it could call the committee together. */
 const older = (handbook: Handbook): Handbook => {
   const policy = acting(handbook)
   for (const term of policy.terms ?? []) {
-    if (term.type === 'choice') for (const choice of term.choices) choice.label = choice.label.replace('two of its members', 'three of its members')
+    if (term.type === 'choice') for (const choice of term.choices) choice.label = choice.label.replace('two of the people on it', 'three of the people on it')
   }
   handbook.written = { ...handbook.written, [PATH]: { by: 'basic:leading', digest: digestOfThing(policy), of: 'an earlier release' } }
   return handbook
@@ -72,7 +72,7 @@ describe('an improvement to a basic', () => {
     expect(update.things).toEqual([expect.objectContaining({ path: PATH, edited: 'no' })])
     expect(countOf(updatesIn(handbook))).toBe(1)
     expect(takeUpdate(handbook, PATH)).toBe(true)
-    expect(JSON.stringify(acting(handbook))).toContain('two of its members')
+    expect(JSON.stringify(acting(handbook))).toContain('two of the people on it')
     expect(updatesIn(handbook)).toEqual([])
   })
 

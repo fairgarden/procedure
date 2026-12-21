@@ -10,6 +10,13 @@
 - The dashboard suggests which parts of the bylaws would be easier to keep up to date in the policies and procedures, to move with a button or put aside ([#6](https://github.com/fairgarden/procedure/pull/6))
 - The checklist shows what a draft has started and not settled, and a draft named by it is titled by what it settles ([#6](https://github.com/fairgarden/procedure/pull/6))
 - A change to the bylaws can take a share of the members present, rather than of the votes cast ([#6](https://github.com/fairgarden/procedure/pull/6))
+- General templates and standards for any non-profit: staff and volunteers, programs, gifts and fundraisers, contracts, homes, animals, AI tools, what comes round every year, and more ([#7](https://github.com/fairgarden/procedure/pull/7))
+- A few words about what a group does choose what its checklist asks and which answers are suggested. Its voters can be the members, a board the members elect, or the board alone, by the group's own word for them ([#7](https://github.com/fairgarden/procedure/pull/7))
+- Changing a rule opens its answers, and the draft says what it has changed so far. Typing what to change, when starting a draft or on the policies page, finds the rule a group already has ([#7](https://github.com/fairgarden/procedure/pull/7))
+- A group can add its own requirement or case to a template's rule, kept when the questions are answered again ([#7](https://github.com/fairgarden/procedure/pull/7))
+- The overview lists the policies nobody has looked at for a year, to mark as still right or to change ([#7](https://github.com/fairgarden/procedure/pull/7))
+- A page for each procedure, and a link to a policy or procedure no longer in force says what it said and when it was taken out ([#7](https://github.com/fairgarden/procedure/pull/7))
+- An exception that every requirement of a policy shares is said once, after them. Answering a template again keeps what the group did to its steps, and takes out the procedures it no longer writes, unless the group has worked on them ([#7](https://github.com/fairgarden/procedure/pull/7))
 
 ## 0.1.0-alpha.2
 

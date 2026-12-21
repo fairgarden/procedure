@@ -28,6 +28,7 @@ import { AskedBefore } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]
 import { BackToDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BackToDraft'
 import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
 import { IntentButton } from '@fairgarden/procedure/lib/ui/EditorForm'
+import { AlsoForm } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/AlsoForm'
 import { AdjustForm, type Adjustable } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/AdjustForm'
 import { ExampleForm, SuggestedExample } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/ExampleForms'
 import { Fold, Folded, Folds } from '@fairgarden/procedure/lib/ui/Folds'
@@ -305,9 +306,16 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
           <InNumbers policy={policy} />
           {problems.length > 0 ? <Problems problems={problems} handbook={handbook} /> : null}
           {used}
-          {isAdjustable(policy) || values.length > 0 ? (
+          {decides(policy) || values.length > 0 ? (
             <Section title={<LocaleDrafts.Adjust />}>
-              <AdjustForm key={seen} rules={isAdjustable(policy) ? adjustableIn(policy, currency) : []} values={values} currency={currency} action={adjust} seen={seen} />
+              {isAdjustable(policy) || values.length > 0 ? (
+                <AdjustForm key={seen} rules={isAdjustable(policy) ? adjustableIn(policy, currency) : []} values={values} currency={currency} action={adjust} seen={seen} />
+              ) : null}
+              {decides(policy) ? (
+                <Folded title={policy.kind === 'permission' ? <LocaleDrafts.AlsoTitle /> : <LocaleDrafts.AlsoTitleChoice />}>
+                  <AlsoForm key={seen} kind={policy.kind} action={adjust} seen={seen} />
+                </Folded>
+              ) : null}
             </Section>
           ) : null}
         </>

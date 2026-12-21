@@ -1,14 +1,18 @@
-import { inTheirWords } from './bodies.ts'
+import { carryOver } from './additions.ts'
+import { asInLibrary, inTheirWords } from './bodies.ts'
 import { addChapter, placePolicy } from '../forms/outline.ts'
 import { articleFor } from './articles.ts'
+import { pathOf } from './files.ts'
 import { holderOf } from './inherit.ts'
-import { noteWritten } from './written.ts'
+import { digestOfThing, noteWritten } from './written.ts'
 import { releaseOfStarter } from './releases.ts'
 import { STARTERS } from './library/index.ts'
-import { readAnswers, remember, usualAnswers, type Answers, type Question } from './questions.ts'
+import { readAnswers, remember, saidFor, usualAnswers, type Answers, type Question } from './questions.ts'
+import { keepSteps, stepsBefore } from './steps.ts'
 import { decides, idFrom, type Handbook, type Id, type Policy, type Procedure, type Section, type Source, type Topic } from './model.ts'
 import { homesOf } from './placement.ts'
 import { STANDARDS, standardsIn } from './standards.ts'
+import { knowUsual, knowWriter } from './usual.ts'
 
 /**
  * When a group usually comes to need something, in the order they do: they
@@ -27,7 +31,7 @@ export interface Written {
 }
 
 /** What a group has said already, for what is written to agree with. */
-export type Known = Pick<Handbook, 'policies' | 'answers'> & Partial<Pick<Handbook, 'bylaws'>>
+export type Known = Pick<Handbook, 'policies' | 'answers'> & Partial<Pick<Handbook, 'bylaws' | 'procedures'>>
 
 /**
  * What other groups have written, to start from: a procedure and the policies
@@ -61,6 +65,15 @@ export interface Starter extends Written {
   replaces?: readonly Id[]
 }
 
+knowUsual(STARTERS)
+for (const starter of STARTERS) {
+  knowWriter(`starter:${starter.id}`, (handbook) => {
+    const { questions, fill } = starter
+    if (!questions || !fill) return starter
+    const said = saidFor(handbook, saidAs(starter))
+    return said && { ...fill(readAnswers(questions, (id) => said[id]), handbook), chapter: starter.chapter, title: starter.title }
+  })
+}
 export { STARTERS }
 
 /** What its answers are kept under. A basic may go by the same name: there are officers in the bylaws, and an election of them. */
@@ -79,7 +92,11 @@ const hasAll = (handbook: Handbook, { id, procedures, policies, bylaws }: Starte
     if (Object.hasOwn(handbook.policies, policy.id)) return true
     // Or written over a rule of the group's own for the same standard: see `takenOver`.
     const standard = standardOf(policy)
-    return standard !== undefined && writtenByStarter(handbook, { id }).some((other) => Object.hasOwn(handbook.policies, other) && standardOf(handbook.policies[other]) === standard)
+    if (standard === undefined) return false
+    if (writtenByStarter(handbook, { id }).some((other) => Object.hasOwn(handbook.policies, other) && standardOf(handbook.policies[other]) === standard)) return true
+    // Or left to the one that fills it already, which its own steps go by.
+    const filling = standardsIn(handbook).get(standard)?.id
+    return procedures.some((procedure) => handbook.procedures[procedure.id].steps.some((step) => step.policies.some((used) => used.policy === filling)))
   }) &&
   (bylaws?.sections.every((section) =>
     handbook.bylaws.articles.some(({ sections }) => sections.some((given) => given.id === section.id || (section.policy && given.policy === section.policy)))
@@ -245,20 +262,30 @@ export const settledFor = (handbook: Pick<Handbook, 'written'>, starter: Pick<St
  * as a bylaws question set does; but never over a policy another one writes
  * too.
  */
-export const buildStarter = (handbook: Handbook, starter: Starter, answers: Answers): void => {
+export const buildStarter = (handbook: Handbook, starter: Starter, given: Answers): void => {
   if (!starter.questions || !starter.fill) return
+  const answers = asInLibrary(handbook, starter.questions, given)
   const fresh = starter.fill(answers, handbook)
   const isSettled = settledFor(handbook, starter)
   const taken = takenOver(handbook, fresh, (id, theirs) => !isSettled(id, theirs))
   const settled = new Set(fresh.policies.flatMap(({ id }) => (isSettled(id) ? [id] : [])))
   const by: Source = `starter:${starter.id}`
+  const worked = stepsBefore(handbook, by)
   const { written, ids } = sameNamed(handbook, taken.written)
   const renamed = new Map([...taken.renamed, ...[...ids].filter(([id]) => !settled.has(id))])
   remember(handbook, saidAs(starter), starter.questions, answers)
   const own = ({ id }: { id: Id }) => !settled.has(id)
   const before = writtenByStarter(handbook, starter)
+  // The steps it wrote for another answer, and does not for this one: gone, unless somebody has worked on them since. Those stay, and carry out nothing that is not there.
+  const steps = new Set(written.procedures.map(({ id }) => id))
+  for (const [id, asItWas] of proceduresBy(handbook, by)) {
+    if (steps.has(id)) continue
+    if (asItWas) withoutProcedure(handbook, id)
+    else delete handbook.procedures[id].carriesOut
+  }
   for (const { id } of written.procedures) if (!holderOf(handbook, { kind: 'procedures', id })) delete handbook.procedures[id]
   put(handbook, starter, written, written.policies.filter(own).map(({ id }) => id), { by, of: releaseOfStarter(starter) })
+  keepSteps(handbook, worked, written.procedures.flatMap(({ id }) => handbook.procedures[id] ?? []))
   noteWords(handbook, starter, renamed)
   // What it wrote for another answer, and does not for this one: as usually answered, or as it was answered before. Only its own: never a rule of the group's it wrote over, nor one of theirs in the bylaws that it never wrote.
   const writes = new Set(written.policies.map(({ id }) => id))
@@ -268,6 +295,18 @@ export const buildStarter = (handbook: Handbook, starter: Starter, answers: Answ
     handbook,
     [...new Set([...starter.policies.filter(own).map(({ id }) => id), ...before.filter((id) => its.has(id) && !settled.has(id))])].filter((id) => !writes.has(id) && (before.includes(id) || !inBylaws.has(id)))
   )
+}
+
+/** The procedures one source wrote that are still there, and whether each is still as it wrote it. */
+const proceduresBy = (handbook: Handbook, by: Source): [id: Id, asItWas: boolean][] =>
+  Object.values(handbook.procedures).flatMap((procedure): [Id, boolean][] => {
+    const note = handbook.written?.[pathOf('procedures', procedure.id)]
+    return note?.by === by && !holderOf(handbook, { kind: 'procedures', id: procedure.id }) ? [[procedure.id, note.digest === digestOfThing(procedure)]] : []
+  })
+
+const withoutProcedure = (handbook: Handbook, id: Id): void => {
+  delete handbook.procedures[id]
+  for (const chapter of handbook.pnp.chapters) chapter.procedures = chapter.procedures.filter((procedure) => procedure !== id)
 }
 
 /** Every policy a starter can write, for some answer to its questions: its own ids. Worked out once. */
@@ -312,7 +351,9 @@ export const put = (
   over: readonly Id[],
   from?: { by: Source; of: string }
 ): void => {
-  const { procedures, policies, bylaws } = inTheirWords(handbook, structuredClone({ procedures: written.procedures, policies: written.policies, bylaws: written.bylaws }))
+  const { procedures, policies: made, bylaws } = inTheirWords(handbook, structuredClone({ procedures: written.procedures, policies: written.policies, bylaws: written.bylaws }))
+  // With whatever the group had added to one that is written over.
+  const policies = made.map((policy) => (over.includes(policy.id) && Object.hasOwn(handbook.policies, policy.id) ? carryOver(handbook.policies[policy.id], policy) : policy))
   // In its place wherever that is, and in every step that turns on it.
   for (const policy of policies) {
     if (over.includes(policy.id) && Object.hasOwn(handbook.policies, policy.id) && !holderOf(handbook, { kind: 'policies', id: policy.id })) handbook.policies[policy.id] = policy

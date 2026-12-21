@@ -55,6 +55,8 @@ export interface RequirementInEnglish {
   /** When it is not asked after all, on one line. */
   unless?: string
   exception?: ConditionInEnglish
+  /** That is said once, after the items, for each that shares it. */
+  waived?: true
   /** What someone is told when it stands in their way. */
   reason: string
 }
@@ -69,6 +71,12 @@ export interface PermissionInEnglish {
    */
   lead: string
   items: RequirementInEnglish[]
+  /**
+   * What lets somebody off every one of them, or most of them, where they
+   * share it: said once after the items, "None of this is asked when …", or
+   * "(b) to (d) are not asked when …", rather than in each. Those say so.
+   */
+  waived?: string
 }
 
 export interface CaseInEnglish {
@@ -509,13 +517,30 @@ export const fillIn = (text: string, terms: readonly Term[] | undefined, options
 export const notesInEnglish = (policy: Policy, options: EnglishOptions): string | undefined =>
   policy.notes && (fillIn(policy.notes, policy.terms, options) || undefined)
 
+/** How many have to share an exception, for it to be said once where some others do not. */
+const SHARED = 3
+/** Those that have the same exception: all of them, or so many one after another, "(b) to (f)". Here and there among the others, each says its own. */
+const sharedBy = (exceptions: readonly (string | undefined)[]): number[] => {
+  for (const [first, exception] of exceptions.entries()) {
+    if (exception === undefined) continue
+    const sharing = exceptions.flatMap((other, index) => (other === exception ? [index] : []))
+    const together = sharing.at(-1)! - first === sharing.length - 1
+    if (sharing[0] === first && together && sharing.length >= (sharing.length === exceptions.length ? 2 : SHARED)) return sharing
+  }
+  return []
+}
+
 /** A policy, in parts for a page to lay out. */
 export const policyInEnglish = (policy: Policy, options: EnglishOptions): PolicyInEnglish => {
   if (policy.kind === 'statement') return { kind: 'statement', text: fillIn(policy.text, policy.terms, options) }
   if (policy.kind === 'permission') {
+    const exceptions = policy.requirements.map(({ unless }) => (unless?.tests.length ? conditionInEnglish(unless, policy, options) : undefined))
+    const sharing = sharedBy(exceptions)
+    const shared = exceptions[sharing[0]]
     return {
       kind: 'permission',
       lead: permissionLead(policy, policy.requirements.length),
+      ...(shared === undefined ? {} : { waived: sharing.length === exceptions.length ? `None of this is asked when ${shared}.` : `(${letterFor(sharing[0])}) to (${letterFor(sharing.at(-1)!)}) are not asked when ${shared}.` }),
       items: policy.requirements.map((requirement, index) => {
         const condition = conditionParts(requirement.condition, policy, options)
         const exception = requirement.unless && conditionParts(requirement.unless, policy, options)
@@ -525,6 +550,7 @@ export const policyInEnglish = (policy: Policy, options: EnglishOptions): Policy
           text: condition.text,
           condition,
           ...(exception ? { unless: exception.text, exception } : {}),
+          ...(sharing.includes(index) ? { waived: true as const } : {}),
           reason: reasonFor(requirement, policy, options),
         }
       }),
@@ -623,9 +649,9 @@ export const policyText = (policy: Policy, options: EnglishOptions): string => {
       return [`${english.lead} ${first}`, ...rest].join('\n')
     }
     const lines = english.items.flatMap((item, index) =>
-      punctuate(itemLines(`(${item.letter}) `, item.condition, item.exception), index === english.items.length - 1 ? '.' : ';')
+      punctuate(itemLines(`(${item.letter}) `, item.condition, item.waived ? undefined : item.exception), index === english.items.length - 1 ? '.' : ';')
     )
-    return [english.lead, ...lines].join('\n')
+    return [english.lead, ...lines, ...(english.waived ? [english.waived] : [])].join('\n')
   }
   if (english.items.length === 0) return english.lead
   const last = english.items.length - 1

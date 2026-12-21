@@ -8,6 +8,8 @@ import { Progress } from './Progress'
 
 /** More than this left to do, and the rest are folded away: a long list is what stops people starting on it. */
 const IN_VIEW = 8
+/** And more than this being drafted: a first draft has most of the bylaws in it, and what comes after them would be a long way down. */
+const DRAFTED_IN_VIEW = 3
 
 /**
  * The checklist: what a parent asks first, then what the bylaws settle beside
@@ -57,7 +59,7 @@ export async function Checklist({ listed, full = false }: { listed: readonly Lis
               <>
                 {left.length > 0 ? items(left.slice(0, most)) : null}
                 {left.length > most ? <Folded title={<Locale.ChecklistMore count={left.length - most} />}>{items(left.slice(most))}</Folded> : null}
-                {drafting.length > 0 ? items(drafting) : null}
+                {drafting.length > DRAFTED_IN_VIEW ? <Folded title={<Locale.ChecklistDrafting count={drafting.length} />}>{items(drafting)}</Folded> : drafting.length > 0 ? items(drafting) : null}
                 {done.length > 0 ? <Folded title={<Locale.ChecklistDone count={done.length} />}>{items(done)}</Folded> : null}
               </>
             )}

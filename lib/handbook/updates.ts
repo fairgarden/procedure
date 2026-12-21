@@ -1,6 +1,7 @@
 import { addChapter, placePolicy } from '../forms/outline.ts'
 import { articleFor } from './articles.ts'
-import { BASICS, type Basic } from './basics.ts'
+import { carryOver } from './additions.ts'
+import { builtHere, BASICS, type Basic } from './basics.ts'
 import { inTheirWords } from './bodies.ts'
 import { pathOf } from './files.ts'
 import { holderOf } from './inherit.ts'
@@ -87,17 +88,19 @@ interface Placing {
 /** What it would write now, for what the group answered it, in the group's own words: the policies and procedures that are its to write, and where they go. */
 const writes = (handbook: Handbook, template: Template): { policies: Policy[]; procedures: Procedure[]; placing: Placing } => {
   const said = template.said === undefined ? undefined : saidFor(handbook, template.said)
+  // As answering it again would leave it: with what the group added.
+  const kept = (policy: Policy) => carryOver(Object.hasOwn(handbook.policies, policy.id) ? handbook.policies[policy.id] : undefined, policy)
   const questions = questionsOf(template)
   const answers = said ? readAnswers(questions, (id) => said[id]) : usualAnswers(questions)
   if ('basic' in template) {
-    const built = inTheirWords(handbook, structuredClone(template.basic.build(answers)))
+    const built = inTheirWords(handbook, builtHere(handbook, template.basic, answers))
     // Over a rule of the group's own for the same thing, as it was written: see `buildBasic`.
     const { written } =
       template.basic.id === 'changing-the-bylaws'
         ? { written: { policies: built.policies, procedures: built.procedures ?? [], bylaws: { article: built.article, sections: built.sections } } }
         : takenOver(handbook, { policies: built.policies, procedures: built.procedures ?? [], bylaws: { article: built.article, sections: built.sections } })
     const placing = { article: built.article, sections: written.bylaws?.sections ?? [], chapter: built.chapter ?? built.article, covers: template.basic.id }
-    return { policies: written.policies, procedures: written.procedures, placing }
+    return { policies: written.policies.map(kept), procedures: written.procedures, placing }
   }
   const { starter } = template
   const fresh = starter.fill ? starter.fill(answers, handbook) : starter
@@ -108,7 +111,7 @@ const writes = (handbook: Handbook, template: Template): { policies: Policy[]; p
   const { written } = sameNamed(handbook, takenOver(handbook, fresh, (id, theirs) => !isSettled(id, theirs)).written)
   const { policies, procedures } = inTheirWords(handbook, structuredClone({ policies: written.policies, procedures: written.procedures }))
   const placing = { article: written.bylaws?.article, sections: written.bylaws?.sections ?? [], chapter: starter.chapter ?? starter.title }
-  return { policies: policies.filter(({ id }) => !settled.has(id)), procedures, placing }
+  return { policies: policies.filter(({ id }) => !settled.has(id)).map(kept), procedures, placing }
 }
 
 /** Every basic and example that wrote something here: as noted, or, where nothing was, those that were answered. */

@@ -48,8 +48,9 @@ describe('every list of questions', () => {
   })
 })
 
+// Each compiles what it wrote, in a process of its own, so several can at once.
 describe('an example, written from answers', () => {
-  it.each(named(ASKED))('is the example itself, as usually answered: %s', async (_, starter) => {
+  it.concurrent.each(named(ASKED))('is the example itself, as usually answered: %s', async (_, starter) => {
     const handbook = built(starter)
     expect(isAdded(handbook, starter)).toBe(true)
     const added = emptyHandbook('Test')
@@ -61,7 +62,7 @@ describe('an example, written from answers', () => {
     expect(handbook).toEqual(before)
   })
 
-  it.each(named(ASKED))('holds whatever is answered to each question: %s', async (_, starter) => {
+  it.concurrent.each(named(ASKED))('holds whatever is answered to each question: %s', async (_, starter) => {
     for (const question of starter.questions) {
       for (const value of variations(question)) {
         // Over what was answered before, as somebody who changes their mind does it.
@@ -78,6 +79,20 @@ describe('an example, written from answers', () => {
       }
     }
   }, 120_000)
+
+  it('takes out the steps for what is not on its list any more, and keeps any somebody has worked on', () => {
+    const starter = ASKED.find(({ id }) => id === 'what-comes-round')!
+    const work = (...what: string[]) => ({ work: what.map((each) => ({ what: each, often: 'year', how: '' })) })
+    const handbook = built(starter, work('File the report', 'Renew the insurance', 'Wash the windows'))
+    const { steps } = handbook.procedures['wash-the-windows']
+    steps.push({ id: 'ladder', actor: 'Somebody else', action: 'holds the ladder', policies: [] })
+    built(starter, work('File the report'), handbook)
+    expect(Object.keys(handbook.procedures).sort()).toEqual(['file-the-report', 'wash-the-windows'])
+    expect(handbook.pnp.chapters.flatMap(({ procedures }) => procedures)).not.toContain('renew-the-insurance')
+    // Theirs now: it no longer says that it carries out something the policy does not have.
+    expect(handbook.procedures['wash-the-windows']).toMatchObject({ steps: [{}, {}, { id: 'ladder' }] })
+    expect(handbook.procedures['wash-the-windows'].carriesOut).toBeUndefined()
+  })
 
   it('holds answers that only go together: trash every night, from any hour, beside recycling on any of them', async () => {
     const trash = ASKED.find((starter) => starter.id === 'water-and-trash')!

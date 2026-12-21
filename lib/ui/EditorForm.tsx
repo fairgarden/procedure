@@ -49,6 +49,7 @@ export function EditorForm({
   action,
   seen,
   quiet = false,
+  enter,
   className,
   children,
 }: {
@@ -57,6 +58,8 @@ export function EditorForm({
   seen?: string
   /** Says nothing when it is done: what it did shows. */
   quiet?: boolean
+  /** What pressing Enter in a field does, where a form is for one thing other than to save: the `intent` of the button that does it. */
+  enter?: string
   className?: string
   children: ReactNode
 }) {
@@ -91,8 +94,8 @@ export function EditorForm({
   return (
     <div ref={root}>
       <Form action={submit} onSubmit={send} busy={pending} className={className ?? styles.form}>
-        {/* The first submit button is the one Enter presses: this one saves, and does nothing else. */}
-        <button type="submit" hidden tabIndex={-1} aria-hidden />
+        {/* The first submit button is the one Enter presses: this one saves, or does what the form is for, and nothing else. */}
+        <button type="submit" hidden tabIndex={-1} aria-hidden name={enter ? 'intent' : undefined} value={enter} />
         {seen ? <input type="hidden" name="seen" value={seen} /> : null}
         {state.error ? (
           <Alert status="danger" statusLabel={<Locale.StatusError />} title={<Locale.Failed />}>

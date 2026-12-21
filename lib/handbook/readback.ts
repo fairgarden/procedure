@@ -1,3 +1,4 @@
+import { addedFacts, carriesOver } from './additions.ts'
 import { conditionsOf } from './conditions.ts'
 import { decides, emptyHandbook, type Handbook, type Id, type Policy } from './model.ts'
 import { readAnswers, unitKey, wholeOnly, type Answers, type Question } from './questions.ts'
@@ -160,7 +161,9 @@ export const leftOut = (handbook: Handbook, questions: readonly Question[], buil
     const rule = theirs(template)
     if (!rule || !decides(rule) || !decides(template)) return []
     const ours = new Set(template.facts.map(({ id }) => id))
-    const missing = rule.facts.filter((fact) => !(fact.type === 'yes-no' && fact.policy) && !ours.has(fact.id))
+    // What the group added is kept, where it can be: where it cannot, it is said to be left out as the rest is.
+    const own = carriesOver(rule, template) ? addedFacts(rule) : new Set<Id>()
+    const missing = rule.facts.filter((fact) => !own.has(fact.id) && !(fact.type === 'yes-no' && fact.policy) && !ours.has(fact.id))
     return missing.length > 0 ? [{ policy: rule.id, title: rule.title, facts: missing.map(({ label }) => label) }] : []
   })
 }

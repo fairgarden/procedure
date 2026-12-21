@@ -1,9 +1,11 @@
 import { Button } from '@fairgarden/design/actions/button'
+import { Link as TextLink } from '@fairgarden/design/actions/link'
 import type from '@fairgarden/design/utils/type.module.css'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
 import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
-import { couldSettle, isOpen, questionsIn, standingOfItem, writtenFor, type Item } from '@fairgarden/procedure/lib/handbook/checklist'
-import type { Handbook, Origin, Policy } from '@fairgarden/procedure/lib/handbook/model'
+import { couldSettle, goesBy, isOpen, questionsIn, standingOfItem, writtenFor, type Item } from '@fairgarden/procedure/lib/handbook/checklist'
+import { holderOf } from '@fairgarden/procedure/lib/handbook/inherit'
+import { policiesIn, type Handbook, type Origin, type Policy } from '@fairgarden/procedure/lib/handbook/model'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { Folded } from '@fairgarden/procedure/lib/ui/Folds'
 import { InNumbers } from '@fairgarden/procedure/lib/ui/InNumbers'
@@ -27,6 +29,9 @@ function Rule({ handbook, policy }: { handbook: Handbook; policy: Policy }) {
 /** What settles it now. */
 function Settled({ handbook, item, draft }: { handbook: Handbook; item: Item; draft?: string }) {
   const { sections, procedures, policies } = writtenFor(handbook, item)
+  // The rules its steps turn on, each once: what most people come back to change.
+  const shown = new Set([...sections.flatMap(({ section }) => policiesIn(section)), ...policies.map(({ policy }) => policy.id)])
+  const used = [...new Set(procedures.flatMap(({ procedure }) => goesBy(procedure)))].filter((id) => !shown.has(id) && Object.hasOwn(handbook.policies, id))
   const from = (holder?: Origin) =>
     holder ? (
       <Note>
@@ -53,6 +58,17 @@ function Settled({ handbook, item, draft }: { handbook: Handbook; item: Item; dr
           <Rule handbook={handbook} policy={policy} />
         </Stack>
       ))}
+      {used.map((id) => {
+        const policy = handbook.policies[id]
+        const holder = holderOf(handbook, { kind: 'policies', id })
+        return (
+          <Stack tight key={id}>
+            <h3 className={type.typeSubhead}>{draft && !holder ? <TextLink render={<Link href={`/drafts/${draft}/policies/${id}`} />}>{policy.title}</TextLink> : policy.title}</h3>
+            {from(holder)}
+            <Rule handbook={handbook} policy={policy} />
+          </Stack>
+        )
+      })}
       {procedures.length > 0 ? (
         <Items>
           {procedures.map(({ procedure: { id, title, purpose }, holder }) => (
@@ -83,6 +99,7 @@ export function ItemBody({
   draft,
   action,
   next,
+  toChange = false,
 }: {
   handbook: Handbook
   item: Item
@@ -90,6 +107,8 @@ export function ItemBody({
   action?: EditorAction
   /** The one to go on to. */
   next?: { title: string; href: string }
+  /** It is as it is in force, and the draft has not touched it: its answers are what they came for. */
+  toChange?: boolean
 }) {
   const standing = standingOfItem(handbook, item)
   // Not only a parent's, which is nobody's to write over here.
@@ -109,13 +128,13 @@ export function ItemBody({
           <Section title={item.place === 'bylaws' ? <LocaleDrafts.ItemReads /> : <LocaleDrafts.ItemWritten />}>
             <Settled handbook={handbook} item={item} draft={draft} />
             <Stack row>
-              {next ? (
+              {next && !toChange ? (
                 <Button variant="solid" render={<Link href={next.href} />} nativeButton={false}>
                   <LocaleDrafts.ItemFollowing />: {next.title}
                 </Button>
               ) : null}
-              {next && draft ? (
-                <Button render={<Link href={at} />} nativeButton={false}>
+              {draft && !toChange ? (
+                <Button variant={next ? undefined : 'solid'} render={<Link href={at} />} nativeButton={false}>
                   <LocaleDrafts.ItemBack />
                 </Button>
               ) : null}
@@ -128,7 +147,7 @@ export function ItemBody({
           </Section>
           {draft && action && item.form ? (
             <Section>
-              <Folded title={ours ? <LocaleDrafts.ItemAgain /> : <LocaleDrafts.ItemOwn />}>
+              <Folded title={ours ? <LocaleDrafts.ItemAgain /> : <LocaleDrafts.ItemOwn />} open={ours && toChange}>
                 <Note>{ours ? <LocaleDrafts.ItemAgainNote /> : <LocaleDrafts.ItemOwnNote />}</Note>
                 <LeftOut handbook={handbook} form={item.form} questions={questionsIn(handbook, item.form)} />
                 <BasicForm questions={questionsIn(handbook, item.form)} currency={handbook.organization.currency} action={action} />

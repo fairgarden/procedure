@@ -1,6 +1,7 @@
 import { budgetPolicy, budgetsOf, SPENDING_FROM_THE_BUDGET, yearOf } from './budget.ts'
 import { routinesOf, routinesPolicy, WHEN_ROUTINES_ARE_DONE } from './routines.ts'
 import { boardName, executiveName, hasBoard, hasExecutive, leadOf } from './bodies.ts'
+import { calling, MEMBERS, votersOf } from './calling.ts'
 import { capitalize, lowerFirst } from './english.ts'
 import { answer } from './library/helpers.ts'
 import { idFrom, saysWhatIs, type Authority, type ChoiceExample, type ChoicePolicy, type Committee, type Handbook, type Id, type Policy, type Position } from './model.ts'
@@ -50,8 +51,9 @@ export const authorityIn = (handbook: Pick<Handbook, 'organization' | 'positions
   if (hasBoard(organization) && (named === key(boardName(organization)) || named === 'board')) return 'board'
   if (hasExecutive(organization) && named === key(executiveName(organization))) return 'executive'
   if (/^officers?$/.test(named)) return 'officers'
-  // "The members", and where they are to do it.
-  return /^the members(?= |$)(?! (of|who|hearing|running)\b)/i.test(words.trim()) ? 'membership' : undefined
+  if (organization.boardRun && named === 'board') return 'membership'
+  // "The members", whatever they are called here, and where they are to do it.
+  return /^the members(?= |$)(?! (of|who|hearing|running)\b)/i.test(calling(votersOf(organization), MEMBERS)(words.trim())) ? 'membership' : undefined
 }
 
 const PART = '(?<part>chair|chairperson|chairman|chairwoman|chair person|head|secretary)'

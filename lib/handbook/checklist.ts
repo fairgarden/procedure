@@ -1,10 +1,12 @@
+import { aboutOf, isFor, starterIsFor } from './about.ts'
 import { inTheirWords } from './bodies.ts'
 import { addArticle, addChapter, addProcedure } from '../forms/outline.ts'
 import { BASICS, buildBasic, standingIn, without, type Basic, type Standing } from './basics.ts'
 import { BLANKS } from './blanks.ts'
+import { canonical } from './files.ts'
 import { holderOf } from './inherit.ts'
-import { idFrom, policiesIn, type Handbook, type Id, type Origin, type Policy, type Procedure, type Section } from './model.ts'
-import type { Place } from './placement.ts'
+import { idFrom, policiesIn, type About, type Handbook, type Id, type Origin, type Policy, type Procedure, type Section } from './model.ts'
+import { homesOf, inOrder, type Place } from './placement.ts'
 import { answeredAs, saidFor, type Answers, type Question } from './questions.ts'
 import { readBack } from './readback.ts'
 import { buildStarter, isAdded, saidAs, STARTERS, writtenByStarter, type Starter } from './starters.ts'
@@ -38,6 +40,12 @@ export interface Item {
   theirs?: { procedure?: Id; policy?: Id }
   /** For somebody writing it themselves. */
   prompts: readonly string[]
+  /** Only for a group that does one of these: see `about.ts`. */
+  for?: readonly About[]
+  /** Only for one that said what it does: the list everybody had before it was asked stays as long as it was. */
+  known?: true
+  /** Not for one its board alone runs. */
+  members?: true
 }
 
 /** A few questions, and what is done with the answers to them. */
@@ -59,7 +67,8 @@ export const formFor = (example: Starter): Form | undefined =>
  * never has, with each number its own rule for the same thing says (see
  * `readback.ts`), and else the way most do.
  */
-export const questionsIn = (handbook: Handbook, { questions, saidAs, build }: Form): Question[] => {
+const asAsked = (handbook: Handbook, { questions: usual, saidAs, build }: Form): Question[] => {
+  const questions = fitting(handbook, usual)
   const said = saidFor(handbook, saidAs)
   if (said) return answeredAs(questions, said)
   const { numbers, units, choices, several } = readBack(handbook, questions, build)
@@ -71,10 +80,24 @@ export const questionsIn = (handbook: Handbook, { questions, saidAs, build }: Fo
   })
 }
 
+/** With the usual answers of a group like this one: its own name where that is asked for, and nothing about growing for one that says it grows nothing. */
+const fitting = (handbook: Handbook, questions: readonly Question[]): Question[] => {
+  const about = aboutOf(handbook)
+  const { name } = handbook.organization
+  return questions.map((question): Question => {
+    if (question.kind === 'text' && question.named) return name ? { ...question, value: name } : question
+    if (!about || about.includes('grows') || !('elsewhere' in question) || question.elsewhere === undefined) return question
+    return { ...question, value: question.elsewhere } as Question
+  })
+}
+
+/** The same, in this group's own words for whoever votes, and acts, in it. */
+export const questionsIn = (handbook: Handbook, form: Form): Question[] => inTheirWords(handbook, asAsked(handbook, form))
+
 const starter = (id: Id): Starter[] => STARTERS.filter((candidate) => candidate.id === id)
 
 /** The procedures nearly every group comes to need, in the order it does. */
-const PROCEDURES: readonly { id: Id; title: string; asks: string; starter: Id; prompts: readonly string[] }[] = [
+const PROCEDURES: readonly ({ starter: Id } & Pick<Item, 'id' | 'title' | 'asks' | 'prompts' | 'for' | 'known' | 'members'>)[] = [
   { id: 'holding-a-meeting', title: 'Holding a meeting', asks: 'What happens, from the notice to the minutes?', starter: 'monthly-meeting', prompts: ['Who sends the notice, and when?', 'How is something put on the agenda?', 'How are votes counted, and who writes them down?', 'Who gets the minutes?'] },
   { id: 'welcoming-a-member', title: 'Welcoming a new member', asks: 'What happens between somebody asking to join and being a member?', starter: 'who-belongs', prompts: ['Who answers somebody who asks?', 'What do they do first?', 'Who decides, and when?', 'What happens on their first day?'] },
   { id: 'holding-an-election', title: 'Holding an election', asks: 'How do people stand, and how are the votes counted?', starter: 'officers', prompts: ['How is somebody nominated?', 'Who counts?', 'What happens in a tie?', 'When do they start?'] },
@@ -82,15 +105,38 @@ const PROCEDURES: readonly { id: Id; title: string; asks: string; starter: Id; p
   { id: 'adopting-a-budget', title: 'Adopting a budget', asks: 'What does the group expect to take in and spend this year, and who may spend each part?', starter: 'budget', prompts: ['What comes in, and from where?', 'What is spent, on what kinds of thing?', 'Which lines are given to a committee, an officer or a task force to spend?', 'Why each line is there, and why so much'] },
   { id: 'paying-somebody-back', title: 'Paying somebody back', asks: 'How does somebody who paid for something get their money?', starter: 'paying-members-back', prompts: ['What do they hand in, and by when?', 'Who pays them, and how soon?'] },
   { id: 'handling-a-complaint', title: 'Handling a complaint', asks: 'What happens when one member is upset with another?', starter: 'complaints', prompts: ['Who do they tell?', 'How soon is it heard?', 'How is each side heard?', 'Who tells them what was decided?'] },
-  { id: 'when-someone-is-hurt', title: 'Children, and when someone is hurt', asks: 'Who does what when something goes wrong?', starter: 'children-and-safety', prompts: ['What is done first?', 'Who is told, and when?', 'What is written down?'] },
-  { id: 'looking-after-the-space', title: 'Looking after the space', asks: 'What has to be done again and again, how often, and who sees that it is?', starter: 'the-space', prompts: ['What has to be done every day, or every week?', 'In which months?', 'Who asks people to do it, and finds someone when they cannot?', 'How does the next person know when it was last done?'] },
+  { id: 'when-someone-is-hurt', title: 'Children, and when someone is hurt', asks: 'Who does what when something goes wrong?', starter: 'children-and-safety', prompts: ['What is done first?', 'Who is told, and when?', 'What is written down?'], for: ['children', 'space', 'programs', 'help', 'volunteers'] },
+  { id: 'looking-after-the-space', title: 'Looking after the space', asks: 'What has to be done again and again, how often, and who sees that it is?', starter: 'the-space', prompts: ['What has to be done every day, or every week?', 'In which months?', 'Who asks people to do it, and finds someone when they cannot?', 'How does the next person know when it was last done?'], for: ['grows'] },
   { id: 'keeping-records', title: 'Keeping records', asks: 'What is kept, for how long, and where?', starter: 'records', prompts: ['Who keeps the minutes and the accounts?', 'How long is each kept?', 'Who can see what is about a person?'] },
   { id: 'starting-a-committee', title: 'Starting a committee', asks: 'How does a piece of the work get people of its own?', starter: 'committees', prompts: ['Who can propose one?', 'How is its head chosen?', 'How does it report?'] },
-  { id: 'sharing-things-out', title: 'Sharing things out', asks: 'Who gets what the group has only so many of, and what keeping one asks?', starter: 'sharing-a-resource', prompts: ['What is shared out: plots, beds, lockers?', 'Who can have one, and in what order?', 'What does keeping one ask, and when does it go back?'] },
-  { id: 'each-members-share', title: 'Each member’s share', asks: 'What does each member give the group in a year?', starter: 'doing-ones-share', prompts: ['How many hours, and of what?', 'How many meetings?', 'Who keeps count, and reminds people?'] },
-  { id: 'when-rules-are-broken', title: 'When rules are broken', asks: 'What happens when a member breaks a rule, the first time and after?', starter: 'steps-of-discipline', prompts: ['Who gives a warning?', 'When is there a fine, or a suspension?', 'How can a member appeal?'] },
-  { id: 'opening-and-closing', title: 'Opening and closing', asks: 'When is the space open, when does it go quiet, and when is it locked?', starter: 'closing-time', prompts: ['When does music stop?', 'When does everyone leave?', 'Who locks up?'] },
-  { id: 'taking-on-projects', title: 'Taking on projects', asks: 'How does something new for the space get proposed, paid for and built?', starter: 'projects', prompts: ['What goes in a proposal?', 'Who approves it?', 'Who sees it through?'] },
+  { id: 'sharing-things-out', title: 'Sharing things out', asks: 'Who gets what the group has only so many of, and what keeping one asks?', starter: 'sharing-a-resource', prompts: ['What is shared out: plots, beds, lockers?', 'Who can have one, and in what order?', 'What does keeping one ask, and when does it go back?'], for: ['shares', 'grows'] },
+  { id: 'each-members-share', title: 'Each member’s share', asks: 'What does each member give the group in a year?', starter: 'doing-ones-share', prompts: ['How many hours, and of what?', 'How many meetings?', 'Who keeps count, and reminds people?'], members: true },
+  { id: 'when-rules-are-broken', title: 'When rules are broken', asks: 'What happens when a member breaks a rule, the first time and after?', starter: 'steps-of-discipline', prompts: ['Who gives a warning?', 'When is there a fine, or a suspension?', 'How can a member appeal?'], members: true },
+  { id: 'opening-and-closing', title: 'Opening and closing', asks: 'When is the space open, when does it go quiet, and when is it locked?', starter: 'closing-time', prompts: ['When does music stop?', 'When does everyone leave?', 'Who locks up?'], for: ['space'] },
+  { id: 'taking-on-projects', title: 'Taking on projects', asks: 'How does something new for the space get proposed, paid for and built?', starter: 'projects', prompts: ['What goes in a proposal?', 'Who approves it?', 'Who sees it through?'], for: ['space'] },
+  // What a group is asked once it has said what it does.
+  { id: 'who-gets-help', title: 'Who gets help', asks: 'Who is it for, how often, and what are they asked?', starter: 'who-gets-help', prompts: ['Who is it for?', 'What are they asked, and what are they never asked?', 'Who decides when it is not clear?'], for: ['help'], known: true },
+  { id: 'signing-up', title: 'Signing up for something', asks: 'What does it take to be in a class, on a team or at a camp?', starter: 'signing-up', prompts: ['From what age?', 'What is signed, and by whom?', 'What if they cannot pay?'], for: ['programs'], known: true },
+  { id: 'holding-an-event', title: 'Holding an event', asks: 'Who says yes to one, and what has to be ready first?', starter: 'events', prompts: ['Who says yes?', 'How far ahead are people told?', 'Who is in charge on the day?'], for: ['programs'], known: true },
+  { id: 'working-with-children', title: 'Who may work with children', asks: 'What is checked before somebody is trusted with children, or with anybody at risk?', starter: 'working-with-children', prompts: ['What is checked, and how often?', 'May they help before it is done?', 'Who keeps track?'], for: ['children', 'help'], known: true },
+  { id: 'somebody-being-harmed', title: 'When somebody may be being harmed', asks: 'Who is told, and how soon?', starter: 'when-somebody-may-be-harmed', prompts: ['Who in the group is told?', 'When are the authorities told?'], for: ['children', 'help'], known: true },
+  { id: 'welcoming-a-volunteer', title: 'Welcoming a volunteer', asks: 'What happens between somebody offering to help and helping?', starter: 'new-volunteers', prompts: ['Who meets them?', 'What are they shown first?'], for: ['volunteers'], known: true },
+  { id: 'hiring', title: 'Hiring somebody', asks: 'Who agrees to a job, and how is somebody chosen for it?', starter: 'hiring', prompts: ['Who agrees to the job, and its pay?', 'Who may not be hired?'], for: ['staff'], known: true },
+  { id: 'what-the-leader-is-paid', title: 'Paying whoever is in charge', asks: 'Who sets it, and what is it compared with?', starter: 'paying-whoever-runs-it', prompts: ['Who sets it?', 'What is it compared with?'], for: ['staff'], known: true },
+  { id: 'accepting-gifts', title: 'Accepting a gift', asks: 'Who says yes to money, or anything else, and to what comes with it?', starter: 'gifts', prompts: ['Who can say yes?', 'What if it comes with conditions?'], for: ['gifts'], known: true },
+  { id: 'money-for-something', title: 'Gifts meant for one thing', asks: 'How does the group see that it is spent on that?', starter: 'money-given-for-something', prompts: ['Who keeps track?', 'Is whoever gave it told?'], for: ['gifts'], known: true },
+  { id: 'giving-out-money', title: 'Giving out grants', asks: 'How does the group choose who has them?', starter: 'giving-out-money', prompts: ['Who chooses?', 'By what?', 'Who may not have one?'], for: ['awards'], known: true },
+  { id: 'raising-money', title: 'Raising money', asks: 'Who says yes to a bake sale, a raffle or an appeal, and who counts the cash?', starter: 'a-fundraiser', prompts: ['Who says yes?', 'Who counts the cash?', 'Does it need a license?'], for: ['gifts'], known: true },
+  { id: 'paying-late', title: 'When somebody pays late', asks: 'What happens when a monthly charge does not come?', starter: 'paying-late', prompts: ['How long is nothing said?', 'Is there a late fee?', 'What if they cannot pay?'], for: ['homes'], known: true },
+  { id: 'changing-a-home', title: 'Changing a home', asks: 'What does somebody need before work starts on their own home?', starter: 'changing-a-home', prompts: ['For which work do they ask?', 'Who agrees?', 'Who can do the work?'], for: ['homes'], known: true },
+  { id: 'renting-out-a-home', title: 'Renting out a home', asks: 'Can somebody rent their home out, and for how long at least?', starter: 'renting-out-a-home', prompts: ['For how long at least?', 'Who is told who moves in?'], for: ['homes'], known: true },
+  { id: 'animals-going-home', title: 'Finding an animal a home', asks: 'What is seen to before an animal goes home with somebody?', starter: 'adopting-out-an-animal', prompts: ['Who can take one home?', 'What is done first?', 'What if it does not work out?'], for: ['animals'], known: true },
+  { id: 'animals-staying', title: 'Looking after an animal for a while', asks: 'Who can have one at home until it has a home of its own?', starter: 'fostering-an-animal', prompts: ['How many at once?', 'Who pays for what?'], for: ['animals'], known: true },
+  { id: 'what-comes-round-again', title: 'What comes round again', asks: 'What has to be done every week, month or year, and who sees that it is?', starter: 'what-comes-round', prompts: ['What has to be filed, renewed, cleaned or checked?', 'How often is each?', 'Who sees that it is done?'], known: true },
+  { id: 'signing-contracts', title: 'Signing a contract', asks: 'Who can sign the group up to something, for how much and how long?', starter: 'signing-a-contract', prompts: ['Who can sign alone, and up to how much?', 'Who reads it first?'], known: true },
+  { id: 'speaking-up', title: 'Reporting something serious', asks: 'Who is told when money is missing, or the law is being broken?', starter: 'something-serious', prompts: ['Who do they tell?', 'And if it is about that person?'], known: true },
+  { id: 'peoples-details', title: 'What we know about people', asks: 'Who sees it, and what happens if it gets out?', starter: 'what-we-know-about-people', prompts: ['When may it be passed on?', 'Who is told if it gets out?'], known: true },
+  { id: 'looking-over-policies', title: 'Looking over our policies', asks: 'How often is each one read again, and by whom?', starter: 'looking-over-our-policies', prompts: ['How often?', 'Who sees that it happens?'], known: true },
 ]
 
 const DEFAULT: readonly Item[] = [
@@ -115,8 +161,32 @@ const DEFAULT: readonly Item[] = [
   }),
 ]
 
-/** Everything on an organization's list: what its parent asks, and then what everybody settles. */
-export const checklistOf = ({ organization, origins }: Handbook): Item[] => {
+/** What a few of the items are, where nobody but the board votes: the same questions, asked of its directors. */
+const OF_A_BOARD: Readonly<Record<Id, Partial<Pick<Item, 'title' | 'asks'>>>> = {
+  'who-belongs': { title: 'Who serves on the board', asks: 'Who can be a director, and who says yes?' },
+  'good-standing': { title: 'Which directors may vote' },
+  'membership-ends': { title: 'When a director leaves', asks: 'How does someone stop being a director, and how can the others end it?' },
+  leading: { title: 'The executive committee', asks: 'Who looks after things between the board meetings, and what may it decide?' },
+}
+
+/** What a question starts from, where the documents say already: what they call whoever votes. */
+const asSaid = ({ organization }: Pick<Handbook, 'organization'>, item: Item): Item => {
+  const said: Record<Id, Question['value']> = {
+    ...(item.id === 'who-belongs' ? { votes: organization.boardRun ? 'board' : 'members', called: organization.boardRun ? '' : (organization.member?.many ?? '') } : {}),
+    ...(item.id === 'good-standing' && organization.boardRun ? { dues: 'no' } : {}),
+  }
+  if (item.form && item.id === 'leading' && organization.boardRun) {
+    // Its board is who meets already.
+    const questions = item.form.questions.map((question) => (question.kind === 'choice' && question.id === 'leads' ? { ...question, options: question.options.filter(({ value }) => value === 'executive'), value: 'executive' } : question))
+    return { ...item, form: { ...item.form, questions } }
+  }
+  if (!item.form || Object.keys(said).length === 0) return item
+  return { ...item, form: { ...item.form, questions: item.form.questions.map((question) => (Object.hasOwn(said, question.id) ? ({ ...question, value: said[question.id] } as Question) : question)) } }
+}
+
+/** Everything there is to settle: what its parent asks, and then what any group might. */
+export const everyItemOf = (handbook: Handbook): Item[] => {
+  const { organization, origins } = handbook
   const asked = Object.values(origins).flatMap((origin) =>
     (origin.asks ?? []).map(
       ({ id, title, asks = '', place, starter: example, procedure, policy }): Item => ({
@@ -132,15 +202,50 @@ export const checklistOf = ({ organization, origins }: Handbook): Item[] => {
       })
     )
   )
-  return inTheirWords({ organization }, [...asked, ...DEFAULT])
+  const about = aboutOf(handbook)
+  const called = (item: Item): Item => ({ ...item, ...(organization.boardRun ? OF_A_BOARD[item.id] : {}), ...(about && !about.includes('children') ? WITHOUT_CHILDREN[item.id] : {}) })
+  const items = [...asked, ...DEFAULT.map((item) => asSaid(handbook, called(item)))]
+  return items.map(({ form, starters, ...item }) => ({ ...inTheirWords({ organization }, item), ...(form ? { form } : {}), starters: starters.map((each) => named({ organization }, each)) }))
 }
+
+/** An example, in this group's own words: but its questions, which `questionsIn` says as they are asked. Said twice, a "voting member" would be a voting voting member. */
+export const named = (handbook: Pick<Handbook, 'organization'> & Partial<Pick<Handbook, 'answers'>>, { questions, fill, ...example }: Starter): Starter => ({
+  ...inTheirWords(handbook, example),
+  ...(questions ? { questions } : {}),
+  ...(fill ? { fill } : {}),
+})
+
+/** What a few are called where no children take part. */
+const WITHOUT_CHILDREN: Readonly<Record<Id, Partial<Pick<Item, 'title' | 'asks'>>>> = {
+  'when-someone-is-hurt': { title: 'When someone is hurt' },
+  'working-with-children': { title: 'Who may work with people at risk', asks: 'What is checked before somebody is trusted with anybody who could be harmed?' },
+}
+
+/** Whether an item is for a group like this one: what its parent asks always is. */
+const isTheirs = (handbook: Handbook, item: Item): boolean =>
+  item.from !== undefined || (isFor(handbook, item) && !(item.known && !aboutOf(handbook)) && !(item.members && handbook.organization.boardRun))
+
+/** What is on an organization's list: what is for a group like it, and anything else it has settled. */
+export const checklistOf = (handbook: Handbook): Item[] => {
+  const theirs = everyItemOf(handbook).filter((item) => isTheirs(handbook, item) || standingOfItem(handbook, item) === 'settled')
+  if (!aboutOf(handbook)) return theirs
+  // What a group like this one is there to do leads its procedures: what every group has can wait.
+  const particular = (item: Item) => item.place === 'pnp' && !item.from && item.for !== undefined
+  const first = theirs.findIndex((item) => item.place === 'pnp' && !item.from)
+  // The fewer kinds of groups it is for, the more it says about this one.
+  const leading = theirs.filter(particular).sort((one, other) => one.for!.length - other.for!.length)
+  return [...theirs.slice(0, first).filter((item) => !particular(item)), ...leading, ...theirs.slice(first).filter((item) => !particular(item))]
+}
+
+/** What is not, and other groups write down: to be found, and taken up, by one that turns out to need it. */
+export const othersOf = (handbook: Handbook): Item[] => everyItemOf(handbook).filter((item) => !isTheirs(handbook, item) && standingOfItem(handbook, item) !== 'settled')
 
 /** Where the questions are that a policy or a procedure was written from, under `drafts/…`: changing an answer is easier than changing it. */
 export const askedFor = (handbook: Handbook, kind: 'policies' | 'procedures', id: Id): string | undefined => {
   const answered = (form?: Form) => form !== undefined && saidFor(handbook, form.saidAs) !== undefined
   // Its own, or a group's it wrote over in its place (see `takenOver`).
   const has = (example: Starter) => (example[kind].some((thing) => thing.id === id) || (kind === 'policies' && writtenByStarter(handbook, example).includes(id))) && !example.bylaws?.sections.some(({ policy }) => policy === id)
-  const item = checklistOf(handbook).find(
+  const item = everyItemOf(handbook).find(
     ({ form, basic, starters }) => answered(form) && (kind === 'policies' && basic ? [...basic.policies, ...(basic.more ?? [])].includes(id) : !basic && starters.some(has))
   )
   if (item) return `checklist/${item.id}`
@@ -148,7 +253,7 @@ export const askedFor = (handbook: Handbook, kind: 'policies' | 'procedures', id
   return example && `starters/${example.id}`
 }
 
-export const itemIn = (handbook: Handbook, id: Id): Item | undefined => checklistOf(handbook).find((item) => item.id === id)
+export const itemIn = (handbook: Handbook, id: Id): Item | undefined => everyItemOf(handbook).find((item) => item.id === id)
 
 /** Whether it has been settled, by whichever way. */
 export const standingOfItem = (handbook: Handbook, item: Item): Standing => {
@@ -187,14 +292,28 @@ export const writtenFor = (handbook: Handbook, item: Item): Written => {
   )
   return {
     sections,
-    procedures: Object.values(handbook.procedures)
+    procedures: inOrder(handbook, 'procedures')
       .filter(({ id, covers }) => covers === item.id || examples.has(id))
       .map((procedure) => ({ procedure, holder: holderOf(handbook, { kind: 'procedures', id: procedure.id }) })),
-    policies: Object.values(handbook.policies)
+    policies: inOrder(handbook, 'policies')
       .filter(({ id, covers }) => covers === item.id && !sections.some(({ section }) => policiesIn(section).includes(id)))
       .map((policy) => ({ policy, holder: holderOf(handbook, { kind: 'policies', id: policy.id }) })),
   }
 }
+
+/** The policies a procedure goes by: what its steps turn on, and what it carries out. */
+export const goesBy = ({ carriesOut, steps }: Procedure): Id[] => [...new Set([...(carriesOut ? [carriesOut.policy] : []), ...steps.flatMap((step) => step.policies.map(({ policy }) => policy))])]
+
+/** All an item says, with the rules its sections and steps turn on, to compare. */
+const inFull = (handbook: Handbook, item: Item) => {
+  const { sections, procedures, policies } = writtenFor(handbook, item)
+  const rules = [...new Set([...sections.flatMap(({ section }) => policiesIn(section)), ...procedures.flatMap(({ procedure }) => goesBy(procedure))])].sort()
+  return { sections, procedures, policies, rules: rules.map((id) => (Object.hasOwn(handbook.policies, id) ? handbook.policies[id] : id)) }
+}
+
+/** Whether a draft has an item just as what it started from has it, and has it at all. */
+export const untouched = (handbook: Handbook, before: Handbook, item: Item): boolean =>
+  !isOpen(standingOfItem(before, item)) && canonical(inFull(handbook, item)) === canonical(inFull(before, item))
 
 export const isOpen = (standing: Standing): boolean => standing === 'open' || standing === 'started'
 
@@ -265,7 +384,7 @@ const policiesOfPnp = ({ pnp, policies }: Handbook) => pnp.chapters.flatMap((cha
 export const couldSettle = (handbook: Handbook, { place }: Item): { value: string; title: string }[] =>
   place === 'pnp'
     ? [
-        ...Object.values(handbook.procedures)
+        ...inOrder(handbook, 'procedures')
           .filter(({ id, covers, steps }) => !covers && steps.length > 0 && !holderOf(handbook, { kind: 'procedures', id }))
           .map(({ id, title }) => ({ value: `procedures/${id}`, title })),
         ...policiesOfPnp(handbook)
@@ -321,11 +440,43 @@ export const candidatesIn = (handbook: Handbook): Candidate[] => {
   const items = checklistOf(handbook)
   const open = items.filter((item) => isOpen(standingOfItem(handbook, item)))
   const offered = new Set(items.flatMap(({ starters }) => starters.map(({ id }) => id)))
+  // Those on the list are offered there, beside their questions; and those for a group like this one come first.
+  const examples = STARTERS.filter((example) => !offered.has(example.id) && !example.replaces && !isAdded(handbook, example))
   return [
     ...open.map(({ id, title, asks }) => ({ start: `item:${id}`, title, about: asks })),
-    // Those on the list are offered there, beside their questions.
-    ...STARTERS.filter((example) => !offered.has(example.id) && !example.replaces && !isAdded(handbook, example)).map(({ id, title, description }) => ({ start: `starter:${id}`, title, about: description })),
+    ...[...examples.filter(({ id }) => starterIsFor(handbook, id)), ...examples.filter(({ id }) => !starterIsFor(handbook, id))].map(({ id, title, description }) => ({ start: `starter:${id}`, title, about: description })),
   ]
+}
+
+/**
+ * What a group has already, to change rather than to write again: whatever of
+ * the checklist it has settled, and each policy and procedure of its own. Not
+ * a parent's, which is nobody's to change here.
+ */
+export const oursIn = (handbook: Handbook): Candidate[] => [
+  ...checklistOf(handbook).flatMap((item) => {
+    const { sections, procedures, policies } = standingOfItem(handbook, item) === 'settled' ? writtenFor(handbook, item) : { sections: [], procedures: [], policies: [] }
+    return [...sections, ...procedures, ...policies].some(({ holder }) => !holder) ? [{ start: `item:${item.id}`, title: item.title, about: item.asks, to: `checklist/${item.id}` }] : []
+  }),
+  ...(['policies', 'procedures'] as const).flatMap((kind) =>
+    inOrder(handbook, kind)
+      .filter(({ id }) => !holderOf(handbook, { kind, id }))
+      .map(({ id, title, purpose }) => ({ start: `${kind}:${id}`, title: title || id, about: purpose ?? '', to: askedFor(handbook, kind, id) ?? `${kind}/${id}` }))
+  ),
+]
+
+/** Everything in force that somebody can go to, wherever it is written: a parent's as well, since they go by it too. */
+export const readable = (handbook: Handbook): Candidate[] => {
+  const homes = homesOf(handbook)
+  const all = (['policies', 'procedures'] as const).flatMap((kind) => inOrder(handbook, kind).map(({ id, title, purpose }) => ({ kind, id, title: title || id, about: purpose ?? '' })))
+  // Two of one name are told apart by where each is.
+  const named = Map.groupBy(all, ({ title }) => title)
+  const whereOf = (kind: 'policies' | 'procedures', id: Id) =>
+    kind === 'policies' ? (homes.get(id)?.heading ?? handbook.bylaws.articles.find((article) => article.id === homes.get(id)?.part)?.title ?? handbook.pnp.chapters.find((chapter) => chapter.id === homes.get(id)?.part)?.title) : handbook.pnp.chapters.find(({ procedures }) => procedures.includes(id))?.title
+  return all.map(({ kind, id, title, about }) => {
+    const where = named.get(title)!.length > 1 ? whereOf(kind, id) : undefined
+    return { start: `${kind}:${id}`, title: where && where !== title ? `${title} (${where})` : title, about, to: `/${kind}/${id}` }
+  })
 }
 
 /** What anything can be written with, when there is nothing nearer: for a title that nothing is about. */

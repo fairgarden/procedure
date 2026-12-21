@@ -2,6 +2,7 @@ import { notFound, redirect } from 'next/navigation'
 import { draftHandbook, findDraft, isFinished, type Draft } from '@fairgarden/procedure/lib/drafts'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import { href, type Place } from '@fairgarden/procedure/lib/href'
+import { asTheyAre } from '@fairgarden/procedure/lib/kept'
 import { worksOn, type Standing } from '@fairgarden/procedure/lib/people'
 import type { Site } from '@fairgarden/procedure/lib/site'
 import { readerOf } from '@fairgarden/procedure/lib/viewer'
@@ -32,8 +33,8 @@ export const draftOf = async (params: Promise<DraftParams>, page = '', { editing
   return { site, place, standing, draft, editable }
 }
 
-/** The same, with its documents, for an editor. */
+/** The same, with its documents, for an editor: and what the group last said it does, which what is asked goes by. */
 export const editorOf = async (params: Promise<DraftParams>, page: string): Promise<DraftPage & { handbook: Handbook }> => {
   const found = await draftOf(params, page, { editing: true })
-  return { ...found, handbook: await draftHandbook(found.draft) }
+  return { ...found, handbook: await asTheyAre(found.draft.tenant, await draftHandbook(found.draft)) }
 }

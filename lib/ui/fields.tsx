@@ -126,6 +126,9 @@ export function SelectField({
   )
 }
 
+/** As long as an answer can be and still have another beside it on a phone. */
+const SHORT = 14
+
 /** One of a few, all in view. */
 export function RadioField({
   name,
@@ -136,12 +139,14 @@ export function RadioField({
   onPick,
 }: Named & { items: readonly { value: string; label: ReactNode }[]; defaultValue?: string; onPick?: (value: string) => void }) {
   const id = useId()
+  // Yes and No, and the like: beside each other at any width, as the design has them where there is more room than here.
+  const short = items.length <= 3 && items.every((item) => typeof item.label === 'string' && item.label.length <= SHORT)
   return (
     <div className={styles.group}>
       <p id={id} className={type.typeFieldLabel}>
         {label}
       </p>
-      <RadioGroup name={name} aria-labelledby={id} defaultValue={defaultValue} onValueChange={(value) => onPick?.(String(value))}>
+      <RadioGroup className={short ? styles.beside : undefined} name={name} aria-labelledby={id} defaultValue={defaultValue} onValueChange={(value) => onPick?.(String(value))}>
         {items.map((item) => (
           <Radio key={item.value} value={item.value}>
             {item.label}

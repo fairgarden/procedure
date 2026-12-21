@@ -27,10 +27,14 @@ function RowsField({ name, label, question: { note, value, columns, most } }: { 
       <legend>{label}</legend>
       {note ? <p className={styles.note}>{note}</p> : null}
       {rows.map((row, index) => (
-        <div key={index} className={styles.columns}>
-          {columns.map((column) => (
-            <TextField key={column.id} name={`${name}.${index}.${column.id}`} label={column.label} defaultValue={row[column.id]} />
-          ))}
+        <div key={index} className={`${styles.columns} ${styles.entry}`}>
+          {columns.map((column) =>
+            column.options ? (
+              <SelectField key={column.id} name={`${name}.${index}.${column.id}`} label={column.label} items={column.options.map((option) => ({ value: option.value, label: option.label }))} defaultValue={row[column.id] ?? column.options[0].value} />
+            ) : (
+              <TextField key={column.id} name={`${name}.${index}.${column.id}`} label={column.label} defaultValue={row[column.id]} />
+            )
+          )}
         </div>
       ))}
       {rows.length < most ? (
@@ -60,6 +64,8 @@ function Answer({ question, currency, onPick }: { question: Question; currency: 
   )
   switch (question.kind) {
     case 'choice': {
+      // Nothing to choose between, for a group like this one.
+      if (question.options.length < 2) return null
       // A long list of plain things, such as the months, is picked from rather than read down.
       if (question.options.length > 6) {
         return <SelectField name={name} label={label} note={note} items={question.options.map((option) => ({ value: option.value, label: option.label }))} defaultValue={question.value} />
@@ -88,10 +94,10 @@ function Answer({ question, currency, onPick }: { question: Question; currency: 
     case 'number':
       // Counted the group's own way: the number, and beside it the unit it is in.
       return question.units ? (
-        <>
+        <div className={styles.counted}>
           <TextField name={name} label={label} note={note} numeric chars={6} defaultValue={question.value} />
           <SelectField name={`${name}-unit`} label={<LocaleDrafts.QuestionUnit />} items={question.units.options.map((option) => ({ value: option.value, label: option.label }))} defaultValue={question.units.value} />
-        </>
+        </div>
       ) : (
         <TextField name={name} label={label} note={note} numeric chars={question.money ? 9 : 6} suffix={question.money ? currency : question.unit} defaultValue={question.value} />
       )

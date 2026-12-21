@@ -76,6 +76,19 @@ next-more = Everything is kept as you go. Add whatever else your group needs, an
 next-done = Everything on the checklist is done. Read it over, and send it for review.
 next-fix = A few things have to be put right before anybody else reads it:
 # { $title } is an item of the checklist.
+# A draft of a group that has something in force: what it changes comes before what it could add.
+next-change = Nothing is changed yet. What is in force stays as it is until this draft is adopted.
+next-changed = Everything is kept as you go. Send it for review when it says what you mean.
+change-it = Change “{ $title }”
+change-also = You have this about it too
+changed-so-far = Changed so far
+changed-nothing = Nothing yet: it all says what it did.
+changed-more = { $count ->
+    [one] And one more.
+   *[other] And { $count } more.
+}
+add-more = Add something new
+add-more-note = The checklist, and what others have written.
 start-with-item = Start With “{ $title }”
 go-on-with = Go On: { $title }
 being-written = { $name } is still writing this. You can read it as it is now.
@@ -216,20 +229,20 @@ need-approvals = { $needed ->
 need-approvals-given = { $given } of { $needed }
 need-alone = There is nobody else to ask yet, so its author's counts.
 need-notice = { $days ->
-    [one] { $days } day in front of the members
-   *[other] { $days } days in front of the members
+    [one] { $days } day in front of everyone who votes
+   *[other] { $days } days in front of everyone who votes
   }
 need-notice-until = Until { DATETIME($date, dateStyle: "long") }
-need-notice-waived = Not needed: enough of all the members voted for it
+need-notice-waived = Not needed: enough of everyone who votes was for it
 need-notice-starts = Starts when it is put in review
 need-effective = It says when it takes effect
 need-effective-on = An officer can put it into force from { DATETIME($date, dateStyle: "long", timeZone: "UTC") }
-need-vote = A vote of the members at a meeting, since it changes the bylaws
+need-vote = A vote at a meeting, since it changes the bylaws
 need-vote-none = Not written down yet
 need-vote-result = { $for } for, { $against } against, { $abstained } abstained, of { $entitled } entitled
 need-vote-lost = It did not get enough votes.
 need-vote-inquorate = Too few took part.
-need-vote-early = It was held before the members had their notice.
+need-vote-early = It was held before everyone had their notice.
 need-objections = { $names } asked for changes
 met = Done
 not-met = Not yet
@@ -253,7 +266,7 @@ vote-minutes = Where the minutes are
 save-vote = Save the Vote
 adopt = Adopt It
 scope = Does it still say what was announced?
-scope-note = The members were told of this on { DATETIME($date, dateStyle: "long") }, and it has been changed since. If the change goes no further than what they were told, their notice still counts: dues that were to go up by $10 can go up by $5, and not by $20. Otherwise notice starts over with this version.
+scope-note = Everyone was told of this on { DATETIME($date, dateStyle: "long") }, and it has been changed since. If the change goes no further than what they were told, their notice still counts: dues that were to go up by $10 can go up by $5, and not by $20. Otherwise notice starts over with this version.
 scope-see = See What Changed Since
 scope-within = It Stays Within What Was Announced
 scope-ruled = { $name } said that the changes stay within what was announced on { DATETIME($date, dateStyle: "long") }, so the notice still counts from then.
@@ -326,6 +339,8 @@ topic-meetings = Meetings
 topic-amendments = Changing the bylaws
 topic-grievances = Grievances
 topic-money = Money
+topic-staff = People who are paid
+topic-programs = Programs, and people the group helps
 topic-conduct = Conduct
 topic-safety = Safety
 topic-events = Events
@@ -431,6 +446,18 @@ notes = Anything else that goes with it
 ## Changing a policy that is there already
 adjust = Change it
 take-out = Take This Out
+# Adding to a rule in a line: one more thing it takes, or one more case.
+also-title = Something else it takes
+also-title-choice = Another case
+also-so = It also has to be true that
+also-so-example = they have signed the waiver
+also-told = What is somebody told when it is not?
+also-told-example = Sign the waiver first. It is by the door.
+also-when = When it is true that
+also-when-example = it is for a repair that cannot wait
+also-then = then it is
+also-then-example = any two officers
+also-add = Add It
 # One of the ways a policy can go, where it then says nothing about it.
 says-nothing = It does not say
 try-it-draft = Say how things are, and see what it would answer once it is in force.
@@ -492,13 +519,13 @@ example-because-note = Optional. The example then also checks that it is refused
 save-example = Save the Example
 
 ## Where a policy belongs
-placed-in-bylaws = This is in your bylaws. Changing it takes a vote of the members.
+placed-in-bylaws = This is in your bylaws. Changing it takes a vote at a meeting.
 placed-in-pnp = This is in your policies and procedures.
 advice-bylaws-title = This looks like one for the bylaws
-advice-bylaws-topic = It is about how the group governs itself: who belongs, who votes, who leads. Members should be able to count on that staying put, so it usually goes in the bylaws, where it takes a vote to change.
-advice-bylaws-word = It speaks of “{ $word }”, which is about how the group governs itself. Members should be able to count on that staying put, so it usually goes in the bylaws, where it takes a vote to change.
+advice-bylaws-topic = It is about how the group governs itself: who belongs, who votes, who leads. People should be able to count on that staying put, so it usually goes in the bylaws, where it takes a vote to change.
+advice-bylaws-word = It speaks of “{ $word }”, which is about how the group governs itself. People should be able to count on that staying put, so it usually goes in the bylaws, where it takes a vote to change.
 advice-pnp-title = This may be better in the policies and procedures
-advice-pnp-topic = It is about how something is done rather than who decides. In the bylaws, changing it takes a vote of the members.
+advice-pnp-topic = It is about how something is done rather than who decides. In the bylaws, changing it takes a vote at a meeting.
 advice-pnp-amount = It has a sum of money in it, and those change. The bylaws can say who sets it, and the policies and procedures what it is.
 move-to-bylaws = Move It to the Bylaws
 move-to-pnp = Move It to the Policies and Procedures
@@ -517,7 +544,7 @@ new-section-policy = Write a rule for an article
 in-article = In article
 changes-title = How the bylaws change
 changes-note = Changing this is an amendment too, under the rule now in force.
-notice-days = Days in front of the members before a vote
+notice-days = Days in front of everyone before a vote
 votes-needed = Votes it takes
 votes-more-than = More than
 votes-at-least = At least
@@ -550,7 +577,7 @@ outline = Chapters
 outline-lede = How your policies and procedures are laid out, and which committee looks after each part.
 structure = Positions and committees
 structure-lede = The parts there are in running things, whoever has them. Who holds each is said somewhere else, so this stays true when people change.
-leads = Between the members' meetings
+leads = Between meetings
 leads-note = Somebody looks after things from one meeting to the next, and whatever no committee does.
 leads-who = Who does?
 leads-executive = An executive committee: the officers, and whoever sits with them
@@ -561,7 +588,7 @@ executive-name = What do you call your executive committee?
 executive-name-note = If it is something else.
 executive-name-example = Steering Committee
 positions = Positions
-positions-note = An officer is a position that sits on the officers, and a director one that sits on the board. The bylaws say which there are, so adding one takes a vote of the members.
+positions-note = An officer is a position that sits on the officers, and a director one that sits on the board. The bylaws say which there are, so adding one takes a vote at a meeting.
 position-title = Title
 position-duties = What does it do?
 position-chosen = How does somebody come to hold it?
@@ -588,7 +615,7 @@ new-chapter = New chapter
 committees-note = A committee does a part of the group's work. It can look after chapters of the policies and procedures besides, which are given to it under Chapters. Each starts with a head.
 committee-name = Name
 committee-of = Whose committee is it?
-committee-of-organization = The organization's: it answers to the members
+committee-of-organization = The organization's: it answers to everyone who votes
 committee-of-board = The board's: it does a part of the board's work, and answers to the board
 committee-purpose = What it is for
 committee-handles = What does it handle?
@@ -606,12 +633,23 @@ pnp-approvals = Approvals a change takes, for each part it touches
 
 ## Examples to start from
 starters-title = Something else
-starters-lede = Fill in a blank one, or start from what other groups have written. Nothing here is advice on the law where you are.
+starters-lede = Start from what other groups have written, or fill in a blank one. Nothing here is advice on the law where you are.
 blanks = Fill in a blank one
 starters-others = From other groups
 starters-others-note = Each asks a few questions, and writes it the way you do it.
 # { $count } examples that a group comes to need later on.
-starters-later = { $count } more, for when you need them
+subject-running = How the group runs itself
+subject-money = Money
+subject-people = People: volunteers, staff, and getting along
+subject-programs = Programs and events
+subject-places = Safety, and looking after places and things
+subject-records = Records, and speaking for the group
+starters-rest = For other kinds of groups
+starters-rest-note = { $count } more. They go by what you said your group does.
+starters-find = Find one
+starters-find-example = refunds, a bank card, somebody new
+starters-find-clear = Clear
+starters-find-none = Nothing here is about that. There are blank ones to fill in below.
 use-starter-instead = Use It Instead
 starter-added = In this draft
 
@@ -712,7 +750,7 @@ problem-committee-without-head = Nobody heads it. Its head chairs its meetings a
 problem-committee-head-unknown = Its head or its secretary, { $what }, is no position on it. The two are different positions, each sitting on the committee.
 problem-chapter-untitled = It needs a title.
 problem-chapter-unknown-owner = The committee that looks after it is gone.
-problem-chapter-unowned = No committee looks after it, so whoever acts between the members' meetings does.
+problem-chapter-unowned = No committee looks after it, so whoever acts between meetings does.
 problem-chapter-unknown-content = Something in it is gone.
 problem-section-empty = The section “{ $what }” is empty.
 problem-section-unknown-policy = The section “{ $what }” is a policy that is gone.

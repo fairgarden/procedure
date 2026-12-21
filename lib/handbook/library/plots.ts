@@ -172,7 +172,7 @@ const GROWING: Starter = asked({
     const raisedOnly = answers.choice('invasive') === 'raised'
     const annuals = answers.choice('annuals') === 'yes'
     const kind = choice('plant-kind', 'what it is, and where', { ...Object.fromEntries(limits.map(({ id, label }) => [id, label])), 'something-else': 'anything else' })
-    const height = count('plant-height', 'how tall it grows, in feet')
+    const height = duration('plant-height', 'its height once it is grown', 'feet')
     const approval = yesNo('structure-approved', `${approves} approved it`, 'nobody approved it')
     return {
       procedures: [
@@ -290,7 +290,7 @@ const GROWING: Starter = asked({
             },
             {
               requirement: { id: 'height', condition: all(atMost('structure-height', structure)), reason: `No taller than ${feet(structure)}.` },
-              facts: [count('structure-height', 'how tall it is, in feet')],
+              facts: [duration('structure-height', 'its height', 'feet')],
               met: { 'structure-height': structure },
               no: [{ id: 'tall', title: 'A trellis taller than the fence', facts: { 'structure-height': structure + 1 } }],
             },
@@ -511,7 +511,7 @@ const SEASONS: Starter = asked({
           [
             {
               requirement: { id: 'short-or-dark', condition: any(atMost('minutes-working', minutes), fails('daylight')), reason: `Working longer than ${minutes === 1 ? 'a minute' : `${minutes} minutes`} in daylight, a member keeps the gate open; after dark, they may close it.` },
-              facts: [duration('minutes-working', 'how long they are working', 'minutes'), yesNo('daylight', 'it is daylight', 'it is dark')],
+              facts: [duration('minutes-working', 'the time they are working', 'minutes'), yesNo('daylight', 'it is daylight', 'it is dark')],
               met: { 'minutes-working': minutes, daylight: true },
               no: [{ id: 'afternoon', title: 'An afternoon’s weeding, the gate shut', facts: { 'minutes-working': minutes + 60 } }],
               yes: [{ id: 'dark', title: 'Working after sunset, the gate shut', facts: { 'minutes-working': minutes + 60, daylight: false } }],

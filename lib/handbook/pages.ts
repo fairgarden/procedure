@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { parse } from 'yaml'
-import { hasBoard } from './bodies.ts'
+import { hasBoard, inTheirWords } from './bodies.ts'
 import { capitalize, scheduleInEnglish, shareName, type EnglishOptions } from './english.ts'
 import type { Html, Link, PhrasingContent, RootContent } from 'mdast'
 import { commentsFile, layoutOf, MARKDOWN_WIDTH, PARTS, phrasingMarkdown, policyComments, policyWords, readWords, REFERENCE, startsAnew, unwrapMarkdown, wrapLine, wrapLines, wrapMarkdown, type Layouts, type Refer, type WordsOptions } from './markdown.ts'
@@ -284,6 +284,9 @@ export const sectionWords = (handbook: Handbook, section: Section, options: Word
   return policy && policyWords(policy, options)
 }
 
+/** The same, for whoever votes there. */
+const changesHere = (handbook: Handbook): string => inTheirWords(handbook, changesInWords(handbook.bylaws.changes))
+
 /** What it takes to change the bylaws, in the words the app prints it in. */
 export const changesInWords = ({ noticeDays, votes, quorum, withoutNotice }: BylawsChanges): string => {
   const majority = !votes.atLeast && votes.numerator * 2 === votes.denominator && votes.of !== 'present'
@@ -309,7 +312,7 @@ export const bylawsMarkdown = (handbook: Handbook, options: WordsOptions = { cur
     })
   })
   // Where no section sets what it takes to change them, an article written from it does.
-  if (!handbook.bylaws.changes.setIn) nodes.push(heading(2, changesHeading(handbook)), words(layoutOf(changesInWords(handbook.bylaws.changes), options.layouts)))
+  if (!handbook.bylaws.changes.setIn) nodes.push(heading(2, changesHeading(handbook)), words(layoutOf(changesHere(handbook), options.layouts)))
   return markdownOf(nodes)
 }
 
@@ -598,7 +601,7 @@ const writePages = (handbook: Handbook, placing: Placing, options: WordsOptions,
   if (!handbook.bylaws.changes.setIn) {
     pages.set(
       `${CHANGES_FOLDER}/${PAGE}`,
-      markdownOf([heading(1, changesHeading(handbook)), words(layoutOf(changesInWords(handbook.bylaws.changes), layouts, MARKDOWN_WIDTH, refer(`${CHANGES_FOLDER}/${PAGE}`)))])
+      markdownOf([heading(1, changesHeading(handbook)), words(layoutOf(changesHere(handbook), layouts, MARKDOWN_WIDTH, refer(`${CHANGES_FOLDER}/${PAGE}`)))])
     )
   }
 

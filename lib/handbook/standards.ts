@@ -39,6 +39,8 @@ export const MODULES = {
   authorities: 'Integration with other services and apps',
   operations: 'Operations',
   projects: 'Projects',
+  staff: 'Staff and Pay',
+  programs: 'Programs and Services',
 } as const
 export type Module = keyof typeof MODULES
 
@@ -84,6 +86,7 @@ export const STANDARDS: readonly Standard[] = [
     'Who may join',
     'permission',
     {
+      'is-who-it-is-for': yes,
       'applicant-age': number,
       'guardian-is-member': yes,
       'applicant-hours': number,
@@ -216,7 +219,7 @@ export const STANDARDS: readonly Standard[] = [
   // Events.
   standard('events', 'activity-approval', 'Approving an activity that raises money', 'choice', { 'formal-fundraiser': yes, 'charges-or-sells': yes }),
   standard('events', 'permits', 'An event that needs a permit', 'permission', { 'asked-in-writing': yes, 'days-ahead': number, 'committee-approved': yes, 'insurance-shared': yes, 'needs-a-permit': yes }, { usual: 'proposing-in-time' }),
-  standard('events', 'fundraising', 'Raising money', 'permission', { approved: yes, 'all-to-charity': yes, 'results-reported': yes }, { usual: 'raising-money-in-the-groups-name' }),
+  standard('events', 'fundraising', 'Raising money', 'permission', { approved: yes, 'all-to-charity': yes, 'results-reported': yes, 'givers-told-what-for': yes, 'two-count-the-cash': yes, 'fundraiser-licensed': yes, 'fundraiser-has-a-share': yes }, { usual: 'raising-money-in-the-groups-name' }),
 
   // Operations: the places a group looks after.
   standard('operations', 'public-hours', 'Open to the public', 'permission', { 'weekly-open-hours': number, 'in-season': yes, 'bad-weather': yes, 'hours-posted': yes, 'posted-hours': number, 'weekend-posted-hours': number }, { usual: 'keeping-the-garden-open' }),
@@ -525,6 +528,45 @@ export const STANDARDS: readonly Standard[] = [
   // When the space is used, and how loudly.
   standard('operations', 'hours-of-use', 'Being in the space at an hour', 'permission', { hour: number, 'weekend-night': yes, 'making-noise': yes, 'is-member': yes, 'with-a-member': yes, 'during-open-hours': yes }, { usual: 'using-the-space-at-a-time' }),
   // Routines: whether one is due, by how often the policy that sets it says. Who sees that it is done is the authorities standard's, with the routine as the task.
+  // What any organization comes to, whatever it is for: the people it pays and trusts, who it helps and how, and what it is trusted with.
+  standard('staff', 'hiring', 'Filling a job', 'permission', { 'job-agreed': yes, 'job-posted': yes, 'references-asked': yes, 'terms-in-writing': yes, 'relative-of-a-decider': yes, 'relative-stepped-aside': yes }, { usual: 'filling-a-job' }),
+  standard('staff', 'leaders-pay', 'Setting the pay of whoever is in charge', 'permission', { 'deciders-gain-nothing': yes, 'jobs-compared': number, 'work-reviewed': yes, 'pay-written-down': yes }, { usual: 'setting-pay' }),
+  standard('staff', 'time-off', 'Taking time off', 'permission', { 'days-asked-for': number, 'days-off-left': number, 'days-ahead-asked': number, 'unwell-or-urgent': yes }, { usual: 'taking-time-off' }),
+  standard('operations', 'safeguarding', 'Working with children, or people at risk', 'permission', { 'check-rules-them-out': yes, 'background-clear': yes, 'checked-person-beside-them': yes, 'two-people-asked': yes, 'trained-to-notice-harm': yes, 'agreed-to-safeguards': yes, 'years-since-checked': number }, { usual: 'working-with-children-or-people-at-risk' }),
+  standard('operations', 'harm-reports', 'Who is told that somebody may be being harmed', 'choice', { 'how-sure': choice }, { usual: 'who-is-told-of-harm' }),
+  standard('operations', 'driving', 'Driving for the group', 'permission', { 'has-a-license': yes, 'car-insured': yes, 'drivers-age': number, 'years-without-accident': number }, { usual: 'driving-for-us' }),
+  standard('finances', 'travel', 'Paying for a trip', 'permission', { 'trip-for-the-group': yes, 'trip-agreed': yes }, { usual: 'paying-for-a-trip' }),
+  standard('programs', 'eligibility', 'Who gets help', 'permission', { 'who-it-is-for': yes, 'in-real-trouble': yes, 'says-they-need-it': yes, 'shows-they-need-it': yes, 'times-this-month': number, 'times-this-year': number, 'times-this-week': number }, { usual: 'getting-help' }),
+  standard('programs', 'enrollment', 'Being in a class', 'permission', { 'a-place-is-free': yes, 'form-signed': yes, 'fee-paid-or-lowered': yes, 'participants-age': number, 'fit-for-it': yes }, { usual: 'being-in-a-program' }),
+  standard('programs', 'refunds', 'How much of a fee is given back', 'choice', { 'group-called-it-off': yes, 'days-of-warning': number }, { usual: 'how-much-is-given-back' }),
+  standard('programs', 'fee-assistance', 'Paying less than the fee', 'permission', { 'cannot-pay-it-all': yes, 'money-left-for-it': yes, 'showed-what-they-earn': yes }, { usual: 'paying-less' }),
+  standard('programs', 'awards', 'Who may have a grant or a scholarship', 'permission', { 'fits-what-was-written': yes, 'related-to-who-chooses': yes, 'reported-on-the-last': yes, 'awards-in-a-row': number }, { usual: 'having-an-award' }),
+  standard('programs', 'adjustments', 'Saying no to what somebody needs', 'permission', { 'another-way-tried': yes, 'danger-or-ruin': yes, 'two-people-agreed-to-say-no': yes }, { usual: 'turning-down-what-somebody-needs' }),
+  standard('programs', 'exclusion', 'Keeping somebody away', 'permission', { 'hurt-or-threatened': yes, 'warned-and-went-on': yes, 'told-why-and-how-to-ask': yes, 'days-away': number }, { usual: 'keeping-somebody-away' }),
+  standard('programs', 'complaints', 'Closing a complaint', 'permission', { 'complaint-answered': yes, 'told-who-else-to-ask': yes, 'answered-by-who-it-is-about': yes }, { usual: 'closing-a-complaint' }),
+  standard('donations', 'restricted-gifts', 'Spending a gift meant for one thing', 'permission', { 'spent-on-what-it-is-for': yes, 'giver-agreed-in-writing': yes }, { usual: 'spending-a-gift-for-something' }),
+  standard('donations', 'receipts', 'What somebody who gives is sent', 'choice', { 'gift-size': money }, { usual: 'what-a-giver-is-sent' }),
+  standard('donations', 'naming-givers', 'Naming somebody who gave', 'permission', { 'agreed-to-be-named': yes }, { usual: 'naming-somebody-who-gave' }),
+  standard('finances', 'contracts', 'Who signs a contract', 'choice', { 'contract-cost': money, 'contract-months': number }, { usual: 'who-signs-a-contract' }),
+  standard('finances', 'large-purchases', 'Choosing who to buy from', 'permission', { 'prices-asked-for': number, 'only-one-sells-it': yes, 'purchase-cannot-wait': yes, 'decider-gains-from-it': yes }, { usual: 'choosing-a-seller' }),
+  standard('finances', 'reserve', 'Using what is set aside', 'permission', { 'could-not-be-seen-coming': yes, 'reserve-use-agreed': yes, 'months-to-put-back': number }, { usual: 'using-the-reserve' }),
+  standard('documents', 'personal-information', 'Passing on what we know about somebody', 'permission', { 'person-said-yes': yes, 'needs-it-to-help-them': yes, 'law-requires-it': yes }, { usual: 'passing-on-what-we-know' }),
+  standard('documents', 'account-access', 'Getting into the group’s accounts', 'permission', { 'needs-the-account': yes, 'sign-in-of-their-own': yes, 'second-step-on': yes }, { usual: 'having-an-account' }),
+  standard('documents', 'disclosure', 'Who may see the group’s papers', 'choice', { 'which-paper': choice }, { usual: 'who-may-see-a-paper' }),
+  standard('www', 'name-use', 'Putting our name on something', 'permission', { 'name-use-agreed': yes, 'for-a-candidate': yes, 'money-comes-to-the-group': yes, 'name-on-something-sold': yes }, { usual: 'putting-our-name-on-something' }),
+  standard('finances', 'card-purchases', 'Putting something on the group’s card', 'permission', { 'bought-for-the-group': yes, 'charge-amount': money, 'charge-agreed': yes, 'takes-out-cash': yes, 'earlier-receipts-in': yes }, { usual: 'putting-it-on-the-card' }),
+  standard('finances', 'late-payments', 'When a payment is late', 'choice', { 'days-late': number, 'keeping-to-a-plan': yes }, { usual: 'when-a-payment-is-late' }),
+  standard('documents', 'ai-tools', 'Using an AI tool', 'permission', { 'ai-tool-is-known': yes, 'given-something-private': yes, 'a-person-reads-it': yes, 'ai-decides-about-somebody': yes, 'readers-are-told': yes }, { usual: 'using-an-ai-tool' }),
+  standard('operations', 'home-alterations', 'Starting work on a home', 'permission', { 'home-work-agreed': yes, 'worker-licensed': yes, 'worker-insured': yes, 'permits-in-hand': yes, 'days-neighbors-told': number }, { usual: 'starting-work-on-a-home' }),
+  standard('operations', 'home-rentals', 'Renting out a home', 'permission', { 'months-rented-for': number, 'months-lived-there': number, 'homes-rented-out': number, 'told-who-moves-in': yes }, { usual: 'renting-it-out-is-fine' }),
+  standard('operations', 'parking', 'Parking here', 'permission', { 'leaves-the-way-clear': yes, 'the-space-is-theirs': yes, 'days-without-moving': number }, { usual: 'parking-here' }),
+  standard('programs', 'animal-adoption', 'Taking an animal home', 'permission', { 'adopters-age': number, 'everyone-met-the-animal': yes, 'home-allows-animals': yes, 'somebody-asked-about-them': yes, 'seen-by-a-vet': yes, 'cannot-have-young': yes }, { usual: 'taking-an-animal-home' }),
+  standard('programs', 'animal-fostering', 'Looking after an animal at home', 'permission', { 'animals-with-them': number, 'home-was-seen': yes, 'own-animals-have-shots': yes }, { usual: 'looking-after-one-at-home' }),
+  standard('programs', 'euthanasia', 'When it is the kindest thing', 'permission', { 'vet-says-no-recovery': yes, 'people-who-agreed': number, 'vet-says-it-cannot-wait': yes, 'for-room-or-money': yes }, { usual: 'when-it-is-the-kindest-thing' }),
+  standard('operations', 'recurring-work', 'What comes round again', 'statement', {}, { usual: 'what-comes-round-again' }),
+  standard('operations', 'closures', 'Who calls something off', 'choice', { 'danger-right-now': yes, 'officials-say-close': yes }, { usual: 'who-calls-it-off' }),
+  standard('procedure', 'policy-review', 'When a policy is looked over', 'statement', {}, { terms: ['review-months', 'review-by'], usual: 'when-a-policy-is-looked-over' }),
+  standard('membership', 'board-service', 'Doing one’s part on the board', 'permission', { 'board-meetings-attended': number, 'board-meetings-held': number, 'gave-something-this-year': yes, 'signed-this-year': yes, 'kept-confidences': yes }, { usual: 'doing-ones-part-on-the-board' }),
   standard('operations', 'routines', 'Whether a routine is due', 'choice', { routine: choice, 'days-since': number, month: choice }, { usual: 'when-routines-are-done' }),
   standard(
     'finances',
