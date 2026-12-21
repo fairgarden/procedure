@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   conditionInEnglish,
   factValueInEnglish,
+  itemText,
   letterFor,
   listInEnglish,
   moneyInEnglish,
@@ -203,6 +204,22 @@ describe('policies in English', () => {
       '      (i) the applicant is a student;',
       "      (ii) the applicant's age is more than 65 years.",
     ])
+  })
+
+  it('says an exception once, after the list, where all of it has the same one', () => {
+    const yes = (fact: string): Test => ({ fact, is: true })
+    const shared: PermissionPolicy = {
+      ...membership(),
+      facts: [...facts, { id: 'agreed', type: 'yes-no', label: 'the applicant agreed to the rules', negative: 'the applicant has not agreed' }, { id: 'guest', type: 'yes-no', label: 'somebody vouches for them', negative: 'nobody vouches for them' }],
+      requirements: ['nearby', 'agreed'].map((fact) => ({ id: fact, condition: { match: 'all', tests: [yes(fact)] }, unless: { match: 'all', tests: [yes('guest')] } })),
+    }
+    const lines = policyText(shared, USD).split('\n')
+    expect(lines.slice(1)).toEqual(['(a) the applicant lives nearby;', '(b) the applicant agreed to the rules.', 'None of this is asked when somebody vouches for them.'])
+    // In the one rule by itself, as in a comment over it, it is still said.
+    expect(itemText(shared, 'nearby', USD).join(' ')).toBe('(a) the applicant lives nearby, unless somebody vouches for them')
+    // And in each where they differ.
+    const differing = { ...shared, requirements: [shared.requirements[0], { ...shared.requirements[1], unless: undefined }] }
+    expect(policyText(differing, USD)).toContain('(a) the applicant lives nearby, unless somebody vouches for them;')
   })
 
   it('finishes the sentence with one requirement, and is the sentence with none', () => {

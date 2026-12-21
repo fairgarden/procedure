@@ -11,3 +11,7 @@
 .note {
   color: var(--role-muted);
 }
+
+.beside > * {
+  flex: 0 1 auto;
+}

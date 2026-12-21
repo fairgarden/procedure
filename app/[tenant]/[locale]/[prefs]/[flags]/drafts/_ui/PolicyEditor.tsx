@@ -32,6 +32,8 @@ const useWords = () => ({
     amendments: useText(LocaleDrafts.TopicAmendments),
     grievances: useText(LocaleDrafts.TopicGrievances),
     money: useText(LocaleDrafts.TopicMoney),
+    staff: useText(LocaleDrafts.TopicStaff),
+    programs: useText(LocaleDrafts.TopicPrograms),
     conduct: useText(LocaleDrafts.TopicConduct),
     safety: useText(LocaleDrafts.TopicSafety),
     events: useText(LocaleDrafts.TopicEvents),

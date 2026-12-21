@@ -23,11 +23,14 @@ import { putExample, readExample, readPolicy } from '@fairgarden/procedure/lib/f
 import { pathOf } from '@fairgarden/procedure/lib/handbook/files'
 import { bylawsAsRule, ruleAsBylaws } from '@fairgarden/procedure/lib/handbook/in-step'
 import { keysToKeep, takeUpdate, updatesIn } from '@fairgarden/procedure/lib/handbook/updates'
-import { keep, keptIn } from '@fairgarden/procedure/lib/kept'
+import { keep, keepAbout, keptIn } from '@fairgarden/procedure/lib/kept'
+import { lookOver } from '@fairgarden/procedure/lib/upkeep'
+import type { KeptKind } from '@fairgarden/procedure/lib/handbook/upkeep'
 import { standingOf } from '@fairgarden/procedure/lib/people'
 import { updatesNow, updatingOf } from '@fairgarden/procedure/lib/updates-page'
-import { decides, emptyHandbook, Id, isRefusal, type Handbook } from '@fairgarden/procedure/lib/handbook/model'
+import { ABOUT, decides, emptyHandbook, Id, isRefusal, type Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import { chapterOf, homesOf } from '@fairgarden/procedure/lib/handbook/placement'
+import { alsoTakes, alsoWhen } from '@fairgarden/procedure/lib/handbook/additions'
 import { agree, setTerms, takeOut, turn, unreadIn } from '@fairgarden/procedure/lib/handbook/adjust'
 import { setUnneeded } from '@fairgarden/procedure/lib/handbook/basics'
 import { inconsistencyIn, reopenInconsistency, settleInconsistency as settleIt } from '@fairgarden/procedure/lib/handbook/inconsistencies'
@@ -35,7 +38,7 @@ import { moveToPnp, suggestionsIn } from '@fairgarden/procedure/lib/handbook/sug
 import { tellAgent } from '@fairgarden/procedure/lib/agent/findings'
 import { readReply, ReplyError } from '@fairgarden/procedure/lib/agent/reply'
 import { addBlank, BLANKS } from '@fairgarden/procedure/lib/handbook/blanks'
-import { blankCandidates, candidatesIn, copyTheirs, formFor, itemIn, settleWith, writeItem } from '@fairgarden/procedure/lib/handbook/checklist'
+import { askedFor, blankCandidates, candidatesIn, copyTheirs, formFor, itemIn, oursIn, settleWith, writeItem } from '@fairgarden/procedure/lib/handbook/checklist'
 import { FIRST_QUESTIONS, writeFirst } from '@fairgarden/procedure/lib/handbook/first'
 import { readAnswers, unanswered, unreadable, wholeOnly, type Answers, type Question } from '@fairgarden/procedure/lib/handbook/questions'
 import { tryOut } from '@fairgarden/procedure/lib/handbook/trial'
@@ -162,16 +165,18 @@ export async function startDraft(place: Place, _state: ActionState, form: FormDa
     // What it starts from: an item of the checklist, to settle first; or an example, which is in it from the start.
     const start = String(form.get('start') ?? '')
     const { handbook } = await drafts.inForce(tenant)
-    const from = [...candidatesIn(handbook), ...blankCandidates()].find((candidate) => candidate.start === start)
+    const ours = oursIn(handbook).find((candidate) => candidate.start === start)
+    const from = ours ?? [...candidatesIn(handbook), ...blankCandidates()].find((candidate) => candidate.start === start)
     const typed = text(String(form.get('title') ?? '')).slice(0, 200)
     // A word typed to find it is not what they would call it.
     const title = from && !from.start.startsWith('blank:') && !typed.includes(' ') ? from.title : typed
     needed(title)
     const summary = text(String(form.get('summary') ?? '')).slice(0, 2000) || null
     // Named for the item it starts from, as picked: it follows what it settles, as one the checklist starts does.
-    const named = from?.start.startsWith('item:') && title === from.title
+    const named = !ours && from?.start.startsWith('item:') && title === from.title
     const draft = await drafts.createDraft(tenant, sub, { title, summary, groups: groupsIn(form), ...(named ? { kind: 'checklist' as const } : {}) })
     if (form.get('with') === 'agent') return { to: `/drafts/${draft.id}/agent` }
+    if (ours) return { to: `/drafts/${draft.id}/${ours.to}` }
     const [kind, id] = from?.start.split(':') ?? []
     if (kind === 'item') return { to: `/drafts/${draft.id}/checklist/${id}` }
     if (kind === 'blank' || STARTERS.some((starter) => starter.id === id && starter.questions)) return { to: `/drafts/${draft.id}/starters/${id}` }
@@ -431,6 +436,17 @@ export async function adjustPolicy(place: Place, draft: string, id: string, _sta
         if (unread.length > 0) throw new NumbersError(unread.map((label) => ({ label, min: 0, whole: false })))
         if (!decides(before)) {
           documents.policies[id] = setTerms(before, set)
+          return
+        }
+        if (verb === 'also') {
+          const so = text(String(form.get('so') ?? ''))
+          const told = text(String(form.get('told') ?? ''))
+          needed(so)
+          if (before.kind === 'permission') documents.policies[id] = alsoTakes(turn(before, numbers), so, told)
+          else {
+            needed(told)
+            documents.policies[id] = alsoWhen(turn(before, numbers), so, told)
+          }
           return
         }
         const changed =
@@ -718,6 +734,37 @@ export async function actOnSuggestion(place: Place, draft: string | null, key: s
       if (!moveToPnp(writing, suggestion.article, suggestion.section)) throw new DraftError('changed_meanwhile')
     })
     return draft === null ? { to: `/drafts/${into}` } : undefined
+  })
+}
+
+/**
+ * Keeping one policy or procedure in force up to date. `change` starts a draft
+ * called `title`, at the questions it was written from where it was, or else
+ * at the thing itself; `right` says that it is right as it is, which changes
+ * no rule, and is kept for the site.
+ */
+export async function keepUp(place: Place, kind: KeptKind, thing: string, title: string, _state: ActionState, form: FormData): Promise<ActionState> {
+  return act(place, async ({ tenant, sub }) => {
+    const [kept, id] = [oneOf(kind, ['policies', 'procedures'] as const, 'policies'), Id.parse(thing)]
+    const { handbook } = await drafts.inForce(tenant)
+    if (!Object.hasOwn(handbook[kept], id)) throw new DraftError('changed_meanwhile')
+    if (intentOf(form).verb === 'right') {
+      if (!(await standingOf(tenant, sub)).drafts) throw new DraftError('not_allowed')
+      if (!(await lookOver(tenant, sub, kept, id))) throw new DraftError('changed_meanwhile')
+      return
+    }
+    if (holderOf(handbook, { kind: kept, id })) throw new HeldError()
+    const draft = await drafts.createDraft(tenant, sub, { title: title.slice(0, 200) })
+    return { to: `/drafts/${draft.id}/${askedFor(handbook, kept, id) ?? `${kept}/${id}`}` }
+  })
+}
+
+/** What the group does, or has: what is on its checklist follows, and no rule does. */
+export async function saveAbout(place: Place, _state: ActionState, form: FormData): Promise<ActionState> {
+  return act(place, async ({ tenant, sub }) => {
+    if (!(await standingOf(tenant, sub)).drafts) throw new DraftError('not_allowed')
+    const picked = new Set(form.getAll('about').map(String))
+    await keepAbout(tenant, sub, ABOUT.filter((each) => picked.has(each)))
   })
 }
 

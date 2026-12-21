@@ -34,6 +34,7 @@ const PROPOSALS: Starter = asked({
       label: 'What kinds of programming does the group hold?',
       columns: [{ id: 'kind', label: 'Kind' }],
       value: [{ kind: 'Gardening workshops' }, { kind: 'Children’s and educational programs' }, { kind: 'Wellness' }, { kind: 'Volunteering' }, { kind: 'Arts and culture' }, { kind: 'Community gatherings' }],
+      elsewhere: [{ kind: 'Classes and workshops' }, { kind: 'Children’s and educational programs' }, { kind: 'Wellness' }, { kind: 'Volunteering' }, { kind: 'Arts and culture' }, { kind: 'Community gatherings' }],
       most: 12,
       more: true,
     },
@@ -357,8 +358,8 @@ const PARTNERS: Starter = asked({
           'assuming-the-risk',
           'Assuming the risk',
           'safety',
-          'Everyone knows gardening has its risks, and takes care.',
-          'Gardening has its risks: injury, and tools, soil, plants, insects and weather. Each member takes on the risk of taking part, and holds {held} harmless from any claim that comes of it. Members garden safely, and report any hazard at once.',
+          'Everyone knows that taking part has its risks, and takes care.',
+          'What we do together has its risks: injury, and tools, insects and weather among them. Each member takes on the risk of taking part, and holds {held} harmless from any claim that comes of it. Members take care, and report any hazard at once.',
           { terms: [words('held', 'Whom members hold harmless', phrase(answers.text('held')))] }
         ),
       ],

@@ -16,20 +16,23 @@ export function OneButton({
   solid = false,
   destructive = false,
   beside,
+  small = false,
   children,
 }: {
   action: EditorAction
   intent: string
   solid?: boolean
   destructive?: boolean
-  /** Other buttons, after it. */
+  /** Other buttons, after it: as big as it is. */
   beside?: ReactNode
+  /** In a list, where it is one of many. */
+  small?: boolean
   children: ReactNode
 }) {
   return (
     <EditorForm action={action} quiet>
       <div className={styles.buttons}>
-        <IntentButton intent={intent} variant={solid ? 'solid' : undefined} destructive={destructive} size={beside ? 'md' : 'sm'}>
+        <IntentButton intent={intent} variant={solid ? 'solid' : undefined} destructive={destructive} size={beside && !small ? 'md' : 'sm'}>
           {children}
         </IntentButton>
         {beside}

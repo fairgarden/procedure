@@ -28,7 +28,7 @@ export const COMMITTEES_BASIC: Basic = {
       kind: 'choice',
       label: 'How is its head chosen?',
       options: options({
-        committee: ['The committee chooses one of its members', 'What happens anyway, where nobody else has named one.'],
+        committee: ['The committee chooses one of the people on it', 'What happens anyway, where nobody else has named one.'],
         elected: 'The members elect them',
         appointed: 'The executive committee appoints them',
       }, 'committee'),
@@ -48,7 +48,7 @@ export const COMMITTEES_BASIC: Basic = {
       more: true,
       kind: 'number',
       label: 'From how many members does a committee hold meetings of its own?',
-      note: 'A smaller one agrees things among its members, and reports to the members’ meetings.',
+      note: 'A smaller one agrees things between the people on it, and reports to the members’ meetings.',
       min: 2,
       max: 20,
       value: 4,
@@ -117,7 +117,7 @@ export const COMMITTEES_BASIC: Basic = {
           no: [{ id: 'nobody-to-lead', title: 'Plenty of keen members, and nobody to lead', facts: { 'has-head': false } }],
         },
       ] satisfies Part[],
-      { id: 'garden-tours', title: 'A tours committee, with its work written down, its members and a head' }
+      { id: 'garden-tours', title: 'A tours committee, with its work written down, people on it and a head' }
     )
     const meetings = permission(
       {

@@ -438,6 +438,100 @@ export interface Messages {
    */
   DisagreementOther: Message<Record<never, never>>
   /**
+   * Keeping a policy up to date: when it changed, and when somebody last read it and said that it is right.
+   *
+   * ```ftl
+   * upkeep-title = Keeping it up to date
+   * ```
+   */
+  UpkeepTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * upkeep-changed = It was last changed on { DATETIME($date, dateStyle: "long") }, in version { $number }: “{ $title }”.
+   * ```
+   */
+  UpkeepChanged: Message<{
+    date: Date | number | DateValue
+    number: string | number | NumberValue | Date | DateValue
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * upkeep-looked = { $name } looked it over on { DATETIME($date, dateStyle: "long") }, and said that it is right as it is.
+   * ```
+   */
+  UpkeepLooked: Message<{
+    date: Date | number | DateValue
+    name: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * upkeep-due = { $months ->
+   *     [12] Nobody has looked at it for over a year. Is it still what people do?
+   *    *[other] Nobody has looked at it for over { $months } months. Is it still what people do?
+   *   }
+   * ```
+   */
+  UpkeepDue: Message<{
+    months: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * upkeep-change = Suggest a Change
+   * ```
+   */
+  UpkeepChange: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * upkeep-right = It Is Still Right
+   * ```
+   */
+  UpkeepRight: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * upkeep-draft-title = Changing “{ $title }”
+   * ```
+   */
+  UpkeepDraftTitle: Message<{
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * upkeep-versions = The { $count } versions that changed it
+   * ```
+   */
+  UpkeepVersions: Message<{
+    count: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * upkeep-list-title = Worth looking over
+   * ```
+   */
+  UpkeepListTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * upkeep-list-about = Nobody has looked at these for a while. Read each one, and ask somebody who goes by it: is it still what people do?
+   * ```
+   */
+  UpkeepListAbout: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * upkeep-since = Last changed, or looked over, on { DATETIME($date, dateStyle: "long") }.
+   * ```
+   */
+  UpkeepSince: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * ```ftl
+   * upkeep-more = { $count } more
+   * ```
+   */
+  UpkeepMore: Message<{
+    count: string | number | NumberValue | Date | DateValue
+  }>
+  /**
    * ```ftl
    * suggestions-title = Easier to keep up to date
    * ```
@@ -445,7 +539,7 @@ export interface Messages {
   SuggestionsTitle: Message<Record<never, never>>
   /**
    * ```ftl
-   * suggestions-about = These parts of your bylaws are about running things day to day, or hold a sum of money that will want changing. In your policies and procedures they could be changed without notice and a vote of the members each time. Moving one keeps its words exactly as they are, and the members agree to the move once, in a draft.
+   * suggestions-about = These parts of your bylaws are about running things day to day, or hold a sum of money that will want changing. In your policies and procedures they could be changed without notice and a vote at a meeting each time. Moving one keeps its words exactly as they are, and is agreed to once, in a draft.
    * ```
    */
   SuggestionsAbout: Message<Record<never, never>>
@@ -1116,13 +1210,13 @@ export interface Messages {
   Checklist: Message<Record<never, never>>
   /**
    * ```ftl
-   * checklist-lede = What every group comes to need written down. Check each off your own way: answer a few questions, take an example, write it yourself, or point to what you have.
+   * checklist-lede = What a group comes to need written down. Check each off your own way: answer a few questions, take an example, write it yourself, or point to what you have.
    * ```
    */
   ChecklistLede: Message<Record<never, never>>
   /**
    * ```ftl
-   * checklist-note = What every group comes to need written down. It goes better before anybody needs the answer.
+   * checklist-note = What a group comes to need written down. It goes better before anybody needs the answer.
    * ```
    */
   ChecklistNote: Message<Record<never, never>>
@@ -1130,7 +1224,7 @@ export interface Messages {
    * { $title } is the draft that a new group is writing.
    *
    * ```ftl
-   * checklist-writing = What every group comes to need written down. Whatever you do here goes in “{ $title }”.
+   * checklist-writing = What a group comes to need written down. Whatever you do here goes in “{ $title }”.
    * ```
    */
   ChecklistWriting: Message<{
@@ -1154,6 +1248,14 @@ export interface Messages {
   }>
   /**
    * ```ftl
+   * checklist-drafting = { $count } being drafted
+   * ```
+   */
+  ChecklistDrafting: Message<{
+    count: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
    * checklist-bylaws = In the bylaws
    * ```
    */
@@ -1164,6 +1266,52 @@ export interface Messages {
    * ```
    */
   ChecklistProcedures: Message<Record<never, never>>
+  /**
+   * What is on the list depends on what the group said it does.
+   *
+   * ```ftl
+   * checklist-others = { $count } more that other groups write down
+   * ```
+   */
+  ChecklistOthers: Message<{
+    count: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * checklist-others-note = Your list has what a group like yours comes to need. If one of these is for you too, open it and answer it: it goes on your list.
+   * ```
+   */
+  ChecklistOthersNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * checklist-about-label = What does your group do, or have?
+   * ```
+   */
+  ChecklistAboutLabel: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * checklist-about-ask = No two groups need the same things written down. Your list has what a group like yours comes to need, and leaves out the rest.
+   * ```
+   */
+  ChecklistAboutAsk: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * checklist-about-save = Save
+   * ```
+   */
+  ChecklistAboutSave: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * checklist-about-say = Say what your group does
+   * ```
+   */
+  ChecklistAboutSay: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * checklist-about-change = Change what your group does
+   * ```
+   */
+  ChecklistAboutChange: Message<Record<never, never>>
   /**
    * ```ftl
    * checklist-asked = Asked by { $name }
@@ -1388,6 +1536,14 @@ export interface Messages {
    */
   StartsWhen: Message<Record<never, never>>
   /**
+   * Before how often: "Done every year".
+   *
+   * ```ftl
+   * done-every = Done
+   * ```
+   */
+  DoneEvery: Message<Record<never, never>>
+  /**
    * ```ftl
    * ends-when = Ends when
    * ```
@@ -1467,8 +1623,8 @@ export interface Messages {
    * ```ftl
    * bylaws-change-notice = { $days ->
    *     [0] A change may be voted on as soon as it is proposed.
-   *     [one] A change is in front of the members for { $days } day before they vote.
-   *    *[other] A change is in front of the members for { $days } days before they vote.
+   *     [one] A change is in front of everyone for { $days } day before they vote.
+   *    *[other] A change is in front of everyone for { $days } days before they vote.
    *   }
    * ```
    */
@@ -1499,7 +1655,7 @@ export interface Messages {
   }>
   /**
    * ```ftl
-   * bylaws-change-present-more-than = It is adopted when more than { $share } of the members present, abstaining or not, are for it.
+   * bylaws-change-present-more-than = It is adopted when more than { $share } of those present, abstaining or not, are for it.
    * ```
    */
   BylawsChangePresentMoreThan: Message<{
@@ -1507,7 +1663,7 @@ export interface Messages {
   }>
   /**
    * ```ftl
-   * bylaws-change-present-at-least = It is adopted when at least { $share } of the members present, abstaining or not, are for it.
+   * bylaws-change-present-at-least = It is adopted when at least { $share } of those present, abstaining or not, are for it.
    * ```
    */
   BylawsChangePresentAtLeast: Message<{
@@ -2020,7 +2176,7 @@ export interface Messages {
   Officers: Message<Record<never, never>>
   /**
    * ```ftl
-   * officers-note = The members elect them. They write down how votes went, and put into force what has been approved.
+   * officers-note = They are elected. They write down how votes went, and put into force what has been approved.
    * ```
    */
   OfficersNote: Message<Record<never, never>>
@@ -2032,7 +2188,7 @@ export interface Messages {
   ExecutiveCommittee: Message<Record<never, never>>
   /**
    * ```ftl
-   * board-note = Its directors look after the organization between the members' meetings, and approve changes to what no committee looks after.
+   * board-note = Its directors look after the organization between meetings, and approve changes to what no committee looks after.
    * ```
    */
   BoardNote: Message<Record<never, never>>
@@ -2166,13 +2322,13 @@ export interface Messages {
   KindWorkingGroup: Message<Record<never, never>>
   /**
    * ```ftl
-   * membership = The membership
+   * membership = Everyone who votes
    * ```
    */
   Membership: Message<Record<never, never>>
   /**
    * ```ftl
-   * membership-note = Every member in good standing, as Members knows them.
+   * membership-note = Everyone in good standing, as Members knows them.
    * ```
    */
   MembershipNote: Message<Record<never, never>>
@@ -2255,6 +2411,77 @@ export interface Messages {
    */
   PrintAsOf: Message<{
     date: Date | number | DateValue
+    number: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * find = Find a policy or a procedure
+   * ```
+   */
+  Find: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * find-example = refunds, keys, who can spend
+   * ```
+   */
+  FindExample: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * find-clear = Clear
+   * ```
+   */
+  FindClear: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * find-none = Nothing is about that. Try another word for it.
+   * ```
+   */
+  FindNone: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * nothing-here = There is nothing here
+   * ```
+   */
+  NothingHere: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * nothing-here-note = It may have been renamed or taken out since somebody gave you the link.
+   * ```
+   */
+  NothingHereNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * no-longer-in-force = No longer in force
+   * ```
+   */
+  NoLongerInForce: Message<Record<never, never>>
+  /**
+   * $title is what the draft that took it out was called.
+   *
+   * ```ftl
+   * taken-out-in = It was taken out on { DATETIME($date, dateStyle: "long") }, in version { $number }: “{ $title }”.
+   * ```
+   */
+  TakenOutIn: Message<{
+    date: Date | number | DateValue
+    number: string | number | NumberValue | Date | DateValue
+    /**
+     * is what the draft that took it out was called.
+     */
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * what-it-said = What it said
+   * ```
+   */
+  WhatItSaid: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * what-changed-in = What Version { $number } Changed
+   * ```
+   */
+  WhatChangedIn: Message<{
     number: string | number | NumberValue | Date | DateValue
   }>
 }

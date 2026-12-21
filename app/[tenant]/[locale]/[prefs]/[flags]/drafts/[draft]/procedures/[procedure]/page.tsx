@@ -8,7 +8,7 @@ import { editorOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page
 import { digestOf } from '@fairgarden/procedure/lib/handbook/files'
 import { holderOf } from '@fairgarden/procedure/lib/handbook/inherit'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
-import { homesOf } from '@fairgarden/procedure/lib/handbook/placement'
+import { homesOf, inOrder } from '@fairgarden/procedure/lib/handbook/placement'
 import { problemsIn } from '@fairgarden/procedure/lib/handbook/structure'
 import { ProcedureSteps } from '@fairgarden/procedure/lib/ui/Documents'
 import { askedFor } from '@fairgarden/procedure/lib/handbook/checklist'
@@ -86,7 +86,7 @@ export default async function ProcedureEditorPage({ params, searchParams }: Prop
           >
             <ProcedureEditor
               procedure={procedure}
-              policies={Object.values(handbook.policies).map(({ id: policy, title, kind }) => ({ id: policy, title, kind }))}
+              policies={inOrder(handbook, 'policies').map(({ id: policy, title, kind }) => ({ id: policy, title, kind }))}
               roles={rolesIn(handbook)}
               draft={draft.id}
               action={action}

@@ -4,7 +4,8 @@ import { aFairHearing, BECOMING_A_MEMBER, ENDING_A_MEMBERSHIP, leaving, MEMBER_I
 import { AGREEMENT_SIGNED, APPLICATION_REVIEWED, CAME_TO_A_MEETING, FEE_PAID, FORM_COMPLETED, IN_GOOD_STANDING, JOINED_A_COMMITTEE, MISSED_IN_A_ROW, TIME_SINCE_JOINED, VOTES_CAST, VOTES_FOR } from '../library/facts.ts'
 import { all, atLeast, count, fails, holds, lessThan, yesNo } from '../library/helpers.ts'
 import { words } from '../library/terms.ts'
-import { always, SHARES, days, enough, factIn, inWords, months, options, orAlways, permission, sentence, shareTest, type Part, type ShareName } from './write.ts'
+import { oneOfThem } from '../calling.ts'
+import { always, SHARES, days, enough, factIn, inWords, months, oneOf, options, orAlways, permission, sentence, shareTest, type Part, type ShareName } from './write.ts'
 
 /**
  * The basics about members: what the group is for, who belongs, who is in
@@ -88,12 +89,50 @@ const COMMITTEE_WELCOMED = yesNo(
 
 const reasonOf = (policy: PermissionPolicy, id: string) => policy.requirements.find((requirement) => requirement.id === id)?.reason
 
+/** Who votes, as it is asked: its board alone, or its members, by what they are called where that is something else. */
+export const votersAsked = (votes: string, called: string): { boardRun?: boolean; member?: { one: string; many: string } } => {
+  if (votes === 'board') return { boardRun: true }
+  const many = called.trim().replace(/^(the|our)\s+/i, '').replace(/[.,;:!?]+$/, '').slice(0, 24).trim().toLowerCase()
+  return many && many !== 'members' ? { member: { one: oneOfThem(many), many } } : {}
+}
+
 export const WHO_BELONGS_BASIC: Basic = {
   id: 'who-belongs',
   title: 'Who belongs',
   asks: 'Who can become a member, and who says yes?',
   why: 'Without it, membership is whatever whoever is there that day thinks it is, and someone is always turned away, or let in, unfairly.',
   questions: [
+    // Worded without the word itself: what is asked here is what everybody is called from then on.
+    {
+      id: 'votes',
+      kind: 'choice',
+      label: 'Who has a vote in the big decisions?',
+      options: options({
+        members: ['Everyone who belongs to it', 'As in an association, a club, a co-op or a congregation.'],
+        board: ['Its board, and nobody else', 'As in most charities: people give, volunteer or are helped, and a board answers for it.'],
+      }),
+      value: 'members',
+    },
+    {
+      id: 'called',
+      kind: 'text',
+      optional: true,
+      more: true,
+      when: { question: 'votes', is: ['members'] },
+      label: 'What are they called, together?',
+      note: 'As “residents”, “owners”, “neighbors” or “players”: the documents then say so everywhere. Left empty, they are called what most groups call them.',
+      example: 'residents',
+      value: '',
+    },
+    {
+      id: 'be',
+      kind: 'text',
+      optional: true,
+      label: 'Who can belong to it?',
+      note: 'Finish the sentence: somebody can belong to it if… Left empty, anybody can.',
+      example: 'they own a home at Elm Court',
+      value: '',
+    },
     {
       id: 'age',
       more: true,
@@ -150,7 +189,17 @@ export const WHO_BELONGS_BASIC: Basic = {
     const hours = answers.number('hours')
     const first = answers.several('first')
     const decides = answers.choice('decides')
+    const be = oneOf(answers.text('be'))
     const parts: Part[] = []
+    // An owner, a parent of a pupil, a nurse with a license: what a group that is not for everybody is for.
+    if (be) {
+      parts.push({
+        requirement: { id: 'one-of-them', condition: all(holds('is-who-it-is-for')), reason: `Somebody can belong only if ${be}.` },
+        facts: [yesNo('is-who-it-is-for', be, 'it is for others than them')],
+        met: { 'is-who-it-is-for': true },
+        no: [{ id: 'not-one-of-them', title: 'Somebody it is not for', facts: { 'is-who-it-is-for': false } }],
+      })
+    }
     if (age > 0) {
       parts.push({
         requirement: {
@@ -251,6 +300,7 @@ export const WHO_BELONGS_BASIC: Basic = {
       article: 'Membership',
       sections: [{ id: 'becoming-a-member', title: 'Becoming a member', policy: 'becoming-a-member' }],
       policies: [policy],
+      voters: votersAsked(answers.choice('votes'), answers.text('called')),
     }
   },
   policies: ['becoming-a-member'],

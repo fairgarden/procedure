@@ -1,0 +1,711 @@
+import { capitalize, days, months, options, orAlways, permission, phrase, type Part } from '../basics/write.ts'
+import { idFrom, type ChoicePolicy } from '../model.ts'
+import type { Starter } from '../starters.ts'
+import { asked } from './asked.ts'
+import { all, among, amount, answer, atMost, choice, count, duration, holds, yesNo } from './helpers.ts'
+import { enoughOf, must, mustNot, noMoreThan, procedure, step } from './rule.ts'
+import { routine, words } from './terms.ts'
+
+/**
+ * Looking after what a group is trusted with: money given for something,
+ * money set aside, contracts and what they cost, what it knows about people,
+ * its name, and its own policies, which nobody trusts once they are out of
+ * date.
+ */
+
+const yesOrNo = options({ yes: 'Yes', no: 'No' })
+
+const RESTRICTED: Starter = asked({
+  id: 'money-given-for-something',
+  stage: 'running',
+  title: 'Gifts meant for one thing',
+  description: 'A gift or a grant for one thing is spent on that, kept apart in the books, and never quietly used for something else.',
+  topic: 'money',
+  chapter: 'Money',
+  questions: [
+    { id: 'tracks', kind: 'text', label: 'Who keeps track of it?', value: 'the treasurer' },
+    { id: 'reports', kind: 'choice', label: 'Is whoever gave it told how it was spent?', options: yesOrNo, value: 'yes' },
+  ],
+  fill(answers) {
+    const tracks = capitalize(phrase(answers.text('tracks')))
+    return {
+      procedures: [
+        procedure('looking-after-a-gift-for-something', 'Looking after a gift meant for one thing', 'So people who give can trust that it did what they gave it for.', 'Somebody gives money for one thing', 'It was spent on that, and they know it', [
+          step('write', tracks, 'writes down what it is for, in the giver’s own words, and keeps it on a line of its own'),
+          step('spend', tracks, 'checks each time that what it is spent on is what it was given for', ['spending-a-gift-for-something', 'Pay for it with other money, or ask whoever gave it.']),
+          ...(answers.choice('reports') === 'yes' ? [step('tell', tracks, 'tells whoever gave it what it paid for, once it is spent and at least once a year')] : []),
+        ]),
+      ],
+      policies: [
+        permission(
+          { id: 'spending-a-gift-for-something', title: 'Spending a gift meant for one thing', topic: 'money', purpose: 'Whoever gives for one thing trusts the group to do that thing.', notes: 'Where nobody can be asked any more, the law may let a court or the state say what else it can be used for.', subject: 'Money given for one thing', action: 'be spent' },
+          [
+            {
+              requirement: { id: 'for-that', condition: { match: 'any', tests: [holds('spent-on-what-it-is-for'), holds('giver-agreed-in-writing')] }, reason: 'It is spent on what it was given for, or whoever gave it agrees in writing to something else.' },
+              facts: [yesNo('spent-on-what-it-is-for', 'it is for what it was given for', 'it is for something else'), yesNo('giver-agreed-in-writing', 'whoever gave it agreed in writing to something else', 'whoever gave it has not agreed to anything else')],
+              met: { 'spent-on-what-it-is-for': true, 'giver-agreed-in-writing': false },
+              yes: [{ id: 'they-agreed', title: 'The roof was fixed already, and they agreed to new windows', facts: { 'spent-on-what-it-is-for': false, 'giver-agreed-in-writing': true } }],
+              no: [{ id: 'the-rent', title: 'The roof money, for a late rent', facts: { 'spent-on-what-it-is-for': false } }],
+            },
+          ],
+          { id: 'the-roof', title: 'Money for the roof, spent on the roof' }
+        ),
+      ],
+    }
+  },
+})
+
+const GIVERS: Starter = asked({
+  id: 'people-who-give',
+  stage: 'running',
+  title: 'People who give',
+  description: 'The receipt they are sent, and that nobody is named, or has their address passed on, without saying yes.',
+  topic: 'money',
+  chapter: 'Money',
+  questions: [
+    { id: 'from', kind: 'number', money: true, label: 'From how much is somebody sent a receipt?', note: 'In the United States, somebody needs one for $250 or more to have it off their taxes.', min: 1, max: 1_000_000, value: 250 },
+    { id: 'within', kind: 'number', label: 'How soon?', unit: 'days', min: 1, max: 365, value: 14 },
+    { id: 'shares', kind: 'choice', more: true, label: 'Does the group ever pass on who gives to it?', options: options({ never: 'Never', asked: 'Only with their say-so' }), value: 'never' },
+  ],
+  fill(answers) {
+    const from = answers.number('from')
+    const receipt: ChoicePolicy = {
+      id: 'what-a-giver-is-sent',
+      title: 'What somebody who gives is sent',
+      topic: 'money',
+      kind: 'choice',
+      purpose: 'People who give are thanked, and have what they need for their taxes.',
+      lead: 'Somebody who gives is sent',
+      facts: [amount('gift-size', 'the size of the gift')],
+      outcomes: [
+        { id: 'receipt', label: 'a receipt: the group’s name, how much and when, and whether they had anything in return' },
+        { id: 'thanks', label: 'a thank-you, and a receipt if they ask' },
+      ],
+      cases: [{ id: 'large', condition: all({ fact: 'gift-size', compare: 'at-least', to: { number: from } }), outcome: 'receipt' }],
+      otherwise: 'thanks',
+      examples: [answer('just-enough', 'Exactly that much', 'receipt', { 'gift-size': from }), answer('a-little-less', 'A little less', 'thanks', { 'gift-size': from - 0.01 })],
+    }
+    return {
+      procedures: [
+        procedure('thanking-somebody-who-gave', 'Thanking somebody who gave', 'So people know that what they gave matters, and give again.', 'Somebody gives money, or anything else', 'They were thanked, and have their receipt', [
+          step('thank', 'The treasurer', `thanks them, and sends what they need, within ${days(answers.number('within'))}`, ['what-a-giver-is-sent']),
+          step('name', 'Whoever writes the newsletter', 'asks before naming anybody', ['naming-somebody-who-gave', 'Thank them in private.']),
+        ]),
+      ],
+      policies: [
+        receipt,
+        permission(
+          { id: 'naming-somebody-who-gave', title: 'Naming somebody who gave', topic: 'money', purpose: 'Some people would rather nobody knew.', notes: answers.choice('shares') === 'never' ? 'The group never sells, lends or passes on who gives to it.' : 'The group passes on who gives to it only with their say-so, and never sells it.', subject: 'Somebody who gave', action: 'be named' },
+          [must('said-yes', ['agreed-to-be-named', 'they said that they may be named', 'they have not said so'], 'They say yes first.', ['never-asked', 'Nobody asked them'])],
+          { id: 'glad-to-be', title: 'Glad to be on the wall' }
+        ),
+      ],
+    }
+  },
+})
+
+const CONTRACTS: Starter = asked({
+  id: 'signing-a-contract',
+  stage: 'running',
+  title: 'Signing a contract',
+  description: 'Who can sign the group up to something, for how much and how long, and what is read first.',
+  topic: 'money',
+  chapter: 'Money',
+  questions: [
+    { id: 'alone', kind: 'number', money: true, label: 'Up to how much can one officer sign for alone?', note: 'Over the whole of the contract. With 0, nobody signs anything alone.', min: 0, max: 1_000_000, value: 1000 },
+    { id: 'months', kind: 'number', label: 'And for how long at most?', unit: 'months', min: 1, max: 60, value: 12 },
+    { id: 'two', kind: 'number', money: true, label: 'Up to how much can two officers sign for together?', note: 'Above that, the executive committee agrees to it first.', min: 0, max: 10_000_000, value: 10_000 },
+  ],
+  fill(answers) {
+    const [alone, length] = [answers.number('alone'), answers.number('months')]
+    const two = Math.max(answers.number('two'), alone)
+    const pair = two > alone
+    const long = { fact: 'contract-months', compare: 'at-most' as const, to: { number: length } }
+    const policy: ChoicePolicy = {
+      id: 'who-signs-a-contract',
+      title: 'Who signs a contract',
+      topic: 'money',
+      kind: 'choice',
+      purpose: 'Nobody signs the group up to something it cannot get out of, or cannot pay for.',
+      notes: 'What it costs is what it comes to over the whole of the contract. Every contract is read to the end by somebody other than whoever brought it, and a copy is kept.',
+      lead: 'A contract is signed by',
+      facts: [amount('contract-cost', 'its cost over the whole of the contract'), duration('contract-months', 'the length of the contract', 'months')],
+      outcomes: [...(alone > 0 ? [{ id: 'one', label: 'any one officer' }] : []), ...(pair ? [{ id: 'two', label: 'two officers together' }] : []), { id: 'executive', label: 'two officers, once the executive committee has agreed to it', authority: 'executive' }],
+      cases: [...(alone > 0 ? [{ id: 'small', condition: all(atMost('contract-cost', alone), long), outcome: 'one' }] : []), ...(pair ? [{ id: 'middling', condition: all(atMost('contract-cost', two), long), outcome: 'two' }] : [])],
+      otherwise: 'executive',
+      examples: [
+        ...(alone > 0 ? [answer('a-website', 'Exactly as much as one officer can', 'one', { 'contract-cost': alone, 'contract-months': length })] : []),
+        ...(pair ? [answer('a-copier', 'As much as two can', 'two', { 'contract-cost': two, 'contract-months': length }), answer('too-long', 'Little money, and a month too long', 'executive', { 'contract-cost': 0, 'contract-months': length + 1 })] : []),
+        answer('a-lease', 'More than either', 'executive', { 'contract-cost': two + 1, 'contract-months': length }),
+      ],
+    }
+    return {
+      procedures: [
+        procedure('signing-something', 'Signing something', 'So everyone knows what the group has promised, and for how long.', 'Somebody asks the group to sign something', 'It is signed by the right people, and a copy is kept', [
+          step('read', 'Somebody other than whoever brought it', 'reads it to the end: what it costs, how it renews, and how to get out of it'),
+          step('sign', 'Whoever brought it', 'takes it to whoever signs it', ['who-signs-a-contract']),
+          step('keep', 'The secretary', 'keeps a copy, and writes on the calendar when it ends or renews'),
+        ]),
+      ],
+      policies: [policy],
+    }
+  },
+})
+
+const BUYING: Starter = asked({
+  id: 'buying-something-big',
+  stage: 'running',
+  title: 'Buying something big',
+  description: 'Asking more than one seller before spending a lot, and buying nothing from whoever decides.',
+  topic: 'money',
+  chapter: 'Money',
+  questions: [
+    { id: 'above', kind: 'number', money: true, label: 'Above how much is something big?', min: 1, max: 10_000_000, value: 5000 },
+    { id: 'quotes', kind: 'number', label: 'How many prices are asked for?', min: 2, max: 10, value: 3 },
+  ],
+  fill(answers) {
+    const [above, quotes] = [answers.number('above'), answers.number('quotes')]
+    return {
+      procedures: [
+        procedure('buying-it', 'Buying something big', 'So the group’s money goes further, and to nobody’s friend.', 'The group needs something that costs a lot', 'It is bought, and why from them is written down', [
+          step('ask', 'Whoever needs it', `writes down what is needed, and asks at least ${quotes} sellers the same thing`),
+          step('choose', 'Whoever approves the spending', 'chooses, and writes down why; the cheapest is not always the best', ['choosing-a-seller', 'Do what is missing first.']),
+        ]),
+      ],
+      policies: [
+        permission(
+          { id: 'choosing-a-seller', title: 'Choosing who to buy from', topic: 'money', purpose: 'Asking around costs an afternoon, and saves more than that.', notes: 'Something big is anything that comes to more than {big-purchase}. A grant from the government can ask for more than this.', terms: [{ id: 'big-purchase', label: 'What counts as something big', type: 'money', value: above }], subject: 'Something big', action: 'be bought from a seller' },
+          [
+            enoughOf('prices', count('prices-asked-for', 'the number of sellers who gave a price'), quotes, `At least ${quotes} sellers give a price first.`, ['one-fewer', 'One price too few'], {
+              unless: { match: 'any', tests: [holds('only-one-sells-it'), holds('purchase-cannot-wait')] },
+              also: [yesNo('only-one-sells-it', 'nobody else sells it', 'others sell it too'), yesNo('purchase-cannot-wait', 'somebody would be in danger, or something ruined, by waiting', 'it can wait')],
+              met: { 'only-one-sells-it': false, 'purchase-cannot-wait': false },
+              yes: [{ id: 'burst-pipe', title: 'A burst pipe on a Sunday', facts: { 'prices-asked-for': 1, 'purchase-cannot-wait': true } }, { id: 'nobody-else', title: 'A part only the maker sells', facts: { 'prices-asked-for': 1, 'only-one-sells-it': true } }],
+            }),
+            mustNot('nobody-gains', ['decider-gains-from-it', 'somebody deciding, or their family, would gain from it', 'nobody deciding gains from it'], 'Nobody deciding, or their family, gains from it.', ['a-brothers-shop', 'From the president’s brother']),
+          ],
+          { id: 'asked-around', title: 'Asked around, and chose the one that will last' }
+        ),
+      ],
+    }
+  },
+})
+
+const RESERVE: Starter = asked({
+  id: 'money-set-aside',
+  stage: 'running',
+  title: 'Money set aside',
+  description: 'How much the group keeps for a bad year, who can agree to use it, and how it is put back.',
+  topic: 'money',
+  chapter: 'Money',
+  questions: [
+    { id: 'months', kind: 'number', label: 'How many months of what it costs to run the group are kept?', unit: 'months', min: 1, max: 36, value: 3 },
+    { id: 'back', kind: 'number', label: 'How soon is it put back?', unit: 'months', min: 1, max: 60, value: 12 },
+    { id: 'agrees', kind: 'choice', more: true, label: 'Who agrees to use it?', options: options({ executive: 'The executive committee', members: 'The members, at a meeting' }), value: 'executive' },
+  ],
+  fill(answers) {
+    const [kept, back] = [answers.number('months'), answers.number('back')]
+    const agrees = answers.choice('agrees') === 'members' ? 'the members, at a meeting,' : 'the executive committee'
+    return {
+      procedures: [
+        procedure('using-what-is-set-aside', 'Using what is set aside', 'So it is there when it is needed, and there again the next time.', 'The group cannot pay for something it has to', 'It is paid for, and there is a plan to put the money back', [
+          step('ask', 'The treasurer', 'says how much is needed, what for, and how it will be put back'),
+          step('agree', 'The treasurer', 'moves the money once it is agreed to', ['using-the-reserve', 'Find another way to pay for it.']),
+          step('tell', 'The treasurer', 'says at each meeting how much is set aside, and how much is still to put back'),
+        ]),
+      ],
+      policies: [
+        permission(
+          { id: 'using-the-reserve', title: 'Using what is set aside', topic: 'money', purpose: 'It is for what nobody could see coming, not for what nobody budgeted for.', notes: 'The group sets aside {reserve-months} of what it costs to run it.', terms: [words('reserve-months', 'How much is set aside', months(kept))], subject: 'Money that is set aside', action: 'be used' },
+          [
+            must('unforeseen', ['could-not-be-seen-coming', 'it is for something nobody could see coming, or that cannot be put off', 'it could have been in the budget'], 'It is for something nobody could see coming, or that cannot be put off.', ['a-party', 'A bigger party than last year']),
+            must('agreed', ['reserve-use-agreed', `${agrees} agreed to it`.replace(',  ', ', '), 'nobody has agreed to it'], `${capitalize(agrees)} agree to it first.`.replace('committee agree', 'committee agrees'), ['by-the-treasurer', 'Moved by the treasurer, and mentioned after']),
+            noMoreThan('put-back', duration('months-to-put-back', 'the time until it is put back', 'months'), back, `There is a plan to put it back within ${months(back)}.`, ['too-slow', 'A month later than that']),
+          ],
+          { id: 'the-boiler', title: 'A boiler that died in January' }
+        ),
+      ],
+    }
+  },
+})
+
+const PRIVACY: Starter = asked({
+  id: 'what-we-know-about-people',
+  stage: 'running',
+  title: 'What we know about people',
+  description: 'Names, addresses, and anything somebody told the group in confidence: who sees it, when it is passed on, and what happens if it gets out.',
+  topic: 'records',
+  chapter: 'Records',
+  questions: [
+    { id: 'within', kind: 'number', label: 'If it gets out, how soon are the people it is about told?', unit: 'days', min: 1, max: 60, value: 3 },
+    { id: 'told', kind: 'text', label: 'Who is told first?', value: 'the secretary' },
+    { id: 'less', kind: 'choice', more: true, label: 'Is it thrown away once nobody needs it?', options: yesOrNo, value: 'yes' },
+  ],
+  fill(answers) {
+    const told = phrase(answers.text('told'))
+    return {
+      procedures: [
+        procedure('when-it-gets-out', 'When something about people gets out', 'So people can protect themselves, and it does not happen again.', 'A list, a laptop or a message with people’s details in it is lost, or goes to the wrong person', 'Everyone it is about knows, and it cannot happen that way again', [
+          step('tell', 'Whoever notices', `tells ${told} the same day, whoever’s fault it was`),
+          step('stop', capitalize(told), 'stops it going any further: a password changed, a message taken back'),
+          step('say', capitalize(told), `tells everyone it is about within ${days(answers.number('within'))}: what got out, and what they can do`),
+        ]),
+        procedure('somebody-asks-about-somebody', 'Somebody asks about somebody', 'So nobody’s details are passed on because somebody sounded sure of themselves.', 'Somebody asks for something the group knows about a person', 'It was passed on only as it may be', [
+          step('check', 'Whoever is asked', 'checks before saying anything, even that the person is known here', ['passing-on-what-we-know', 'Say no, and offer to pass a message on.']),
+        ]),
+      ],
+      policies: [
+        permission(
+          { id: 'passing-on-what-we-know', title: 'Passing on what we know about somebody', topic: 'records', purpose: 'People tell the group things they would not tell everybody.', notes: `The group asks for no more than it needs.${answers.choice('less') === 'yes' ? ' What nobody needs any more is thrown away, so that nobody can lose it.' : ''} The law may say more about what is kept, for how long, and who has to be told if it gets out.`, subject: 'Something the group knows about a person', action: 'be passed on' },
+          [
+            {
+              requirement: { id: 'may-be', condition: { match: 'any', tests: [holds('person-said-yes'), holds('needs-it-to-help-them'), holds('law-requires-it')] }, reason: 'They said yes, somebody here needs it to do their part for them, or the law requires it.' },
+              facts: [yesNo('person-said-yes', 'they said yes to it', 'they have not been asked, or said no'), yesNo('needs-it-to-help-them', 'somebody in the group needs it to do their part for them', 'whoever asks does not need it for that'), yesNo('law-requires-it', 'the law requires it', 'no law requires it')],
+              met: { 'person-said-yes': true, 'needs-it-to-help-them': false, 'law-requires-it': false },
+              yes: [{ id: 'the-driver', title: 'An address, for whoever drives the food there', facts: { 'person-said-yes': false, 'needs-it-to-help-them': true } }, { id: 'a-court', title: 'A court order', facts: { 'person-said-yes': false, 'law-requires-it': true } }],
+              no: [{ id: 'an-old-friend', title: 'Somebody who says that they are an old friend', facts: { 'person-said-yes': false } }],
+            },
+          ],
+          { id: 'a-reference', title: 'A reference they asked for' }
+        ),
+      ],
+    }
+  },
+})
+
+const ACCOUNTS: Starter = asked({
+  id: 'accounts-and-passwords',
+  stage: 'running',
+  title: 'Accounts and passwords',
+  description: 'Who can get into the group’s email, website and bank, and that nobody still can once they have left.',
+  topic: 'records',
+  chapter: 'Records',
+  questions: [
+    { id: 'keeps', kind: 'text', label: 'Who keeps the list of accounts, and who is in each?', value: 'the secretary' },
+    { id: 'within', kind: 'number', label: 'How soon is somebody who leaves taken off them?', unit: 'days', min: 0, max: 30, value: 1 },
+    { id: 'second', kind: 'choice', label: 'Does signing in take a second step, as a code from a phone?', options: options({ yes: 'Yes, wherever it can', no: 'No' }), value: 'yes' },
+  ],
+  fill(answers) {
+    const keeps = phrase(answers.text('keeps'))
+    const within = answers.number('within')
+    return {
+      procedures: [
+        procedure('looking-after-the-accounts', 'Looking after the accounts', 'So the group is never locked out of its own, and nobody else is let in.', 'Somebody starts, leaves, or needs to get into something', 'Everyone who should be in is, and nobody else', [
+          step('give', capitalize(keeps), 'gives whoever needs it a way in of their own, never a password that is shared', ['having-an-account', 'Do it for them, or find somebody who can.']),
+          step('take', capitalize(keeps), within === 0 ? 'takes whoever leaves off every account the same day' : `takes whoever leaves off every account within ${days(within)}`),
+          step('look', capitalize(keeps), 'goes down the list twice a year, and sees that at least two people can get into each'),
+        ]),
+      ],
+      policies: [
+        permission(
+          { id: 'having-an-account', title: 'Getting into the group’s accounts', topic: 'records', purpose: 'Most trouble comes from a password somebody still had.', subject: 'Somebody', action: 'get into one of the group’s accounts' },
+          [
+            must('needs-it', ['needs-the-account', 'they need it for what they do here now', 'they do not need it for what they do now'], 'They need it for what they do here now.', ['used-to', 'Used to run the newsletter']),
+            must('their-own', ['sign-in-of-their-own', 'they have a way in of their own', 'they would use somebody else’s password'], 'They have a way in of their own.', ['shared', 'A password on a sticky note']),
+            ...(answers.choice('second') === 'yes' ? [must('second-step', ['second-step-on', 'signing in takes them a second step', 'a password is enough'], 'Signing in takes a second step, as a code from a phone.', ['password-only', 'Only a password'])] : []),
+          ],
+          { id: 'the-new-treasurer', title: 'The new treasurer, set up on their first day' }
+        ),
+      ],
+    }
+  },
+})
+
+const SHOWING: Starter = asked({
+  id: 'what-anyone-can-see',
+  stage: 'running',
+  title: 'What anyone can ask to see',
+  description: 'Which of the group’s papers anybody may read, which are for its own people, and how soon they are sent.',
+  topic: 'records',
+  chapter: 'Records',
+  questions: [
+    { id: 'anyone', kind: 'several', label: 'What may anyone see?', options: options({ bylaws: 'The bylaws, and these policies', taxes: 'What was filed with the tax office', accounts: 'The accounts for each year', minutes: 'The minutes' }), value: ['bylaws', 'taxes', 'accounts'] },
+    { id: 'within', kind: 'number', label: 'How soon are they sent?', unit: 'days', min: 1, max: 90, value: 30 },
+  ],
+  fill(answers) {
+    const anyone = answers.several('anyone')
+    const papers = { bylaws: 'the bylaws, or these policies', taxes: 'what was filed with the tax office', accounts: 'the accounts for a year', minutes: 'the minutes of a meeting', person: 'something about one person', confidential: 'something decided in private, or for a lawyer' } as const
+    const inside = (['bylaws', 'taxes', 'accounts', 'minutes'] as const).filter((paper) => !anyone.includes(paper))
+    const policy: ChoicePolicy = {
+      id: 'who-may-see-a-paper',
+      title: 'Who may see the group’s papers',
+      topic: 'records',
+      kind: 'choice',
+      purpose: 'A group that works for others shows its work.',
+      notes: 'In the United States, a charity has to show anyone who asks its last three tax returns, and what it filed to become one. Many states ask for more.',
+      lead: 'It may be seen by',
+      facts: [choice('which-paper', 'what is asked for', papers)],
+      outcomes: [...(anyone.length > 0 ? [{ id: 'anyone', label: 'anyone who asks' }] : []), ...(inside.length > 0 ? [{ id: 'members', label: 'any member who asks' }] : []), { id: 'few', label: 'only whoever it is about, and whoever needs it for what they do here' }],
+      cases: [...(anyone.length > 0 ? [{ id: 'open', condition: all(among('which-paper', ...anyone)), outcome: 'anyone' }] : []), ...(inside.length > 0 ? [{ id: 'inside', condition: all(among('which-paper', ...inside)), outcome: 'members' }] : [])],
+      otherwise: 'few',
+      examples: [
+        ...(anyone.length > 0 ? [answer('a-reporter', `A reporter, for ${papers[anyone[0] as keyof typeof papers]}`, 'anyone', { 'which-paper': anyone[0] })] : []),
+        ...(inside.length > 0 ? [answer('a-member', `A member, for ${papers[inside[0]]}`, 'members', { 'which-paper': inside[0] })] : []),
+        answer('somebodys-file', 'Somebody else’s file', 'few', { 'which-paper': 'person' }),
+      ],
+    }
+    return {
+      procedures: [
+        procedure('somebody-asks-to-see-something', 'Somebody asks to see something', 'So people can see for themselves how the group is run.', 'Somebody asks to see one of the group’s papers', 'They have it, or know why not', [
+          step('check', 'The secretary', 'sees who may have it', ['who-may-see-a-paper']),
+          step('send', 'The secretary', `sends it within ${days(answers.number('within'))}, for no more than the copies cost`),
+        ]),
+      ],
+      policies: [policy],
+    }
+  },
+})
+
+const NAME: Starter = asked({
+  id: 'using-our-name',
+  stage: 'running',
+  title: 'Using our name',
+  description: 'Who may use the group’s name and logo, on a poster, a T-shirt or somebody else’s event.',
+  topic: 'communications',
+  chapter: 'Speaking for the group',
+  questions: [
+    { id: 'approves', kind: 'text', label: 'Who says yes?', value: 'the secretary' },
+    { id: 'sold', kind: 'choice', more: true, label: 'May it go on something that is sold?', options: options({ group: 'Only where the money comes to the group', no: 'No' }), value: 'group' },
+  ],
+  fill(answers) {
+    const approves = phrase(answers.text('approves'))
+    return {
+      procedures: [
+        procedure('asking-to-use-our-name', 'Asking to use our name', 'So whatever has the group’s name on it is something the group would do.', 'Somebody wants the group’s name or logo on something', 'It looks right, and the group knows about it', [
+          step('ask', 'Whoever wants to', `shows ${approves} what it will look like, and says where it is going`),
+          step('answer', capitalize(approves), 'answers within a week, and sends the right logo', ['putting-our-name-on-something', 'Say what would have to change.']),
+        ]),
+      ],
+      policies: [
+        permission(
+          { id: 'putting-our-name-on-something', title: 'Putting our name on something', topic: 'communications', purpose: 'People trust the name because of what it has been on.', subject: 'The group’s name', action: 'be put on something' },
+          [
+            must('agreed', ['name-use-agreed', `${approves} said yes to it`, 'nobody has said yes to it'], `It takes a yes from ${approves}.`, ['found-out-after', 'Found out about after it was printed']),
+            mustNot('no-side', ['for-a-candidate', 'it is for or against somebody running for office', 'it takes no side in an election'], 'It is never for or against somebody running for office.', ['a-campaign', 'A candidate’s flyer']),
+            answers.choice('sold') === 'no' ? mustNot('not-sold', ['name-on-something-sold', 'it is on something that is sold', 'it is on nothing that is sold'], 'It does not go on anything that is sold.', ['a-mug', 'Mugs, for sale']) : must('comes-to-us', ['money-comes-to-the-group', 'any money it makes comes to the group', 'somebody else keeps what it makes'], 'Any money it makes comes to the group.', ['their-own-shop', 'T-shirts somebody sells for themselves']),
+          ],
+          { id: 'a-joint-poster', title: 'A poster with the library, for an event of both' }
+        ),
+      ],
+    }
+  },
+})
+
+const CALLED_OFF: Starter = asked({
+  id: 'calling-something-off',
+  stage: 'running',
+  title: 'Calling something off',
+  description: 'Who decides to close, or cancel, for weather or anything else, by when, and how people hear of it.',
+  topic: 'safety',
+  chapter: 'Safety',
+  questions: [
+    { id: 'decides', kind: 'text', label: 'Who decides?', value: 'whoever runs it' },
+    { id: 'hours', kind: 'number', label: 'How long beforehand, where they can?', unit: 'hours', min: 0, max: 48, value: 3 },
+    { id: 'tells', kind: 'text', more: true, label: 'How do people hear of it?', value: 'by a message to everyone who is coming, and a sign on the door' },
+  ],
+  fill(answers) {
+    const [decides, hours, tells] = [phrase(answers.text('decides')), answers.number('hours'), phrase(answers.text('tells'))]
+    const policy: ChoicePolicy = {
+      id: 'who-calls-it-off',
+      title: 'Who calls something off',
+      topic: 'safety',
+      kind: 'choice',
+      purpose: 'Nobody has to wonder whether they are allowed to close.',
+      lead: 'It is called off by',
+      facts: [yesNo('danger-right-now', 'somebody would be in danger if it went on', 'nobody is in danger'), yesNo('officials-say-close', 'the city, the school or the weather service says to stay home', 'nobody has said to')],
+      outcomes: [
+        { id: 'anyone', label: 'anyone who is there, at once' },
+        { id: 'nobody', label: 'the group’s own rule: it is off, and nobody has to decide' },
+        { id: 'usual', label: decides },
+      ],
+      cases: [
+        { id: 'danger', condition: all(holds('danger-right-now')), outcome: 'anyone' },
+        { id: 'officials', condition: all(holds('officials-say-close')), outcome: 'nobody' },
+      ],
+      otherwise: 'usual',
+      examples: [
+        answer('smoke', 'Smoke in the hall', 'anyone', { 'danger-right-now': true, 'officials-say-close': false }),
+        answer('snow-day', 'Schools closed for snow', 'nobody', { 'danger-right-now': false, 'officials-say-close': true }),
+        answer('few-coming', 'Hardly anybody signed up', 'usual', { 'danger-right-now': false, 'officials-say-close': false }),
+      ],
+    }
+    return {
+      procedures: [
+        procedure('closing-or-canceling', 'Closing, or canceling', 'So nobody travels for nothing, and nobody is there who should not be.', 'Weather, illness or anything else gets in the way', 'Everyone knows that it is off, and when it is on again', [
+          step('decide', capitalize(decides), hours > 0 ? `decides at least ${hours === 1 ? 'an hour' : `${hours} hours`} before, where they can` : 'decides as soon as they can', ['who-calls-it-off']),
+          step('tell', capitalize(decides), `says so ${tells}`),
+          step('check', capitalize(decides), 'checks on anybody who counts on it, as for a meal or a ride'),
+        ]),
+      ],
+      policies: [policy],
+    }
+  },
+})
+
+const LOOKING_OVER: Starter = asked({
+  id: 'looking-over-our-policies',
+  stage: 'running',
+  title: 'Looking over our policies',
+  description: 'How often each policy is read again by somebody who uses it, so that what is written down is what people do.',
+  topic: 'records',
+  chapter: 'These documents',
+  questions: [
+    { id: 'often', kind: 'number', label: 'How often is each one looked over?', min: 1, max: 60, value: 1, units: { options: options({ years: 'years', months: 'months' }), value: 'years' } },
+    { id: 'who', kind: 'text', label: 'Who sees that it happens?', value: 'the secretary' },
+  ],
+  fill(answers) {
+    const every = answers.number('often')
+    const inMonths = answers.unit('often') === 'years' ? every * 12 : every
+    const who = phrase(answers.text('who'))
+    return {
+      procedures: [
+        procedure('looking-a-policy-over', 'Looking a policy over', 'So nobody is held to something that stopped making sense.', 'A policy has not been looked at for a while', 'It is still right, or a draft is on its way to put it right', [
+          step('list', capitalize(who), 'sees which have not been looked over for a while, and shares them out among the people who go by them', ['when-a-policy-is-looked-over']),
+          step('read', 'Whoever has one', 'reads it, and asks two people who go by it what they really do'),
+          step('say', 'Whoever has one', 'says that it is still right, or starts a draft that says what should change, and why'),
+        ]),
+      ],
+      policies: [
+        {
+          id: 'when-a-policy-is-looked-over',
+          title: 'When a policy is looked over',
+          topic: 'records',
+          kind: 'statement',
+          purpose: 'A policy nobody follows is worse than none: it says that the rest need not be followed either.',
+          text: 'Each policy is looked over every {review-months}, and sooner when something went wrong that it should have stopped. {review-by} sees that it is.',
+          terms: [{ id: 'review-months', label: 'How often each policy is looked over', type: 'number', value: inMonths, unit: inMonths === 1 ? 'month' : 'months' }, words('review-by', 'Who sees that policies are looked over', capitalize(who))],
+        },
+      ],
+    }
+  },
+})
+
+const BOARD_SERVICE: Starter = asked({
+  id: 'serving-on-the-board',
+  stage: 'running',
+  title: 'What serving on the board takes',
+  description: 'What somebody agrees to when they join the board: being there, reading first, giving what they can, and keeping confidences.',
+  topic: 'conduct',
+  chapter: 'The board',
+  questions: [
+    { id: 'share', kind: 'number', label: 'What share of the meetings does each come to?', unit: '%', note: 'With 0, it is not counted.', min: 0, max: 100, value: 75 },
+    { id: 'gives', kind: 'choice', label: 'Does each of them give money?', options: options({ any: 'Yes, whatever they can', no: 'No' }), value: 'any' },
+    { id: 'signs', kind: 'choice', more: true, label: 'Do they sign each year that they have read these, and say what they stand to gain from?', options: yesOrNo, value: 'yes' },
+  ],
+  fill(answers) {
+    const share = answers.number('share')
+    const parts: Part[] = [
+      ...(share > 0
+        ? [
+            {
+              requirement: { id: 'there', condition: all({ fact: 'board-meetings-attended', compare: 'at-least' as const, to: { share: { numerator: share, denominator: 100, of: 'board-meetings-held' } } }), reason: `Each comes to at least ${share}% of the meetings.` },
+              facts: [count('board-meetings-attended', 'the number of the board’s meetings they came to this year'), count('board-meetings-held', 'the number the board held')],
+              met: { 'board-meetings-attended': 10, 'board-meetings-held': 10 },
+              no: [{ id: 'seldom-there', title: 'Seldom there', facts: { 'board-meetings-attended': Math.max(0, Math.ceil(share / 10) - 1) } }],
+            },
+          ]
+        : []),
+      ...(answers.choice('gives') === 'any' ? [must('gives', ['gave-something-this-year', 'they gave something this year, however little', 'they have given nothing this year'], 'Each gives something every year, however little: others ask whether the whole board does.', ['not-yet', 'Has not given yet this year'])] : []),
+      ...(answers.choice('signs') === 'yes' ? [must('signed', ['signed-this-year', 'they signed this year that they read these, and said what they stand to gain from', 'they have not signed this year'], 'Each signs every year that they have read these, and says what they stand to gain from.', ['unsigned', 'The form is still in their bag'])] : []),
+      must('confidence', ['kept-confidences', 'they kept to themselves what was said in confidence', 'they passed on what was said in confidence'], 'What is said in confidence stays there.', ['told-a-friend', 'Told a friend who the board was thinking of hiring']),
+    ]
+    return {
+      procedures: [
+        procedure('joining-the-board', 'Joining the board', 'So nobody finds out afterwards what they said yes to.', 'Somebody is asked to serve on the board', 'They know what it takes, and are ready for their first meeting', [
+          step('talk', 'Two people on the board', 'go over what it takes with them, before they are elected', ['doing-ones-part-on-the-board', 'Talk with them about whether they can, or would rather help another way.']),
+          step('read', 'Whoever joins', 'reads the bylaws, these policies, the last year’s minutes and the accounts'),
+          step('pair', 'The board', 'pairs them with somebody who has served a while, for their first year'),
+        ]),
+      ],
+      policies: [
+        orAlways(
+          permission({ id: 'doing-ones-part-on-the-board', title: 'Doing one’s part on the board', topic: 'conduct', purpose: 'The board answers for everything the group does, so everyone on it has to be there.', subject: 'Somebody on the board', verb: 'is', action: 'doing their part' }, parts, { id: 'always-there', title: 'Always there, and has read it all' })
+        ),
+      ],
+    }
+  },
+})
+
+const FUNDRAISER: Starter = asked({
+  id: 'a-fundraiser',
+  stage: 'running',
+  title: 'Raising money',
+  description: 'Bake sales, auctions, raffles and appeals: who agrees to one, how the cash is counted, and what people are told it is for.',
+  topic: 'money',
+  chapter: 'Money',
+  questions: [
+    { id: 'approves', kind: 'text', label: 'Who agrees to it?', value: 'the executive committee' },
+    { id: 'takes', kind: 'several', label: 'What does it take?', options: options({ said: 'People are told what the money is for', counters: 'Two people count the cash together', license: 'Whatever license it needs is there, as for a raffle', keeps: 'The group keeps what is raised, and no fundraiser has a share of it' }), value: ['said', 'counters', 'license', 'keeps'] },
+    { id: 'within', kind: 'number', more: true, label: 'How soon is the money in the bank?', unit: 'days', min: 1, max: 14, value: 2 },
+  ],
+  fill(answers) {
+    const approves = phrase(answers.text('approves'))
+    const takes = answers.several('takes')
+    const within = answers.number('within')
+    return {
+      procedures: [
+        procedure('holding-a-fundraiser', 'Holding a fundraiser', 'So everyone who gave knows where it went.', 'Somebody has an idea for raising money', 'The money is in the bank, and everyone knows how much it was', [
+          step('ask', 'Whoever has the idea', 'says what it is for, what it costs to hold, and how much it could bring in'),
+          step('agree', capitalize(approves), 'says yes or no', ['raising-money-this-way', 'Say what would have to be different.']),
+          step('count', 'Two people who are not related', 'count the cash before anybody leaves, and both sign the sheet'),
+          step('bank', 'The treasurer', `has it in the bank within ${days(within)}, and tells everyone how much it was`),
+        ]),
+      ],
+      policies: [
+        permission(
+          { id: 'raising-money-this-way', title: 'Raising money for the group', topic: 'money', purpose: 'People give because they trust where it goes.', notes: 'Nobody is made to give, or to sell anything, to belong.', subject: 'Somebody', action: 'raise money in the group’s name' },
+          [
+            must('agreed', ['fundraiser-agreed', `${approves} agreed to it`, 'nobody agreed to it'], `They ask ${approves} first.`, ['nobody-asked', 'Already selling, and nobody was asked']),
+            ...(takes.includes('said') ? [must('said', ['givers-told-what-for', 'people are told what the money is for', 'people are not told what the money is for'], 'People are told what the money is for.', ['for-a-good-cause', 'Only says “for a good cause”'])] : []),
+            ...(takes.includes('counters') ? [must('counted', ['two-count-the-cash', 'two people will count the cash together', 'one person will count the cash alone'], 'Two people count the cash together.', ['counted-at-home', 'One of them takes it home to count'])] : []),
+            ...(takes.includes('license') ? [must('licensed', ['fundraiser-licensed', 'it has whatever license it needs, or needs none', 'it needs a license it does not have'], 'It has whatever license it needs. A raffle often needs one.', ['a-raffle', 'A raffle with no license'])] : []),
+            ...(takes.includes('keeps') ? [mustNot('all-of-it', ['fundraiser-has-a-share', 'somebody is paid a share of what is raised', 'nobody is paid a share of what is raised'], 'Nobody is paid a share of what is raised.', ['ten-percent', 'Somebody who asks for a tenth of it'])] : []),
+          ],
+          { id: 'a-bake-sale', title: 'A bake sale that was agreed to' }
+        ),
+      ],
+    }
+  },
+})
+
+const CARD: Starter = asked({
+  id: 'the-groups-card',
+  stage: 'running',
+  title: 'Using the group’s card',
+  description: 'What the group’s bank or credit card can be used for, up to how much, and how soon the receipt comes in.',
+  topic: 'money',
+  chapter: 'Money',
+  questions: [
+    { id: 'most', kind: 'number', money: true, label: 'Up to how much at once, without asking first?', min: 1, max: 100_000, value: 200 },
+    { id: 'within', kind: 'number', label: 'How soon does the receipt come in?', unit: 'days', min: 1, max: 60, value: 7 },
+    { id: 'looks', kind: 'text', more: true, label: 'Who goes through what it was used for each month?', note: 'Never somebody who has one of the cards.', value: 'an officer who has no card' },
+  ],
+  fill(answers) {
+    const [most, within] = [answers.number('most'), answers.number('within')]
+    return {
+      procedures: [
+        procedure('paying-with-the-card', 'Paying with the group’s card', 'So everything that was bought can be shown to have been for the group.', 'Somebody with a card has something to buy', 'It is paid, and the receipt is with the treasurer', [
+          step('check', 'Whoever has the card', 'sees whether it can go on it', ['putting-it-on-the-card', 'Ask first, or pay another way.']),
+          step('send', 'Whoever has the card', `sends the treasurer the receipt within ${days(within)}, and says what it was for`),
+          step('look', capitalize(phrase(answers.text('looks'))), 'goes through the statement each month, beside the receipts'),
+        ]),
+      ],
+      policies: [
+        permission(
+          { id: 'putting-it-on-the-card', title: 'Putting something on the group’s card', topic: 'money', purpose: 'A card is easy to use, and easy to use wrongly.', notes: 'It is never used for cash, nor lent. Something of one’s own that went on it by mistake is paid back that week, and said.', subject: 'Something', action: 'go on the group’s card' },
+          [
+            must('for-the-group', ['bought-for-the-group', 'it is for the group', 'it is for whoever has the card'], 'It is for the group, never for oneself, even to pay back later.', ['lunch-of-ones-own', 'A lunch of one’s own']),
+            noMoreThan('small-enough', amount('charge-amount', 'its cost'), most, 'It is small enough, or was agreed to first.', ['a-little-too-much', 'More than can go on it without asking'], { unless: all(holds('charge-agreed')), also: [yesNo('charge-agreed', 'it was agreed to first', 'nobody was asked')], met: { 'charge-agreed': false }, yes: [{ id: 'agreed-to', title: 'More than that, and agreed to first', facts: { 'charge-amount': most + 1, 'charge-agreed': true } }] }),
+            must('receipts-in', ['earlier-receipts-in', 'every receipt of theirs from before has come in', 'a receipt of theirs from before has not come in'], 'Every receipt from before has come in.', ['one-still-missing', 'A receipt from last month is still missing']),
+          ],
+          { id: 'printer-paper', title: 'Paper for the printer' }
+        ),
+      ],
+    }
+  },
+})
+
+const AI: Starter = asked({
+  id: 'using-ai-tools',
+  stage: 'running',
+  title: 'Using AI tools',
+  description: 'What can be given to an AI tool, and that a person reads what comes back before anybody relies on it.',
+  topic: 'records',
+  chapter: 'Records',
+  questions: [
+    { id: 'takes', kind: 'several', label: 'What does it take?', options: options({ private: 'Nothing private about anybody is given to it', read: 'A person reads what it wrote before it is used', decides: 'It never decides about a person by itself, as who gets help or a job', says: 'People are told when it wrote something they are reading' }), value: ['private', 'read', 'decides'] },
+    { id: 'asks', kind: 'text', more: true, label: 'Who is asked before using a new one?', value: 'the secretary' },
+  ],
+  fill(answers) {
+    const takes = answers.several('takes')
+    const asks = phrase(answers.text('asks'))
+    return {
+      procedures: [
+        procedure('trying-a-new-ai-tool', 'Trying a new AI tool', 'So nobody finds out afterwards where the list of members went.', 'Somebody would like to use one for the group', 'It is used well, or not at all', [
+          step('ask', 'Whoever would like to', `tells ${asks} what it is, and what it does with what it is given`),
+          step('check', 'Whoever would like to', 'sees whether it can be used for this', ['using-an-ai-tool', 'Do it by hand, or leave out what it should not have.']),
+          step('read', 'Whoever used it', 'reads what it wrote, puts right what is wrong, and answers for it as if they had written it'),
+        ]),
+      ],
+      policies: [
+        permission(
+          { id: 'using-an-ai-tool', title: 'Using an AI tool', topic: 'records', purpose: 'It can save hours, and it can be wrong, or tell others what it was told.', subject: 'An AI tool', action: 'be used for the group’s work' },
+          [
+            must('asked', ['ai-tool-is-known', `${asks} knows that the group uses it`, 'nobody was told that it is used'], `They ask ${asks} before using a new one.`, ['a-new-one', 'A new one nobody was told about']),
+            ...(takes.includes('private') ? [mustNot('nothing-private', ['given-something-private', 'it is given something private about somebody', 'it is given nothing private about anybody'], 'It is given nothing private about anybody.', ['the-whole-list', 'The whole list of members'])] : []),
+            ...(takes.includes('read') ? [must('read', ['a-person-reads-it', 'a person reads what it wrote before it is used', 'nobody reads what it wrote'], 'A person reads what it wrote before it is used.', ['sent-as-it-came', 'Sent out just as it came'])] : []),
+            ...(takes.includes('decides') ? [mustNot('a-person-decides', ['ai-decides-about-somebody', 'it decides about a person by itself', 'a person decides about people'], 'A person decides about people.', ['chooses-who-is-hired', 'Chooses by itself who is asked to an interview'])] : []),
+            ...(takes.includes('says') ? [must('said', ['readers-are-told', 'whoever reads it is told how it was written', 'whoever reads it is not told how it was written'], 'Whoever reads it is told how it was written.', ['nobody-told', 'A letter that does not say so'])] : []),
+          ],
+          { id: 'a-first-draft', title: 'A first draft of the newsletter' }
+        ),
+      ],
+    }
+  },
+})
+
+const OFTEN = { week: { every: 1, unit: 'week' }, 'two-weeks': { every: 2, unit: 'week' }, month: { every: 1, unit: 'month' }, quarter: { every: 3, unit: 'month' }, 'half-year': { every: 6, unit: 'month' }, year: { every: 1, unit: 'year' } } as const
+const COMES_ROUND = [
+  { what: 'Filing the yearly report with the state', often: 'year', how: 'On the state’s website, with the names of the officers.' },
+  { what: 'Renewing the insurance', often: 'year', how: 'Ask what it would cost elsewhere a month before.' },
+  { what: 'Backing up the group’s files', often: 'month', how: 'To somewhere other than where they are kept.' },
+  { what: 'Checking the first aid kit and the smoke alarms', often: 'half-year', how: '' },
+]
+
+const COMING_ROUND: Starter = asked({
+  id: 'what-comes-round',
+  stage: 'running',
+  title: 'What comes round again',
+  description: 'Reports to file, insurance to renew, rooms to clean: how often each is due, and who sees that nobody forgets.',
+  topic: 'records',
+  chapter: 'Records',
+  questions: [
+    {
+      id: 'work',
+      kind: 'rows',
+      label: 'What has to be done again and again?',
+      columns: [
+        { id: 'what', label: 'What' },
+        { id: 'often', label: 'How often', options: options({ week: 'Every week', 'two-weeks': 'Every two weeks', month: 'Every month', quarter: 'Every three months', 'half-year': 'Every six months', year: 'Every year' }) },
+        { id: 'how', label: 'Where, and how' },
+      ],
+      value: COMES_ROUND,
+      most: 20,
+    },
+    { id: 'who', kind: 'text', label: 'Who sees that each is done?', note: 'They do it, or ask somebody to.', value: 'the secretary' },
+  ],
+  fill(answers) {
+    const who = phrase(answers.text('who'))
+    const rows = answers.rows('work')
+    const taken: string[] = []
+    const work = (rows.length > 0 ? rows : COMES_ROUND.slice(0, 1)).map(({ what, often, how }) => {
+      const id = idFrom(what, taken, 'work')
+      taken.push(id)
+      return { id, what: phrase(what), how: how?.trim() || undefined, schedule: OFTEN[often as keyof typeof OFTEN] }
+    })
+    return { procedures: work.map(({ id, what, how }) => ({
+        id,
+        title: capitalize(what),
+        carriesOut: { policy: 'what-comes-round-again', term: id },
+        outcome: 'It is done, and whoever comes next can see when',
+        steps: [
+          step('do', capitalize(who), 'does it, or asks somebody to and sees that they did', undefined, how),
+          step('write', capitalize(who), 'writes down the day it was done, and keeps whatever shows it: a receipt, a letter, a photo'),
+        ],
+      })),
+      policies: [
+        {
+          id: 'what-comes-round-again',
+          title: 'What comes round again',
+          topic: 'records',
+          kind: 'statement',
+          purpose: 'So it does not hang on one person remembering, and nothing is found out from a letter that says it is late.',
+          text: `Each of these is done as often as it says, and ${who} sees that it is:\n\n${work.map(({ id, what }) => `- ${capitalize(what)}: {${id}}`).join('\n')}`,
+          terms: work.map(({ id, what, schedule }) => routine(id, capitalize(what), { ...schedule }, who)),
+        },
+      ],
+    }
+  },
+})
+
+export const STEWARDSHIP_STARTERS: readonly Starter[] = [COMING_ROUND, FUNDRAISER, CARD, AI, RESTRICTED, GIVERS, CONTRACTS, BUYING, RESERVE, PRIVACY, ACCOUNTS, SHOWING, NAME, CALLED_OFF, LOOKING_OVER, BOARD_SERVICE]

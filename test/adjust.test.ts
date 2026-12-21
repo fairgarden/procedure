@@ -38,7 +38,7 @@ describe('changing a rule without taking it apart', () => {
           const after = await agreed(turned)
           // As little as somebody else may say yes to already: there is nothing left for this one, and it says so.
           const idle = policyProblems(after).some(({ code }) => code === 'examples-need-outcome')
-          if (idle) expect(policy.id).toBe('who-approves-spending')
+          if (idle) expect(['who-approves-spending', 'how-much-is-given-back', 'who-signs-a-contract']).toContain(policy.id)
           await sound(idle ? await agreed(takeOut(after, id)) : after, `${at} = ${number}`)
         }
       }

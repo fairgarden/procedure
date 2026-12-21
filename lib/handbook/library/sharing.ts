@@ -22,7 +22,7 @@ const SHARED_RESOURCE: Starter = asked({
   topic: 'spaces',
   chapter: 'Sharing',
   questions: [
-    { id: 'what', kind: 'text', label: 'What does the group share out?', value: 'a plot' },
+    { id: 'what', kind: 'text', label: 'What does the group share out?', value: 'a plot', elsewhere: 'a locker' },
     { id: 'who', kind: 'choice', label: 'Who can have one?', options: options({ full: 'Full members', members: 'Any member in good standing', anyone: 'Any member' }), value: 'full' },
     { id: 'one', kind: 'choice', label: 'Can someone have more than one?', options: options({ one: 'One each', sharing: 'One each, though they may share someone else’s too', more: 'More than one' }), value: 'one' },
     { id: 'approver', kind: 'text', label: 'Who looks after them, and approves each one?', value: 'the executive committee' },

@@ -1,5 +1,6 @@
 import type { Starter } from '../starters.ts'
 import { ACTIVITY_STARTERS } from './activities.ts'
+import { ANIMAL_STARTERS } from './animals.ts'
 import { BELONGING_BYLAWS_STARTERS, BELONGING_OFFICERS_STARTERS } from './belonging.ts'
 import { COMMONS_BYLAWS_STARTERS, COMMONS_OFFICERS_STARTERS, COMMONS_RUNNING_STARTERS } from './commons.ts'
 import { BYLAWS_STARTERS } from './bylaws.ts'
@@ -7,11 +8,15 @@ import { COMMITTEES_STARTERS } from './committees.ts'
 import { DIVIDING_STARTERS } from './dividing.ts'
 import { GARDEN_BYLAWS_STARTERS, GARDEN_COMMITTEES_STARTERS, GARDEN_GROWING_STARTERS, GARDEN_MEETING_STARTERS, GARDEN_OFFICERS_STARTERS, GARDEN_RUNNING_STARTERS } from './gardens.ts'
 import { GROWING_STARTERS } from './growing.ts'
+import { HOME_STARTERS } from './homes.ts'
 import { MEETING_STARTERS } from './meeting.ts'
 import { OFFICERS_STARTERS } from './officers.ts'
 import { PLOT_GROWING_STARTERS, PLOT_RUNNING_STARTERS } from './plots.ts'
+import { PEOPLE_STARTERS } from './people.ts'
+import { PROGRAM_STARTERS } from './programs.ts'
 import { RUNNING_STARTERS } from './running.ts'
 import { AGENDA_STARTERS, JOINING_STARTERS, SHARING_STARTERS } from './sharing.ts'
+import { STEWARDSHIP_STARTERS } from './stewardship.ts'
 
 /**
  * What other groups have written, in the order a group usually comes to need
@@ -33,6 +38,11 @@ export const STARTERS: readonly Starter[] = [
   ...COMMITTEES_STARTERS,
   ...GARDEN_COMMITTEES_STARTERS,
   ...RUNNING_STARTERS,
+  ...PEOPLE_STARTERS,
+  ...PROGRAM_STARTERS,
+  ...STEWARDSHIP_STARTERS,
+  ...HOME_STARTERS,
+  ...ANIMAL_STARTERS,
   ...SHARING_STARTERS,
   ...GARDEN_RUNNING_STARTERS,
   ...PLOT_RUNNING_STARTERS,

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
-import { notFound } from 'next/navigation'
 import { Button } from '@fairgarden/design/actions/button'
+import { Link as TextLink } from '@fairgarden/design/actions/link'
 import { Badge } from '@fairgarden/design/feedback/badge'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { inForce } from '@fairgarden/procedure/lib/drafts'
@@ -9,6 +9,7 @@ import { isWorkedOut } from '@fairgarden/procedure/lib/handbook/authority'
 import { budgetsOf, SPENDING_FROM_THE_BUDGET } from '@fairgarden/procedure/lib/handbook/budget'
 import { decides } from '@fairgarden/procedure/lib/handbook/model'
 import { simulationOf } from '@fairgarden/procedure/lib/handbook/simulation'
+import { holderOf } from '@fairgarden/procedure/lib/handbook/inherit'
 import { homesOf, usesOf } from '@fairgarden/procedure/lib/handbook/placement'
 import { policyTestRego, policyToRego, regoOptions } from '@fairgarden/procedure/lib/handbook/rego'
 import { href } from '@fairgarden/procedure/lib/href'
@@ -21,7 +22,9 @@ import { Terms } from '@fairgarden/procedure/lib/ui/Terms'
 import { Note, Page, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
 import { PolicyText, Prose } from '@fairgarden/procedure/lib/ui/PolicyText'
 import { Rego } from '@fairgarden/procedure/lib/ui/Rego'
+import { TakenOut } from '@fairgarden/procedure/lib/ui/TakenOut'
 import { TryPolicy } from '@fairgarden/procedure/lib/ui/TryPolicy'
+import { UpkeepSection } from '@fairgarden/procedure/lib/ui/Upkeep'
 import { readerOf } from '@fairgarden/procedure/lib/viewer'
 import { askPolicy } from '../actions'
 import styles from './policy.module.css'
@@ -39,9 +42,11 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function PolicyPage({ params }: Props) {
   const { policy: id } = await params
-  const { site, place } = await readerOf(params, `/policies/${encodeURIComponent(id)}`)
+  const { site, place, standing } = await readerOf(params, `/policies/${encodeURIComponent(id)}`)
   const { handbook } = await inForce(site.tenant)
-  const simulation = simulationOf(handbook, id) ?? notFound()
+  const simulation = simulationOf(handbook, id)
+  // A link to one outlives it: said to be out of force, with what it was, rather than to be missing.
+  if (!simulation) return <TakenOut tenant={site.tenant} kind="policies" id={id} />
   const { policy, asking, titles } = simulation
   // Put together from the documents, rather than written in them.
   const workedOut = isWorkedOut(handbook, id)
@@ -93,7 +98,7 @@ export default async function PolicyPage({ params }: Props) {
               const index = steps.findIndex((candidate) => candidate.id === step)
               return (
                 <li key={`${procedure}/${step}`}>
-                  {title}: {steps[index].actor} {steps[index].action}
+                  <TextLink render={<Link href={`/procedures/${procedure}`} />}>{title}</TextLink>: {steps[index].actor} {steps[index].action}
                 </li>
               )
             })}
@@ -113,6 +118,7 @@ export default async function PolicyPage({ params }: Props) {
           </Section>
         </>
       ) : null}
+      {workedOut ? null : <UpkeepSection tenant={site.tenant} place={place} handbook={handbook} kind="policies" id={id} title={policy.title} writes={standing.drafts && !holderOf(handbook, { kind: 'policies', id })} />}
       {workedOut ? null : (
         <Stack row>
           <Button render={<Link href={`/ask?policy=${id}`} />} nativeButton={false}>

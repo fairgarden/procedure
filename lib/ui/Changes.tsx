@@ -19,7 +19,8 @@ const FILES: Record<string, ReactNode> = {
   'pnp/changes.json': <Locale.ThePnpChanges />,
 }
 
-const CHANGES: Record<ChangeKind, ReactNode> = {
+/** What came of it: new, changed or removed. */
+export const CHANGES: Record<ChangeKind, ReactNode> = {
   added: <Locale.ChangeAdded />,
   changed: <Locale.ChangeChanged />,
   removed: <Locale.ChangeRemoved />,
@@ -33,6 +34,9 @@ const titleOf = (path: string, sides: readonly Handbook[]): string => {
   }
   return id
 }
+
+/** What a file is called, by the first of the documents that has it. */
+export const changedTitle = (path: string, sides: readonly Handbook[]): ReactNode => FILES[path] ?? titleOf(path, sides)
 
 /** Everything that differs between two sets of documents, in words: a draft beside what is in force, or one version beside the one before. */
 export function Changes({
@@ -57,7 +61,7 @@ export function Changes({
       key={path}
       title={
         <>
-          {FILES[path] ?? titleOf(path, [after, before])} <Badge variant="static">{CHANGES[change]}</Badge>
+          {changedTitle(path, [after, before])} <Badge variant="static">{CHANGES[change]}</Badge>
         </>
       }
     >

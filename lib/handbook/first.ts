@@ -1,6 +1,7 @@
+import { ABOUT_LABELS, sayAbout } from './about.ts'
 import { BASICS, buildBasic } from './basics.ts'
 import { options } from './basics/write.ts'
-import { isTimeZone, type Handbook, type Id, type Said } from './model.ts'
+import { isTimeZone, type About, type Handbook, type Id, type Said } from './model.ts'
 import { readAnswers, type Answers, type Question } from './questions.ts'
 
 /**
@@ -22,22 +23,38 @@ const OFFICERS = {
   treasurer: { title: 'Treasurer', duties: 'Looks after the money, keeps the accounts, and pays the bills.' },
 } as const
 
+const VOTES = questionOf('who-belongs', 'votes') as Extract<Question, { kind: 'choice' }>
+const OF_MEMBERS = { question: 'votes', is: ['members', 'elect'] }
+const WITH_BOARD = { question: 'votes', is: ['elect'] }
+
 export const FIRST_QUESTIONS: readonly Question[] = [
   { id: 'name', kind: 'text', needed: true, label: 'What is your group called?', example: 'Maple Street Community Garden', value: '' },
   { id: 'purpose', kind: 'text', needed: true, lines: 3, label: 'What is it for, in a sentence or two?', example: 'To bring neighbors together to look after a shared garden.', value: '' },
+  // What a group like it comes to need is what its checklist has: nothing here goes in the bylaws.
+  { id: 'about', kind: 'several', label: 'What does it do, or have?', note: 'Your checklist then has what a group like yours comes to need, and leaves out the rest. None of this goes in the bylaws, and you can change it whenever you like.', options: options(ABOUT_LABELS), value: [] },
+  // The two that have a vote apart, and between them what most groups with members come to: they elect a board, which is asked about with who acts between meetings on the checklist.
+  {
+    ...VOTES,
+    options: [VOTES.options[0], ...options({ elect: ['Everyone who belongs to it, and they elect a board', 'As in an owners’ association, a league or a large club: the board looks after things between their meetings.'] }), ...VOTES.options.slice(1)],
+  },
+  { ...questionOf('leading', 'directors'), label: 'How many directors are on the board?', when: WITH_BOARD },
+  { ...questionOf('who-belongs', 'called'), more: undefined, when: OF_MEMBERS },
+  { ...questionOf('who-belongs', 'be'), when: OF_MEMBERS },
   {
     id: 'joining',
     kind: 'choice',
     label: 'How does someone become a member?',
     options: options({ welcomed: 'The members say yes at a meeting', anyone: 'Anyone who asks is a member' }),
     value: 'welcomed',
+    when: OF_MEMBERS,
   },
-  { id: 'dues', kind: 'choice', label: 'Do members pay dues?', note: 'Not how much: that can change every year, so it goes somewhere easier to change.', options: options({ yes: 'Yes, once a year', no: 'No' }), value: 'yes' },
+  { id: 'dues', kind: 'choice', label: 'Do members pay dues?', note: 'Not how much: that can change every year, so it goes somewhere easier to change.', options: options({ yes: 'Yes, once a year', no: 'No' }), value: 'yes', when: OF_MEMBERS },
   { ...questionOf('good-standing', 'dues-set-by'), more: true, when: { question: 'dues', is: ['yes'] } },
-  { ...questionOf('meetings', 'often'), label: 'How often do the members meet?' },
+  // From here on, asked of a board as much as of members.
+  { ...questionOf('meetings', 'often'), label: 'How often do they meet?' },
   { ...questionOf('meetings', 'day'), note: 'In the first week of the month.' },
   { ...questionOf('meetings', 'notice'), id: 'meeting-notice', more: true },
-  { ...questionOf('meetings', 'special'), more: true },
+  { ...questionOf('meetings', 'special'), more: true, label: 'What percentage of them together can call a special meeting?' },
   {
     id: 'officers',
     kind: 'several',
@@ -46,14 +63,15 @@ export const FIRST_QUESTIONS: readonly Question[] = [
     options: Object.entries(OFFICERS).map(([value, { title }]) => ({ value, label: title })),
     value: Object.keys(OFFICERS),
   },
-  questionOf('electing', 'month'),
+  { ...questionOf('electing', 'month'), note: 'At their meeting that month.' },
   { ...questionOf('electing', 'vacancy'), more: true },
-  { ...questionOf('leading', 'meets'), id: 'executive-meets', more: true, label: 'How often do the officers meet as the executive committee?', note: 'They can always be called together in between.' },
+  { ...questionOf('leading', 'meets'), id: 'executive-meets', more: true, label: 'How often do the officers meet as the executive committee?', note: 'They can always be called together in between.', when: { question: 'votes', is: ['members', 'board'] } },
+  { ...questionOf('leading', 'meets'), id: 'board-meets', more: true, label: 'How often does the board meet?', when: WITH_BOARD },
   {
     id: 'quorum',
     more: true,
     kind: 'choice',
-    label: 'How many members have to be there to decide something?',
+    label: 'How many of them have to be there to decide something?',
     options: options(
       {
         majority: 'More than 50% of them',
@@ -64,7 +82,7 @@ export const FIRST_QUESTIONS: readonly Question[] = [
     value: 'majority',
   },
   { ...questionOf('officers', 'term'), label: 'How long does an officer serve?', more: true },
-  { ...questionOf('changing-the-bylaws', 'notice'), id: 'change-notice', more: true, label: 'How long before the meeting do members see a change to the bylaws, word for word?' },
+  { ...questionOf('changing-the-bylaws', 'notice'), id: 'change-notice', more: true, label: 'How long before the meeting do they see a change to the bylaws, word for word?' },
   { ...questionOf('changing-the-bylaws', 'votes'), id: 'change-votes', more: true, label: 'How many of the votes does a change to the bylaws take?' },
 ]
 
@@ -72,8 +90,9 @@ export const FIRST_QUESTIONS: readonly Question[] = [
 const answersFrom = (answers: Answers): Record<Id, Said> => ({
   'name-and-purpose': { name: answers.text('name'), purpose: answers.text('purpose'), serves: '' },
   // Asked nothing that was not said here: what somebody does before they join is on the checklist.
-  'who-belongs': { age: '0', hours: '0', first: [], decides: answers.choice('joining') === 'anyone' ? 'nobody' : 'members' },
-  'good-standing': { dues: answers.choice('dues'), 'dues-set-by': answers.choice('dues-set-by'), hours: '0', waivable: 'no' },
+  'who-belongs': { votes: answers.choice('votes') === 'board' ? 'board' : 'members', called: answers.text('called'), be: answers.choice('votes') === 'board' ? '' : answers.text('be'), age: '0', hours: '0', first: [], decides: answers.choice('votes') !== 'board' && answers.choice('joining') === 'anyone' ? 'nobody' : 'members' },
+  // A board gives its time: what else it gives is on the checklist.
+  'good-standing': { dues: answers.choice('votes') === 'board' ? 'no' : answers.choice('dues'), 'dues-set-by': answers.choice('dues-set-by'), hours: '0', waivable: 'no' },
   officers: {
     offices: Object.entries(OFFICERS).flatMap(([value, office]) => (answers.several('officers').includes(value) ? [{ ...office }] : [])),
     term: String(answers.number('term')),
@@ -82,7 +101,10 @@ const answersFrom = (answers: Answers): Record<Id, Said> => ({
   electing: { month: answers.choice('month'), vacancy: answers.choice('vacancy') },
   meetings: { often: answers.choice('often'), day: answers.choice('day'), notice: String(answers.number('meeting-notice')), special: String(answers.number('special')) },
   deciding: { rule: answers.choice('quorum') },
-  leading: { seated: [], meets: answers.choice('executive-meets') },
+  leading:
+    answers.choice('votes') === 'elect'
+      ? { leads: 'board', directors: String(answers.number('directors')), meets: answers.choice('board-meets') }
+      : { seated: [], meets: answers.choice('executive-meets') },
   'rules-of-order': {},
   'changing-the-bylaws': { notice: String(answers.number('change-notice')), votes: answers.choice('change-votes') },
 })
@@ -106,6 +128,7 @@ export const writeFirst = (handbook: Handbook, answers: Answers, timeZone?: stri
       })
     )
   }
+  sayAbout(handbook, answers.several('about') as About[])
   // Nobody is asked for it: their browser knows, and only dates turn on it.
   if (timeZone && !handbook.organization.timeZone && isTimeZone(timeZone)) handbook.organization.timeZone = timeZone
 }

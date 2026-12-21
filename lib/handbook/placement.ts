@@ -1,5 +1,5 @@
 import { notesInEnglish, policyText } from './english.ts'
-import { decides, partsOf, policiesIn, type Handbook, type Id, type Policy, type Topic } from './model.ts'
+import { decides, partsOf, policiesIn, type Handbook, type Id, type Policy, type Procedure, type Topic } from './model.ts'
 
 /**
  * Where each policy is, and where it ought to be.
@@ -119,6 +119,17 @@ export const homesOf = (handbook: Handbook): Map<Id, Home> => {
     })
   })
   return homes
+}
+
+/**
+ * Every policy, or every procedure, in the order the documents have them, and
+ * then any that is in neither. A record keeps no order anybody would know: the
+ * database has its keys by how long they are.
+ */
+export const inOrder = <K extends 'policies' | 'procedures'>(handbook: Handbook, kind: K): { policies: Policy; procedures: Procedure }[K][] => {
+  const placed = kind === 'policies' ? [...homesOf(handbook).keys()] : handbook.pnp.chapters.flatMap(({ procedures }) => procedures)
+  const things = handbook[kind] as Record<Id, { policies: Policy; procedures: Procedure }[K]>
+  return [...new Set([...placed, ...Object.keys(things).sort()])].flatMap((id) => (Object.hasOwn(things, id) ? [things[id]] : []))
 }
 
 /** The chapter a procedure is in, and its number there. */

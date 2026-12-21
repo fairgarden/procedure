@@ -137,7 +137,7 @@ type Topic =
   // how the group governs itself, which goes in the bylaws
   | 'membership' | 'voting' | 'officers' | 'meetings' | 'amendments' | 'grievances'
   // how things are done, which goes in the P&P
-  | 'money' | 'conduct' | 'safety' | 'events' | 'spaces' | 'volunteers' | 'records' | 'communications' | 'other'
+  | 'money' | 'conduct' | 'safety' | 'events' | 'spaces' | 'volunteers' | 'staff' | 'programs' | 'records' | 'communications' | 'other'
 interface Described {
   id: Id
   title: string // "Who may borrow a tool"
@@ -290,7 +290,7 @@ interface Committee {
   setIn?: SetIn // the words that make it
 }
 
-// organization.json. Leave leads, board, officersApart and executive as they are: every text that
+// organization.json. Leave leads, board, officersApart, executive, member and boardRun as they are: every text that
 // names them would have to change too, and "Positions and groups" in the app does that.
 interface Organization {
   name: string
@@ -299,6 +299,8 @@ interface Organization {
   board?: string
   officersApart?: true
   executive?: string
+  member?: { one: string; many: string } // what whoever votes is called, if not "member": "resident", "residents". Every text then says so
+  boardRun?: true // its board alone votes: every text says "director" and "board meeting" where another's says "member" and "members’ meeting"
   timeZone?: string // "America/New_York". Ask where they are, if there is none yet.
 }
 
@@ -306,6 +308,7 @@ interface Organization {
 interface Checklist {
   unneeded?: Id[] // items the group does without, by their id
   because?: Record<Id, string> // why it does without some of them, by the item's id, where it says
+  about?: ('space' | 'volunteers' | 'staff' | 'help' | 'programs' | 'children' | 'gifts' | 'awards' | 'shares' | 'grows' | 'homes' | 'animals')[] // what the group does or has, which says what is on its checklist
   local?: { id: Id; title: string; asks?: string; place: 'bylaws' | 'pnp'; starter?: Id; procedure?: Id; policy?: Id }[] // what it asks of its local groups
 }
 

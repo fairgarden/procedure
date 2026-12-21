@@ -31,6 +31,16 @@ export const clause = (text: string): string => {
   return /^[A-Z][A-Z]/.test(trimmed) ? trimmed : trimmed.charAt(0).toLocaleLowerCase('en') + trimmed.slice(1)
 }
 
+/**
+ * Who something is for, to go on after "only if". Asked for as the end of a
+ * sentence, "they own a home here", and typed as often as not as a name for
+ * them: "homeowners", "Parents of a pupil".
+ */
+export const oneOf = (text: string): string => {
+  const said = clause(text)
+  return !said || /^(they|their|there|it|its|he|she|somebody|someone|the)\b/i.test(said) ? said : `they are one of these: ${said}`
+}
+
 /** Who somebody is, in the middle of a sentence: "the secretary", "the Council". Only "The", "A" or "An" loses its capital. */
 export const phrase = (text: string): string => text.trim().replace(/[.!?]+$/, '').replace(/^(The|A|An)\b/, (word) => word.toLowerCase())
 

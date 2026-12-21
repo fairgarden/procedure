@@ -48,7 +48,7 @@ export const COMMITTEE_MEETINGS: PermissionPolicy = {
   topic: 'meetings',
   kind: 'permission',
   purpose:
-    'A committee of four or more is big enough to need meetings of its own. Telling every member when they are keeps it open to anyone who cares. A smaller committee agrees things among its members, and reports to the members’ meeting.',
+    'A committee of four or more is big enough to need meetings of its own. Telling every member when they are keeps it open to anyone who cares. A smaller committee agrees things between the people on it, and reports to the members’ meeting.',
   subject: 'A committee',
   action: 'hold meetings of its own',
   facts: [
@@ -93,14 +93,14 @@ export const whatCommitteesDecide = ({ may, head, ownSecretary, exOfficio, ofBoa
     notes: [
       'Each committee does a part of the group’s work, named when it is started: looking after the tool shed, say, putting on events, or keeping the books. A standing committee goes on until the members end it; a special one is for a single job, and is done once it has reported on it. It has a head, {head}, who chairs its meetings and keeps its minutes. {own-secretary}',
       may.includes('its-policies') ? 'When it changes its part of the policies and procedures, it tells every member what changed, and any member can ask the next meeting to undo it.' : '',
-      'To decide anything, a committee takes {quorum} of its members being there. {ex-officio}',
+      'To decide anything, a committee takes {quorum} of the people on it being there. {ex-officio}',
       'What it may not decide itself, it proposes. An argument about the details of its work goes to the committee first, not to the members’ meeting. {of-board}',
     ]
       .filter(Boolean)
       .join(' '),
     terms: [
       oneOf('head', 'How the head of a committee is chosen', head, {
-        committee: 'chosen by the committee from among its members',
+        committee: 'chosen by the committee from among the people on it',
         elected: 'elected by the members',
         appointed: 'appointed by the executive committee',
       }),
@@ -108,9 +108,9 @@ export const whatCommitteesDecide = ({ may, head, ownSecretary, exOfficio, ofBoa
         'own-secretary',
         'Whether a large committee can name a secretary of its own',
         ownSecretary,
-        'A large committee can name one of its members its secretary, to keep the minutes instead.'
+        'A large committee can name one of the people on it its secretary, to keep the minutes instead.'
       ),
-      shareOf('quorum', 'How many of its members have to be there', 'majority'),
+      shareOf('quorum', 'How many of the people on it have to be there', 'majority'),
       either(
         'ex-officio',
         'Whether whoever runs the members’ meetings is on every committee',
@@ -177,7 +177,7 @@ const formingACommittee = ({ reports, budget, secretary, by, head, ownSecretary 
         id: 'meet',
         actor: 'The committee',
         action: `${head === 'committee' ? 'chooses its head, ' : ''}${ownSecretary ? 'names a secretary of its own if it is large, ' : ''}and says when it will meet`.replace(/^and /, ''),
-        policies: [{ policy: 'committee-meetings', otherwise: 'It does not hold meetings of its own: its members agree things among themselves.' }],
+        policies: [{ policy: 'committee-meetings', otherwise: 'It does not hold meetings of its own: the people on it agree things among themselves.' }],
       },
       { id: 'list', actor: capitalize(phrase(secretary)), action: 'adds the committee, its head and its work to the list of committees', policies: [] },
       { id: 'report', actor: 'The head of the committee', action: `says what it has done ${REPORTS[reports]}`, policies: [] },

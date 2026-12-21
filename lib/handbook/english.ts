@@ -69,6 +69,11 @@ export interface PermissionInEnglish {
    */
   lead: string
   items: RequirementInEnglish[]
+  /**
+   * What lets somebody off every one of them, where they share it: said once
+   * after the items, "None of this is asked when …", rather than in each.
+   */
+  waived?: string
 }
 
 export interface CaseInEnglish {
@@ -513,9 +518,12 @@ export const notesInEnglish = (policy: Policy, options: EnglishOptions): string 
 export const policyInEnglish = (policy: Policy, options: EnglishOptions): PolicyInEnglish => {
   if (policy.kind === 'statement') return { kind: 'statement', text: fillIn(policy.text, policy.terms, options) }
   if (policy.kind === 'permission') {
+    const exceptions = new Set(policy.requirements.map(({ unless }) => unless?.tests.length ? conditionInEnglish(unless, policy, options) : undefined))
+    const [shared] = exceptions
     return {
       kind: 'permission',
       lead: permissionLead(policy, policy.requirements.length),
+      ...(policy.requirements.length > 1 && exceptions.size === 1 && shared ? { waived: `None of this is asked when ${shared}.` } : {}),
       items: policy.requirements.map((requirement, index) => {
         const condition = conditionParts(requirement.condition, policy, options)
         const exception = requirement.unless && conditionParts(requirement.unless, policy, options)
@@ -623,9 +631,9 @@ export const policyText = (policy: Policy, options: EnglishOptions): string => {
       return [`${english.lead} ${first}`, ...rest].join('\n')
     }
     const lines = english.items.flatMap((item, index) =>
-      punctuate(itemLines(`(${item.letter}) `, item.condition, item.exception), index === english.items.length - 1 ? '.' : ';')
+      punctuate(itemLines(`(${item.letter}) `, item.condition, english.waived ? undefined : item.exception), index === english.items.length - 1 ? '.' : ';')
     )
-    return [english.lead, ...lines].join('\n')
+    return [english.lead, ...lines, ...(english.waived ? [english.waived] : [])].join('\n')
   }
   if (english.items.length === 0) return english.lead
   const last = english.items.length - 1

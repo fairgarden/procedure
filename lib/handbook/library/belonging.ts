@@ -44,6 +44,7 @@ const MEMBERS: Starter = asked({
       label: 'What may every member expect?',
       columns: [{ id: 'right', label: 'Right' }],
       value: [{ right: 'A key to the gate and the shed' }, { right: 'A plot to tend' }, { right: 'A vote in what the group does' }, { right: 'A chance to serve as an officer' }],
+      elsewhere: [{ right: 'A say in what the group does, and a vote on it' }, { right: 'Notice of every meeting' }, { right: 'To see the budget and the minutes' }, { right: 'A chance to serve as an officer' }],
       most: 10,
     },
     {
@@ -58,12 +59,13 @@ const MEMBERS: Starter = asked({
         { duty: 'Treats everyone with respect' },
         { duty: 'Says when they cannot do their part, and finds someone to help' },
       ],
+      elsewhere: [{ duty: 'Helps with the group’s activities' }, { duty: 'Comes to meetings when they can' }, { duty: 'Treats everyone with respect' }, { duty: 'Says when they cannot do their part, and finds someone to help' }],
       most: 12,
     },
     { id: 'volunteers', kind: 'choice', label: 'Can someone volunteer without becoming a member?', options: yesOrNo, value: 'yes' },
     { id: 'hardship', kind: 'choice', label: 'Can dues be worked out with someone who cannot afford them?', options: yesOrNo, value: 'yes' },
     { id: 'log', kind: 'text', label: 'Where is volunteer work logged?', value: 'the log book, or the online form', more: true },
-    { id: 'kept', kind: 'text', label: 'Where is a signed copy of the bylaws kept?', value: 'the shed', more: true },
+    { id: 'kept', kind: 'text', label: 'Where is a signed copy of the bylaws kept?', value: 'the shed', elsewhere: 'the secretary’s files', more: true },
   ],
   fill(answers) {
     const rights = listed(answers.rows('rights'), 'right', 'right')
@@ -102,7 +104,7 @@ const MEMBERS: Starter = asked({
                 'What volunteers do',
                 'membership',
                 'Anyone can help, without taking on all that a member does.',
-                'Volunteers help without a member’s responsibilities: they {volunteers-skip}. They come after members for a plot, and get a key only as the members decide.',
+                'Volunteers help without a member’s responsibilities: they {volunteers-skip}. They come after members for anything there is not enough of, and get a key only as the members decide.',
                 { terms: [words('volunteers-skip', 'What volunteers do not do', 'pay no dues, need not come to meetings, and do not speak for the group')] }
               ),
             ]
@@ -265,7 +267,7 @@ const ORGANIZATIONS: Starter = asked({
                 'What sponsorship gives',
                 'membership',
                 'A sponsored organization knows what it has, and what it does not.',
-                'Sponsorship gives an organization no ownership of the space, no right to a plot, no use of it to itself, and no say on the group’s behalf. Sponsorships are reviewed {review}, and may be renewed, changed or ended.',
+                'Sponsorship gives an organization no ownership of the space, no right to anything it shares out, no use of it to itself, and no say on the group’s behalf. Sponsorships are reviewed {review}, and may be renewed, changed or ended.',
                 { terms: [words('review', 'How often sponsorships are reviewed', phrase(answers.text('review')))] }
               ),
             ]

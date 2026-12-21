@@ -1,14 +1,17 @@
+import { carryOver } from './additions.ts'
 import { inTheirWords } from './bodies.ts'
 import { addChapter, placePolicy } from '../forms/outline.ts'
 import { articleFor } from './articles.ts'
+import { pathOf } from './files.ts'
 import { holderOf } from './inherit.ts'
-import { noteWritten } from './written.ts'
+import { digestOfThing, noteWritten } from './written.ts'
 import { releaseOfStarter } from './releases.ts'
 import { STARTERS } from './library/index.ts'
 import { readAnswers, remember, usualAnswers, type Answers, type Question } from './questions.ts'
 import { decides, idFrom, type Handbook, type Id, type Policy, type Procedure, type Section, type Source, type Topic } from './model.ts'
 import { homesOf } from './placement.ts'
 import { STANDARDS, standardsIn } from './standards.ts'
+import { knowUsual } from './usual.ts'
 
 /**
  * When a group usually comes to need something, in the order they do: they
@@ -61,6 +64,7 @@ export interface Starter extends Written {
   replaces?: readonly Id[]
 }
 
+knowUsual(STARTERS)
 export { STARTERS }
 
 /** What its answers are kept under. A basic may go by the same name: there are officers in the bylaws, and an election of them. */
@@ -257,6 +261,13 @@ export const buildStarter = (handbook: Handbook, starter: Starter, answers: Answ
   remember(handbook, saidAs(starter), starter.questions, answers)
   const own = ({ id }: { id: Id }) => !settled.has(id)
   const before = writtenByStarter(handbook, starter)
+  // The steps it wrote for another answer, and does not for this one: gone, unless somebody has worked on them since. Those stay, and carry out nothing that is not there.
+  const steps = new Set(written.procedures.map(({ id }) => id))
+  for (const [id, asItWas] of proceduresBy(handbook, by)) {
+    if (steps.has(id)) continue
+    if (asItWas) withoutProcedure(handbook, id)
+    else delete handbook.procedures[id].carriesOut
+  }
   for (const { id } of written.procedures) if (!holderOf(handbook, { kind: 'procedures', id })) delete handbook.procedures[id]
   put(handbook, starter, written, written.policies.filter(own).map(({ id }) => id), { by, of: releaseOfStarter(starter) })
   noteWords(handbook, starter, renamed)
@@ -268,6 +279,18 @@ export const buildStarter = (handbook: Handbook, starter: Starter, answers: Answ
     handbook,
     [...new Set([...starter.policies.filter(own).map(({ id }) => id), ...before.filter((id) => its.has(id) && !settled.has(id))])].filter((id) => !writes.has(id) && (before.includes(id) || !inBylaws.has(id)))
   )
+}
+
+/** The procedures one source wrote that are still there, and whether each is still as it wrote it. */
+const proceduresBy = (handbook: Handbook, by: Source): [id: Id, asItWas: boolean][] =>
+  Object.values(handbook.procedures).flatMap((procedure): [Id, boolean][] => {
+    const note = handbook.written?.[pathOf('procedures', procedure.id)]
+    return note?.by === by && !holderOf(handbook, { kind: 'procedures', id: procedure.id }) ? [[procedure.id, note.digest === digestOfThing(procedure)]] : []
+  })
+
+const withoutProcedure = (handbook: Handbook, id: Id): void => {
+  delete handbook.procedures[id]
+  for (const chapter of handbook.pnp.chapters) chapter.procedures = chapter.procedures.filter((procedure) => procedure !== id)
 }
 
 /** Every policy a starter can write, for some answer to its questions: its own ids. Worked out once. */
@@ -312,7 +335,9 @@ export const put = (
   over: readonly Id[],
   from?: { by: Source; of: string }
 ): void => {
-  const { procedures, policies, bylaws } = inTheirWords(handbook, structuredClone({ procedures: written.procedures, policies: written.policies, bylaws: written.bylaws }))
+  const { procedures, policies: made, bylaws } = inTheirWords(handbook, structuredClone({ procedures: written.procedures, policies: written.policies, bylaws: written.bylaws }))
+  // With whatever the group had added to one that is written over.
+  const policies = made.map((policy) => (over.includes(policy.id) && Object.hasOwn(handbook.policies, policy.id) ? carryOver(handbook.policies[policy.id], policy) : policy))
   // In its place wherever that is, and in every step that turns on it.
   for (const policy of policies) {
     if (over.includes(policy.id) && Object.hasOwn(handbook.policies, policy.id) && !holderOf(handbook, { kind: 'policies', id: policy.id })) handbook.policies[policy.id] = policy

@@ -303,7 +303,7 @@ const GIFTS: Starter = asked({
             { id: 'small-gift', condition: all(atMost('gift-value', small)), outcome: 'an-officer' },
           ],
           otherwise: 'executive-committee',
-          facts: [amount('gift-value', 'what the gift is worth'), yesNo('gift-conditions', 'the gift comes with conditions', 'the gift comes with no conditions')],
+          facts: [amount('gift-value', 'the value of the gift'), yesNo('gift-conditions', 'the gift comes with conditions', 'the gift comes with no conditions')],
           examples: [
             answer('box-of-tools', 'A box of old tools', 'an-officer', about),
             answer('at-the-limit', 'Exactly as much as an officer can accept', 'an-officer', { ...about, 'gift-value': small }),
@@ -325,6 +325,16 @@ const EXPENSES = [
   { label: 'Seeds and soil', amount: '400', category: 'Growing', 'spent-by': '', reason: 'For the shared beds.' },
   { label: 'Tools and repairs', amount: '250', category: 'Upkeep', 'spent-by': '', reason: 'Replacing what breaks.' },
   { label: 'Events', amount: '250', category: 'Events', 'spent-by': '', reason: 'The spring fair and the harvest party.' },
+]
+/** And for a group that grows nothing. */
+const INCOME_ELSEWHERE = [
+  { label: 'Dues', amount: '600', reason: 'What the members pay each year.' },
+  { label: 'Donations', amount: '1000', reason: 'What people gave last year.' },
+]
+const EXPENSES_ELSEWHERE = [
+  { label: 'Insurance', amount: '600', category: 'Running costs', 'spent-by': '', reason: 'What it cost last year.' },
+  { label: 'Supplies', amount: '400', category: 'Programs', 'spent-by': '', reason: 'What the work itself uses up.' },
+  { label: 'Events', amount: '250', category: 'Events', 'spent-by': '', reason: 'The annual meeting, and thanking everyone who helped.' },
 ]
 
 /**
@@ -365,6 +375,7 @@ const BUDGET: Starter = asked({
         { id: 'reason', label: 'Why' },
       ],
       value: INCOME,
+      elsewhere: INCOME_ELSEWHERE,
       most: 10,
     },
     {
@@ -380,6 +391,7 @@ const BUDGET: Starter = asked({
         { id: 'reason', label: 'Why' },
       ],
       value: EXPENSES,
+      elsewhere: EXPENSES_ELSEWHERE,
       // With the income, as many terms as a policy has.
       most: 30,
     },

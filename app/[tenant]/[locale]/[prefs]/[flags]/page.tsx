@@ -9,6 +9,10 @@ import { Link } from '@fairgarden/procedure/lib/link'
 import { Checklist } from '@fairgarden/procedure/lib/ui/Checklist'
 import { DisagreementList, InconsistencyList } from '@fairgarden/procedure/lib/ui/Inconsistencies'
 import { KeepAll, SuggestionList } from '@fairgarden/procedure/lib/ui/Suggestions'
+import { Folded } from '@fairgarden/procedure/lib/ui/Folds'
+import { ChecklistAbout } from '@fairgarden/procedure/lib/ui/ChecklistOthers'
+import { UpkeepList } from '@fairgarden/procedure/lib/ui/Upkeep'
+import { worthLookingOver } from '@fairgarden/procedure/lib/upkeep'
 import { DraftState } from '@fairgarden/procedure/lib/ui/DraftState'
 import { Note, Page, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
 import { Row, Rows } from '@fairgarden/procedure/lib/ui/Rows'
@@ -21,6 +25,9 @@ const ERRORS: Record<string, ReactNode> = {
   expired: <Locale.ErrorExpired />,
   sign_in_failed: <Locale.ErrorSignInFailed />,
 }
+
+/** As many as are in view of a list of things to look over; the rest are a press away. */
+const FEW = 3
 
 /** What is in force and what is on its way; or, for someone not signed in, the way in. */
 export default async function Home({ params, searchParams }: PageProps & { searchParams: Promise<{ error?: string }> }) {
@@ -47,7 +54,8 @@ export default async function Home({ params, searchParams }: PageProps & { searc
     )
   }
 
-  const { adoption, handbook, drafts, listed, inconsistencies, disagreements, suggestions, writing } = await checklistNow(site.tenant, standing)
+  const { adoption, handbook, drafts, listed, inconsistencies, disagreements, suggestions, writing, about } = await checklistNow(site.tenant, standing)
+  const due = adoption && standing.drafts ? await worthLookingOver(site.tenant, handbook) : []
   const { organization, bylaws, procedures, policies } = handbook
 
   // A group with nothing yet has one thing to do, and not twenty-five.
@@ -83,6 +91,8 @@ export default async function Home({ params, searchParams }: PageProps & { searc
     <Section title={<Locale.Checklist />}>
       <p>{adoption ? <Locale.ChecklistNote /> : writing ? <Locale.ChecklistWriting title={writing.title} /> : <Locale.StartLede />}</p>
       <Checklist listed={listed} />
+      {/* Asked once: what is on the list goes by it, and what is not is on the list's own page. */}
+      {about || !standing.drafts || (!adoption && !writing) ? null : <ChecklistAbout about={about} place={place} />}
       {standing.drafts ? (
         <Stack row>
           <Button render={<Link href={writing ? `/drafts/${writing.id}/starters` : '/drafts'} />} nativeButton={false}>
@@ -145,6 +155,19 @@ export default async function Home({ params, searchParams }: PageProps & { searc
       {failed}
       {start}
       {left ? checklist : null}
+      {due.length > 0 ? (
+        <Section title={<Locale.UpkeepListTitle />}>
+          <p>
+            <Locale.UpkeepListAbout />
+          </p>
+          <UpkeepList due={due.slice(0, FEW)} place={place} organization={organization} />
+          {due.length > FEW ? (
+            <Folded title={<Locale.UpkeepMore count={due.length - FEW} />}>
+              <UpkeepList due={due.slice(FEW)} place={place} organization={organization} />
+            </Folded>
+          ) : null}
+        </Section>
+      ) : null}
       {disagreeing}
       {suggesting}
       {adoption ? (

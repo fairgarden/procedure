@@ -1,5 +1,7 @@
 import type { BodyRef, Handbook, Organization } from './model.ts'
-import { rename, saying } from './naming.ts'
+import { apartFromTyped, calling, MEMBERS, votersOf } from './calling.ts'
+import { everywhere, rename, reword, saying } from './naming.ts'
+import { usualWords } from './usual.ts'
 
 /**
  * Who acts for the organization between its members' meetings. Most small
@@ -97,5 +99,35 @@ export const seatDirectors = (handbook: Handbook): void => {
   handbook.positions.director.on.push('board')
 }
 
-/** What the basics and the examples say, as this group would: its own name for whoever acts between meetings. */
-export const inTheirWords = <T>({ organization }: Pick<Handbook, 'organization'>, written: T): T => saying(written, new Map([[USUAL_EXECUTIVE, actingName(organization)]]))
+/** What it calls each body it has: its board, whoever acts between meetings, and its committees. */
+const bodiesOf = ({ organization, committees }: Pick<Handbook, 'organization' | 'committees'>): string[] => [
+  ...(hasBoard(organization) ? [boardName(organization)] : []),
+  actingName(organization),
+  ...Object.values(committees).map(({ name }) => name),
+]
+
+/** Changes `handbook`: what whoever votes is called, or that its board alone does. What is written already says so. */
+export const setVoters = (handbook: Handbook, { boardRun = false, member }: { boardRun?: boolean; member?: { one: string; many: string } }): void => {
+  const { organization } = handbook
+  const before = votersOf(organization)
+  delete organization.member
+  delete organization.boardRun
+  if (boardRun) organization.boardRun = true
+  if (member && member.many.toLowerCase() !== votersOf(organization).many) organization.member = member
+  const change = calling(before, votersOf(organization), bodiesOf(handbook))
+  // The article they are in is named for them, too.
+  const [was, is] = [before.many === 'directors' ? 'Directors' : 'Membership', organization.boardRun ? 'Directors' : 'Membership']
+  reword(handbook, apartFromTyped(handbook.answers, usualWords(), (text) => (text === was ? is : change(text))))
+}
+
+/** What the basics and the examples say, as this group would: its own name for whoever acts between meetings, and for whoever votes. */
+export const inTheirWords = <T>({ organization, answers }: Pick<Handbook, 'organization'> & Partial<Pick<Handbook, 'answers'>>, written: T): T => {
+  const names = new Map([[USUAL_EXECUTIVE, actingName(organization)]])
+  if (!organization.member && !organization.boardRun) return saying(written, names)
+  // Whoever votes first, while whoever sits on the executive committee is still one of its members.
+  const change = calling(MEMBERS, votersOf(organization))
+  return saying(
+    everywhere(written, apartFromTyped(answers, usualWords(), (text) => (organization.boardRun && text === 'Membership' ? 'Directors' : change(text)))),
+    names
+  )
+}

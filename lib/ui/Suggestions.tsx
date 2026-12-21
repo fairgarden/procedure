@@ -24,7 +24,7 @@ export async function SuggestionList({ suggestions, place, draft = null }: { sug
           title={<Locale.SuggestionTitle number={suggestion.number.join('.')} title={suggestion.title} />}
           meta={suggestion.amount ? <Locale.SuggestionAmount /> : undefined}
           action={
-            <OneButton action={actOnSuggestion.bind(null, place, draft, suggestion.key, title)} intent="move" beside={<IntentButton intent="aside">{<Locale.SuggestionAside />}</IntentButton>}>
+            <OneButton action={actOnSuggestion.bind(null, place, draft, suggestion.key, title)} intent="move" small beside={<IntentButton intent="aside">{<Locale.SuggestionAside />}</IntentButton>}>
               <Locale.SuggestionMove />
             </OneButton>
           }

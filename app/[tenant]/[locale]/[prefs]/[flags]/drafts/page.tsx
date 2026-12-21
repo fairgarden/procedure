@@ -3,7 +3,7 @@ import { Button } from '@fairgarden/design/actions/button'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { canPromote, draftsOf, inForce } from '@fairgarden/procedure/lib/drafts'
 import { knownIn, type KnownGroups } from '@fairgarden/procedure/lib/groups'
-import { blankCandidates, candidatesIn } from '@fairgarden/procedure/lib/handbook/checklist'
+import { blankCandidates, candidatesIn, oursIn } from '@fairgarden/procedure/lib/handbook/checklist'
 import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import type { Organization } from '@fairgarden/procedure/lib/handbook/model'
 import { Link } from '@fairgarden/procedure/lib/link'
@@ -67,7 +67,7 @@ export default async function DraftsPage({ params }: PageProps) {
         <DraftRows drafts={underway} names={names} known={known} organization={handbook.organization} />
       ) : (
         <Note>
-          <LocaleDrafts.NoDrafts />
+          {finished.length > 0 ? <Locale.NoDrafts /> : <LocaleDrafts.NoDrafts />}
         </Note>
       )}
       {canPromote() ? (
@@ -97,6 +97,7 @@ export default async function DraftsPage({ params }: PageProps) {
         {standing.drafts ? (
           <StartDraft
             action={startDraft.bind(null, place)}
+            ours={oursIn(handbook)}
             candidates={candidatesIn(handbook)}
             blanks={blankCandidates()}
             groups={groupsIn(known).map((group) => ({ value: group, label: <GroupName group={group} known={known} /> }))}

@@ -76,7 +76,7 @@ describe('a committee’s head', () => {
     item.form!.build(handbook, answering(item.form!.questions))
     const decides = handbook.policies['what-committees-decide']
     expect(fillIn(decides.notes!, decides.terms, { currency: 'USD' })).toContain(
-      'It has a head, chosen by the committee from among its members, who chairs its meetings and keeps its minutes. A large committee can name one of its members its secretary, to keep the minutes instead.'
+      'It has a head, chosen by the committee from among the people on it, who chairs its meetings and keeps its minutes. A large committee can name one of the people on it its secretary, to keep the minutes instead.'
     )
     const again = emptyHandbook()
     writeFirst(again, answering(FIRST_QUESTIONS, { name: 'Maple Street Garden', purpose: 'To look after a garden' }))

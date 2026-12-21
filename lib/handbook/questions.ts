@@ -30,9 +30,13 @@ interface Asked {
   fresh?: true
 }
 
-/** A question, with the answer most groups would give as its `value`. */
+/**
+ * A question, with the answer most groups would give as its `value`: or, for a
+ * group that has said what it does and grows nothing, its `elsewhere`. A
+ * garden shares out plots, and a club its lockers.
+ */
 export type Question =
-  | (Asked & { kind: 'choice'; options: readonly Option[]; value: string })
+  | (Asked & { kind: 'choice'; options: readonly Option[]; value: string; elsewhere?: string })
   | (Asked & { kind: 'several'; options: readonly Option[]; value: readonly string[] })
   | (Asked & {
       kind: 'number'
@@ -48,9 +52,16 @@ export type Question =
       units?: { options: readonly Option[]; value: string }
     })
   /** One that is `needed` has no usual answer: there is nothing to write without it. */
-  | (Asked & { kind: 'text'; lines?: number; optional?: boolean; needed?: true; example?: string; value: string })
+  | (Asked & { kind: 'text'; lines?: number; optional?: boolean; needed?: true; /** It is the group's own name that is asked for. */ named?: true; example?: string; value: string; elsewhere?: string })
   /** A short list of things with the same few parts: officers, each with a title and what they do. */
-  | (Asked & { kind: 'rows'; columns: readonly { id: Id; label: string }[]; value: readonly Readonly<Record<string, string>>[]; most: number })
+  | (Asked & {
+      kind: 'rows'
+      /** One with `options` is picked from: the first, where none was. */
+      columns: readonly { id: Id; label: string; options?: readonly Option[] }[]
+      value: readonly Readonly<Record<string, string>>[]
+      elsewhere?: readonly Readonly<Record<string, string>>[]
+      most: number
+    })
 
 /** An answer to each question, by its id, checked against it: see `readAnswers`. */
 export interface Answers {
@@ -113,7 +124,12 @@ export const readAnswers = (questions: readonly Question[], given: (id: Id) => u
       return (Array.isArray(rows) ? rows : [])
         .slice(0, most)
         .map((row: unknown) =>
-          Object.fromEntries(columns.map((column) => [column.id, line((row as Record<string, unknown> | null)?.[column.id], 400)]))
+          Object.fromEntries(
+            columns.map(({ id, options }) => {
+              const value = line((row as Record<string, unknown> | null)?.[id], 400)
+              return [id, options ? (options.find((option) => option.value === value) ?? options[0]).value : value]
+            })
+          )
         )
         // One with no first column is a blank line.
         .filter((row) => row[columns[0].id])

@@ -16,6 +16,16 @@
   white-space: pre-line;
 }
 
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-1);
+  margin: 0;
+  padding-inline-start: 1.25em;
+  list-style: disc;
+  max-inline-size: var(--fgd-measure-reading);
+}
+
 /* (a), (b), (c): as a section of the bylaws is cited, and as the Rego's comments have it. */
 .lettered {
   display: flex;

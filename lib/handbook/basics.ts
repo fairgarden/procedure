@@ -1,12 +1,14 @@
 import { addChapter, placePolicy } from '../forms/outline.ts'
+import { carryOver } from './additions.ts'
 import { articleFor } from './articles.ts'
 import { drop, noteWords, sameNamed, takenOver, type Written } from './starters.ts'
 import { BASICS } from './basics/index.ts'
 import { holderOf } from './inherit.ts'
 import { noteWritten } from './written.ts'
 import { releaseOfBasic } from './releases.ts'
-import { inTheirWords, officerSeats, seatOfficers, setLeads, type Leads } from './bodies.ts'
+import { inTheirWords, officerSeats, seatOfficers, setLeads, setVoters, type Leads } from './bodies.ts'
 import { remember, type Answers, type Question } from './questions.ts'
+import { knowUsual } from './usual.ts'
 import { idFrom, type BylawsChanges, type Handbook, type Id, type Organization, type Policy, type Position, type Procedure, type Section } from './model.ts'
 
 /**
@@ -36,6 +38,8 @@ export interface Built {
   /** For the one that is about changing the bylaws: the rule this service itself goes by. */
   changes?: BylawsChanges
   organization?: Partial<Pick<Organization, 'name'>>
+  /** Whether its board alone votes, or what it calls its members. */
+  voters?: { boardRun?: boolean; member?: { one: string; many: string } }
   /** Who acts between the members' meetings, and what they are called. */
   leads?: { leads: Leads; board?: string; executive?: string; officersApart?: boolean }
   /** The parts in running things it names, whoever has them. */
@@ -59,6 +63,7 @@ export interface Basic {
   prompts: readonly string[]
 }
 
+knowUsual(BASICS)
 export { BASICS }
 export { readAnswers, usualAnswers } from './questions.ts'
 export type { Answers, Option, Question } from './questions.ts'
@@ -111,11 +116,25 @@ const overTheirs = (handbook: Handbook, { written, renamed }: { written: Written
 /** The basic that says how the bylaws change: kept with them as well, so never written over another rule. */
 const CHANGING = 'changing-the-bylaws'
 
-export const buildBasic = (handbook: Handbook, basic: Basic, answers: Answers): void => {
-  const built = structuredClone(basic.build(answers))
+/** The answers as they are for this group: where its board alone votes, the board is who meets, and there is no second one between its meetings. */
+export const answersHere = ({ organization }: Pick<Handbook, 'organization'>, basic: Pick<Basic, 'id'>, answers: Answers): Answers =>
+  organization.boardRun && basic.id === 'leading' ? { ...answers, choice: (id) => (id === 'leads' ? 'executive' : answers.choice(id)) } : answers
+
+/** What a basic writes for this group. A board that pays no dues has nothing to say about them. */
+export const builtHere = (handbook: Pick<Handbook, 'organization'>, basic: Basic, given: Answers): Built => {
+  const built = structuredClone(basic.build(answersHere(handbook, basic, given)))
+  if (!handbook.organization.boardRun || basic.id !== 'good-standing' || given.choice('dues') !== 'no') return built
+  const DUES = 'who-sets-the-dues'
+  return { ...built, sections: built.sections.filter(({ policy }) => policy !== DUES), policies: built.policies.filter(({ id }) => id !== DUES) }
+}
+
+export const buildBasic = (handbook: Handbook, basic: Basic, given: Answers): void => {
+  const answers = answersHere(handbook, basic, given)
+  const built = builtHere(handbook, basic, answers)
   without(handbook, basic.id)
   remember(handbook, basic.id, basic.questions, answers)
   if (built.organization?.name) handbook.organization.name = built.organization.name
+  if (built.voters) setVoters(handbook, built.voters)
   if (built.leads) {
     setLeads(handbook, built.leads)
     seatOfficers(handbook)
@@ -127,7 +146,8 @@ export const buildBasic = (handbook: Handbook, basic: Basic, answers: Answers): 
     ? { written: { policies: made.policies, procedures: made.procedures ?? [], bylaws: { article: title, sections: own } }, renamed: new Map<Id, Id>() }
     : overTheirs(handbook, takenOver(handbook, { policies: made.policies, procedures: made.procedures ?? [], bylaws: { article: title, sections: own } }))
   const sections = taken.bylaws?.sections ?? []
-  const policies = taken.policies.filter(({ id }) => !holderOf(handbook, { kind: 'policies', id }))
+  // With whatever the group had added to each.
+  const policies = taken.policies.filter(({ id }) => !holderOf(handbook, { kind: 'policies', id })).map((policy) => carryOver(Object.hasOwn(handbook.policies, policy.id) ? handbook.policies[policy.id] : undefined, policy))
   const procedures = taken.procedures.filter(({ id }) => !holderOf(handbook, { kind: 'procedures', id }))
   if (changes) handbook.bylaws.changes = changes
 
@@ -147,19 +167,20 @@ export const buildBasic = (handbook: Handbook, basic: Basic, answers: Answers): 
   const placed = new Set(articles.flatMap((article) => article.sections.flatMap(({ policy }) => policy ?? [])))
   // A parent's own articles are never written in.
   const ours = articles.filter((article) => !holderOf(handbook, { kind: 'articles', id: article.id }))
-  for (const section of sections) {
+  const thereFor = (section: Section, among: readonly Section[]) =>
+    among.find(({ id, covers, title: named }) => covers === basic.id && (id === section.id || (!section.policy && named === section.title)))
+  for (const [index, section] of sections.entries()) {
     const written = { ...section, covers: basic.id }
-    const there = ours.flatMap((article) => article.sections).find(
-      ({ id, covers, title: named }) => covers === basic.id && (id === section.id || (!section.policy && named === section.title))
-    )
+    const there = thereFor(section, ours.flatMap((article) => article.sections))
     if (there) Object.assign(there, { ...written, id: there.id })
     else if (!section.policy || !placed.has(section.policy)) {
       // Found, or made, only once something goes in it.
       const home = articleFor(handbook, title)
       const id = idFrom(section.id, home.sections.map(({ id }) => id), 'section')
-      // With the rest of what it wrote there, rather than after everything since.
+      // With the rest of what it wrote there, in the order it writes them, rather than after everything since.
+      const next = sections.slice(index + 1).flatMap((later) => thereFor(later, home.sections) ?? [])[0]
       const after = home.sections.findLastIndex(({ covers }) => covers === basic.id)
-      home.sections.splice(after < 0 ? home.sections.length : after + 1, 0, { ...written, id })
+      home.sections.splice(next ? home.sections.indexOf(next) : after < 0 ? home.sections.length : after + 1, 0, { ...written, id })
     }
   }
 

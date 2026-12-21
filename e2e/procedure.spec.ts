@@ -135,8 +135,63 @@ test('a group has a first draft from one page of questions, and changes a rule w
   await page.getByRole('link', { name: 'Go On With It' }).click()
   await press(page, 'Send It for Review')
   await expect(page.getByRole('heading', { name: 'In review' })).toBeVisible()
-  await expect(page.getByText('A vote of the members at a meeting, since it changes the bylaws')).toBeVisible()
+  await expect(page.getByText('A vote at a meeting, since it changes the bylaws')).toBeVisible()
   await press(page, 'Keep Working on It')
+  await unfold(page, 'About this draft')
+  await press(page, 'Give Up This Draft')
+  await expect(page.getByText('This draft was given up')).toBeVisible()
+})
+
+test('a charity its board runs has a board’s bylaws, the list a group like it needs, and rules it can add to', async ({ browser }) => {
+  const page = await signIn(browser, ANA)
+  await page.goto('/drafts/start')
+  await page.getByLabel('What is your group called?').fill('Harbor Street Food Pantry')
+  await page.getByLabel('What is it for, in a sentence or two?').fill('To see that members of our community never go hungry')
+  for (const name of ['Volunteers', 'Helps people directly, as with food, advice or care']) await page.getByRole('checkbox', { name }).click()
+  await page.getByRole('radio', { name: /^Its board, and nobody else/ }).click()
+  // Nothing about members is asked of it.
+  await expect(page.getByText('Do members pay dues?')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Write Our First Draft' }).click()
+  await expect(page.getByRole('heading', { name: 'Our first bylaws', level: 1, exact: true })).toBeVisible()
+  const at = new URL(page.url()).pathname
+  await page.goto(`${at}/bylaws`)
+  await expect(page.getByText('The directors meet on the first Tuesday of every month').first()).toBeVisible()
+  await expect(page.getByText('members of our community never go hungry').first()).toBeVisible()
+
+  // Its list has who it helps, and nobody's plot; the rest can be found, and what it goes by changed.
+  await page.goto(`${at}/checklist`)
+  await expect(page.getByRole('link', { name: 'Who gets help' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Hiring somebody' })).toHaveCount(0)
+  await unfold(page, 'Change what your group does')
+  await page.getByRole('checkbox', { name: 'People who are paid' }).click()
+  await press(page, 'Save')
+  await expect(page.getByRole('link', { name: 'Hiring somebody' })).toBeVisible()
+  await unfold(page, '\\d+ more that other groups write down')
+  await page.getByRole('link', { name: 'Sharing things out' }).click()
+  await expect(page.getByRole('heading', { name: 'Sharing things out', level: 1 })).toBeVisible()
+
+  // Whatever it is called, in whatever words come to mind.
+  await page.goto(`${at}/starters`)
+  await page.getByRole('combobox', { name: 'Find one' }).pressSequentially('password')
+  await page.getByRole('option', { name: 'Accounts and passwords' }).click()
+  await expect(page.getByRole('heading', { name: 'Accounts and passwords', level: 1 })).toBeVisible()
+
+  // One more thing a rule takes, in a line; and it is still there once the questions are answered again.
+  await page.goto(`${at}/checklist/who-gets-help`)
+  await press(page, 'Write It From These Answers')
+  await page.getByRole('link', { name: 'Who gets help' }).click()
+  await unfold(page, 'Something else it takes')
+  await page.getByLabel('It also has to be true that').fill('They have a bag with them')
+  await press(page, 'Add It')
+  await expect(page.getByText('they have a bag with them').first()).toBeVisible()
+  await page.goto(`${at}/checklist/who-gets-help`)
+  await unfold(page, 'Change your answers')
+  await page.getByRole('radio', { name: 'They show something, as a letter or a pay stub' }).click()
+  await press(page, 'Write It From These Answers')
+  await expect(page.getByText('they showed that they need it').first()).toBeVisible()
+  await expect(page.getByText('they have a bag with them').first()).toBeVisible()
+
+  await page.goto(at)
   await unfold(page, 'About this draft')
   await press(page, 'Give Up This Draft')
   await expect(page.getByText('This draft was given up')).toBeVisible()
@@ -373,6 +428,21 @@ test('a past version shows what it changed', async ({ browser }) => {
   expect(await ask(sam, 'who-may-borrow-a-power-tool', facts)).toMatchObject({ status: { allow: true, version: 2 } })
 })
 
+test('a policy in force says when it changed, and is looked over or changed from its own page', async ({ browser }) => {
+  const page = await signIn(browser, ANA)
+  await page.goto('/policies/who-may-borrow-a-power-tool')
+  await expect(page.getByRole('heading', { name: 'Keeping it up to date' })).toBeVisible()
+  await expect(page.getByText(/It was last changed on .*, in version \d+: “.*”/)).toBeVisible()
+  await press(page, 'It Is Still Right')
+  await expect(page.getByText(/Ana looked it over on .*, and said that it is right as it is\./)).toBeVisible()
+  await press(page, 'Suggest a Change')
+  await expect(page).toHaveURL(/\/drafts\/[0-9a-f]+\/policies\/who-may-borrow-a-power-tool$/)
+  await page.goto(new URL(page.url()).pathname.replace(/\/policies\/.*/, ''))
+  await expect(page.getByRole('heading', { name: 'Changing “Who may borrow a power tool”', level: 1 })).toBeVisible()
+  await unfold(page, 'About this draft')
+  await press(page, 'Give Up This Draft')
+})
+
 test('what is in force is taken to an AI agent, by somebody signed in', async ({ browser }) => {
   const guest = await signIn(browser, 'guest-2@example.com')
   await guest.goto('/policies/who-may-borrow-a-power-tool')
@@ -428,7 +498,7 @@ test('a member works on a draft once it is given to the membership, and a guest 
   // Past what it suggests.
   await lee.keyboard.press('Tab')
   await unfold(lee, 'Why, and who is working on it')
-  await lee.getByRole('checkbox', { name: 'The membership' }).click()
+  await lee.getByRole('checkbox', { name: 'Everyone who votes' }).click()
   await lee.getByRole('button', { name: 'Start It', exact: true }).click()
   await expect(lee.getByRole('heading', { name: 'Who we are', level: 1 })).toBeVisible()
   const bylaws = `${new URL(lee.url()).pathname}/bylaws`
@@ -450,11 +520,11 @@ test('a member works on a draft once it is given to the membership, and a guest 
 
   await kim.goto(bylaws.replace('/bylaws', ''))
   await saveVersion(kim, 'Who we are')
-  await kim.getByRole('radio', { name: 'The membership' }).click()
+  await kim.getByRole('radio', { name: 'Everyone who votes' }).click()
   await press(kim, 'Save a Version')
-  await expect(kim.getByText(/Kim for the membership/)).toBeVisible()
+  await expect(kim.getByText(/Kim for everyone who votes/)).toBeVisible()
   await press(kim, 'Send It for Review')
-  await expect(kim.getByText('A vote of the members at a meeting, since it changes the bylaws')).toBeVisible()
+  await expect(kim.getByText('A vote at a meeting, since it changes the bylaws')).toBeVisible()
 })
 
 test('a group that comes after starts from what is here, and a local one follows it', async ({ browser }) => {
@@ -505,7 +575,9 @@ test('positions are there without anybody in them, and an example comes in whole
   await page.getByLabel('What does it handle?').fill('Keeps the tool shed')
   await press(page, 'Save')
 
+  // Tools are for other groups than the one this said it was, earlier: last, and still there.
   await page.goto(`${at}/starters`)
+  await unfold(page, 'For other kinds of groups')
   await page.getByRole('link', { name: 'Borrowing tools' }).click()
   await page.getByLabel('How many tools can someone have at once?').fill('2')
   await press(page, 'Write It From These Answers')
@@ -514,6 +586,7 @@ test('positions are there without anybody in them, and an example comes in whole
   await page.goto(`${at}/starters/tools`)
   await expect(page.getByLabel('How many tools can someone have at once?')).toHaveValue('2')
   await page.goto(`${at}/starters`)
+  await unfold(page, 'For other kinds of groups')
   await expect(page.getByRole('listitem').filter({ hasText: 'Borrowing tools' }).getByText('In this draft')).toBeVisible()
   await page.goto(`${at}/policies/borrowing-a-tool`)
   await expect(page.getByRole('link', { name: 'Change your answers instead' })).toBeVisible()
@@ -527,11 +600,8 @@ test('a draft starts from what its title is about, and checks it off', async ({ 
   await page.goto('/drafts')
   // Offered before anything is typed, and then by what is.
   await expect(page.getByRole('button', { name: 'Start With This' }).first()).toBeVisible()
-  const title = page.getByRole('combobox', { name: 'What is it about?' })
-  await title.pressSequentially('How the officers are elected')
-  await page.getByRole('option', { name: 'Electing officers' }).click()
-  await expect(page.getByText('Starts with: Electing officers')).toBeVisible()
-  await page.getByRole('button', { name: 'Start It', exact: true }).click()
+  await page.getByLabel('What is it about?').pressSequentially('elected')
+  await page.getByRole('listitem').filter({ hasText: 'Electing officers' }).getByRole('button', { name: 'Start With This' }).click()
 
   // Its questions, answered already the way Robert's Rules has them, and marked so.
   await expect(page).toHaveURL(/\/checklist\/electing$/)
@@ -614,4 +684,45 @@ test('a board is asked about only where there is one, and is a body of its own',
   await expect(page.getByRole('radio', { name: /^The board's/ })).toBeChecked()
   // Promoting is for development, and this is a build.
   expect((await page.goto('/drafts/promote'))?.status()).toBe(404)
+})
+
+test('a rule in force is found by what somebody types, and a link to it still answers once it is taken out', async ({ browser }) => {
+  const ana = await signIn(browser, ANA)
+  await ana.goto('/drafts')
+  await ana.getByLabel('What is it about?').fill('No more lending of power tools')
+  await expect(ana.getByRole('heading', { name: 'You have this already' })).toBeVisible()
+  await press(ana, 'Change This')
+  await expect(ana).toHaveURL(/\/drafts\/[0-9a-f]+\/(policies|procedures)\//)
+  const at = new URL(ana.url()).pathname.replace(/\/(policies|procedures)\/.*/, '')
+
+  // What it is about leads, and not the list of what a group could write.
+  await ana.goto(at)
+  await expect(ana.getByText('Nothing is changed yet.')).toBeVisible()
+  await expect(ana.getByRole('heading', { name: 'Checklist', exact: true })).toHaveCount(0)
+  await expect(ana.getByRole('link', { name: /^Change “/ })).toBeVisible()
+
+  await ana.goto(`${at}/policies/who-may-borrow-a-power-tool`)
+  await press(ana, 'Delete This Policy')
+  await ana.goto(at)
+  await expect(ana.getByRole('listitem').filter({ hasText: 'Who may borrow a power tool' })).toContainText('Removed')
+  await press(ana, 'Send It for Review')
+  const sam = await signIn(browser, SAM)
+  await sam.goto(at)
+  await press(sam, 'Approve')
+  await press(sam, 'Adopt It')
+
+  // Each procedure is a page of its own too, to work from and to keep up to date.
+  await sam.goto('/procedures')
+  await sam.getByRole('main').getByRole('link', { name: 'Someone borrows a tool' }).last().click()
+  await expect(sam.getByRole('heading', { name: 'Someone borrows a tool', level: 1 })).toBeVisible()
+  await expect(sam.getByRole('button', { name: 'Suggest a Change' })).toBeVisible()
+
+  await sam.goto('/policies/who-may-borrow-a-power-tool')
+  await expect(sam.getByText('No longer in force')).toBeVisible()
+  await expect(sam.getByText(/It was taken out on .*, in version \d+: “No more lending of power tools”\./)).toBeVisible()
+  await expect(sam.getByRole('heading', { name: 'What it said' })).toBeVisible()
+  // And one there never was says where the rest is.
+  expect((await sam.goto('/policies/nothing-like-this'))?.status()).toBe(404)
+  await expect(sam.getByRole('heading', { name: 'There is nothing here' })).toBeVisible()
+  await expect(sam.getByRole('main').getByRole('link', { name: 'Policies and Procedures' })).toBeVisible()
 })

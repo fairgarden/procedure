@@ -325,6 +325,8 @@ export const TOPICS = [
   'events',
   'spaces',
   'volunteers',
+  'staff',
+  'programs',
   'records',
   'communications',
   'other',
@@ -775,6 +777,10 @@ export const Organization = z.object({
   officersApart: z.literal(true).optional(),
   /** What it calls its executive committee, if it is something else: "Steering Committee". */
   executive: line().optional(),
+  /** What it calls whoever belongs to it and votes, if it is not "member": "resident", "residents". See `calling.ts`. */
+  member: z.object({ one: line(40).min(1), many: line(40).min(1) }).optional(),
+  /** Its board alone decides: nobody else belongs to it with a vote, and its directors are who meets and votes. */
+  boardRun: z.literal(true).optional(),
   /**
    * IANA: "America/New_York". A meeting in the evening is already the next day
    * in UTC, and what it adopted should be dated the day it was.
@@ -821,8 +827,15 @@ export const Ask = z.object({
 })
 export type Ask = z.infer<typeof Ask>
 
+/** What a group does, or has: see `about.ts`. */
+export const ABOUT = ['space', 'volunteers', 'staff', 'help', 'programs', 'children', 'gifts', 'awards', 'shares', 'grows', 'homes', 'animals'] as const
+export const About = z.enum(ABOUT)
+export type About = z.infer<typeof About>
+
 /** What this organization has said about the checklist: see `checklist.ts`. */
 export const Checklist = z.object({
+  /** What it does, or has, which says what is on its list. Never asked, when left out. */
+  about: z.array(About).max(ABOUT.length).optional(),
   /** Items it does without. */
   unneeded: z.array(Id).max(200).optional(),
   /** Why it does without some of them, by the item's id, where it says: for a parent that asked, as much as for itself. */

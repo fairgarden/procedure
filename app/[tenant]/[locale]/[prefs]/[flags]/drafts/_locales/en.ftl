@@ -9,12 +9,12 @@ drafts = Drafts
 drafts-lede = A draft changes nothing until it is adopted. Work on it for as long as it takes.
 new-draft = Start a draft
 draft-title = What is it about?
-draft-title-note = As you type, what others have written about it comes up. Pick one to start from it.
-draft-title-clear = Clear
-draft-title-none = Nothing like that yet. Pick one of the shapes below to fill in.
-draft-starts-with = Starts with: { $title }
-draft-starts-blank = Start Blank Instead
+draft-title-note = As you type, what you have about it comes up, and what others have written. Pick one to start from it.
 draft-suggested = What groups often start with
+# Over what the group has already that a title is about, and then what it could add.
+draft-had = You have this already
+draft-change-this = Change This
+draft-to-add = Something new
 draft-shapes = Fill in one of these
 draft-more = Why, and who is working on it
 draft-start-with = Start With This
@@ -30,11 +30,11 @@ no-drafts = No drafts yet.
 cannot-draft = You can read drafts, and not change them. That takes a position, or being in a group.
 by-author = Started by { $name }
 updated = Changed { DATETIME($date, dateStyle: "medium") }
-group-membership = The membership
+group-membership = Everyone who votes
 group-officers = The officers
 group-executive = The executive committee
 # The same, inside a sentence: an approval from the executive committee.
-group-membership-in-sentence = the membership
+group-membership-in-sentence = everyone who votes
 group-officers-in-sentence = the officers
 group-executive-in-sentence = the executive committee
 # One with a name of its own, the same way: the Tool Committee.

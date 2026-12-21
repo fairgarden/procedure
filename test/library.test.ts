@@ -52,6 +52,11 @@ describe('the library of starters', () => {
     expect(new Set(STARTERS.map(({ id }) => id)).size).toBe(STARTERS.length)
   })
 
+  it('names each number for what it is, so a rule reads as a sentence: “their age is at least 21 years”', () => {
+    const labels = STARTERS.flatMap((starter) => starter.policies).flatMap((policy) => ('facts' in policy ? policy.facts : [])).filter(({ type }) => type === 'number' || type === 'money')
+    expect([...new Set(labels.map(({ label }) => label))].filter((label) => /^(how|what|when|whether)\b/.test(label))).toEqual([])
+  })
+
   it('never uses one name for two different things', () => {
     const seen = new Map<string, { kind: string; value: string; starter: Starter }>()
     const name = (kind: string, id: string, value: unknown, starter: Starter) => {

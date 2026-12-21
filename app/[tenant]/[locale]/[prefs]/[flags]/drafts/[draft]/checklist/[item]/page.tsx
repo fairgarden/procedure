@@ -6,7 +6,8 @@ import { ItemBody } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[f
 import { settleItem } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { listedIn } from '@fairgarden/procedure/lib/checklist-page'
 import { editorOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
-import { itemIn } from '@fairgarden/procedure/lib/handbook/checklist'
+import { baseHandbook } from '@fairgarden/procedure/lib/drafts'
+import { itemIn, untouched } from '@fairgarden/procedure/lib/handbook/checklist'
 import { Note, Page } from '@fairgarden/procedure/lib/ui/Page'
 
 type Props = { params: Promise<DraftParams & { item: string }> }
@@ -20,10 +21,13 @@ export default async function ItemPage({ params }: Props) {
   const { item: id } = await params
   const { place, draft, handbook } = await editorOf(params, `/checklist/${encodeURIComponent(id)}`)
   const item = itemIn(handbook, id) ?? notFound()
+  // Untouched so far of what is in force: they are here to change it, rather than to see it done.
+  const toChange = untouched(handbook, await baseHandbook(draft), item)
   const listed = listedIn(handbook, draft.id)
   const index = listed.findIndex((other) => other.item.id === item.id)
-  // On from here, and round again to one that was passed over.
-  const next = [...listed.slice(index + 1), ...listed.slice(0, index)].find(({ standing }) => standing === 'open')
+  // On from here, and round again to one that was passed over. Not from one they came to change: that is all there was to do.
+  const goesOn = draft.base === null || draft.kind === 'checklist'
+  const next = goesOn && [...listed.slice(index + 1), ...listed.slice(0, index)].find(({ standing }) => standing === 'open')
 
   return (
     <Page eyebrow={<BackToDraft draft={draft} />} title={item.title} lede={item.asks}>
@@ -36,8 +40,9 @@ export default async function ItemPage({ params }: Props) {
         handbook={handbook}
         item={item}
         draft={draft.id}
+        toChange={toChange}
         action={settleItem.bind(null, place, draft.id, item.id)}
-        next={next && { title: next.item.title, href: next.href }}
+        next={next ? { title: next.item.title, href: next.href } : undefined}
       />
     </Page>
   )

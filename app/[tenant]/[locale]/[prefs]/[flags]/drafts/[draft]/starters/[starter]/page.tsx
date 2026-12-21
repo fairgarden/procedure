@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { BasicForm } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BasicForm'
 import { writeStarter } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { editorOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
+import { inTheirWords } from '@fairgarden/procedure/lib/handbook/bodies'
 import { BLANKS } from '@fairgarden/procedure/lib/handbook/blanks'
 import { formFor, questionsIn } from '@fairgarden/procedure/lib/handbook/checklist'
 import { LeftOut } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/LeftOut'
@@ -23,8 +24,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function StarterPage({ params }: Props) {
   const { starter: id } = await params
   const { place, draft, handbook } = await editorOf(params, `/starters/${encodeURIComponent(id)}`)
-  const blank = BLANKS.find((candidate) => candidate.id === id)
-  const starter = STARTERS.find((candidate) => candidate.id === id)
+  // In this group's own words, as it would be written.
+  const blank = inTheirWords(handbook, BLANKS.find((candidate) => candidate.id === id))
+  const starter = inTheirWords(handbook, STARTERS.find((candidate) => candidate.id === id))
   const form = starter && formFor(starter)
   const about = blank ?? (form ? starter : undefined)
   if (!about) notFound()
