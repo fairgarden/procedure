@@ -38,7 +38,9 @@ export const clause = (text: string): string => {
  */
 export const oneOf = (text: string): string => {
   const said = clause(text)
-  return !said || /^(they|their|there|it|its|he|she|somebody|someone|the)\b/i.test(said) ? said : `they are one of these: ${said}`
+  // "The family lives here" is a sentence; "the elderly" are people.
+  const sentence = /^(they|their|there|it|its|he|she|somebody|someone)\b|^the\b.*\b(is|are|was|were|has|have|had|lives?|owns?|needs?|rents?|works?|goes|go|can|cannot|does|do)\b/i
+  return !said || sentence.test(said) ? said : `they are one of these: ${said}`
 }
 
 /** Who somebody is, in the middle of a sentence: "the secretary", "the Council". Only "The", "A" or "An" loses its capital. */

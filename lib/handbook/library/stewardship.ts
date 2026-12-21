@@ -113,7 +113,7 @@ const CONTRACTS: Starter = asked({
   chapter: 'Money',
   questions: [
     { id: 'alone', kind: 'number', money: true, label: 'Up to how much can one officer sign for alone?', note: 'Over the whole of the contract. With 0, nobody signs anything alone.', min: 0, max: 1_000_000, value: 1000 },
-    { id: 'months', kind: 'number', label: 'And for how long at most?', unit: 'months', min: 1, max: 60, value: 12 },
+    { id: 'months', kind: 'number', label: 'For how long at most, whether one signs or two?', unit: 'months', min: 1, max: 60, value: 12 },
     { id: 'two', kind: 'number', money: true, label: 'Up to how much can two officers sign for together?', note: 'Above that, the executive committee agrees to it first.', min: 0, max: 10_000_000, value: 10_000 },
   ],
   fill(answers) {
@@ -547,15 +547,15 @@ const FUNDRAISER: Starter = asked({
         procedure('holding-a-fundraiser', 'Holding a fundraiser', 'So everyone who gave knows where it went.', 'Somebody has an idea for raising money', 'The money is in the bank, and everyone knows how much it was', [
           step('ask', 'Whoever has the idea', 'says what it is for, what it costs to hold, and how much it could bring in'),
           step('agree', capitalize(approves), 'says yes or no', ['raising-money-this-way', 'Say what would have to be different.']),
-          step('count', 'Two people who are not related', 'count the cash before anybody leaves, and both sign the sheet'),
+          takes.includes('counters') ? step('count', 'Two people who are not related', 'count the cash before anybody leaves, and both sign the sheet') : step('count', 'Whoever ran it', 'counts the cash before leaving, and signs the sheet'),
           step('bank', 'The treasurer', `has it in the bank within ${days(within)}, and tells everyone how much it was`),
         ]),
       ],
       policies: [
         permission(
-          { id: 'raising-money-this-way', title: 'Raising money for the group', topic: 'money', purpose: 'People give because they trust where it goes.', notes: 'Nobody is made to give, or to sell anything, to belong.', subject: 'Somebody', action: 'raise money in the group’s name' },
+          { id: 'raising-money-this-way', title: 'Raising money for the group', topic: 'money', standard: 'events.fairgarden.org/policies/fundraising', purpose: 'People give because they trust where it goes.', notes: 'Nobody is made to give, or to sell anything, to belong.', subject: 'Somebody', action: 'raise money in the group’s name' },
           [
-            must('agreed', ['fundraiser-agreed', `${approves} agreed to it`, 'nobody agreed to it'], `They ask ${approves} first.`, ['nobody-asked', 'Already selling, and nobody was asked']),
+            must('agreed', ['approved', `${approves} gave leave`, `${approves} gave no leave`], `They ask ${approves} first.`, ['nobody-asked', 'Already selling, and nobody was asked']),
             ...(takes.includes('said') ? [must('said', ['givers-told-what-for', 'people are told what the money is for', 'people are not told what the money is for'], 'People are told what the money is for.', ['for-a-good-cause', 'Only says “for a good cause”'])] : []),
             ...(takes.includes('counters') ? [must('counted', ['two-count-the-cash', 'two people will count the cash together', 'one person will count the cash alone'], 'Two people count the cash together.', ['counted-at-home', 'One of them takes it home to count'])] : []),
             ...(takes.includes('license') ? [must('licensed', ['fundraiser-licensed', 'it has whatever license it needs, or needs none', 'it needs a license it does not have'], 'It has whatever license it needs. A raffle often needs one.', ['a-raffle', 'A raffle with no license'])] : []),
@@ -585,17 +585,18 @@ const CARD: Starter = asked({
     return {
       procedures: [
         procedure('paying-with-the-card', 'Paying with the group’s card', 'So everything that was bought can be shown to have been for the group.', 'Somebody with a card has something to buy', 'It is paid, and the receipt is with the treasurer', [
-          step('check', 'Whoever has the card', 'sees whether it can go on it', ['putting-it-on-the-card', 'Ask first, or pay another way.']),
+          step('check', 'Whoever has the card', 'sees whether it can go on it, and lends the card to nobody', ['putting-it-on-the-card', 'Ask first, or pay another way.']),
           step('send', 'Whoever has the card', `sends the treasurer the receipt within ${days(within)}, and says what it was for`),
           step('look', capitalize(phrase(answers.text('looks'))), 'goes through the statement each month, beside the receipts'),
         ]),
       ],
       policies: [
         permission(
-          { id: 'putting-it-on-the-card', title: 'Putting something on the group’s card', topic: 'money', purpose: 'A card is easy to use, and easy to use wrongly.', notes: 'It is never used for cash, nor lent. Something of one’s own that went on it by mistake is paid back that week, and said.', subject: 'Something', action: 'go on the group’s card' },
+          { id: 'putting-it-on-the-card', title: 'Putting something on the group’s card', topic: 'money', purpose: 'A card is easy to use, and easy to use wrongly.', notes: 'Something of one’s own that went on it by mistake is paid back that week, and said.', subject: 'Something', action: 'go on the group’s card' },
           [
             must('for-the-group', ['bought-for-the-group', 'it is for the group', 'it is for whoever has the card'], 'It is for the group, never for oneself, even to pay back later.', ['lunch-of-ones-own', 'A lunch of one’s own']),
             noMoreThan('small-enough', amount('charge-amount', 'its cost'), most, 'It is small enough, or was agreed to first.', ['a-little-too-much', 'More than can go on it without asking'], { unless: all(holds('charge-agreed')), also: [yesNo('charge-agreed', 'it was agreed to first', 'nobody was asked')], met: { 'charge-agreed': false }, yes: [{ id: 'agreed-to', title: 'More than that, and agreed to first', facts: { 'charge-amount': most + 1, 'charge-agreed': true } }] }),
+            mustNot('not-cash', ['takes-out-cash', 'it takes out cash', 'it takes out no cash'], 'It is never used to take out cash.', ['at-the-cash-machine', 'Cash for the door at an event']),
             must('receipts-in', ['earlier-receipts-in', 'every receipt of theirs from before has come in', 'a receipt of theirs from before has not come in'], 'Every receipt from before has come in.', ['one-still-missing', 'A receipt from last month is still missing']),
           ],
           { id: 'printer-paper', title: 'Paper for the printer' }
@@ -674,11 +675,14 @@ const COMING_ROUND: Starter = asked({
     },
     { id: 'who', kind: 'text', label: 'Who sees that each is done?', note: 'They do it, or ask somebody to.', value: 'the secretary' },
   ],
-  fill(answers) {
+  fill(answers, handbook) {
     const who = phrase(answers.text('who'))
     const rows = answers.rows('work')
-    const taken: string[] = []
-    const work = (rows.length > 0 ? rows : COMES_ROUND.slice(0, 1)).map(({ what, often, how }) => {
+    // Never the name of a procedure of theirs that is about something else.
+    const taken: string[] = Object.values(handbook.procedures ?? {}).flatMap(({ id, carriesOut }) => (carriesOut?.policy === 'what-comes-round-again' ? [] : [id]))
+    // Nothing that comes round is nothing to write down.
+    if (rows.length === 0) return { procedures: [], policies: [] }
+    const work = rows.map(({ what, often, how }) => {
       const id = idFrom(what, taken, 'work')
       taken.push(id)
       return { id, what: phrase(what), how: how?.trim() || undefined, schedule: OFTEN[often as keyof typeof OFTEN] }
@@ -700,7 +704,7 @@ const COMING_ROUND: Starter = asked({
           topic: 'records',
           kind: 'statement',
           purpose: 'So it does not hang on one person remembering, and nothing is found out from a letter that says it is late.',
-          text: `Each of these is done as often as it says, and ${who} sees that it is:\n\n${work.map(({ id, what }) => `- ${capitalize(what)}: {${id}}`).join('\n')}`,
+          text: `Each of these is done as often as it says, and ${who} sees that it is:\n${work.map(({ id, what }) => `- ${capitalize(what)}: {${id}}`).join('\n')}`,
           terms: work.map(({ id, what, schedule }) => routine(id, capitalize(what), { ...schedule }, who)),
         },
       ],

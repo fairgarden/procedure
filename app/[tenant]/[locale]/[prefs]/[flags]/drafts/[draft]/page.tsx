@@ -38,7 +38,7 @@ import { Checklist } from '@fairgarden/procedure/lib/ui/Checklist'
 import { Item, Items } from '@fairgarden/procedure/lib/ui/Items'
 import { siteOf } from '@fairgarden/procedure/lib/site-request'
 import { countOf, updatesIn } from '@fairgarden/procedure/lib/handbook/updates'
-import { keptIn } from '@fairgarden/procedure/lib/kept'
+import { asTheyAre, keptIn } from '@fairgarden/procedure/lib/kept'
 import { LocaleDrafts } from '../_locales'
 import { LocaleDrafts as LocaleDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import { catchUp, moveDraft, saveDetails, saveReview, saveScope, saveVersion, saveVote, writeProcedure } from '../actions'
@@ -249,7 +249,7 @@ const REVIEWED = {
 export default async function DraftPage({ params }: Props) {
   const { site, place, standing, draft, editable } = await draftOf(params)
   const [handbook, progress, history, adHoc, kept] = await Promise.all([
-    draftHandbook(draft),
+    draftHandbook(draft).then((written) => asTheyAre(site.tenant, written)),
     progressOf(draft),
     historyOf(draft),
     adHocGroupsOf(site.tenant),

@@ -6,9 +6,10 @@ import { BASICS } from './basics/index.ts'
 import { holderOf } from './inherit.ts'
 import { noteWritten } from './written.ts'
 import { releaseOfBasic } from './releases.ts'
-import { inTheirWords, officerSeats, seatOfficers, setLeads, setVoters, type Leads } from './bodies.ts'
-import { remember, type Answers, type Question } from './questions.ts'
-import { knowUsual } from './usual.ts'
+import { asInLibrary, hasBoard, inTheirWords, officerSeats, seatOfficers, setLeads, setVoters, type Leads } from './bodies.ts'
+import { readAnswers, remember, saidFor, type Answers, type Question } from './questions.ts'
+import { keepSteps, stepsBefore } from './steps.ts'
+import { knowUsual, knowWriter } from './usual.ts'
 import { idFrom, type BylawsChanges, type Handbook, type Id, type Organization, type Policy, type Position, type Procedure, type Section } from './model.ts'
 
 /**
@@ -64,6 +65,12 @@ export interface Basic {
 }
 
 knowUsual(BASICS)
+for (const basic of BASICS) {
+  knowWriter(`basic:${basic.id}`, (handbook) => {
+    const said = saidFor(handbook, basic.id)
+    return said && builtHere(handbook, basic, readAnswers(basic.questions, (id) => said[id]))
+  })
+}
 export { BASICS }
 export { readAnswers, usualAnswers } from './questions.ts'
 export type { Answers, Option, Question } from './questions.ts'
@@ -101,6 +108,17 @@ export const setUnneeded = (handbook: Handbook, id: Id, unneeded: boolean, becau
   }
 }
 
+/** Changes `handbook`, whose board alone votes now: that is the only board it has, whoever the members had elect one before. */
+const withoutSecondBoard = (handbook: Handbook): void => {
+  if (!hasBoard(handbook.organization)) return
+  const leading = BASICS.find(({ id }) => id === 'leading')!
+  const said = saidFor(handbook, leading.id)
+  const { executive } = handbook.organization
+  setLeads(handbook, { leads: 'executive', ...(executive ? { executive } : {}) })
+  seatOfficers(handbook)
+  if (said) buildBasic(handbook, leading, readAnswers(leading.questions, (id) => said[id]))
+}
+
 /**
  * Write it from the answers. Answered again, it writes over what it wrote
  * before, where that is now, and over any rule of the group's own that goes by
@@ -129,12 +147,16 @@ export const builtHere = (handbook: Pick<Handbook, 'organization'>, basic: Basic
 }
 
 export const buildBasic = (handbook: Handbook, basic: Basic, given: Answers): void => {
-  const answers = answersHere(handbook, basic, given)
+  const answers = answersHere(handbook, basic, asInLibrary(handbook, basic.questions, given))
   const built = builtHere(handbook, basic, answers)
+  const steps = stepsBefore(handbook, `basic:${basic.id}`)
   without(handbook, basic.id)
   remember(handbook, basic.id, basic.questions, answers)
   if (built.organization?.name) handbook.organization.name = built.organization.name
-  if (built.voters) setVoters(handbook, built.voters)
+  if (built.voters) {
+    setVoters(handbook, built.voters)
+    if (built.voters.boardRun) withoutSecondBoard(handbook)
+  }
   if (built.leads) {
     setLeads(handbook, built.leads)
     seatOfficers(handbook)
@@ -189,6 +211,7 @@ export const buildBasic = (handbook: Handbook, basic: Basic, given: Answers): vo
   const fresh = procedures.filter(({ id }) => !handbook.pnp.chapters.some((chapter) => chapter.procedures.includes(id)))
   for (const procedure of procedures) handbook.procedures[procedure.id] = procedure
   noteWritten(handbook, `basic:${basic.id}`, releaseOfBasic(basic), { policies, procedures })
+  keepSteps(handbook, steps, procedures)
   noteWords(handbook, basic, renamed)
   if (loose.length + fresh.length === 0) return
   const into = handbook.pnp.chapters.find((chapter) => chapter.title === (name ?? title)) ?? addChapter(handbook, name ?? title)

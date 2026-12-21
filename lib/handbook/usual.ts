@@ -1,3 +1,5 @@
+import type { Handbook, Source } from './model.ts'
+
 /**
  * What is already in the fields of the basics and the examples, before
  * anybody types: ours, and not the group's. The two say so of themselves, as
@@ -15,3 +17,21 @@ export const knowUsual = (asked: readonly { questions?: readonly { value: unknow
 }
 
 export const usualWords = (): ReadonlySet<string> => words
+
+/** Everything one basic or example writes, in the library's own words, for what the group answered it; nothing, where it never did. */
+type Writer = (handbook: Handbook) => unknown
+const writers = new Map<Source, Writer>()
+
+export const knowWriter = (by: Source, write: Writer): void => {
+  writers.set(by, write)
+}
+
+/** What `by` writes here, before it is in the group's words. */
+export const writtenBy = (handbook: Handbook, by: Source): unknown => {
+  try {
+    return writers.get(by)?.(handbook)
+  } catch {
+    // Answered in another release, with something it cannot write from any more.
+    return undefined
+  }
+}

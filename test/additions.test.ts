@@ -18,6 +18,56 @@ const answer = (handbook: Handbook, id: string, given: Given = {}) => {
 const permission = (handbook: Handbook, id: string) => handbook.policies[id] as PermissionPolicy
 const choice = (handbook: Handbook, id: string) => handbook.policies[id] as ChoicePolicy
 
+/** Work a group did on something a template wrote, when the template is answered again. */
+describe('answering again', () => {
+  const steps = (handbook: Handbook, id: string) => handbook.procedures[id].steps.map((step) => step.id)
+
+  it('keeps every case that was added, though each outcome is decided by one of them', async () => {
+    const handbook = answer(emptyHandbook('Test'), 'signing-a-contract', { alone: '0' })
+    const [two, executive] = choice(handbook, 'who-signs-a-contract').outcomes.map(({ id }) => id)
+    handbook.policies['who-signs-a-contract'] = alsoWhen(choice(handbook, 'who-signs-a-contract'), 'it is with a relative of an officer', executive)
+    handbook.policies['who-signs-a-contract'] = alsoWhen(choice(handbook, 'who-signs-a-contract'), 'it is a renewal', two)
+    answer(handbook, 'signing-a-contract', { alone: '0', two: '500' })
+    expect(choice(handbook, 'who-signs-a-contract').cases.map(({ id }) => id)).toEqual(['also-it-is-a-renewal', 'also-it-is-with-a-relative-of-an-officer', 'middling'])
+    await adoptable(handbook, 'two cases, kept')
+  }, 60_000)
+
+  it('keeps the steps a group wrote, and what it said otherwise, and changes the rest', () => {
+    const work = [{ what: 'Renewing the insurance', often: 'year', how: '' }]
+    const handbook = answer(emptyHandbook('Test'), 'what-comes-round', { work })
+    const { steps: written } = handbook.procedures['renewing-the-insurance']
+    written.splice(1, 0, { id: 'ask-around', actor: 'The treasurer', action: 'asks three insurers', policies: [] })
+    written[2].action = 'puts the letter in the blue folder'
+    answer(handbook, 'what-comes-round', { work: [...work, { what: 'Sweeping the hall', often: 'week', how: '' }], who: 'the treasurer' })
+    expect(steps(handbook, 'renewing-the-insurance')).toEqual(['do', 'ask-around', 'write'])
+    expect(handbook.procedures['renewing-the-insurance'].steps.map(({ actor, action }) => [actor, action])).toEqual([
+      ['The treasurer', 'does it, or asks somebody to and sees that they did'],
+      ['The treasurer', 'asks three insurers'],
+      ['The treasurer', 'puts the letter in the blue folder'],
+    ])
+    // Taken off the list, it is still theirs: they had worked on it, however often it was written since.
+    answer(handbook, 'what-comes-round', { work: [{ what: 'Sweeping the hall', often: 'week', how: '' }] })
+    expect(steps(handbook, 'renewing-the-insurance')).toContain('ask-around')
+    expect(handbook.procedures['renewing-the-insurance'].carriesOut).toBeUndefined()
+    expect(Object.keys(handbook.procedures).sort()).toEqual(['renewing-the-insurance', 'sweeping-the-hall'])
+  })
+
+  it('never writes over a procedure about something else that goes by the same name', () => {
+    const handbook = emptyHandbook('Test')
+    const theirs = { id: 'sweeping-the-hall', title: 'Sweeping the hall', steps: [{ id: 'one', actor: 'Whoever closes up', action: 'sweeps', policies: [] }] }
+    handbook.procedures[theirs.id] = structuredClone(theirs)
+    handbook.pnp.chapters.push({ id: 'the-hall', title: 'The hall', policies: [], procedures: [theirs.id] })
+    for (let again = 0; again < 2; again++) answer(handbook, 'what-comes-round', { work: [{ what: 'Sweeping the hall', often: 'week', how: '' }] })
+    expect(handbook.procedures[theirs.id]).toEqual(theirs)
+    expect(Object.keys(handbook.procedures)).toEqual([theirs.id, 'sweeping-the-hall-2'])
+  })
+
+  it('writes nothing down where nothing comes round', () => {
+    const handbook = answer(answer(emptyHandbook('Test'), 'what-comes-round'), 'what-comes-round', { work: [] })
+    expect([Object.keys(handbook.procedures), Object.keys(handbook.policies)]).toEqual([[], []])
+  })
+})
+
 describe('adding to a rule', () => {
   it('has what it also takes, what somebody is told, and a situation that shows it', async () => {
     const handbook = answer(emptyHandbook('Test'), 'who-gets-help')

@@ -166,6 +166,10 @@ test('a charity its board runs has a board’s bylaws, the list a group like it 
   await page.getByRole('checkbox', { name: 'People who are paid' }).click()
   await press(page, 'Save')
   await expect(page.getByRole('link', { name: 'Hiring somebody' })).toBeVisible()
+  // And so do the draft's own page, and what is asked in it: nobody there grows anything.
+  await page.goto(at)
+  await expect(page.locator('a', { hasText: 'Hiring somebody' }).first()).toBeAttached()
+  await page.goto(`${at}/checklist`)
   await unfold(page, '\\d+ more that other groups write down')
   await page.getByRole('link', { name: 'Sharing things out' }).click()
   await expect(page.getByRole('heading', { name: 'Sharing things out', level: 1 })).toBeVisible()
@@ -184,12 +188,17 @@ test('a charity its board runs has a board’s bylaws, the list a group like it 
   await page.getByLabel('It also has to be true that').fill('They have a bag with them')
   await press(page, 'Add It')
   await expect(page.getByText('they have a bag with them').first()).toBeVisible()
+  // Enter adds it as well: what was typed is never put aside with a word that it was saved.
+  await page.getByLabel('It also has to be true that').fill('They live in the county')
+  await page.getByLabel('It also has to be true that').press('Enter')
+  await expect(page.getByText('they live in the county').first()).toBeVisible()
   await page.goto(`${at}/checklist/who-gets-help`)
   await unfold(page, 'Change your answers')
   await page.getByRole('radio', { name: 'They show something, as a letter or a pay stub' }).click()
   await press(page, 'Write It From These Answers')
   await expect(page.getByText('they showed that they need it').first()).toBeVisible()
   await expect(page.getByText('they have a bag with them').first()).toBeVisible()
+  await expect(page.getByText('they live in the county').first()).toBeVisible()
 
   await page.goto(at)
   await unfold(page, 'About this draft')

@@ -205,8 +205,15 @@ export const everyItemOf = (handbook: Handbook): Item[] => {
   const about = aboutOf(handbook)
   const called = (item: Item): Item => ({ ...item, ...(organization.boardRun ? OF_A_BOARD[item.id] : {}), ...(about && !about.includes('children') ? WITHOUT_CHILDREN[item.id] : {}) })
   const items = [...asked, ...DEFAULT.map((item) => asSaid(handbook, called(item)))]
-  return inTheirWords({ organization }, items)
+  return items.map(({ form, starters, ...item }) => ({ ...inTheirWords({ organization }, item), ...(form ? { form } : {}), starters: starters.map((each) => named({ organization }, each)) }))
 }
+
+/** An example, in this group's own words: but its questions, which `questionsIn` says as they are asked. Said twice, a "voting member" would be a voting voting member. */
+export const named = (handbook: Pick<Handbook, 'organization'> & Partial<Pick<Handbook, 'answers'>>, { questions, fill, ...example }: Starter): Starter => ({
+  ...inTheirWords(handbook, example),
+  ...(questions ? { questions } : {}),
+  ...(fill ? { fill } : {}),
+})
 
 /** What a few are called where no children take part. */
 const WITHOUT_CHILDREN: Readonly<Record<Id, Partial<Pick<Item, 'title' | 'asks'>>>> = {

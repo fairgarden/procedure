@@ -81,7 +81,9 @@ const SIGNING_UP: Starter = asked({
   ],
   fill(answers) {
     const what = phrase(answers.text('what'))
-    const [from, to] = [answers.number('from'), answers.number('to')]
+    // The younger first, whichever way round they were typed.
+    const ages = [answers.number('from'), answers.number('to')]
+    const [from, to] = ages[1] > 0 && ages[1] < ages[0] ? [ages[1], ages[0]] : ages
     const takes = answers.several('takes')
     const keeps = phrase(answers.text('keeps'))
     const age = duration('participants-age', 'their age', 'years')
@@ -145,7 +147,7 @@ const REFUNDS: Starter = asked({
         answer('snowed-in', 'Called off for snow, that morning', 'all', { 'group-called-it-off': true, 'days-of-warning': 0 }),
         answer('in-good-time', 'Says so in good time', 'all', { 'group-called-it-off': false, 'days-of-warning': full }),
         ...(partly ? [answer('a-bit-late', 'Says so a few days before', 'half', { 'group-called-it-off': false, 'days-of-warning': half })] : []),
-        ...(full > 0 ? [answer('never-came', 'Never came, and said so after', 'none', { 'group-called-it-off': false, 'days-of-warning': partly ? half - 1 : full - 1 })] : []),
+        ...(full > 0 ? [answer('too-late', 'Says so a day too late', 'none', { 'group-called-it-off': false, 'days-of-warning': partly ? half - 1 : full - 1 })] : []),
       ],
     }
     return {

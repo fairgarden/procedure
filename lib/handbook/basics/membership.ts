@@ -4,7 +4,7 @@ import { aFairHearing, BECOMING_A_MEMBER, ENDING_A_MEMBERSHIP, leaving, MEMBER_I
 import { AGREEMENT_SIGNED, APPLICATION_REVIEWED, CAME_TO_A_MEETING, FEE_PAID, FORM_COMPLETED, IN_GOOD_STANDING, JOINED_A_COMMITTEE, MISSED_IN_A_ROW, TIME_SINCE_JOINED, VOTES_CAST, VOTES_FOR } from '../library/facts.ts'
 import { all, atLeast, count, fails, holds, lessThan, yesNo } from '../library/helpers.ts'
 import { words } from '../library/terms.ts'
-import { oneOfThem } from '../calling.ts'
+import { namedTogether, oneOfThem } from '../calling.ts'
 import { always, SHARES, days, enough, factIn, inWords, months, oneOf, options, orAlways, permission, sentence, shareTest, type Part, type ShareName } from './write.ts'
 
 /**
@@ -92,8 +92,8 @@ const reasonOf = (policy: PermissionPolicy, id: string) => policy.requirements.f
 /** Who votes, as it is asked: its board alone, or its members, by what they are called where that is something else. */
 export const votersAsked = (votes: string, called: string): { boardRun?: boolean; member?: { one: string; many: string } } => {
   if (votes === 'board') return { boardRun: true }
-  const many = called.trim().replace(/^(the|our)\s+/i, '').replace(/[.,;:!?]+$/, '').slice(0, 24).trim().toLowerCase()
-  return many && many !== 'members' ? { member: { one: oneOfThem(many), many } } : {}
+  const many = namedTogether(called)
+  return many && many.toLowerCase() !== 'members' ? { member: { one: oneOfThem(many), many } } : {}
 }
 
 export const WHO_BELONGS_BASIC: Basic = {

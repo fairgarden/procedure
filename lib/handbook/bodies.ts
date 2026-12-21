@@ -1,7 +1,12 @@
-import type { BodyRef, Handbook, Organization } from './model.ts'
+import { additionsSaid } from './additions.ts'
 import { apartFromTyped, calling, MEMBERS, votersOf } from './calling.ts'
-import { everywhere, rename, reword, saying } from './naming.ts'
-import { usualWords } from './usual.ts'
+import { pathOf } from './files.ts'
+import { holderOf } from './inherit.ts'
+import { decides, type Article, type BodyRef, type Handbook, type Inconsistency, type Organization, type Source } from './model.ts'
+import { everywhere, rename, saying } from './naming.ts'
+import type { Answers, Question } from './questions.ts'
+import { usualWords, writtenBy } from './usual.ts'
+import { digestOfThing } from './written.ts'
 
 /**
  * Who acts for the organization between its members' meetings. Most small
@@ -106,18 +111,107 @@ const bodiesOf = ({ organization, committees }: Pick<Handbook, 'organization' | 
   ...Object.values(committees).map(({ name }) => name),
 ]
 
-/** Changes `handbook`: what whoever votes is called, or that its board alone does. What is written already says so. */
+const textsIn = (value: unknown): string[] =>
+  typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(textsIn) : []
+
+/** What is noted for the group to look over once whoever votes is called something else. */
+const CALLED = 'what-whoever-votes-is-called'
+const LISTED = 8
+
+/**
+ * Changes `handbook`: what whoever votes is called, or that its board alone
+ * does. What a basic or an example wrote says so from now on, just as it would
+ * had it been written afterwards. What the group wrote is left as it is, and
+ * noted for it to look over where it uses the word there was before.
+ */
 export const setVoters = (handbook: Handbook, { boardRun = false, member }: { boardRun?: boolean; member?: { one: string; many: string } }): void => {
-  const { organization } = handbook
+  const { organization, bylaws, pnp } = handbook
   const before = votersOf(organization)
+  const covered = bylaws.articles.flatMap(({ sections }) => sections.flatMap(({ covers }): Source[] => (covers ? [`basic:${covers}`] : [])))
+  const sources = [...new Set([...Object.values(handbook.written ?? {}).map(({ by }) => by), ...covered, ...Object.values(handbook.positions).flatMap(({ covers }): Source[] => (covers ? [`basic:${covers}`] : []))])]
+  const library = new Map(sources.map((by) => [by, [...new Set(textsIn(writtenBy(handbook, by)))]]))
+  const was = new Map([...library].map(([by, texts]) => [by, inTheirWords(handbook, texts)]))
   delete organization.member
   delete organization.boardRun
   if (boardRun) organization.boardRun = true
-  if (member && member.many.toLowerCase() !== votersOf(organization).many) organization.member = member
-  const change = calling(before, votersOf(organization), bodiesOf(handbook))
-  // The article they are in is named for them, too.
-  const [was, is] = [before.many === 'directors' ? 'Directors' : 'Membership', organization.boardRun ? 'Directors' : 'Membership']
-  reword(handbook, apartFromTyped(handbook.answers, usualWords(), (text) => (text === was ? is : change(text))))
+  if (member && member.many.toLowerCase() !== votersOf(organization).many.toLowerCase()) organization.member = member
+  const after = votersOf(organization)
+  if (before.one === after.one && before.many === after.many && before.meeting === after.meeting) return
+
+  // What each wrote, by what it said before: the same words can be somebody who votes in one, and anybody at all in another.
+  const now = new Map([...library].map(([by, texts]) => [by, new Map(inTheirWords(handbook, texts).map((text, index) => [was.get(by)![index], text]))]))
+  const change = apartFromTyped(handbook.answers, usualWords(), calling(before, after, bodiesOf(handbook)))
+  const theirs: string[] = []
+  const said = <T>(thing: T, from: readonly Source[], named: string | undefined, untouched: (text: string) => boolean = () => false): T => {
+    const words = from.flatMap((by) => now.get(by) ?? [])
+    let kept = false
+    const written = everywhere(thing, (text) => {
+      const known = words.find((each) => each.has(text))?.get(text)
+      if (known !== undefined) return known
+      // Written by a release that said it otherwise: still not the group's.
+      if (untouched(text)) return change(text)
+      kept ||= change(text) !== text
+      return text
+    })
+    if (kept && named) theirs.push(named)
+    return written
+  }
+
+  for (const kind of ['policies', 'procedures'] as const) {
+    for (const [id, thing] of Object.entries(handbook[kind])) {
+      if (holderOf(handbook, { kind, id })) continue
+      const path = pathOf(kind, id)
+      const note = handbook.written?.[path]
+      const asWritten = note !== undefined && note.digest === digestOfThing(thing)
+      const added = 'kind' in thing && decides(thing) ? additionsSaid(thing) : () => false
+      const written = said(thing, note ? [note.by] : [], thing.title, (text) => asWritten && !added(text))
+      ;(handbook[kind] as Record<string, typeof thing>)[id] = written
+      if (asWritten) handbook.written = { ...handbook.written, [path]: { ...note, digest: digestOfThing(written) } }
+    }
+  }
+  const sourcesOf = ({ covers, policy, also = [] }: Article['sections'][number]): Source[] => [
+    ...(covers ? [`basic:${covers}` as const] : []),
+    ...[...(policy ? [policy] : []), ...also].flatMap((id) => handbook.written?.[pathOf('policies', id)]?.by ?? []),
+  ]
+  bylaws.articles = bylaws.articles.map((article) => {
+    if (holderOf(handbook, { kind: 'articles', id: article.id })) return article
+    const { sections, ...rest } = article
+    return { ...said(rest, sections.flatMap(sourcesOf), article.title), sections: sections.map((section) => said(section, sourcesOf(section), section.title)) }
+  })
+  pnp.chapters = pnp.chapters.map((chapter) => {
+    if (holderOf(handbook, { kind: 'chapters', id: chapter.id })) return chapter
+    const from = [...chapter.policies.map((id) => pathOf('policies', id)), ...chapter.procedures.map((id) => pathOf('procedures', id))]
+    return said(chapter, from.flatMap((path) => handbook.written?.[path]?.by ?? []), chapter.title)
+  })
+  for (const [id, position] of Object.entries(handbook.positions)) handbook.positions[id] = said(position, position.covers ? [`basic:${position.covers}`] : [], position.title)
+  for (const [id, committee] of Object.entries(handbook.committees)) handbook.committees[id] = said(committee, [], committee.name)
+
+  const rest = (handbook.inconsistencies ?? []).filter(({ id }) => id !== CALLED)
+  const places = [...new Set(theirs)]
+  const listed = places.length > LISTED ? `${places.slice(0, LISTED).map((title) => `“${title}”`).join(', ')}, and ${places.length - LISTED} more` : places.map((title) => `“${title}”`).join(', ')
+  const note: Inconsistency = {
+    id: CALLED,
+    title: 'What whoever votes is called',
+    question: `Whoever votes was called “${before.many}”, and is called “${after.many}” now. Should what the group wrote itself say so too?`,
+    says: `These use the word there was before, in the group’s own words, which were not changed: ${listed}.`,
+    policies: [],
+  }
+  if (places.length > 0) handbook.inconsistencies = [...rest, note]
+  else if (rest.length > 0) handbook.inconsistencies = rest
+  else delete handbook.inconsistencies
+}
+
+/**
+ * The answers, with what was left as it was asked in the library's own words
+ * again. A question is asked in the group's words; and what nobody changed in
+ * it is not something they typed.
+ */
+export const asInLibrary = (handbook: Pick<Handbook, 'organization' | 'answers'>, questions: readonly Question[], answers: Answers): Answers => {
+  const usual = questions.flatMap((question) => (question.kind === 'text' || question.kind === 'rows' ? textsIn([question.value, question.elsewhere]) : []))
+  const back = new Map(inTheirWords(handbook, usual).flatMap((text, index) => (text === usual[index] ? [] : [[text, usual[index]] as const])))
+  if (back.size === 0) return answers
+  const ours = (text: string) => back.get(text) ?? text
+  return { ...answers, text: (id) => ours(answers.text(id)), rows: (id) => answers.rows(id).map((row) => Object.fromEntries(Object.entries(row).map(([column, text]) => [column, ours(text)]))) }
 }
 
 /** What the basics and the examples say, as this group would: its own name for whoever acts between meetings, and for whoever votes. */

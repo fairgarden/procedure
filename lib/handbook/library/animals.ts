@@ -1,7 +1,7 @@
 import { capitalize, days, options, permission, phrase } from '../basics/write.ts'
 import type { Starter } from '../starters.ts'
 import { asked } from './asked.ts'
-import { count, duration } from './helpers.ts'
+import { all, count, duration, holds, yesNo } from './helpers.ts'
 import { enoughOf, must, mustNot, noMoreThan, procedure, step } from './rule.ts'
 
 /**
@@ -117,10 +117,10 @@ const LETTING_GO: Starter = asked({
       ],
       policies: [
         permission(
-          { id: 'when-it-is-the-kindest-thing', title: 'When it is the kindest thing', topic: 'programs', purpose: 'Nobody has to wonder afterwards whether it was right.', notes: 'In an emergency a vet can decide it alone, and the others are told the same day.', subject: 'An animal’s life', action: 'be ended' },
+          { id: 'when-it-is-the-kindest-thing', title: 'When it is the kindest thing', topic: 'programs', purpose: 'Nobody has to wonder afterwards whether it was right.', notes: 'Where a vet decided it alone, because it could not wait, the others are told the same day.', subject: 'An animal’s life', action: 'be ended' },
           [
             must('a-vet-says-so', ['vet-says-no-recovery', 'a vet has said that it is suffering and will not get better, or is a danger nobody can help', 'a vet has not said that'], 'A vet has said that it will not get better, or is a danger nobody can help.', ['nobody-asked-a-vet', 'It looks bad, and no vet has seen it']),
-            enoughOf('agreed', count('people-who-agreed', 'the number of people who have agreed to it'), people, `${people === 1 ? 'Somebody who decides such things agrees' : `At least ${people} people who decide such things agree`} to it.`, ['not-enough-of-them', 'One of them is not sure']),
+            enoughOf('agreed', count('people-who-agreed', 'the number of people who have agreed to it'), people, `${people === 1 ? 'Somebody who decides such things agrees' : `At least ${people} people who decide such things agree`} to it.`, ['not-enough-of-them', 'One of them is not sure'], { unless: all(holds('vet-says-it-cannot-wait')), also: [yesNo('vet-says-it-cannot-wait', 'a vet has said that it cannot wait', 'it can wait')], met: { 'vet-says-it-cannot-wait': false }, yes: [{ id: 'hit-by-a-car', title: 'Hit by a car, and a vet says that it cannot wait', facts: { 'people-who-agreed': 0, 'vet-says-it-cannot-wait': true } }] }),
             ...(answers.choice('room') === 'never' ? [mustNot('not-for-room', ['for-room-or-money', 'it is for want of room or money', 'it is not for want of room or money'], 'It is never done for want of room or money.', ['no-room-left', 'No room left'])] : []),
           ],
           { id: 'an-old-dog', title: 'An old dog in pain, and everyone agrees' }

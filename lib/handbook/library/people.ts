@@ -168,7 +168,7 @@ const CLEARED: Starter = asked({
   questions: [
     { id: 'checks', kind: 'several', label: 'What is checked first?', options: options({ background: 'A background check comes back clear', references: 'Two people who know them were asked', training: 'They were trained to notice harm, and who to tell', agreed: 'They agreed in writing to how the group keeps people safe' }), value: ['background', 'references', 'training', 'agreed'] },
     { id: 'years', kind: 'number', label: 'How long is it good for?', unit: 'years', note: 'With 0, it is checked once.', min: 0, max: 10, value: 2 },
-    { id: 'before', kind: 'choice', more: true, label: 'May somebody help before it is all done?', options: options({ watched: 'Yes, with somebody who has been checked always beside them', no: 'No' }), value: 'watched' },
+    { id: 'before', kind: 'choice', more: true, label: 'May somebody help before it is all done?', note: 'Never somebody a check has ruled out.', options: options({ watched: 'Yes, with somebody who has been checked always beside them', no: 'No' }), value: 'watched' },
     { id: 'keeps', kind: 'text', more: true, label: 'Who keeps track of it?', value: 'the secretary' },
   ],
   fill(answers) {
@@ -177,12 +177,15 @@ const CLEARED: Starter = asked({
     const watched = answers.choice('before') === 'watched'
     const keeps = phrase(answers.text('keeps'))
     const beside = yesNo('checked-person-beside-them', 'somebody who has been checked is always beside them', 'they would be on their own')
+    // Not something still to come back: whatever is beside them, somebody a check rules out does not.
+    const against = mustNot('nothing-against-them', ['check-rules-them-out', 'a check, or somebody who was asked, brought up something that rules them out', 'nothing that rules them out has come up'], 'Nothing has come up that rules them out. Whoever keeps track of it says so to them, and to nobody else.', ['something-came-up', 'A check that came back with something serious'])
+    const ruledOut = watched ? { ...against, no: against.no.map((shown) => ({ ...shown, title: `${shown.title}, whoever is beside them`, facts: { ...shown.facts, 'checked-person-beside-them': true } })) } : against
     const more = watched ? { unless: all(holds('checked-person-beside-them')), also: [beside], met: { 'checked-person-beside-them': false } } : {}
     return {
       procedures: [
         procedure('checking-somebody', 'Checking somebody who will work with children', 'So families can trust whoever their children, or anybody they care for, are with.', 'Somebody offers to work with children, or with people at risk', 'They are cleared, or helping in another way', [
           step('ask', keeps.replace(/^./, (first) => first.toUpperCase()), 'explains what is checked, and why everybody is asked the same'),
-          step('check', keeps.replace(/^./, (first) => first.toUpperCase()), 'sees to each check, and keeps only whether it came back clear, and when', ['working-with-children-or-people-at-risk', 'Find them something else to do meanwhile.']),
+          step('check', keeps.replace(/^./, (first) => first.toUpperCase()), 'sees to each check, keeps only whether it came back clear, and when, and tells them in private if something rules them out', ['working-with-children-or-people-at-risk', 'Find them something else to do meanwhile.']),
           ...(years > 0 ? [step('again', keeps.replace(/^./, (first) => first.toUpperCase()), `has it done again every ${years === 1 ? 'year' : `${years} years`}`)] : []),
         ]),
       ],
@@ -199,6 +202,7 @@ const CLEARED: Starter = asked({
               action: 'work with children, or with anybody at risk',
             },
             [
+              ...(checks.length > 0 ? [ruledOut] : []),
               ...(checks.includes('background') ? [must('background', ['background-clear', 'a background check came back clear', 'no background check has come back clear'], 'A background check comes back clear first.', ['no-check', 'Known for years, never checked'], { ...more, ...(watched ? { yes: [{ id: 'beside-a-teacher', title: 'New this week, beside somebody who has been checked', facts: { 'background-clear': false, 'checked-person-beside-them': true } }] } : {}) })] : []),
               ...(checks.includes('references') ? [must('references', ['two-people-asked', 'two people who know them were asked about them', 'two people have not been asked'], 'Two people who know them are asked first.', ['no-references', 'Nobody asked about them'], more)] : []),
               ...(checks.includes('training') ? [must('training', ['trained-to-notice-harm', 'they were trained to notice harm, and who to tell', 'they have not been trained'], 'They are trained first.', ['untrained', 'Missed the training'], more)] : []),
@@ -227,6 +231,8 @@ const HARM: Starter = asked({
   fill(answers) {
     const [told, hours] = [phrase(answers.text('told')), answers.number('hours')]
     const within = hours === 1 ? 'an hour' : `${hours} hours`
+    // Never only the one it may be about.
+    const toldOr = `${told}, or another officer if it is about them`
     const policy: ChoicePolicy = {
       id: 'who-is-told-of-harm',
       title: 'Who is told that somebody may be being harmed',
@@ -237,9 +243,9 @@ const HARM: Starter = asked({
       lead: 'Somebody who worries about it tells',
       facts: [choice('how-sure', 'what they know', { 'danger-now': 'somebody is in danger now', 'reason-to-believe': 'there is reason to believe that somebody is being hurt or neglected', uneasy: 'something is not right, and they cannot say what' })],
       outcomes: [
-        { id: 'emergency', label: `the emergency services at once, and then ${told}` },
-        { id: 'authorities', label: `the authorities within ${within}, and then ${told}` },
-        { id: 'group', label: `${told}, the same day` },
+        { id: 'emergency', label: `the emergency services at once, and then ${toldOr}` },
+        { id: 'authorities', label: `the authorities within ${within}, and then ${toldOr}` },
+        { id: 'group', label: `the same day, ${toldOr}` },
       ],
       cases: [
         { id: 'danger', condition: all(among('how-sure', 'danger-now')), outcome: 'emergency' },
@@ -258,7 +264,7 @@ const HARM: Starter = asked({
           step('listen', 'Whoever is told of it, or sees it', 'listens, promises no secrets, and asks nothing that puts words in anybody’s mouth'),
           step('tell', 'Whoever is told of it, or sees it', 'tells whoever has to know', ['who-is-told-of-harm']),
           step('write', 'Whoever is told of it, or sees it', 'writes down what was said or seen, in the words used, the same day'),
-          step('apart', told.replace(/^./, (first) => first.toUpperCase()), 'keeps anybody it is about away from the people we serve until it has been looked into'),
+          step('apart', `${told.replace(/^./, (first) => first.toUpperCase())}, or whoever was told instead`, 'keeps anybody it is about away from the people we serve until it has been looked into'),
         ]),
       ],
       policies: [policy],

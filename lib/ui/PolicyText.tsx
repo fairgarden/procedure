@@ -67,7 +67,7 @@ export function PolicyText({ policy, currency }: { policy: Policy; currency: str
     const items = said.items.map((item) => (
       <Fragment key={item.id}>
         <Condition condition={item.condition} />
-        {item.exception && !said.waived ? (
+        {item.exception && !item.waived ? (
           // After a list, on a line of its own: an exception is to all of it, and not to its last item.
           <span className={item.condition.lead === null ? undefined : styles.line}>
             {item.condition.lead === null ? ', unless ' : 'unless '}

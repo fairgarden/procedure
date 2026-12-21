@@ -16,7 +16,7 @@
 - A group can add its own requirement or case to a template's rule, kept when the questions are answered again ([#7](https://github.com/fairgarden/procedure/pull/7))
 - The overview lists the policies nobody has looked at for a year, to mark as still right or to change ([#7](https://github.com/fairgarden/procedure/pull/7))
 - A page for each procedure, and a link to a policy or procedure no longer in force says what it said and when it was taken out ([#7](https://github.com/fairgarden/procedure/pull/7))
-- An exception that every requirement of a policy shares is said once, after them. Answering a template again takes out the procedures it no longer writes, unless the group has worked on them ([#7](https://github.com/fairgarden/procedure/pull/7))
+- An exception that every requirement of a policy shares is said once, after them. Answering a template again keeps what the group did to its steps, and takes out the procedures it no longer writes, unless the group has worked on them ([#7](https://github.com/fairgarden/procedure/pull/7))
 
 ## 0.1.0-alpha.2
 

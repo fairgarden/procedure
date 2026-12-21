@@ -160,10 +160,10 @@ export default async function Home({ params, searchParams }: PageProps & { searc
           <p>
             <Locale.UpkeepListAbout />
           </p>
-          <UpkeepList due={due.slice(0, FEW)} place={place} organization={organization} />
+          <UpkeepList due={due.slice(0, FEW)} place={place} handbook={handbook} />
           {due.length > FEW ? (
             <Folded title={<Locale.UpkeepMore count={due.length - FEW} />}>
-              <UpkeepList due={due.slice(FEW)} place={place} organization={organization} />
+              <UpkeepList due={due.slice(FEW)} place={place} handbook={handbook} />
             </Folded>
           ) : null}
         </Section>

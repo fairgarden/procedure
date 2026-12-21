@@ -7,11 +7,9 @@ import { takeStarter } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]
 import { editorOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
 import { BLANKS } from '@fairgarden/procedure/lib/handbook/blanks'
 import { starterIsFor, subjectOf, type Subject } from '@fairgarden/procedure/lib/handbook/about'
-import { inTheirWords } from '@fairgarden/procedure/lib/handbook/bodies'
-import { checklistOf } from '@fairgarden/procedure/lib/handbook/checklist'
+import { checklistOf, named } from '@fairgarden/procedure/lib/handbook/checklist'
 import { isAdded, isInstead, STARTERS, type Starter } from '@fairgarden/procedure/lib/handbook/starters'
 import { FindStarter } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/FindStarter'
-import { asTheyAre } from '@fairgarden/procedure/lib/kept'
 import { BackToDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BackToDraft'
 import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
 import { Fold, Folds } from '@fairgarden/procedure/lib/ui/Folds'
@@ -43,10 +41,9 @@ export default async function StartersPage({ params }: { params: Promise<DraftPa
   // An example of something on the list is offered there, beside its questions.
   const listed = new Set(checklistOf(handbook).flatMap(({ starters }) => starters.map(({ id }) => id)))
   // In this group's own words, as it would be written.
-  const others = inTheirWords(handbook, STARTERS.filter(({ id }) => !listed.has(id)))
+  const others = STARTERS.filter(({ id }) => !listed.has(id)).map((starter) => named(handbook, starter))
   // By what they are about, and those for a group like this one before the rest.
-  const here = await asTheyAre(draft.tenant, handbook)
-  const [theirs, rest] = [others.filter(({ id }) => starterIsFor(here, id)), others.filter(({ id }) => !starterIsFor(here, id))]
+  const [theirs, rest] = [others.filter(({ id }) => starterIsFor(handbook, id)), others.filter(({ id }) => !starterIsFor(handbook, id))]
   const bySubject = (Object.keys(SUBJECT_NAMES) as Subject[]).flatMap((subject) => {
     const about = theirs.filter(({ topic }) => subjectOf(topic) === subject)
     return about.length > 0 ? [{ subject, about }] : []

@@ -1,4 +1,5 @@
 import { capitalize, clause } from './basics/write.ts'
+import { conditionHolds } from './examples.ts'
 import { decides, factOfQuantity, idFrom, type ChoicePolicy, type DecidingPolicy, type Fact, type FactValue, type Id, type PermissionPolicy, type Policy } from './model.ts'
 
 /**
@@ -69,11 +70,32 @@ export const alsoWhen = (policy: ChoicePolicy, typed: string, outcome: string): 
   }
 }
 
-/** What a situation has for the facts of what was added, where nothing that was added stands in its way. */
+/** What a rule's own words are, where they are what its group added to it: for telling them from what a template says. */
+export const additionsSaid = (policy: DecidingPolicy): ((text: string) => boolean) => {
+  const added = addedFacts(policy)
+  const words = [...policy.facts.filter(({ id }) => added.has(id)).flatMap((fact) => [fact.label, ...('negative' in fact && fact.negative ? [fact.negative] : [])]), ...additionsIn(policy).flatMap((rule) => ('reason' in rule && rule.reason ? [rule.reason] : []))].map((text) => text.toLowerCase())
+  return (text) => words.some((each) => text.toLowerCase().includes(each))
+}
+
+/** A value for a fact that nothing is known of. */
+const nothingFor = (fact: Fact): FactValue => (fact.type === 'yes-no' ? false : fact.type === 'choice' ? fact.choices[0].id : 0)
+
+/**
+ * What a situation has for the facts of what was added, where nothing that was
+ * added stands in its way: every requirement is met, and no case fits. As one
+ * of its own situations has it, or else worked out. Undefined where neither
+ * can be told.
+ */
 const settledFacts = (policy: DecidingPolicy, added: ReadonlySet<Id>, rules: readonly Rule[]): Facts | undefined => {
-  const plain = policy.kind === 'permission' ? policy.examples.find(({ expect }) => expect.allow) : policy.examples.find(({ expect }) => !rules.some((rule) => 'outcome' in rule && rule.outcome === expect.outcome))
-  if (!plain) return undefined
-  return Object.fromEntries(Object.entries(plain.facts).filter(([fact]) => added.has(fact)))
+  const asked = factsOf(rules)
+  const plainly = (facts: Facts) => [...asked].every((fact) => Object.hasOwn(facts, fact)) && rules.every((rule) => conditionHolds(rule.condition, facts) === (policy.kind === 'permission'))
+  const only = (facts: Facts) => Object.fromEntries(Object.entries(facts).filter(([fact]) => added.has(fact)))
+  const plain = policy.kind === 'permission' ? policy.examples.find(({ expect }) => expect.allow) : policy.examples.find(({ facts }) => plainly(facts))
+  if (plain) return only(plain.facts)
+  // Met by what each asks for; or fitting nothing, with no to everything.
+  const met = policy.kind === 'permission' ? rules.flatMap(({ condition }) => condition.tests.flatMap((test) => ('is' in test ? [[test.fact, test.is] as const] : []))) : []
+  const guessed = { ...Object.fromEntries(policy.facts.map((fact) => [fact.id, nothingFor(fact)])), ...policy.examples[0]?.facts, ...Object.fromEntries(policy.facts.filter(({ id }) => added.has(id)).map((fact) => [fact.id, nothingFor(fact)])), ...Object.fromEntries(met) }
+  return plainly(guessed) ? only(guessed) : undefined
 }
 
 /**
@@ -113,4 +135,12 @@ export const carryOver = (before: Policy | undefined, written: Policy): Policy =
     return { ...written, facts, outcomes: [...written.outcomes, ...before.outcomes.filter(({ id }) => !outcomes.has(id) && cases.some(({ outcome }) => outcome === id))], cases: [...cases, ...written.cases], examples: [...examples, ...shown] }
   }
   return written
+}
+
+/** Whether a rule written again from `written` still has what the group had added to it. */
+export const carriesOver = (before: Policy, written: Policy): boolean => {
+  if (!decides(before) || additionsIn(before).length === 0) return true
+  const after = carryOver(before, written)
+  const there = new Set(decides(after) ? rulesOf(after).map(({ id }) => id) : [])
+  return additionsIn(before).every(({ id }) => there.has(id))
 }

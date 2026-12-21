@@ -48,6 +48,7 @@ export type Question =
       min: number
       max: number
       value: number
+      elsewhere?: number
       /** Where a group counts it its own way, as weeks or months: the units to pick between, and the usual one. In place of `unit`. Kept as `unitKey` says. */
       units?: { options: readonly Option[]; value: string }
     })

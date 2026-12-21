@@ -40,8 +40,24 @@ export const votersOf = ({ member, boardRun }: Called): Voters => {
 
 const IRREGULAR: Readonly<Record<string, string>> = { people: 'person', children: 'child', alumni: 'alumnus', women: 'woman', men: 'man' }
 
-/** One of them, from what they are called together: "families" are each a family. */
+/** Names for people that start with a capital only because they were typed first in a field: any other keeps it, as "Quakers" do. */
+const COMMON = /^(?:adults|alumni|artists|associates|caregivers|children|citizens|congregants|directors|employees|families|farmers|fellows|friends|gardeners|growers|homeowners|households|landowners|leaseholders|members|men|neighbors|neighbours|owners|parents|parishioners|partners|patrons|people|players|residents|shareholders|staff|students|subscribers|supporters|teachers|tenants|trustees|unit|users|volunteers|voting|women|workers|writers|youth)\b/i
+/** Where a name for them goes on to say which: "parents of a pupil", "owners at Elm Court". */
+const WHICH = /\s+(?:at|of|in|on|from|for|to|by|with|who|whose|that|living|over|under|aged)\s.*$/i
+const LONGEST = 40
+
+/** What they are called together, as it goes in the middle of a sentence, from what was typed: "Our Residents" are residents. */
+export const namedTogether = (typed: string): string => {
+  const bare = typed.trim().replace(/^(?:the|our|all|every)\s+/i, '').replace(/[.,;:!?]+$/, '').replace(WHICH, '').replace(/\s+/g, ' ')
+  // Never cut in the middle of a word, nor left hanging on an "and".
+  const short = bare.length > LONGEST ? bare.slice(0, LONGEST + 1).replace(/\s\S*$/, '').replace(/\s+(?:and|or|&)$/i, '') : bare
+  return COMMON.test(short) && short !== short.toUpperCase() ? short.replace(/^\p{Lu}/u, (first) => first.toLowerCase()) : short
+}
+
+/** One of them, from what they are called together: "families" are each a family, and "parents and teachers" each a parent or teacher. */
 export const oneOfThem = (many: string): string => {
+  const [first, ...others] = many.split(/\s+(?:and|&)\s+/i)
+  if (others.length > 0) return [first, ...others].map(oneOfThem).join(' or ')
   const [last = '', ...before] = many.split(' ').reverse()
   const one = IRREGULAR[last] ?? (/[^aeiou]ies$/.test(last) ? last.replace(/ies$/, 'y') : /(ch|sh|x|ss)es$/.test(last) ? last.replace(/es$/, '') : /[^s]s$/.test(last) ? last.slice(0, -1) : last)
   return [...before.reverse(), one].join(' ')
@@ -66,10 +82,14 @@ export const calling = (from: Voters, to: Voters, bodies: readonly string[] = []
   const body = from.body === `the ${from.many}` ? '' : `(?<body>\\b${literal(from.body)}\\b)${from.body === MEMBERS.body ? NOT_ALL : '(?! meetings?\\b)'}|`
   // An id, an address and a path are nobody's name: nothing right beside another part of one.
   const found = new RegExp(`${NAMED}${apart}(?:\\b(?<at>an?) )?(?<![\\w@/.-])(?<meeting>${literal(from.meeting)})(?<meetings>s?)\\b|${body}(?:\\b(?<a>an?) )?(?<![\\w@/.-])(?<word>${[from.many, from.one, ...(from.being === to.being ? [] : [from.being])].map(literal).join('|')})(?<of>[’']s|(?<=s)[’'](?![\\w]))?(?![\\w@-]|\\.\\w)`, 'gi')
+  // What the library calls a "voting member" is one still, and no voting voting member, in a group whose members are all called that.
+  const which = to.one.split(' ').slice(0, -1).join(' ')
+  const twice = which ? new RegExp(`\\b(${literal(which)}) ${literal(which)}(?= )`, 'gi') : undefined
+  const once = (text: string) => (twice ? text.replace(twice, '$1') : text)
   return (text) => {
     // An id is lowercase, with no space in it.
     if (!/\s/.test(text) && !/^\p{Lu}/u.test(text)) return text
-    return text.replace(found, (...found: unknown[]) => {
+    return once(text.replace(found, (...found: unknown[]) => {
       const whole = found[0] as string
       const { at, meeting, meetings, body: all, a, word, of } = found.at(-1) as Record<string, string | undefined>
       if (meeting) return `${at ? `${starting(at, article(to.meeting))} ` : ''}${starting(meeting, to.meeting)}${meetings ?? ''}`
@@ -79,7 +99,7 @@ export const calling = (from: Voters, to: Voters, bodies: readonly string[] = []
       const said = starting(word, many ? to.many : word.toLowerCase() === from.being ? to.being : to.one)
       const theirs = of ? (said.endsWith('s') && many ? '’' : '’s') : ''
       return `${a ? `${starting(a, article(said))} ` : ''}${said}${theirs}`
-    })
+    }))
   }
 }
 

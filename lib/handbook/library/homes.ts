@@ -32,25 +32,25 @@ const PAYING_LATE: Starter = asked({
     const plan = answers.choice('plan') === 'yes'
     const later = fee > 0 ? 'fee' : 'reminder'
     const terms: Term[] = fee > 0 ? [{ id: 'late-fee', type: 'money', label: 'The late fee', value: fee }] : []
-    const facts = (late: number, asked: boolean) => ({ 'days-late': late, ...(plan ? { 'asked-to-pay-over-time': asked } : {}) })
+    const facts = (late: number, asked: boolean) => ({ 'days-late': late, ...(plan ? { 'keeping-to-a-plan': asked } : {}) })
     const policy: ChoicePolicy = {
       id: 'when-a-payment-is-late',
       title: 'When a payment is late',
       topic: 'money',
       kind: 'choice',
       purpose: 'The bills are paid by what everyone owes, and everyone who falls behind hears the same thing.',
-      notes: `${fee > 0 ? 'The late fee is {late-fee}, once for each payment that is late. ' : ''}What somebody owes is told to nobody who does not need to know it.`,
+      notes: `${fee > 0 ? 'The late fee is {late-fee}, once for each payment that is late. ' : ''}${plan ? 'Anybody can ask to pay it over time, and the treasurer agrees a plan with them, in writing. ' : ''}What somebody owes is told to nobody who does not need to know it.`,
       ...(terms.length > 0 ? { terms } : {}),
       lead: 'What comes of a payment that is late is',
-      facts: [duration('days-late', 'the time since it was due', 'days'), ...(plan ? [yesNo('asked-to-pay-over-time', 'they have asked to pay it over time', 'they have not asked to pay it over time')] : [])],
+      facts: [duration('days-late', 'the time since it was due', 'days'), ...(plan ? [yesNo('keeping-to-a-plan', 'they have a plan to pay it over time, in writing, and are keeping to it', 'they have no plan to pay it over time, or have not kept to it')] : [])],
       outcomes: [
         { id: 'nothing', label: 'nothing yet' },
-        ...(plan ? [{ id: 'plan', label: 'a plan to pay it over time, in writing, with no late fee while they keep to it' }] : []),
+        ...(plan ? [{ id: 'plan', label: 'what the plan says, and no late fee while they keep to it' }] : []),
         later === 'fee' ? { id: 'fee', label: 'a reminder, and the late fee' } : { id: 'reminder', label: 'a reminder' },
         { id: 'further', label: 'whatever the executive committee decides, once they have been asked what happened', authority: 'executive' },
       ],
       cases: [
-        ...(plan ? [{ id: 'asked', condition: all(holds('asked-to-pay-over-time')), outcome: 'plan' }] : []),
+        ...(plan ? [{ id: 'by-a-plan', condition: all(holds('keeping-to-a-plan')), outcome: 'plan' }] : []),
         { id: 'in-time', condition: all(atMost('days-late', grace)), outcome: 'nothing' },
         { id: 'long-overdue', condition: all(atLeast('days-late', further)), outcome: 'further' },
       ],
@@ -58,7 +58,7 @@ const PAYING_LATE: Starter = asked({
       examples: [
         answer('a-few-days', 'As late as it can be with nothing said', 'nothing', facts(grace, false)),
         answer('forgot', 'Forgot, and a day past that', later, facts(grace + 1, false)),
-        ...(plan ? [answer('lost-a-job', 'Lost a job, and asked to pay a little each month', 'plan', facts(further, true))] : []),
+        ...(plan ? [answer('lost-a-job', 'Lost a job, and pays a little each month as was agreed', 'plan', facts(further, true)), answer('plan-not-kept', 'A plan they stopped keeping to', 'further', facts(further, false))] : []),
         answer('no-word', 'No payment, and no word', 'further', facts(further, false)),
       ],
     }
@@ -104,7 +104,7 @@ const CHANGING_A_HOME: Starter = asked({
       ],
       policies: [
         permission(
-          { id: 'starting-work-on-a-home', title: 'Starting work on a home', topic: 'spaces', purpose: 'What one does to their home, the others live with.', notes: `This is for ${which}. Something that cannot wait, such as a burst pipe, is stopped first and asked about after.`, subject: 'Work on a home', action: 'start' },
+          { id: 'starting-work-on-a-home', title: 'Starting work on a home', topic: 'spaces', purpose: 'What one does to their home, the others live with.', notes: `This is for ${which}. Stopping something that cannot wait, such as a burst pipe, is not work on a home: it is stopped at once, and what it takes to repair is asked about.`, subject: 'Work on a home', action: 'start' },
           [
             must('agreed', ['home-work-agreed', `${approves} agreed to it in writing`, 'nobody has agreed to it in writing'], 'It is agreed to first, in writing.', ['told-a-neighbor', 'Only mentioned to a neighbor']),
             ...(takes.includes('licensed') ? [must('licensed', ['worker-licensed', 'whoever does it is licensed for it', 'whoever does it is not licensed for it'], 'Whoever does the work is licensed for it.', ['a-handy-cousin', 'A cousin who is good with wires'])] : []),

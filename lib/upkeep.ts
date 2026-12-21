@@ -81,12 +81,12 @@ export const worthLookingOver = async (tenant: string, handbook: Handbook, now =
   )
 }
 
-/** Say that it is right as it is, today. Nothing in it changes, so nobody has to agree to it. */
-export const lookOver = async (tenant: string, by: string, kind: KeptKind, id: Id): Promise<boolean> => {
+/** Say that it is right as it is, today, as it was `seen`: false where that is not how it is. Nothing in it changes, so nobody has to agree to it. */
+export const lookOver = async (tenant: string, by: string, kind: KeptKind, id: Id, seen: string): Promise<boolean> => {
   const [latest] = await versionsOf(tenant)
   const path = pathOf(kind, id)
   const digest = latest?.tree[path]
-  if (digest === undefined) return false
+  if (digest === undefined || digest !== seen) return false
   const createdAt = new Date()
   await (await db())
     .insert(keptUpdates)

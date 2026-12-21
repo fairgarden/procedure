@@ -14,7 +14,7 @@ import { TextField } from '@fairgarden/procedure/lib/ui/fields'
 export function AlsoForm({ kind, action, seen }: { kind: 'permission' | 'choice'; action: EditorAction; seen: string }) {
   const [so, told, when, then] = [useText(LocaleDrafts.AlsoSoExample), useText(LocaleDrafts.AlsoToldExample), useText(LocaleDrafts.AlsoWhenExample), useText(LocaleDrafts.AlsoThenExample)]
   return (
-    <EditorForm action={action} seen={seen}>
+    <EditorForm action={action} seen={seen} enter="also">
       {kind === 'permission' ? (
         <>
           <TextField name="so" label={<LocaleDrafts.AlsoSo />} example={so} />

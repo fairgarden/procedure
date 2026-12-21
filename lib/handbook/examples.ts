@@ -130,7 +130,8 @@ const testHolds = (test: Test, known: Known): boolean => {
   return compare(value as number, test.compare, ('number' in to ? to.number : known[to.fact]) as number)
 }
 
-const conditionHolds = (condition: Condition, known: Known) =>
+/** Whether a condition holds for what is known, every fact it goes by among it. */
+export const conditionHolds = (condition: Condition, known: Known) =>
   condition.match === 'all' ? condition.tests.every((test) => testHolds(test, known)) : condition.tests.some((test) => testHolds(test, known))
 
 const statusOf = (requirement: Requirement, known: Known): Status =>

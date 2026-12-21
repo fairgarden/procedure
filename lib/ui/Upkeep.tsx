@@ -1,7 +1,8 @@
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { keepUp } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
-import type { Handbook, Id, Organization } from '@fairgarden/procedure/lib/handbook/model'
+import type { Handbook, Id } from '@fairgarden/procedure/lib/handbook/model'
 import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
+import { digestOf } from '@fairgarden/procedure/lib/handbook/files'
 import { monthsAfter, monthsBetweenReviews, type KeptKind, type Upkeep } from '@fairgarden/procedure/lib/handbook/upkeep'
 import type { Place } from '@fairgarden/procedure/lib/href'
 import { namesOf } from '@fairgarden/procedure/lib/people'
@@ -13,10 +14,10 @@ import { OneButton } from './OneButton'
 import { Section } from './Page'
 
 /** Change it, or say that it is right as it is: the two things looking a policy over comes to. */
-async function UpkeepButtons({ place, kind, id, title, small = false }: { place: Place; kind: KeptKind; id: Id; title: string; small?: boolean }) {
+async function UpkeepButtons({ place, handbook, kind, id, title, small = false }: { place: Place; /** As the page shows it: what somebody says is right is what they read. */ handbook: Handbook; kind: KeptKind; id: Id; title: string; small?: boolean }) {
   return (
     <OneButton
-      action={keepUp.bind(null, place, kind, id, await Locale.UpkeepDraftTitle.text({ title }))}
+      action={keepUp.bind(null, place, kind, id, await Locale.UpkeepDraftTitle.text({ title }), digestOf(handbook[kind][id]))}
       intent="change"
       small={small}
       beside={
@@ -46,7 +47,7 @@ export async function UpkeepSection({ tenant, place, handbook, kind, id, title, 
         <Locale.UpkeepChanged date={localTo(organization, last.adoptedAt)} number={last.number} title={last.title} />{' '}
         {lookedSince ? <Locale.UpkeepLooked name={names!.get(lookedSince.by) ?? ''} date={localTo(organization, lookedSince.at)} /> : null} {due ? <Locale.UpkeepDue months={months} /> : null}
       </p>
-      {writes ? <UpkeepButtons place={place} kind={kind} id={id} title={title} /> : null}
+      {writes ? <UpkeepButtons place={place} handbook={handbook} kind={kind} id={id} title={title} /> : null}
       {changes.length > 1 ? (
         <Folded title={<Locale.UpkeepVersions count={changes.length} />}>
           <Items>
@@ -61,12 +62,12 @@ export async function UpkeepSection({ tenant, place, handbook, kind, id, title, 
 }
 
 /** What nobody has looked at for a while, a few at a time. */
-export function UpkeepList({ due, place, organization }: { due: readonly Upkeep[]; place: Place; organization: Pick<Organization, 'timeZone'> }) {
+export function UpkeepList({ due, place, handbook }: { due: readonly Upkeep[]; place: Place; handbook: Handbook }) {
   return (
     <Items>
       {due.map(({ kind, id, title, since }) => (
-        <Item key={`${kind}/${id}`} href={`/${kind}/${id}`} title={title} action={<UpkeepButtons small place={place} kind={kind} id={id} title={title} />}>
-          <Locale.UpkeepSince date={localTo(organization, since)} />
+        <Item key={`${kind}/${id}`} href={`/${kind}/${id}`} title={title} action={<UpkeepButtons small place={place} handbook={handbook} kind={kind} id={id} title={title} />}>
+          <Locale.UpkeepSince date={localTo(handbook.organization, since)} />
         </Item>
       ))}
     </Items>

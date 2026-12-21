@@ -217,6 +217,9 @@ describe('policies in English', () => {
     expect(lines.slice(1)).toEqual(['(a) the applicant lives nearby;', '(b) the applicant agreed to the rules.', 'None of this is asked when somebody vouches for them.'])
     // In the one rule by itself, as in a comment over it, it is still said.
     expect(itemText(shared, 'nearby', USD).join(' ')).toBe('(a) the applicant lives nearby, unless somebody vouches for them')
+    // Of most of them, it says which.
+    const most = { ...shared, facts: [...shared.facts, { id: 'student-too', type: 'yes-no' as const, label: 'the applicant studies here', negative: 'the applicant does not' }], requirements: [{ id: 'first', condition: { match: 'all' as const, tests: [yes('student-too')] } }, ...shared.requirements, { ...shared.requirements[1], id: 'third' }] }
+    expect(policyText(most, USD).split('\n').slice(1)).toEqual(['(a) the applicant studies here;', '(b) the applicant lives nearby;', '(c) the applicant agreed to the rules;', '(d) the applicant agreed to the rules.', '(b) to (d) are not asked when somebody vouches for them.'])
     // And in each where they differ.
     const differing = { ...shared, requirements: [shared.requirements[0], { ...shared.requirements[1], unless: undefined }] }
     expect(policyText(differing, USD)).toContain('(a) the applicant lives nearby, unless somebody vouches for them;')

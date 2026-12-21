@@ -743,14 +743,15 @@ export async function actOnSuggestion(place: Place, draft: string | null, key: s
  * at the thing itself; `right` says that it is right as it is, which changes
  * no rule, and is kept for the site.
  */
-export async function keepUp(place: Place, kind: KeptKind, thing: string, title: string, _state: ActionState, form: FormData): Promise<ActionState> {
+export async function keepUp(place: Place, kind: KeptKind, thing: string, title: string, seen: string, _state: ActionState, form: FormData): Promise<ActionState> {
   return act(place, async ({ tenant, sub }) => {
     const [kept, id] = [oneOf(kind, ['policies', 'procedures'] as const, 'policies'), Id.parse(thing)]
     const { handbook } = await drafts.inForce(tenant)
     if (!Object.hasOwn(handbook[kept], id)) throw new DraftError('changed_meanwhile')
     if (intentOf(form).verb === 'right') {
       if (!(await standingOf(tenant, sub)).drafts) throw new DraftError('not_allowed')
-      if (!(await lookOver(tenant, sub, kept, id))) throw new DraftError('changed_meanwhile')
+      // Only what they read is right as it is: not what somebody adopted while they did.
+      if (!(await lookOver(tenant, sub, kept, id, seen))) throw new DraftError('changed_meanwhile')
       return
     }
     if (holderOf(handbook, { kind: kept, id })) throw new HeldError()

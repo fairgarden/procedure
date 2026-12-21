@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { check } from '../lib/handbook/checks.ts'
 import { decides, emptyHandbook, Handbook as HandbookSchema, type Handbook, type Policy } from '../lib/handbook/model.ts'
+import { folderOf, staleIn } from '../lib/handbook/folder.ts'
 import { votesOutsideMeeting } from '../lib/handbook/placement.ts'
 import { addStarter, isAdded, isInstead, nextStarters, STAGES, STARTERS, type Starter } from '../lib/handbook/starters.ts'
 import './handbook/fixtures.ts'
@@ -115,6 +116,16 @@ describe('the library of starters', () => {
     expect(isAdded(handbook, starter)).toBe(true)
     await verify(handbook, starter.id)
   })
+
+  it('says the same once it is written as files and read back', () => {
+    const changed = STARTERS.flatMap((starter) => {
+      const handbook = emptyHandbook('Test')
+      addStarter(handbook, starter.id)
+      const stale = staleIn(folderOf(handbook))
+      return stale.length > 0 ? [`${starter.id}: ${stale.join(', ')}`] : []
+    })
+    expect(changed).toEqual([])
+  }, 60_000)
 
   it('can all be adopted together, in stage order', async () => {
     const handbook = emptyHandbook('Test')

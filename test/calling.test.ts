@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { BASICS, buildBasic } from '../lib/handbook/basics.ts'
-import { calling, MEMBERS, oneOfThem, votersOf } from '../lib/handbook/calling.ts'
+import { alsoTakes } from '../lib/handbook/additions.ts'
+import { calling, MEMBERS, namedTogether, oneOfThem, votersOf } from '../lib/handbook/calling.ts'
+import { formFor, itemIn, questionsIn } from '../lib/handbook/checklist.ts'
 import { policyText } from '../lib/handbook/english.ts'
 import { FIRST_QUESTIONS, writeFirst } from '../lib/handbook/first.ts'
 import { emptyHandbook, type Handbook, type PermissionPolicy } from '../lib/handbook/model.ts'
@@ -47,7 +49,92 @@ describe('whoever votes, in a group’s own word', () => {
     expect(calling(OWNERS, votersOf({ member: { one: 'resident', many: 'residents' } }))(calling(MEMBERS, OWNERS)(text))).toBe('A resident may ask any resident at the residents’ meeting.')
   })
 
-  it.each([['residents', 'resident'], ['families', 'family'], ['people', 'person'], ['churches', 'church'], ['unit owners', 'unit owner'], ['staff', 'staff']])('knows what one of the %s is', (many, one) => expect(oneOfThem(many)).toBe(one))
+  it.each([['residents', 'resident'], ['families', 'family'], ['people', 'person'], ['churches', 'church'], ['unit owners', 'unit owner'], ['staff', 'staff'], ['parents and teachers', 'parent or teacher']])('knows what one of the %s is', (many, one) => expect(oneOfThem(many)).toBe(one))
+})
+
+describe('what the group wrote itself', () => {
+  const belongs = BASICS.find(({ id }) => id === 'who-belongs')!
+  const called = (handbook: Handbook, given: Given) => buildBasic(handbook, belongs, answering(belongs.questions, given))
+  const starter = (handbook: Handbook, id: string, given: Given = {}) => {
+    const found = STARTERS.find((each) => each.id === id)!
+    buildStarter(handbook, found, answering(found.questions!, given))
+  }
+
+  it('is never said in another word: it is listed, to look over', () => {
+    const handbook = first({})
+    const ours = { id: 'ours', title: 'What members are', text: 'A member is anyone who tends a plot. The members’ meeting is on Sunday.' }
+    handbook.bylaws.articles.push({ id: 'ours', title: 'What members are', sections: [ours] })
+    handbook.committees.membership = { id: 'membership', name: 'Membership' }
+    starter(handbook, 'who-gets-help')
+    handbook.policies['getting-help'] = alsoTakes(handbook.policies['getting-help'] as PermissionPolicy, 'they are a member of the food bank network')
+    for (const given of [{ votes: 'members', called: 'gardeners' }, { votes: 'board' }]) {
+      const after = structuredClone(handbook)
+      called(after, given)
+      expect(after.bylaws.articles.at(-1)).toEqual({ id: 'ours', title: 'What members are', sections: [ours] })
+      expect(after.committees.membership.name).toBe('Membership')
+      expect(textsOf(after.policies['getting-help'])).toContain('they are a member of the food bank network')
+      // What was written for it says the new word beside that.
+      expect((after.policies['who-may-vote'] as PermissionPolicy).subject).toBe(given.called ? 'A gardener' : 'A director')
+      expect(after.inconsistencies).toMatchObject([{ id: 'what-whoever-votes-is-called', says: expect.stringContaining('“What members are”') }])
+      // Back to what it was, and there is nothing to look over.
+      called(after, { votes: 'members' })
+      expect(after.inconsistencies).toBeUndefined()
+    }
+  })
+
+  it('changes the word for them a second time only where it is them', () => {
+    const handbook = first({ votes: 'members', called: 'parents' })
+    starter(handbook, 'signing-up')
+    starter(handbook, 'working-with-children')
+    called(handbook, { votes: 'members', called: 'families' })
+    const said = textsOf([handbook.policies, handbook.procedures]).join('\n')
+    expect((handbook.policies['who-may-vote'] as PermissionPolicy).subject).toBe('A family')
+    expect(said).toContain('the form is signed, by a parent for a child')
+    expect(said).not.toContain('a family for a child')
+    // And what was written is still known as that: nobody worked on it.
+    called(handbook, { votes: 'members' })
+    expect((handbook.policies['who-may-vote'] as PermissionPolicy).subject).toBe('A member')
+  })
+
+  it('does not take the answer it was offered, and left as it was, for something typed', () => {
+    const handbook = first({ votes: 'members', called: 'residents' })
+    const spending = STARTERS.find(({ id }) => id === 'signing-a-contract')!
+    expect(spending).toBeDefined()
+    // As a form sends it: every field, with what was in it.
+    for (const { id, questions } of STARTERS.filter((each) => each.questions?.some((question) => question.kind === 'text' && /\bmembers?\b/.test(question.value)))) {
+      const form = formFor(STARTERS.find((each) => each.id === id)!)!
+      const asked = questionsIn(handbook, form)
+      const given = Object.fromEntries(asked.flatMap((question) => (question.kind === 'text' ? [[question.id, question.value]] : [])))
+      form.build(handbook, answering(questions!, given))
+      const kept = handbook.answers![`example-${id}`]
+      for (const question of questions!) if (question.kind === 'text') expect(kept[question.id], `${id} ${question.id}`).toBe(question.value)
+    }
+  })
+
+  it('has one board, once the board alone votes, whoever they had elect one', async () => {
+    const handbook = first({ votes: 'elect' })
+    expect(handbook.organization.leads).toBe('board')
+    called(handbook, { votes: 'board' })
+    expect(handbook.organization).toMatchObject({ boardRun: true })
+    expect(handbook.organization.leads).toBeUndefined()
+    expect(JSON.stringify([handbook.policies, handbook.bylaws])).not.toContain('elect the Board of Directors')
+    await adoptable(handbook, 'one board')
+  }, 60_000)
+
+  it.each([
+    ['Our Residents', 'residents'],
+    ['Quakers', 'Quakers'],
+    ['parents and teachers at Lincoln School', 'parents and teachers'],
+    ['PTA parents', 'PTA parents'],
+    ['the owners of a home here.', 'owners'],
+  ])('takes a name for them as it goes in a sentence: %s', (typed, many) => expect(namedTogether(typed)).toBe(many))
+
+  it('says a name with “member” in it once', () => {
+    const handbook = first({ votes: 'members', called: 'voting members' })
+    const asked = STARTERS.filter(({ questions }) => questions).map((each) => questionsIn(handbook, formFor(each)!))
+    for (const id of ['good-standing', 'raising-money', 'each-members-share']) asked.push(questionsIn(handbook, itemIn(handbook, id)!.form!))
+    expect(textsOf(asked).filter((text) => /voting voting/i.test(text))).toEqual([])
+  })
 })
 
 describe('the documents of a group its board alone runs', () => {
