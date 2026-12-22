@@ -1,6 +1,6 @@
 import { addArticle } from '../forms/outline.ts'
 import { inTheirWords } from './bodies.ts'
-import { holderOf } from './inherit.ts'
+import { isFixed } from './repository.ts'
 import type { Article, Handbook } from './model.ts'
 
 /**
@@ -26,7 +26,7 @@ const ORDER = [
 /** The group's own article of this title, put where it usually goes if there is none yet. A parent's is never written in. */
 export const articleFor = (handbook: Handbook, title: string): Article => {
   const { articles } = handbook.bylaws
-  const ours = (article: Article) => !holderOf(handbook, { kind: 'articles', id: article.id })
+  const ours = (article: Article) => !isFixed(handbook, { kind: 'articles', id: article.id })
   const there = articles.find((article) => article.title === title && ours(article))
   if (there) return there
   // As this group says them: its directors’, where another has its members’. Kept under the same id whatever it is called.

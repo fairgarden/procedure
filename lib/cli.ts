@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { describeKeys, replaceKeys, resealKeys } from './client-keys.ts'
@@ -53,7 +53,9 @@ const USAGE = `Usage:
                                      replace them before their time: the next one is published for a
                                      day, then used
   pnpm keys rotate --retire          after a leak: do away with them now. Either needs only the
-                                     database: the running service makes the new ones
+                                     database: the running service makes the new ones. Nothing shows
+                                     other organizations that the next key is this site's: an officer
+                                     meets one of theirs to confirm it, before either signs again
   pnpm keys reseal                   encrypt again, with the FG_PROCEDURE_SECRET in use, every tenant's
                                      keys that the one before it encrypted, so that one can be let go.
                                      Happens by itself as people sign in; needs both secrets
@@ -69,6 +71,9 @@ const USAGE = `Usage:
   pnpm handbook print [DIR] [CHAPTER]
                                      the bylaws as they are printed, or a chapter of the P&P, from a
                                      folder's pages, as Markdown
+  pnpm handbook verify [--read] FILE whether a signed agreement, as its page gives it to check, is what both
+                                     sides signed, and each the same organization all along: asks nobody.
+                                     --read says what it says, from what they signed
   pnpm handbook build [DIR] [--out OUT]
                                      compile a folder's documents for the service to run (OUT: .handbook).
                                      The build does it by itself for the policies/ above it
@@ -169,7 +174,7 @@ Object.assign(commands, {
       }
       console.log(
         retire
-          ? 'The running service makes a new one, and uses it, when somebody next signs in to each site. Signing in can fail for up to a minute, until the id service has it. Nobody is signed out.'
+          ? 'The running service makes a new one, and uses it, when somebody next signs in to each site. Signing in can fail for up to a minute, until the id service has it. Nobody is signed out.\nAnother organization you sign agreements with refuses the new key until an officer of each has met and confirmed it: open the agreement, and choose Confirm Each Other in Person.'
           : 'The running service makes the next one when somebody next signs in to each site, and uses it from a day later.'
       )
     })
@@ -235,6 +240,34 @@ Object.assign(commands, {
     const { bylawsMarkdown, documentMarkdown } = await import('./handbook/pages.ts')
     const handbook = handbookFromFolder(readFolder(path.resolve(folder)))
     process.stdout.write(chapter ? documentMarkdown(handbook, chapter) : bylawsMarkdown(handbook))
+  },
+
+  /** An agreement somebody has the file of: see `agreement-file.ts`. Needs nothing else, and asks nobody. */
+  async 'handbook verify'(args: string[]) {
+    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { read: { type: 'boolean' } } })
+    const [file] = positionals
+    if (!file) throw new Error('Which file? Pass the one that was downloaded with a signed agreement.')
+    const { agreementWords, checkAgreement, SignedAgreement } = await import('./agreement-file.ts')
+    const read = SignedAgreement.safeParse(JSON.parse(readFileSync(path.resolve(file), 'utf8')))
+    if (!read.success) throw new Error(`It is not the file of a signed agreement, or something was put into it: ${read.error.issues[0].path.join('.') || 'the whole of it'}: ${read.error.issues[0].message}`)
+    const agreement = read.data
+    const { whole, signatures } = await checkAgreement(agreement)
+    const { us, them } = agreement.spec.parties
+    console.log(`${agreement.metadata.name}, between ${us.name} and ${them.name}: ${whole ? 'what it says is what was signed last' : 'WHAT IT SAYS IS NOT WHAT WAS SIGNED'}`)
+    let good = whole
+    for (const { on, who, name, proven, key } of signatures) {
+      const by = `${on}  ${who}${name ? `, by ${name}` : ''}`
+      if (!proven) console.log(`${by}: written down from paper, with nothing to verify`)
+      else if (!proven.valid) console.log(`${by}: NOT WHAT THEY SIGNED`)
+      else if (proven.before && !proven.before.same && !proven.met) console.log(`${by}: signed on ${proven.host}, WITH NOTHING TO SHOW IT IS WHO SIGNED ON ${proven.before.on}`)
+      else console.log(`${by}: signed on ${proven.host}${proven.before?.same ? `, with a key that follows from ${proven.before.on}` : proven.met ? `, with a key seen in person on ${proven.met.toISOString().slice(0, 10)}` : ''}`)
+      if (proven?.valid && key) console.log(`            key ${key}`)
+      good &&= !proven || (proven.valid && !(proven.before && !proven.before.same && !proven.met))
+    }
+    if (!good) process.exitCode = 1
+    // Never shown as what was signed where it is not.
+    if (values.read && whole) console.log(`\n${agreementWords(agreement)}`)
+    else if (whole) console.log('\nPass --read for what it says, in the words that were signed.')
   },
 
   /** Compiled when the service is built: see `bundles.ts`, which runs it rather than fetching the same from storage. */

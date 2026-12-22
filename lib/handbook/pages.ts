@@ -5,7 +5,7 @@ import { capitalize, scheduleInEnglish, shareName, type EnglishOptions } from '.
 import type { Html, Link, PhrasingContent, RootContent } from 'mdast'
 import { commentsFile, layoutOf, MARKDOWN_WIDTH, PARTS, phrasingMarkdown, policyComments, policyWords, readWords, REFERENCE, startsAnew, unwrapMarkdown, wrapLine, wrapLines, wrapMarkdown, type Layouts, type Refer, type WordsOptions } from './markdown.ts'
 import { heading, html, link, list, markdownOf, paragraph, parseMarkdown, rule, strong, text, textOf, words } from './mdast.ts'
-import { partsOf, policiesIn, type Article, type BylawsChanges, type Chapter, type Committee, type Handbook, type Id, type Part, type Position, type Procedure, type Section } from './model.ts'
+import { partsOf, policiesIn, type Article, type BylawsChanges, type Chapter, type Affiliation, type Committee, type Handbook, type Id, type Part, type Position, type Procedure, type Section } from './model.ts'
 import { homesOf } from './placement.ts'
 import { routinesOf, scheduleOf } from './routines.ts'
 import { COMMENTS_FILE, WORDS_FILE, yamlString } from './rego.ts'
@@ -49,6 +49,8 @@ export const BYLAWS = 'bylaws'
 export const MEMBERSHIP = 'membership'
 export const COMMITTEES = 'committees'
 export const POSITIONS = 'positions'
+/** Each organization affiliated with this one, in a file of its own. */
+export const AFFILIATES = 'affiliates'
 /** The folder of the last article, the one the bylaws change by, which is written from `changes.rego` in it. */
 export const CHANGES_FOLDER = `${BYLAWS}/changes`
 /** Where everything adopted by the members, the board, or a committee is kept, each in a folder of its own. */
@@ -133,11 +135,14 @@ export const positionFolder = (handbook: Handbook, position: Pick<Position, 'set
 /** Where a committee is kept: beside the words that make it, or in its own folder. */
 export const committeeRecordFolder = (handbook: Handbook, committee: Pick<Committee, 'id' | 'setIn'>): string => setInFolder(handbook, committee.setIn) ?? committeeFolder(committee.id)
 
+/** Where an affiliation is kept: beside the words that make one, or with whoever is one. */
+export const affiliationFolder = (handbook: Handbook, affiliation: Pick<Affiliation, 'setIn'>): string => setInFolder(handbook, affiliation.setIn) ?? AFFILIATES
+
 /** Where what it takes to change the bylaws is kept: in the section that sets it, or the last article, written from it. */
 export const changesFolder = (handbook: Handbook): string => setInFolder(handbook, handbook.bylaws.changes.setIn) ?? CHANGES_FOLDER
 
 /** A record's file, by its kind and id: `president.position.rego`. */
-export const recordFile = (id: Id, kind: 'position' | 'committee' | 'procedure'): string => `${id}.${kind}.rego`
+export const recordFile = (id: Id, kind: 'position' | 'committee' | 'procedure' | 'affiliation' | 'affiliate'): string => `${id}.${kind}.rego`
 
 /** A page that cannot be read, and which says why. */
 export class PageError extends Error {

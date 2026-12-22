@@ -1,0 +1,11 @@
+/* The badge is what is pressed: no more room around it than it has by itself. */
+.trigger {
+  padding: 0;
+  min-block-size: 0;
+  vertical-align: middle;
+}
+
+.said {
+  display: grid;
+  gap: calc(var(--fgd-space-stack) / 2);
+}

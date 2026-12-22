@@ -6,6 +6,8 @@ import { settleInconsistency } from '@fairgarden/procedure/app/[tenant]/[locale]
 import { editorOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
 import { baseHandbook } from '@fairgarden/procedure/lib/drafts'
 import { inconsistenciesOf, settledSince } from '@fairgarden/procedure/lib/handbook/inconsistencies'
+import { isFixed } from '@fairgarden/procedure/lib/handbook/repository'
+import { RepositoryNote } from '@fairgarden/procedure/lib/ui/InRepository'
 import { InconsistencyDetails } from '@fairgarden/procedure/lib/ui/Inconsistencies'
 import { Button } from '@fairgarden/design/actions/button'
 import { Link } from '@fairgarden/procedure/lib/link'
@@ -35,9 +37,13 @@ export default async function DraftInconsistenciesPage({ params }: { params: Pro
       ) : null}
       {open.map((inconsistency) => (
         <InconsistencyDetails key={inconsistency.id} inconsistency={inconsistency} handbook={handbook} hrefOf={(id) => `/drafts/${draft.id}/policies/${id}`}>
-          <OneButton action={settleInconsistency.bind(null, place, draft.id, inconsistency.id)} intent="settle">
-            <LocaleDrafts.InconsistencySettle />
-          </OneButton>
+          {isFixed(handbook, { kind: 'inconsistencies', id: inconsistency.id }) ? (
+            <RepositoryNote handbook={handbook} />
+          ) : (
+            <OneButton action={settleInconsistency.bind(null, place, draft.id, inconsistency.id)} intent="settle">
+              <LocaleDrafts.InconsistencySettle />
+            </OneButton>
+          )}
         </InconsistencyDetails>
       ))}
       {settled.length > 0 ? (

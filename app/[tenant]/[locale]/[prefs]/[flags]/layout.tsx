@@ -2,6 +2,8 @@ import type { Metadata } from 'next'
 // Before any component: it says which of their cascade layers comes first.
 import '@fairgarden/design/utils/global.css'
 import '@fairgarden/design/utils/fonts'
+// What a signature is written in: fetched where there is one.
+import '@fontsource/great-vibes/400.css'
 import { Ground } from '@fairgarden/design/foundations/ground'
 import { ClientProvider } from '@fairgarden/design/utils/ClientProvider'
 import { DocumentHead } from '@fairgarden/design/utils/document'
@@ -57,7 +59,9 @@ export const dynamic = 'force-dynamic'
  */
 export default indicators.layout(async ({ children, params, locale, prefs }) => {
   const place: Place = { tenant: String(params.tenant), locale }
-  const { site, session, standing } = await viewerOf(place.tenant)
+  const { site, session, standing, outsider } = await viewerOf(place.tenant)
+  // Somebody who is no member has their account in the bar all the same: it says which they came with, and signs them out of it.
+  const who = session ?? outsider
   // For whoever can change the documents: what is there to look over of what they were written from.
   const updates = standing?.drafts ? countOf((await updatesNow(site.tenant, standing)).updates) : undefined
   return (
@@ -73,10 +77,11 @@ export default indicators.layout(async ({ children, params, locale, prefs }) => 
           <Frame
             updates={updates}
             brand={await brandOf(site, place)}
+            member={session !== undefined}
             account={
-              session
+              who
                 ? {
-                    who: session.email ?? session.name,
+                    who: who.email ?? who.name,
                     services: idHref(site.issuer, '', locale),
                     account: idHref(site.issuer, '/account', locale),
                     signOut: href('/auth/logout', place),

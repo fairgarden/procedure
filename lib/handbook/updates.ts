@@ -4,7 +4,7 @@ import { carryOver } from './additions.ts'
 import { builtHere, BASICS, type Basic } from './basics.ts'
 import { inTheirWords } from './bodies.ts'
 import { pathOf } from './files.ts'
-import { holderOf } from './inherit.ts'
+import { isFixed } from './repository.ts'
 import { idFrom, type Handbook, type Id, type Policy, type Procedure, type Section, type Source } from './model.ts'
 import { freshIn, readAnswers, saidFor, usualAnswers, type Question } from './questions.ts'
 import { releaseOfBasic, releaseOfStarter } from './releases.ts'
@@ -154,7 +154,7 @@ const offersIn = (handbook: Handbook, kept: ReadonlySet<string>): Offer[] => {
       const now = thingAt(handbook, kind, next.id)
       const known = handbook.written?.[path]
       // A parent's, another's, already somebody else's here, or written by this release.
-      if (holderOf(handbook, { kind, id: next.id }) || (known && known.by !== by) || (!known && claimed.has(path)) || known?.of === release) continue
+      if (isFixed(handbook, { kind, id: next.id }) || (known && known.by !== by) || (!known && claimed.has(path)) || known?.of === release) continue
       // Gone: taken out by the group, or something it never wrote here, where what it wrote here is known.
       if (!now && (known || notes.length === 0)) continue
       claimed.add(path)
@@ -193,7 +193,7 @@ const place = (handbook: Handbook, { kind, id }: Changed, { article, sections, c
     return
   }
   // A parent's own chapters are never written in.
-  const chapter = handbook.pnp.chapters.find((candidate) => candidate.title === title && !holderOf(handbook, { kind: 'chapters', id: candidate.id })) ?? addChapter(handbook, title)
+  const chapter = handbook.pnp.chapters.find((candidate) => candidate.title === title && !isFixed(handbook, { kind: 'chapters', id: candidate.id })) ?? addChapter(handbook, title)
   if (kind === 'procedures') chapter.procedures.push(id)
   else placePolicy(handbook, id, { place: 'pnp', chapter: chapter.id })
 }

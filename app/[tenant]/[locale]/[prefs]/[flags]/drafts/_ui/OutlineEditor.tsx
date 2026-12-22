@@ -16,11 +16,17 @@ import styles from '@fairgarden/procedure/lib/ui/editor.module.css'
 /** How the P&P is laid out, and which committee looks after what. */
 export function OutlineEditor({
   handbook,
+  naming = true,
+  changing = true,
   timeZones,
   action,
   seen,
 }: {
   handbook: Handbook
+  /** Whether what the organization is called can be changed here. */
+  naming?: boolean
+  /** And whether what it takes to change the P&P can. */
+  changing?: boolean
   /** Every one there is, from the server: a browser may know of others, and the page would not match. */
   timeZones: readonly string[]
   action: EditorAction
@@ -37,11 +43,13 @@ export function OutlineEditor({
 
   return (
     <EditorForm action={action} seen={seen}>
-      <div className={styles.columns}>
-        <TextField name="organization.name" label={<LocaleDraft.OrganizationName />} note={<LocaleDraft.OrganizationNameNote />} defaultValue={handbook.organization.name} />
-        <TextField name="organization.currency" label={<LocaleDraft.Currency />} chars={5} defaultValue={handbook.organization.currency} />
-        <SelectField name="organization.timeZone" label={<LocaleDraft.TimeZone />} items={zones} defaultValue={handbook.organization.timeZone} />
-      </div>
+      {naming ? (
+        <div className={styles.columns}>
+          <TextField name="organization.name" label={<LocaleDraft.OrganizationName />} note={<LocaleDraft.OrganizationNameNote />} defaultValue={handbook.organization.name} />
+          <TextField name="organization.currency" label={<LocaleDraft.Currency />} chars={5} defaultValue={handbook.organization.currency} />
+          <SelectField name="organization.timeZone" label={<LocaleDraft.TimeZone />} items={zones} defaultValue={handbook.organization.timeZone} />
+        </div>
+      ) : null}
 
       <Part title={<LocaleDraft.Chapters />}>
         <ol className={styles.rows}>
@@ -115,7 +123,7 @@ export function OutlineEditor({
         </div>
       </Part>
 
-      <TextField name="changes.approvals" label={<LocaleDraft.PnpApprovals />} numeric chars={4} defaultValue={changes.approvals} />
+      {changing ? <TextField name="changes.approvals" label={<LocaleDraft.PnpApprovals />} numeric chars={4} defaultValue={changes.approvals} /> : null}
       <SaveButton>
         <LocaleDraft.Save />
       </SaveButton>

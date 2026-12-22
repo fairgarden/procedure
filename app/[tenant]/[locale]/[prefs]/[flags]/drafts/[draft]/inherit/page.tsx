@@ -6,7 +6,9 @@ import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
 import { BringIn, Paste } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/InheritForms'
 import { bringIn, pasteBylaws } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { editorOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
+import { isFixed } from '@fairgarden/procedure/lib/handbook/repository'
 import { Link } from '@fairgarden/procedure/lib/link'
+import { RepositoryNote } from '@fairgarden/procedure/lib/ui/InRepository'
 import { Note, Page, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -34,7 +36,9 @@ export default async function InheritPage({ params }: { params: Promise<DraftPar
                   <LocaleDrafts.InheritedParentUnnumbered />
                 )}
               </Note>
-              {kind === 'parent' ? (
+              {isFixed(handbook, { kind: 'origins', id }) ? (
+                <RepositoryNote handbook={handbook} />
+              ) : kind === 'parent' ? (
                 <OneButton action={action} intent={`stop:${id}`}>
                   <LocaleDrafts.StopFollowing />
                 </OneButton>

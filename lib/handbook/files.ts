@@ -19,9 +19,11 @@ export const canonical = (value: unknown): string =>
       : inner
   )
 
-export const digestOf = (value: unknown): string => createHash('sha256').update(canonical(value)).digest('hex').slice(0, 40)
+/** All of a digest, for what is signed. */
+export const sha256Of = (value: unknown): string => createHash('sha256').update(canonical(value)).digest('hex')
+export const digestOf = (value: unknown): string => sha256Of(value).slice(0, 40)
 
-const MANY = { procedures: 'procedures', policies: 'policies', committees: 'committees', positions: 'positions', origins: 'origins' } as const
+const MANY = { procedures: 'procedures', policies: 'policies', committees: 'committees', positions: 'positions', affiliations: 'affiliations', affiliates: 'affiliates', origins: 'origins' } as const
 
 export const pathOf = (kind: keyof typeof MANY, id: string): string => `${MANY[kind]}/${id}.json`
 
@@ -34,8 +36,11 @@ export const ANSWERS = 'answers.json'
 /** What each basic and example wrote, for telling when one has been improved: no change of its own either. */
 export const WRITTEN = 'written.json'
 
+/** What of the documents is kept in the organization's repository: where a thing is kept, which changes nothing it says. */
+export const REPOSITORY = 'repository.json'
+
 /** What is kept with the documents and says nothing of its own, so is never a change to them. */
-const BESIDE = new Set([ANSWERS, WRITTEN])
+const BESIDE = new Set([ANSWERS, WRITTEN, REPOSITORY])
 export const isBeside = (path: string): boolean => BESIDE.has(path) || [...BESIDE].some((file) => path.startsWith(`${file}/`))
 
 export const filesOf = (handbook: Handbook): Files => ({
@@ -47,6 +52,7 @@ export const filesOf = (handbook: Handbook): Files => ({
   ...(handbook.inconsistencies ? { [INCONSISTENCIES]: handbook.inconsistencies } : {}),
   ...(handbook.answers ? { [ANSWERS]: handbook.answers } : {}),
   ...(handbook.written ? { [WRITTEN]: handbook.written } : {}),
+  ...(handbook.repository ? { [REPOSITORY]: handbook.repository } : {}),
   'pnp/chapters.json': handbook.pnp.chapters,
   'pnp/changes.json': handbook.pnp.changes,
   ...Object.fromEntries(
@@ -76,11 +82,14 @@ export const handbookOf = (files: Files): Handbook => {
     policies: many('policies'),
     committees: many('committees'),
     positions: many('positions'),
+    affiliations: many('affiliations'),
+    affiliates: many('affiliates'),
     origins: many('origins'),
     ...(files['checklist.json'] ? { checklist: files['checklist.json'] } : {}),
     ...(files[INCONSISTENCIES] ? { inconsistencies: files[INCONSISTENCIES] } : {}),
     ...(files[ANSWERS] ? { answers: files[ANSWERS] } : {}),
     ...(files[WRITTEN] ? { written: files[WRITTEN] } : {}),
+    ...(files[REPOSITORY] ? { repository: files[REPOSITORY] } : {}),
   })
 }
 

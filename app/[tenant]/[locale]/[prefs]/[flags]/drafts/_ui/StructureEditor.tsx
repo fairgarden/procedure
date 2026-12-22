@@ -7,6 +7,7 @@ import { LocaleDrafts as LocaleDraft } from '@fairgarden/procedure/app/[tenant]/
 import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { boardName, hasBoard, hasExecutive } from '@fairgarden/procedure/lib/handbook/bodies'
 import type { Committee, Handbook, Position } from '@fairgarden/procedure/lib/handbook/model'
+import { isFixed } from '@fairgarden/procedure/lib/handbook/repository'
 import { EditorForm, IntentButton, RowControls, SaveButton } from '@fairgarden/procedure/lib/ui/EditorForm'
 import { ChecksField, RadioField, SelectField, TextField } from '@fairgarden/procedure/lib/ui/fields'
 import styles from '@fairgarden/procedure/lib/ui/editor.module.css'
@@ -51,25 +52,29 @@ export function StructureEditor({ handbook, action, seen }: { handbook: Handbook
     { value: 'both', label: useText(LocaleDraft.LeadsBoth) },
   ]
   const { organization } = handbook
-  const positions = Object.values(handbook.positions)
-  const committees = Object.values(handbook.committees)
+  const [everyPosition, everyCommittee] = [Object.values(handbook.positions), Object.values(handbook.committees)]
+  // Those the repository has are changed there: to sit on, and not to edit.
+  const positions = everyPosition.filter(({ id }) => !isFixed(handbook, { kind: 'positions', id }))
+  const committees = everyCommittee.filter(({ id }) => !isFixed(handbook, { kind: 'committees', id }))
   const bodies = [
     { value: 'officers', label: <LocaleDrafts.GroupOfficers /> },
     ...(hasBoard(organization) ? [{ value: 'board', label: boardName(organization) }] : []),
     ...(hasExecutive(organization) ? [{ value: 'executive', label: organization.executive ?? words.executive }] : []),
-    ...committees.map(({ id, name }) => ({ value: `committee:${id}`, label: name || id })),
+    ...everyCommittee.map(({ id, name }) => ({ value: `committee:${id}`, label: name || id })),
   ]
   return (
     <EditorForm action={action} seen={seen}>
-      <Part title={<LocaleDraft.Leads />} note={<LocaleDraft.LeadsNote />}>
-        <SelectField saves name="organization.leads" label={<LocaleDraft.LeadsWho />} items={leads} defaultValue={organization.leads ?? 'executive'} />
-        <div className={styles.columns}>
-          {hasBoard(organization) ? <TextField name="organization.board" label={<LocaleDraft.BoardName />} defaultValue={boardName(organization)} /> : null}
-          {hasExecutive(organization) ? (
-            <TextField name="organization.executive" label={<LocaleDraft.ExecutiveName />} note={<LocaleDraft.ExecutiveNameNote />} optional example={words.steering} defaultValue={organization.executive} />
-          ) : null}
-        </div>
-      </Part>
+      {isFixed(handbook, 'organization') ? null : (
+        <Part title={<LocaleDraft.Leads />} note={<LocaleDraft.LeadsNote />}>
+          <SelectField saves name="organization.leads" label={<LocaleDraft.LeadsWho />} items={leads} defaultValue={organization.leads ?? 'executive'} />
+          <div className={styles.columns}>
+            {hasBoard(organization) ? <TextField name="organization.board" label={<LocaleDraft.BoardName />} defaultValue={boardName(organization)} /> : null}
+            {hasExecutive(organization) ? (
+              <TextField name="organization.executive" label={<LocaleDraft.ExecutiveName />} note={<LocaleDraft.ExecutiveNameNote />} optional example={words.steering} defaultValue={organization.executive} />
+            ) : null}
+          </div>
+        </Part>
+      )}
 
       <Part title={<LocaleDraft.Positions />} note={<LocaleDraft.PositionsNote />}>
         <ul className={styles.rows}>
@@ -82,6 +87,13 @@ export function StructureEditor({ handbook, action, seen }: { handbook: Handbook
               </div>
               <TextField name={`positions.${index}.duties`} label={<LocaleDraft.PositionDuties />} optional lines={3} defaultValue={position.duties} />
               <ChecksField key={bodies.map(({ value }) => value).join()} name={`positions.${index}.on`} label={<LocaleDraft.PositionOn />} items={bodies} defaultValue={position.on} />
+              <ChecksField
+                name={`positions.${index}.signs`}
+                label={<LocaleDraft.PositionSigns />}
+                note={<LocaleDraft.PositionSignsNote />}
+                items={[{ value: 'yes', label: <LocaleDraft.PositionSignsYes /> }]}
+                defaultValue={position.signs ? ['yes'] : []}
+              />
               <RowControls path="positions" index={index} count={1} />
             </li>
           ))}

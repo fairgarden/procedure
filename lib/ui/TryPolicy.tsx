@@ -3,14 +3,16 @@
 import { useActionState } from 'react'
 import { Button } from '@fairgarden/design/actions/button'
 import { Alert } from '@fairgarden/design/feedback/alert'
+import { useText } from '@fairgarden/localization/locale'
 import { Form } from '@fairgarden/design/forms/form'
 import type from '@fairgarden/design/utils/type.module.css'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import type { AskState } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/policies/actions'
+import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import type { Answer } from '@fairgarden/procedure/lib/handbook/model'
 import type { Asking } from '@fairgarden/procedure/lib/handbook/simulation'
 import { Link } from '@fairgarden/procedure/lib/link'
-import { FactFields } from './fields'
+import { FactFields, SelectField } from './fields'
 import styles from './editor.module.css'
 
 const ROUTED = 'policy:'
@@ -84,11 +86,12 @@ function Said({ answer, title, named, href }: { answer: Answer; /** Whose answer
  */
 export function TryPolicy({
   policy: asked,
-  asking,
-  titles,
+  asking: asks,
+  titles: called,
   currency,
   action,
   draft,
+  about = [],
 }: {
   /** The one they came to ask. */
   policy: string
@@ -99,14 +102,19 @@ export function TryPolicy({
   action: (state: AskState, form: FormData) => Promise<AskState>
   /** The draft it is in, where it is not in force. */
   draft?: string
+  /** The affiliates it can be asked about, that something binds to it. */
+  about?: readonly { value: string; label: string }[]
 }) {
+  const nobody = useText(Locale.TryAboutNobody)
   const [state, submit, pending] = useActionState(action, {} as AskState)
-  const { answer, behind = [], revision } = state
+  // Whoever it was asked about may go by an earlier one, that asks something else.
+  const { answer, behind = [], revision, settled, asSigned, asking = asks, titles = called } = state
   const facts = asking.flatMap((policy) => policy.facts.map(({ fact }) => fact))
   const named = (id: string) => facts.find((fact) => fact.id === id)?.label ?? id
   const href = (policy: string) => (draft ? `/drafts/${draft}/policies/${policy}` : `/policies/${policy}`)
   return (
     <Form action={submit} busy={pending}>
+      {about.length > 0 ? <SelectField key={`about/${state.at}`} name="about" label={<Locale.TryAbout />} items={[{ value: '', label: nobody }, ...about]} defaultValue={state.about ?? ''} /> : null}
       {asking.map((policy) => (
         <fieldset key={`${policy.policy}/${state.at}`} className={styles.plain}>
           {/* What they came to ask needs no name; it may ask nothing itself. */}
@@ -130,6 +138,16 @@ export function TryPolicy({
             {behind.toReversed().map(({ policy, answer: said }) => (
               <Said key={policy} answer={said} title={titles[policy] ?? policy} named={named} href={href} />
             ))}
+            {asSigned ? (
+              <p className={styles.note}>
+                <Locale.TryAsSigned name={asSigned.name} policies={asSigned.policies} date={localTo({ timeZone: 'UTC' }, new Date(`${asSigned.on}T00:00:00Z`))} />
+              </p>
+            ) : null}
+            {settled ? (
+              <p className={styles.note}>
+                <Locale.TrySettled name={settled.name} settled={settled.settled} />
+              </p>
+            ) : null}
             {revision ? (
               <p className={`${type.typeCaption} ${styles.note}`}>
                 <Locale.AnsweredBy revision={revision} />

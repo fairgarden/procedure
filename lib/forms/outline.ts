@@ -17,6 +17,7 @@ import {
 import { answerAsLed } from '../handbook/basics/board.ts'
 import { hasBoard, LEADS, officerSeats, seatDirectors, setLeads } from '../handbook/bodies.ts'
 import { chapterOf, homesOf, type Place } from '../handbook/placement.ts'
+import { isFixed } from '../handbook/repository.ts'
 import { list, nextId, number, optional, rearrange, row, rows, text, type Fields, type Intent, readShare } from './fields.ts'
 import { newPolicy } from './policy.ts'
 
@@ -112,22 +113,23 @@ export const removeProcedure = (handbook: Handbook, procedure: Id): void => {
 export const movePolicy = (handbook: Handbook, policy: Id, to: Place, title: string): void => {
   const moving = handbook.policies[policy]
   if (!moving) return
+  const ours = <T extends { id: Id }>(kind: 'articles' | 'chapters', things: readonly T[]) => things.filter(({ id }) => !isFixed(handbook, { kind, id }))
   if (to === 'bylaws') {
     const homes = homesOf(handbook)
     const fellow = Object.values(handbook.policies).find(
       ({ id, topic }) => id !== policy && topic === moving.topic && homes.get(id)?.place === 'bylaws'
     )
     const article =
-      handbook.bylaws.articles.find(({ id }) => fellow && id === homes.get(fellow.id)!.part) ??
-      handbook.bylaws.articles.find((candidate) => candidate.title === title) ??
+      ours('articles', handbook.bylaws.articles).find(({ id }) => fellow && id === homes.get(fellow.id)!.part) ??
+      ours('articles', handbook.bylaws.articles).find((candidate) => candidate.title === title) ??
       addArticle(handbook, title)
     placePolicy(handbook, policy, { place: 'bylaws', article: article.id })
     return
   }
   const user = Object.values(handbook.procedures).find(({ steps }) => steps.some((step) => step.policies.some((used) => used.policy === policy)))
   const chapter =
-    handbook.pnp.chapters.find(({ id }) => user && id === chapterOf(handbook, user.id)?.id) ??
-    handbook.pnp.chapters.find((candidate) => candidate.title === title) ??
+    ours('chapters', handbook.pnp.chapters).find(({ id }) => user && id === chapterOf(handbook, user.id)?.id) ??
+    ours('chapters', handbook.pnp.chapters).find((candidate) => candidate.title === title) ??
     addChapter(handbook, title)
   placePolicy(handbook, policy, { place: 'pnp', chapter: chapter.id })
 }
@@ -260,7 +262,7 @@ export const readOutline = (handbook: Handbook, fields: Fields, { verb, path }: 
   const zone = text(organization.timeZone)
   if (zone && isTimeZone(zone)) handbook.organization.timeZone = zone
   const approvals = number(row(fields.changes).approvals)
-  if (approvals !== undefined) handbook.pnp.changes = { approvals: Math.min(20, Math.max(1, Math.round(approvals))) }
+  if (approvals !== undefined) handbook.pnp.changes = { ...handbook.pnp.changes, approvals: Math.min(20, Math.max(1, Math.round(approvals))) }
 
   const before = handbook.pnp.chapters
   let chapters: Chapter[] = rows(fields.chapters).flatMap((chapter) => {
@@ -329,8 +331,11 @@ export const addPosition = (handbook: Handbook, title: string, on: BodyRef[]): I
 
 /** Changes `handbook`: the positions there are and what each sits on, and the committees. Who holds one is nowhere in it. */
 export const readStructure = (handbook: Handbook, fields: Fields, { verb, path }: Intent): void => {
-  handbook.committees = Object.fromEntries(
-    rows(fields.committees).flatMap((committee) => {
+  // Those the repository has are not on the form, and stay as they are.
+  const fixed = <T>(kind: 'committees' | 'positions', things: Record<Id, T>) => Object.fromEntries(Object.entries(things).filter(([id]) => isFixed(handbook, { kind, id })))
+  const changeable = (kind: 'committees' | 'positions') => Object.keys(handbook[kind]).filter((id) => !isFixed(handbook, { kind, id }))
+  const committees = Object.fromEntries(
+    rows(fields.committees).filter(({ id }) => !isFixed(handbook, { kind: 'committees', id: text(id) })).flatMap((committee) => {
       const id = text(committee.id)
       const handles = text(committee.handles)
         .split('\n')
@@ -358,8 +363,9 @@ export const readStructure = (handbook: Handbook, fields: Fields, { verb, path }
         : []
     })
   )
-  handbook.positions = Object.fromEntries(
-    rows(fields.positions).flatMap((position) => {
+  handbook.committees = { ...fixed('committees', handbook.committees), ...committees }
+  const positions = Object.fromEntries(
+    rows(fields.positions).filter(({ id }) => !isFixed(handbook, { kind: 'positions', id: text(id) })).flatMap((position) => {
       const was = Object.hasOwn(handbook.positions, text(position.id)) ? handbook.positions[text(position.id)] : undefined
       if (!was) return []
       const chosen = CHOSEN.find((way) => way === position.chosen)
@@ -372,25 +378,27 @@ export const readStructure = (handbook: Handbook, fields: Fields, { verb, path }
             duties: optional(position.duties),
             chosen,
             on: list(position.on).flatMap((body) => BodyRef.safeParse(body).data ?? []),
+            signs: list(position.signs).includes('yes') || undefined,
           },
         ],
       ]
     })
   )
+  handbook.positions = { ...fixed('positions', handbook.positions), ...positions }
 
   const index = Number(path[1])
   if (path[0] === 'positions' && verb === 'remove') {
-    const gone = Object.keys(handbook.positions)[index]
+    const gone = changeable('positions')[index]
     if (gone) delete handbook.positions[gone]
   }
   // A head or a secretary is a position on the committee, and goes with it.
-  for (const committee of Object.values(handbook.committees)) {
+  for (const committee of changeable('committees').map((id) => handbook.committees[id])) {
     const on = (id: Id | undefined) => id !== undefined && Object.hasOwn(handbook.positions, id) && handbook.positions[id].on.includes(`committee:${committee.id}`)
     if (!on(committee.head)) delete committee.head
     if (!on(committee.secretary)) delete committee.secretary
   }
   if (path[0] === 'committees' && verb === 'remove') {
-    const gone = Object.keys(handbook.committees)[index]
+    const gone = changeable('committees')[index]
     if (gone) {
       delete handbook.committees[gone]
       for (const chapter of handbook.pnp.chapters) if (chapter.owner === gone) delete chapter.owner

@@ -1,4 +1,4 @@
-import { and, desc, eq, like } from 'drizzle-orm'
+import { and, desc, eq, like, sql } from 'drizzle-orm'
 import { db } from './db.ts'
 import { pathOf } from './handbook/files.ts'
 import type { Handbook, Id } from './handbook/model.ts'
@@ -18,7 +18,8 @@ const keyOf = (path: string, digest: string) => `${LOOKED}${path}@${digest}`
 /** A version that changed something, or brought it in. */
 export interface Changed {
   number: number
-  title: string
+  /** What it was drafted as. None, for one that came with an update of the site. */
+  title: string | null
   adoptedAt: Date
 }
 
@@ -29,7 +30,7 @@ export interface LookedOver {
 
 const versionsOf = async (tenant: string) =>
   (await db())
-    .select({ number: adoptions.number, adoptedAt: adoptions.adoptedAt, title: drafts.title, tree: commits.tree })
+    .select({ number: adoptions.number, adoptedAt: adoptions.adoptedAt, title: sql<string | null>`case when ${drafts.kind} = 'repository' then null else ${drafts.title} end`, tree: commits.tree })
     .from(adoptions)
     .innerJoin(drafts, and(eq(drafts.tenant, adoptions.tenant), eq(drafts.id, adoptions.draft)))
     .innerJoin(commits, and(eq(commits.tenant, adoptions.tenant), eq(commits.id, adoptions.commit)))

@@ -27,7 +27,7 @@ made there by hand is written over:
 | `comments.md` | under each policy, its *Purpose*, *Text* and *Notes* | its title and note, and each policy's *How it is read*, *Goes by*, *Set by* and *Examples* |
 | `<id>.rego` | the METADATA above its package | the rules under it |
 | `<id>_test.rego` | each test's example, in its METADATA | the tests |
-| `<id>.position.rego`, `<id>.committee.rego`, `<id>.procedure.rego`, `organization.rego`, `checklist.rego`, `inconsistencies.rego` | the METADATA above its package | the rules under it, and what is worked out from it, under *Worked out from it: never read back* |
+| `<id>.position.rego`, `<id>.committee.rego`, `<id>.procedure.rego`, `<id>.affiliation.rego`, `<id>.affiliate.rego`, `organization.rego`, `checklist.rego`, `inconsistencies.rego` | the METADATA above its package | the rules under it, and what is worked out from it, under *Worked out from it: never read back* |
 
 So to change what a policy asks, change its METADATA and write the folder: its
 rules, its words in English, its comments and its tests follow. To change the
@@ -38,7 +38,8 @@ numbered again.
 
 The folder is kept by who adopted what: `bylaws/`, `membership/`, `board/` (or
 `executive/` where there is no board), and `committees/<id>/` for what each
-committee adopted and looks after. Every heading the documents are printed
+committee adopted and looks after. The organizations [affiliated](/overview/following#who-is-affiliated)
+with it are in `affiliates/`. Every heading the documents are printed
 with is a folder, named for its id: each article of the bylaws, each section in
 it, each chapter of the P&P, each procedure and policy in a chapter, and each
 part of a document, as deep as it goes.

@@ -13,8 +13,9 @@ import type { Site } from './site.ts'
  * to anyone else, and procedure shares no secret with the id service.
  *
  * It asks who someone is, so others see who wrote and approved what, and
- * whether they are a member. Each site signs in with
- * the id service's issuer for its own tenant, with that site's keys.
+ * whether they are a member, since nobody else may read anything here. Each
+ * site signs in with the id service's issuer for its own tenant, with that
+ * site's keys.
  */
 
 const discovered = new Map<string, Promise<client.ServerMetadata>>()
@@ -58,8 +59,18 @@ const signed = async (site: Site): Promise<client.Configuration> => {
  * Who they are and what to call them; and where the site has a members
  * service, which the id service asks on their behalf, whether they are one.
  */
-const scopesOf = ({ scopes_supported: supported = [] }: client.ServerMetadata) =>
-  ['openid', 'email', 'profile', ...(supported.includes('membership') ? ['membership'] : [])].join(' ')
+const scopesOf = (metadata: client.ServerMetadata) => ['openid', 'email', 'profile', ...(saysWhoIsMember(metadata) ? ['membership'] : [])].join(' ')
+const saysWhoIsMember = ({ scopes_supported: supported = [] }: client.ServerMetadata) => supported.includes('membership')
+
+/** Whether there is anything here that says who the members are: until there is, nobody can come in. */
+export const hasMembers = async (site: Pick<Site, 'issuer'>): Promise<boolean> => {
+  try {
+    return saysWhoIsMember(await serverMetadata(site))
+  } catch {
+    // It cannot be reached now, which says nothing of what there is.
+    return true
+  }
+}
 
 const callbackUrl = (site: Site) => `${site.url}/auth/callback`
 

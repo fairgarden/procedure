@@ -1,0 +1,38 @@
+# Telling the other services
+
+The other services run the organization's policy themselves, from a copy of
+their own. When something is adopted here, each is told, and fetches its part.
+
+## What happens
+
+1. Something is adopted, or a deployment brings other documents.
+2. Each service is told which version is in force, in a request signed with the
+   key this service signs in to the id service with, for that service alone.
+3. The service asks for its part, sending the rules it was deployed with. The
+   documents in force are put into them and compiled, and it is given what it
+   needs to decide, minified, with the whole policy to show.
+4. It keeps that in its own database, and only then says that it has it.
+
+One that could not be reached is tried again, whenever anybody opens a page and
+no more than once a minute; and it asks for itself once in a while. *Past
+versions* says which services go by the version in force, and which have yet to.
+
+Nothing is sent to anybody who asks. A service is only ever answered at the
+address the deployment knows it by, and shows the very token it was sent to
+fetch the policy.
+
+## Which services
+
+Those a monolith mounts beside this one that say so in their `package.json`, as
+`fairgarden.policyDeliveries`; and any that `FG_PROCEDURE_SERVICE_<NAME>_URL`
+names. A service on its own has to be told where this one is as well, as
+`FG_MEMBERS_PROCEDURE_URL` tells members.
+
+A service takes part with `@fairgarden/policy/delivery`: see *Deploying* in the
+docs of [@fairgarden/policy](https://github.com/fairgarden/policy).
+
+## Where it is compiled
+
+Only what brings the opa CLI can compile: the draft's pages, and the two routes
+of the API that deliveries use. A page that finds there is something to compile
+asks this service itself, at its own address, and nobody waits for it.

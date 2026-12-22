@@ -4,9 +4,10 @@ import { BackToDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]
 import { LocalEditor } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/LocalEditor'
 import { saveLocal } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { editorOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
-import { holderOf } from '@fairgarden/procedure/lib/handbook/inherit'
+import { isFixed } from '@fairgarden/procedure/lib/handbook/repository'
 import { STARTERS } from '@fairgarden/procedure/lib/handbook/starters'
-import { Page } from '@fairgarden/procedure/lib/ui/Page'
+import { Item, Items } from '@fairgarden/procedure/lib/ui/Items'
+import { Note, Page } from '@fairgarden/procedure/lib/ui/Page'
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: await LocaleDrafts.Local.text() }
@@ -18,7 +19,7 @@ export default async function LocalPage({ params }: { params: Promise<DraftParam
   // Its own rules first, since those are what it knows; a parent's are not its to pass on.
   const own = (['procedures', 'policies'] as const).flatMap((kind) =>
     Object.values(handbook[kind])
-      .filter(({ id }) => !holderOf(handbook, { kind, id }))
+      .filter(({ id }) => !isFixed(handbook, { kind, id }))
       .map(({ id, title }) => ({ value: `${kind === 'procedures' ? 'procedure' : 'policy'}:${id}`, title }))
   )
   const examples = await Promise.all([
@@ -27,7 +28,22 @@ export default async function LocalPage({ params }: { params: Promise<DraftParam
   ])
   return (
     <Page eyebrow={<BackToDraft draft={draft} />} title={<LocaleDrafts.Local />} lede={<LocaleDrafts.LocalLede />}>
-      <LocalEditor local={handbook.checklist?.local ?? []} examples={examples} action={saveLocal.bind(null, place, draft.id)} />
+      {isFixed(handbook, 'checklist/local') ? (
+        <>
+          <Note>
+            <LocaleDrafts.RepositoryLocal />
+          </Note>
+          <Items>
+            {handbook.checklist?.local?.map(({ id, title, asks }) => (
+              <Item key={id} title={title}>
+                {asks}
+              </Item>
+            ))}
+          </Items>
+        </>
+      ) : (
+        <LocalEditor local={handbook.checklist?.local ?? []} examples={examples} action={saveLocal.bind(null, place, draft.id)} />
+      )}
     </Page>
   )
 }

@@ -1,0 +1,122 @@
+# Following a parent's service
+
+A garden follows its land trust's documents. Each has a service of its own, and
+the trust may adopt something on its dashboard that no repository has. The
+garden goes by the trust's documents **as they were at one moment**, and that
+moment moves only when somebody has looked over what changed.
+
+## Who is affiliated
+
+A garden is a member of its trust, or a licensee, or both, because the trust's
+documents say so: its bylaws say who a member is, and the license agreement who a
+licensee is. So who the trust's affiliates are is a matter of its policy, and not
+a setting. Its documents have
+
+- **what a group can be to it**, each by its name and the words that make it so:
+  a *Member Garden*, by a section of the bylaws; a *Licensee*, by the license
+  agreement;
+- **those that are**: each organization by its name in full, what it is, and the
+  address of its own service, where it has one.
+
+They are adopted, printed, versioned and undone like the rest, with the approval
+of whoever leads. On the dashboard they are in a draft, under *Write by hand*,
+*Affiliated organizations*. In a repository each is a file, the first kept beside
+the words it names:
+
+```text
+policies/
+  bylaws/members/membership/member-garden.affiliation.rego
+  membership/license-agreement/licensee.affiliation.rego
+  affiliates/maple.affiliate.rego
+```
+
+```rego
+# METADATA
+# title: "Maple Street Garden"
+# custom:
+#   affiliate:
+#     id: "maple"
+#     name: "Maple Street Garden"
+#     affiliations: ["member-garden", "licensee"]
+#     url: "https://maple.example/procedure"
+package handbook.mlt.affiliates.maple
+```
+
+They are data in the compiled policy, so a rule of any service can turn on them:
+
+```rego
+is_licensee if "licensee" in data.handbook.mlt.affiliates[input.organization].affiliations
+```
+
+An affiliate is told what the trust adopts, and may read its documents, for as
+long as they name it. It is given them with only itself among the affiliates, so
+another garden joining gives it nothing to look over, and a change to what it is
+itself does. Nor is it given what the trust keeps for its own work: where its
+documents disagree, what it put aside of its checklist, or which repository it is in.
+What it is told with is good for the documents and nothing else: the compiled policy,
+which has everybody's terms, is given only to the trust's own services. An address is
+over `https`; and a deployment that serves many organizations connects to nothing
+inside its own network.
+
+What each of them is expected to keep to, and on which terms, is a policy too, that
+both sides sign: see [Binding agreements](/overview/binding).
+
+## Naming each other
+
+The trust's documents name the garden, and the garden names the trust, in its
+`parents.json`, [below](#which-moment), or with a setting:
+
+```bash
+FG_PROCEDURE_PARENT_TRUST_URL=https://trust.example/procedure
+```
+
+Each signs what it sends with the key it signs in to its own id service with,
+and publishes at `/auth/jwks` already. So nobody keeps a secret for anybody
+else, and there is no list of keys to keep up: one that is replaced is replaced
+here too. A service that neither names is told nothing.
+
+## Which moment
+
+Every version that was ever in force is kept, so asking for the documents as of
+a moment always gives the same ones. The moment is settled in one of two places.
+
+**In the garden's repository**, in a `parents.json` beside its
+`organization.rego`:
+
+```json
+{ "mlt": { "url": "https://trust.example/procedure", "asOf": "2026-12-21T00:00:00Z" } }
+```
+
+`mlt` is what the garden's documents call the trust, and the address needs no
+variable then. The site fetches those documents once it runs, so a build needs
+neither the network nor a key, and the same commit always goes by the same
+documents. Where the repository has the trust's files too, as a submodule, they
+are what is gone by until the ones as of that moment have come. Without `asOf`
+they are gone by, and nothing is fetched but news.
+
+**On the garden's dashboard**, where only the deployment names the trust. The
+first documents to come are gone by at once, since there were none; from then on,
+*Go by These Now* moves it, for an officer or whoever leads the group.
+
+## When the trust changes something
+
+Its service tells the garden's, which fetches the new version and keeps it
+waiting. Whoever drafts for the garden finds a notice on the overview, leading to
+what changed, in the words that changed, beside the garden's own policies on the
+same subjects. A policy that no longer fits is changed in a draft first.
+
+Then the garden goes by the new version, on its dashboard or with a commit that
+moves `asOf`, which
+[the dashboard makes](/overview/changing-the-repository#a-parents-moment) where it can, and so does every service of its own, which is
+[told like any other time](/overview/delivering).
+
+## By a certain date
+
+The trust's documents can say how long those who follow it have, in days, where
+its policies and procedures say how they change (`affiliatesWithin`). The garden
+sees the date that makes, and the trust sees, in *Past versions*, which version
+each goes by, who is still looking it over, and who is past the date.
+
+Nothing moves by itself when the date has passed. Whether a garden's own rules
+fit the trust's new ones takes somebody to say, and a service that switched them
+would put two rules that contradict each other in force at once.

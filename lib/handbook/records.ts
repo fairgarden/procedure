@@ -1,5 +1,5 @@
 import { parse } from 'yaml'
-import { dataRule, fileLink, wordsRule, yamlEntry, yamlItems, yamlKey, yamlString } from './rego.ts'
+import { dataRule, fileLink, WITHHELD_LINE, wordsRule, yamlEntry, yamlItems, yamlKey, yamlString } from './rego.ts'
 
 /**
  * Everything in the documents that is not a policy, kept the way a policy is:
@@ -41,13 +41,15 @@ export interface RecordShape {
   page?: string
   /** What is worked out from it besides, as rules of its own, as whose each of its tasks is: never read back. */
   besides?: Readonly<Record<string, unknown>>
+  /** It names somebody, and so is shown to nobody who comes by to read the policy: see `WITHHELD_LINE`. */
+  withheld?: boolean
 }
 
 /** A record as a Rego file. */
-export const recordRego = (record: Record<string, unknown>, { kind, pkg, title, onPage = {}, page = 'page.md', besides = {} }: RecordShape): string => {
+export const recordRego = (record: Record<string, unknown>, { kind, pkg, title, onPage = {}, page = 'page.md', besides = {}, withheld = false }: RecordShape): string => {
   const lines = ['# METADATA', ...yamlEntry('title', title, 0)]
   if (Object.keys(onPage).length > 0) lines.push('# related_resources:', `#   - ref: ${yamlString(fileLink(page))}`, `#     description: ${page === 'page.md' ? '"In words"' : '"Comments on it: not binding"'}`)
-  lines.push('# custom:', `#   ${kind}:`)
+  lines.push('# custom:', ...(withheld ? [WITHHELD_LINE] : []), `#   ${kind}:`)
   const parts = Object.entries(record).filter(([, value]) => value !== undefined)
   for (const [key, value] of parts) {
     if (Object.hasOwn(onPage, key)) lines.push(...yamlEntry(key, fileLink(page, onPage[key]), 2))

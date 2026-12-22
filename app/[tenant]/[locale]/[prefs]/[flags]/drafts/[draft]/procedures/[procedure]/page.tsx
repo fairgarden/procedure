@@ -7,6 +7,7 @@ import { saveProcedure } from '@fairgarden/procedure/app/[tenant]/[locale]/[pref
 import { editorOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
 import { digestOf } from '@fairgarden/procedure/lib/handbook/files'
 import { holderOf } from '@fairgarden/procedure/lib/handbook/inherit'
+import { inRepository, onlyThere } from '@fairgarden/procedure/lib/handbook/repository'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import { homesOf, inOrder } from '@fairgarden/procedure/lib/handbook/placement'
 import { problemsIn } from '@fairgarden/procedure/lib/handbook/structure'
@@ -15,6 +16,7 @@ import { askedFor } from '@fairgarden/procedure/lib/handbook/checklist'
 import { AskedBefore } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/AskedBefore'
 import { BackToDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BackToDraft'
 import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
+import { RepositoryAlert, RepositoryBadge } from '@fairgarden/procedure/lib/ui/InRepository'
 import { Page, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
 import { Problems } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Problems'
 import { ProcedureEditor } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/ProcedureEditor'
@@ -44,6 +46,14 @@ export default async function ProcedureEditorPage({ params, searchParams }: Prop
   const procedure = handbook.procedures[id]
   const problems = problemsIn(handbook).filter(({ about }) => about.kind === 'procedure' && about.id === id)
   const action = saveProcedure.bind(null, place, draft.id, id)
+  if (onlyThere(handbook, { kind: 'procedures', id })) {
+    return (
+      <Page eyebrow={<BackToDraft draft={draft} />} title={procedure.title}>
+        <RepositoryAlert handbook={handbook} />
+        <ProcedureSteps handbook={handbook} id={id} homes={homesOf(handbook)} />
+      </Page>
+    )
+  }
   const holder = holderOf(handbook, { kind: 'procedures', id })
   if (holder) {
     return (
@@ -65,7 +75,15 @@ export default async function ProcedureEditorPage({ params, searchParams }: Prop
     ) : null
   const reads = <ProcedureSteps handbook={handbook} id={id} homes={homesOf(handbook)} hrefOf={(kind, thing) => `/drafts/${draft.id}/${kind}/${thing}`} />
   return (
-    <Page wide eyebrow={<BackToDraft draft={draft} />} title={procedure.title || <LocaleDrafts.EditProcedure />}>
+    <Page
+      wide
+      eyebrow={
+        <>
+          <BackToDraft draft={draft} /> {inRepository(handbook, { kind: 'procedures', id }) ? <RepositoryBadge handbook={handbook} /> : null}
+        </>
+      }
+      title={procedure.title || <LocaleDrafts.EditProcedure />}
+    >
       <AskedBefore draft={draft.id} at={askedFor(handbook, 'procedures', id)} />
       {simple ? (
         <>

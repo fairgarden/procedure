@@ -3,7 +3,7 @@ import { carryOver } from './additions.ts'
 import { articleFor } from './articles.ts'
 import { drop, noteWords, sameNamed, takenOver, type Written } from './starters.ts'
 import { BASICS } from './basics/index.ts'
-import { holderOf } from './inherit.ts'
+import { isFixed } from './repository.ts'
 import { noteWritten } from './written.ts'
 import { releaseOfBasic } from './releases.ts'
 import { asInLibrary, hasBoard, inTheirWords, officerSeats, seatOfficers, setLeads, setVoters, type Leads } from './bodies.ts'
@@ -169,8 +169,8 @@ export const buildBasic = (handbook: Handbook, basic: Basic, given: Answers): vo
     : overTheirs(handbook, takenOver(handbook, { policies: made.policies, procedures: made.procedures ?? [], bylaws: { article: title, sections: own } }))
   const sections = taken.bylaws?.sections ?? []
   // With whatever the group had added to each.
-  const policies = taken.policies.filter(({ id }) => !holderOf(handbook, { kind: 'policies', id })).map((policy) => carryOver(Object.hasOwn(handbook.policies, policy.id) ? handbook.policies[policy.id] : undefined, policy))
-  const procedures = taken.procedures.filter(({ id }) => !holderOf(handbook, { kind: 'procedures', id }))
+  const policies = taken.policies.filter(({ id }) => !isFixed(handbook, { kind: 'policies', id })).map((policy) => carryOver(Object.hasOwn(handbook.policies, policy.id) ? handbook.policies[policy.id] : undefined, policy))
+  const procedures = taken.procedures.filter(({ id }) => !isFixed(handbook, { kind: 'procedures', id }))
   if (changes) handbook.bylaws.changes = changes
 
   for (const { id, covers } of Object.values(handbook.positions)) if (covers === basic.id) delete handbook.positions[id]
@@ -188,7 +188,7 @@ export const buildBasic = (handbook: Handbook, basic: Basic, given: Answers): vo
   const { articles } = handbook.bylaws
   const placed = new Set(articles.flatMap((article) => article.sections.flatMap(({ policy }) => policy ?? [])))
   // A parent's own articles are never written in.
-  const ours = articles.filter((article) => !holderOf(handbook, { kind: 'articles', id: article.id }))
+  const ours = articles.filter((article) => !isFixed(handbook, { kind: 'articles', id: article.id }))
   const thereFor = (section: Section, among: readonly Section[]) =>
     among.find(({ id, covers, title: named }) => covers === basic.id && (id === section.id || (!section.policy && named === section.title)))
   for (const [index, section] of sections.entries()) {

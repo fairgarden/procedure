@@ -1,0 +1,190 @@
+# Binding agreements
+
+A land trust writes one license agreement, and many gardens sign it. The
+agreement says what a garden agrees to, and never which gardens have. Each garden
+is bound to it by a **binding policy** of its own, so another garden is another
+policy, and the agreement stays as it was adopted.
+
+A binding policy says
+
+- **who** it binds: one [affiliated organization](/overview/following#who-is-affiliated),
+  or everybody that is one kind of affiliate, as each licensee;
+- **to what**: the bylaws, a chapter of the P&P or a part of one, or a policy;
+- **on which terms**: what those leave to be settled for each, as the amount a
+  garden may spend without asking.
+
+It is drafted, approved, printed and undone like any other policy. On the
+dashboard it is started from the affiliates, or from the policy that somebody is
+to be bound by.
+
+## Authorized, then in effect
+
+A board authorizes an agreement before its president signs it. So adopting a
+binding policy that takes signatures authorizes it, and **it is in effect once
+both sides have signed**. Until then it binds nobody, and its page says who has
+yet to sign.
+
+One that takes no signatures is in effect as soon as it is adopted: a rule for
+everybody that is a member already, by its bylaws.
+
+Whoever holds a position that *signs for the group* signs, as a president does.
+Where no position does, an officer signs. A signature is a name, the
+organization's seal, or both.
+
+## Between two sites
+
+Where the affiliate has a service of its own, each side signs on its own.
+
+1. The trust adopts the policy. The garden's site says that something waits.
+2. The garden's members agree to it, by adopting a short policy that says so, the
+   way they adopt anything.
+3. Whoever signs for the garden signs, and its site sends the signature to the
+   trust's, which writes it into the trust's documents.
+4. The trust's president signs too, before the garden or after.
+
+Nobody has an account on both, and neither site can sign for the other.
+
+## On paper
+
+An organization with no site signs on paper. *Print it, or save a PDF to send*
+sets the agreement out with lines to sign on. Once it comes back, an officer
+writes down who signed it, as what, and on which day, and can keep the signed PDF
+beside it. That file is for the officers alone to open.
+
+An affiliate that has a site signs there, and nobody else can write down that it
+signed on paper: a signature in its name would otherwise be an officer's word
+alone.
+
+The service sends nothing itself. Which ways are right, by email, by mail, by
+certified mail or by hand, is a policy of the group's own, which the *Signing a
+contract* template writes, and the page links to it. It fills the standard
+`delivery.fairgarden.org/policies/agreements`, for a service that sends things to
+ask.
+
+## When it changes
+
+The trust changes the agreement, or a garden's own terms. The garden stays bound
+**as it last signed**, and both are asked to sign again. What they sign then is
+only what changed, set out as it was and as it is, with the whole agreement
+attached to read. So nobody signs thirty pages again for one number, and the
+documents keep one short record for each time.
+
+Being bound as it last signed is as much the rules as the terms. A policy
+[asked about the garden](/overview/compiled#asking) is asked as it was when both
+signed, on the trust's site and on the garden's own, until both have signed the
+change; everybody else is answered by the policy as it is. A policy put into an
+agreement later binds nobody who has not signed since.
+
+What is signed is the words, and the words of what it binds to. Moving a chapter,
+or numbering it again, asks nobody to sign.
+
+## Showing it was them
+
+A name typed on a page proves little by itself. So each site also signs what its
+officer signed, with the key it signs in to its id service with and publishes at
+`/auth/jwks`. What is signed is the digest of the words, the name and the day.
+
+A site has a new key every month, and an agreement lasts years. So each new key
+is signed by the one before it, and those links are kept for good. A signature
+carries the links since the last one, and anybody can follow them: the garden that
+signed today is the one that signed in 2026, though it no longer has that key.
+
+The trust's site refuses a signature made with a key that does not follow from the
+one it knows.
+
+### After a leak
+
+A key that may have leaked is done away with at once:
+
+```bash
+pnpm keys rotate --retire
+```
+
+The next one is signed by nothing, since whoever has the leaked key could have
+signed one just as well. So the two organizations have to make sure of each other
+again, and **in person**. An officer of each opens *Confirm Each Other in Person*.
+One shows a code on their screen, and the other points a phone at it, which opens
+a page of their own site that says whose it is, and asks whether that officer is
+with them. Then the other way around. Two organizations can do the same before the
+first agreement, to be sure from the start.
+
+The same is so after losing `FG_PROCEDURE_SECRET`, which encrypts the keys: without
+it there is no key left to sign the next one. Rotating it, with
+`FG_PROCEDURE_ROTATION`, loses nothing.
+
+## What to keep
+
+The page of each time it was signed has the agreement, or what changed, over both
+signatures. From it anybody who may read the policy can download
+
+- **a PDF**, the same page printed, for a file or a filing cabinet;
+- **a file to check**, which has what was signed, both signatures and every link
+  between the keys. It needs neither site to be there:
+
+```bash
+pnpm handbook verify maple-license-agreement-2.json
+pnpm handbook verify --read maple-license-agreement-2.json   # and what it says
+```
+
+It says who signed and when, with which site's key, and whether each is the same
+organization all along; and it fails where anything was changed. Everything in the
+file is something that was signed: what each side is called and where its site is
+are as it signed them, and `--read` puts the agreement in words from what was
+signed, so nothing can be written in beside it. A file with anything else in it is
+refused.
+
+Two things it cannot say by itself. That an address belonged to the organization is
+what meeting in person is for: the file says when the two did, in a statement signed
+by the site it is from. And a signature on paper is an officer's word, which it says.
+Each key is shown by its thumbprint, to hold against the one that the organization
+itself shows.
+
+### Printing the PDF
+
+The service prints it with Chromium, from the page itself. A deployment to Vercel
+brings one along, in the routes that print and no others. Anywhere else, install
+one, or say where it is:
+
+```bash
+npx playwright install chromium --only-shell
+FG_PROCEDURE_CHROMIUM=/usr/bin/chromium
+```
+
+Without one, *Download PDF* says so, and the page prints from the browser.
+
+## Asking who is bound
+
+The standard policy `procedure.fairgarden.org/policies/binding` answers whether an
+affiliate is bound by a policy, by its id or its standard's name, with the
+policies that bind it and the terms they settle. It is in the policy every service
+runs, as whose each routine is, so a service asks its own, at
+`org/fairgarden/procedure/policies/binding/decision`:
+
+```json
+{ "facts": { "affiliate": "maple", "policy": "what-a-garden-spends" } }
+```
+
+Any other policy can be [asked about an affiliate](/overview/compiled#asking), with
+`spec.affiliate`. What its binding policies settle is then used before anything the
+asker says.
+
+## As files
+
+It is a policy like the others, `maple-license-agreement.rego`, with who, what and
+every signature in its METADATA. **The names of those who signed are in it**, so in
+a public repository anybody can read them. An organization that would rather not
+adopts its binding policies on the dashboard, beside documents that are in a
+repository: they bind to those all the same.
+
+Its METADATA also says `withheld: true`, and so does an affiliate's file. They are in
+the policy every service runs, and the page where the id service shows that policy to
+anybody [leaves them out](https://github.com/fairgarden/id), as its download does.
+A policy that binds everybody of one kind, and takes no signatures, is a rule like any
+other and stays.
+
+## In the code
+
+`lib/handbook/bindings.ts` and `agreed.ts` for what binds whom and what is signed,
+`lib/signatures.ts` for signing here, `lib/countersigning.ts` for signing on
+another's, `lib/proofs.ts` and `lib/client-keys.ts` for the keys, `lib/meeting.ts`
+for the codes, `lib/agreement-file.ts` for the file, and `lib/pdf.ts` for the PDF.

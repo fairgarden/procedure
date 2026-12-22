@@ -64,13 +64,23 @@ export const fetchBundle = async (tenant: string, digest: string): Promise<Uint8
 const opened = new Map<string, Promise<Evaluator>>()
 const MOST_OPEN = 50
 
-export const evaluatorFor = (tenant: string, digest: string): Promise<Evaluator> => {
+export const evaluatorFor = (tenant: string, digest: string): Promise<Evaluator> =>
   // By tenant too: whether a site has a bundle is asked of it, and not of what another left open.
-  const key = `${tenant} ${digest}`
+  openOnce(`${tenant} ${digest}`, () => fetchBundle(tenant, digest))
+
+/** One that a site was built with, and that it never adopted: an organization's that it follows. */
+export const builtEvaluator = (digest: string): Promise<Evaluator> =>
+  openOnce(`built ${digest}`, async () => {
+    const built = builtBundle(digest)
+    if (!built || sha256(built) !== digest) throw new BundleUnavailableError(digest)
+    return built
+  })
+
+const openOnce = (key: string, fetched: () => Promise<Uint8Array>): Promise<Evaluator> => {
   const known = opened.get(key)
   if (known) return known
   if (opened.size >= MOST_OPEN) opened.delete(opened.keys().next().value!)
-  const opening = fetchBundle(tenant, digest)
+  const opening = fetched()
     .then(openBundle)
     .catch((error: unknown) => {
       // Asked for again next time: storage may be back.

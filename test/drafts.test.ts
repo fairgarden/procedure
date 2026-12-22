@@ -260,7 +260,7 @@ describe('two drafts at once', () => {
     const younger = await start('Sixteen', age(16))
 
     const second = await through(titled)
-    expect(second.number).toBe(3)
+    expect(second?.number).toBe(3)
 
     // The checks were of what was in force then.
     const behind = await drafts.progressOf((await drafts.findDraft(TENANT, older))!)
@@ -268,7 +268,7 @@ describe('two drafts at once', () => {
     expect(behind.merged.procedures['someone-borrows-a-tool'].title).toBe('Borrowing')
     await expect(drafts.askForReview(TENANT, older, 'ana')).rejects.toEqual(refused('checks_failed'))
     expect(await drafts.runChecks(TENANT, older, 'ana')).toMatchObject({ passed: true })
-    expect((await through(older)).number).toBe(4)
+    expect((await through(older))?.number).toBe(4)
 
     // Both changed the age: nobody's is taken without asking.
     const at = 'policies/borrowing-tools.json/requirements/adult/condition'
@@ -282,7 +282,7 @@ describe('two drafts at once', () => {
     expect(history.map(({ parents }) => parents.length)).toEqual([2, 1])
     expect((await drafts.draftHandbook(caught)).procedures['someone-borrows-a-tool'].title).toBe('Borrowing')
 
-    expect((await through(younger)).number).toBe(5)
+    expect((await through(younger))?.number).toBe(5)
     expect((await on.decisions.ask(TENANT, { policy: 'borrowing-tools', facts: { age: 16, trained: true } })).answer).toMatchObject({ allow: true })
     // An answer can still be had from the rules of before.
     const before = (await on.bundles.adoptedBundles(TENANT)).find(({ version }) => version === 4)!
@@ -441,7 +441,7 @@ describe('promoting, while developing', () => {
     vi.unstubAllEnvs()
     await expect(drafts.promote(TENANT, draft.id, 'nobody')).rejects.toEqual(refused('not_allowed'))
 
-    expect((await drafts.promote(TENANT, draft.id, 'ana')).number).toBe(before + 1)
+    expect((await drafts.promote(TENANT, draft.id, 'ana'))?.number).toBe(before + 1)
     expect((await drafts.inForce(TENANT)).handbook.bylaws.articles.map(({ id }) => id)).toContain('promoted')
     await expect(drafts.promote(TENANT, draft.id, 'ana')).rejects.toEqual(refused('finished'))
   })

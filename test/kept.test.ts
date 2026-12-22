@@ -41,7 +41,7 @@ const answer = (handbook: Handbook, given: Parameters<typeof answering>[1]) => {
 const adopt = async (title: string, change: (handbook: Handbook) => void) => {
   const draft = await on.drafts.createDraft(TENANT, 'ana', { title })
   await on.drafts.editDraft(TENANT, draft.id, 'ana', change)
-  return on.drafts.promote(TENANT, draft.id, 'ana')
+  return (await on.drafts.promote(TENANT, draft.id, 'ana'))!
 }
 const RULE = 'who-signs-a-contract'
 const read = async () => on.files.digestOf((await on.drafts.inForce(TENANT)).handbook.policies[RULE])
@@ -71,7 +71,7 @@ describe('looking a policy over', () => {
     expect((await on.upkeep.worthLookingOver(TENANT, handbook, inAYear())).map(({ id }) => id)).toContain(RULE)
     expect(await on.upkeep.goneFrom(TENANT, 'policies', RULE)).toBeUndefined()
     await adopt('No more contracts', (documents) => {
-      delete documents.policies[RULE]
+      documents.policies = {}
       documents.procedures = {}
       documents.pnp.chapters = []
     })

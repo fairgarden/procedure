@@ -1,3 +1,4 @@
+import { affiliatesIn, affiliationsOf } from './affiliates.ts'
 import { boardName, executiveName, hasBoard } from './bodies.ts'
 import { notesInEnglish, policyText, shareName } from './english.ts'
 import { policiesIn, type Handbook, type Id, type Part, type Policy } from './model.ts'
@@ -55,12 +56,14 @@ export const proceduresText = (handbook: Handbook): string => {
   const lead = hasBoard(organization) ? boardName(organization) : executiveName(organization)
   return paragraphs(
     Object.keys(positions).length + Object.keys(committees).length > 0 && 'WHO DOES WHAT',
-    ...Object.values(positions).map(({ id, title, duties, on, chosen }) =>
-      [`${title} [position:${id}]`, duties, on.length > 0 && `Sits on: ${on.map(called).join(', ')}.`, chosen && `Comes to it: ${chosen}.`].filter(Boolean).join('\n')
+    ...Object.values(positions).map(({ id, title, duties, on, chosen, signs }) =>
+      [`${title} [position:${id}]`, duties, on.length > 0 && `Sits on: ${on.map(called).join(', ')}.`, chosen && `Comes to it: ${chosen}.`, signs && 'Signs for the organization.'].filter(Boolean).join('\n')
     ),
     ...Object.values(committees).map(({ id, name, purpose, handles, of }) =>
       [`${name} [committee:${id}]`, of && `A committee of the ${boardName(organization)}.`, purpose, ...(handles ?? []).map((line) => `- ${line}`)].filter(Boolean).join('\n')
     ),
+    Object.keys(handbook.affiliates).length > 0 &&
+      ['AFFILIATED ORGANIZATIONS', ...affiliatesIn(handbook).map((affiliate) => `- ${[affiliate.name, affiliationsOf(handbook, affiliate).join(', ')].filter(Boolean).join(': ')} [affiliate:${affiliate.id}]`)].join('\n'),
     ...pnp.chapters.map((chapter, c) =>
       paragraphs(
         `CHAPTER ${c + 1}. ${chapter.title}`,
@@ -84,6 +87,6 @@ export const proceduresText = (handbook: Handbook): string => {
       )
     ),
     'HOW THE P&P CHANGE',
-    `A change takes the approval of ${pnp.changes.approvals === 1 ? 'one person' : `${pnp.changes.approvals} people`} from whoever looks after each part it touches. Where it and the bylaws differ, the bylaws are what counts.`
+    `A change takes the approval of ${pnp.changes.approvals === 1 ? 'one person' : `${pnp.changes.approvals} people`} from whoever looks after each part it touches. Where it and the bylaws differ, the bylaws are what counts.${pnp.changes.affiliatesWithin ? ` An affiliated organization looks over a change to these documents, and goes by it, within ${pnp.changes.affiliatesWithin} days.` : ''}`
   )
 }

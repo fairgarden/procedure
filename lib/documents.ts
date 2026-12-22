@@ -1,10 +1,14 @@
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { randomBytes } from 'node:crypto'
+import { and, desc, eq, inArray, lt } from 'drizzle-orm'
+import { builtDocuments, organizationOf } from './built.ts'
 import { db, type Executor } from './db.ts'
-import { handbookOf, type Tree } from './handbook/files.ts'
-import { emptyHandbook, type Handbook } from './handbook/model.ts'
+import { digestOf, handbookOf, REPOSITORY, treeOf, type Files, type Tree } from './handbook/files.ts'
+import { emptyHandbook, Repository, type Handbook } from './handbook/model.ts'
+import { asKept } from './handbook/repository.ts'
+import { canPropose } from './propose.ts'
 import { adoptions, commits, objects } from './schema.ts'
 
-/** Reading the documents: at any version, and as they are in force. Changing them is `drafts.ts`'s. */
+/** Reading the documents: at any version, and as they are in force; and keeping them. Changing them is `drafts.ts`'s, and `repository.ts`'s. */
 
 export type Commit = typeof commits.$inferSelect
 export type Adoption = typeof adoptions.$inferSelect
@@ -16,7 +20,7 @@ export const readTree = async (executor: Executor, tenant: string, tree: Tree): 
     .from(objects)
     .where(and(eq(objects.tenant, tenant), inArray(objects.hash, hashes)))
   const contents = new Map(rows.map(({ hash, content }) => [hash, content]))
-  return handbookOf(
+  const handbook = handbookOf(
     Object.fromEntries(
       Object.entries(tree).map(([path, hash]) => {
         if (!contents.has(hash)) throw new Error(`${path} (${hash}) is missing from ${tenant}'s documents`)
@@ -24,6 +28,12 @@ export const readTree = async (executor: Executor, tenant: string, tree: Tree): 
       })
     )
   )
+  if (handbook.repository) {
+    if (canPropose()) handbook.repository.changeable = true
+    const built = await builtDocuments()
+    if (built && organizationOf(built, tenant)?.public) handbook.repository.public = true
+  }
+  return handbook
 }
 
 export const findCommit = async (executor: Executor, tenant: string, id: string | null): Promise<Commit | undefined> => {
@@ -69,3 +79,53 @@ export const versionOf = async (tenant: string, number: number): Promise<InForce
     .where(and(eq(adoptions.tenant, tenant), eq(adoptions.number, number)))
   return adoption && { adoption, handbook: await handbookAt(database, tenant, adoption.commit) }
 }
+
+/** The version that was in force at a moment, which is the same one whenever it is asked. The database tells times more finely than anybody who is told one: a version's own moment is one it was in force at. */
+export const versionAt = async (tenant: string, moment: Date): Promise<InForce | undefined> => {
+  const database = await db()
+  const [adoption] = await database
+    .select()
+    .from(adoptions)
+    .where(and(eq(adoptions.tenant, tenant), lt(adoptions.adoptedAt, new Date(moment.getTime() + 1))))
+    .orderBy(desc(adoptions.number))
+    .limit(1)
+  return adoption && { adoption, handbook: await handbookAt(database, tenant, adoption.commit) }
+}
+
+/*
+ * Keeping files and commits.
+ */
+
+/** Keep these files, and say where each is. */
+export const writeFiles = async (executor: Executor, tenant: string, given: Files): Promise<Tree> => {
+  // Never whether it can be changed here: that is as the site is set up when it is read.
+  const files = given[REPOSITORY] ? { ...given, [REPOSITORY]: asKept({ repository: Repository.parse(given[REPOSITORY]) }).repository } : given
+  const tree = treeOf(files)
+  const rows = Object.entries(files).map(([path, content]) => ({ tenant, hash: tree[path], content }))
+  // Two files can hold the same thing, and one insert cannot name a row twice.
+  const distinct = [...new Map(rows.map((row) => [row.hash, row])).values()]
+  if (distinct.length > 0) await executor.insert(objects).values(distinct).onConflictDoNothing()
+  return tree
+}
+
+export const writeCommit = async (
+  executor: Executor,
+  tenant: string,
+  {
+    contributors = [],
+    group = null,
+    ...said
+  }: Pick<Commit, 'tree' | 'parents' | 'author' | 'message' | 'bundle'> & Partial<Pick<Commit, 'contributors' | 'group'>>
+): Promise<Commit> => {
+  const createdAt = new Date()
+  const { tree, parents, author, message } = said
+  const id = digestOf({ tree, parents, author, contributors, group, message, at: createdAt.toISOString() })
+  const [commit] = await executor
+    .insert(commits)
+    .values({ tenant, id, ...said, contributors, group, createdAt })
+    .returning()
+  return commit
+}
+
+/** A draft's: short enough to say over the phone, and nothing to guess from. */
+export const draftId = () => randomBytes(5).toString('hex')

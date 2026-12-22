@@ -15,7 +15,6 @@ const NAMED = {
   ProceduresChanges: 'ProceduresChanges',
   Chapter: 'Chapter',
   Procedure: 'Procedure',
-  Policy: 'Policy',
   Fact: 'Fact',
   Condition: 'Condition',
   Term: 'Term',
@@ -50,8 +49,13 @@ const compiled = (after: string): string[] => {
 }
 
 describe('the types an agent is given', () => {
+  // What only the app writes in a policy, who signed it and what was agreed to, is told as just that it is there.
+  const WRITTEN_BY_THE_APP = `type Told = Exclude<Model.Policy, Model.StatementPolicy>
+    | (Omit<Model.StatementPolicy, 'binds' | 'agrees'> & { binds?: Omit<Model.Binds, 'signings'> & { signings?: object[] }; agrees?: object })
+export const samePolicy: Same<Policy, Told> = true`
+
   it('are the model’s own', () => {
-    expect(compiled(Object.entries(NAMED).map(([told, model]) => `export const same${told}: Same<${told}, Model.${model}> = true`).join('\n'))).toEqual([])
+    expect(compiled(Object.entries(NAMED).map(([told, model]) => `export const same${told}: Same<${told}, Model.${model}> = true`).concat(WRITTEN_BY_THE_APP).join('\n'))).toEqual([])
     // And would not be, were one of them another.
     expect(compiled('export const other: Same<Procedure, Model.Policy> = true')).toHaveLength(1)
   }, 60_000)

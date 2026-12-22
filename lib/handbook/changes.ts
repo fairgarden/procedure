@@ -60,6 +60,9 @@ export const touchedBy = (before: Handbook, after: Handbook): Touched => {
     differs(before.committees, after.committees) ||
     positions.some((id) => !isOffice(id)) ||
     differs(before.pnp.changes, after.pnp.changes) ||
+    // Who else is given these documents, and what makes them one of those who are.
+    differs(before.affiliations, after.affiliations) ||
+    differs(before.affiliates, after.affiliates) ||
     differs(before.checklist, after.checklist) ||
     // Noting where the documents disagree with themselves, or that they no longer do, changes none of their words.
     differs(before.inconsistencies, after.inconsistencies) ||
@@ -94,7 +97,7 @@ export const touchedBy = (before: Handbook, after: Handbook): Touched => {
 }
 
 /** What is read first comes first: the bylaws and the rules in them, then how things are done, then the rest. */
-const READ_FIRST = ['bylaws/', 'policies/', 'procedures/', 'pnp/', 'positions/', 'committees/', 'organization.json']
+const READ_FIRST = ['bylaws/', 'policies/', 'procedures/', 'pnp/', 'positions/', 'committees/', 'affiliations/', 'affiliates/', 'organization.json']
 
 /** What differs from one set of documents to the next, in the order they are read. */
 export const changesBetween = (before: Handbook, after: Handbook): { path: string; change: ChangeKind }[] => {

@@ -1,9 +1,9 @@
 import { generateKeyPairSync, randomBytes } from 'node:crypto'
 import { and, desc, eq, inArray, lt, notInArray, or, sql } from 'drizzle-orm'
-import type { JWK } from 'jose'
+import { importJWK, SignJWT, type JWK } from 'jose'
 import { getConfig } from './config.ts'
 import { db, type Executor } from './db.ts'
-import { clientKeys } from './schema.ts'
+import { clientKeys, keyLinks } from './schema.ts'
 import { seal, secretId, unseal } from './sealing.ts'
 
 /**
@@ -17,6 +17,10 @@ import { seal, secretId, unseal } from './sealing.ts'
  * encrypted in the database with the `FG_PROCEDURE_SECRET` in use: see
  * `sealing.ts`. Once that has been rotated they are encrypted again, and none
  * changes, so it signs nobody out and the id service need not be told.
+ *
+ * What an organization signs with one of them is kept for years, and the key is
+ * not. So each new one is signed by the one before it while that is still here,
+ * and those links are kept: see `chainTo`, and `proofs.ts` for what goes by it.
  */
 
 export type ClientKey = JWK & { kid: string; alg: 'ES256' }
@@ -34,6 +38,12 @@ interface Kept {
   due: boolean
   createdAt: Date
 }
+
+/** The half of a key that anyone may have. */
+export const publicHalf = ({ kty, crv, x, y, kid, alg }: JWK): JWK => ({ kty, crv, x, y, kid, alg })
+
+/** What says that one key comes after another. The type keeps it from being taken for anything else that a key signs. */
+export const LINK_TYPE = 'fg-next-key+jwt'
 
 const generateKey = (): ClientKey => {
   const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
@@ -117,6 +127,13 @@ export const signingKey = async (tenant: string): Promise<ClientKey> => {
       if (!due(current)) return current
       const key = generateKey()
       await tx.insert(clientKeys).values({ tenant, kid: key.kid, ...(await sealedKey(tenant, JSON.stringify(key))) })
+      // Nothing vouches for the first one, or for the next after a leak: whoever
+      // has the one that leaked could have signed another just as well.
+      if (current.length > 0) {
+        const before = current[0].key
+        const link = await new SignJWT({ jwk: publicHalf(key) }).setProtectedHeader({ alg: before.alg, kid: before.kid, typ: LINK_TYPE }).setIssuedAt().sign(await importJWK(before, before.alg))
+        await tx.insert(keyLinks).values({ tenant, kid: key.kid, after: before.kid, link })
+      }
       // The new key, the one in use, and the newest of the others: asked for
       // several within the day each is published for, the one in use would
       // otherwise be pushed out by those that have yet to be. One this
@@ -141,13 +158,27 @@ export const signingKey = async (tenant: string): Promise<ClientKey> => {
   return inUse(kept).key
 }
 
+/** How a site's key came after those before it, first to last: each signed by the one before, as far back as there are any. */
+export const chainTo = async (tenant: string, kid: string): Promise<string[]> => {
+  const rows = await (await db()).select({ kid: keyLinks.kid, after: keyLinks.after, link: keyLinks.link }).from(keyLinks).where(eq(keyLinks.tenant, tenant))
+  const links = new Map(rows.map((row) => [row.kid, row]))
+  const chain: string[] = []
+  // No key comes after itself: one that did would be found once.
+  for (let row = links.get(kid); row; row = links.get(row.after)) {
+    chain.unshift(row.link)
+    links.delete(row.kid)
+  }
+  return chain
+}
+
 /**
  * Have keys replaced before their time: one site's, or every site's.
  *
  * As they would be anyway, the next one is made when somebody next signs in
  * there, published for a day and then used, and nobody notices. With `retire`,
  * for keys that may have leaked, they are gone there and then, and the next
- * sign-in makes and uses a new one.
+ * sign-in makes and uses a new one, which nothing says is the same
+ * organization's: what it signs after that, others are asked to check.
  *
  * Makes none itself, so it needs no `FG_PROCEDURE_SECRET`. Whoever runs it seldom
  * has the one in production, which on Vercel nobody can read back, and a key
@@ -184,4 +215,4 @@ export const describeKeys = async (
  * and a key is made only once its id service has answered for it.
  */
 export const publishedKeys = async (tenant: string): Promise<JWK[]> =>
-  (await listKeys(await db(), tenant)).map(({ key: { kty, crv, x, y, kid, alg } }) => ({ kty, crv, x, y, kid, alg, use: 'sig' }))
+  (await listKeys(await db(), tenant)).map(({ key }) => ({ ...publicHalf(key), use: 'sig' }))

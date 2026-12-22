@@ -22,7 +22,14 @@ id_pattern := `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`
 segments := [term.value | some term in array.slice(input["package"].path, 1, count(input["package"].path))]
 
 # What the METADATA of a package of each kind says it is under.
-kinds := {"policies": "policy", "positions": "position", "committees": "committee", "procedures": "procedure"}
+kinds := {
+	"affiliates": "affiliate",
+	"affiliations": "affiliation",
+	"committees": "committee",
+	"policies": "policy",
+	"positions": "position",
+	"procedures": "procedure",
+}
 
 # The package's kind and its own id: `handbook.<namespace>.<kind>[<id>]`.
 kind := segments[2] if {
@@ -50,6 +57,19 @@ ids contains value if {
 }
 
 ids contains value if some value in said.setBy
+
+# Whom a policy binds, `affiliate:maple`, and the policies it binds them to.
+ids contains id if {
+	[_, id] := split(said.binds.who, ":")
+}
+
+ids contains trim_prefix(place, "policies/") if {
+	some place in said.binds.to
+	startswith(place, "policies/")
+}
+
+# The policy of another organization's that this one agrees to.
+ids contains said.agrees.to
 
 report contains violation if {
 	not regex.match(id_pattern, own)

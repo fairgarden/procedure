@@ -122,6 +122,8 @@ edit-structure = Positions and committees
 edit-structure-note = What there is to do, and the committees that do it.
 bring-in = Bring in what you have
 bring-in-note = Bylaws on paper, or the documents of the group before you or a larger one you are part of.
+edit-affiliates = Affiliated organizations
+edit-affiliates-note = Groups that go by your documents, such as the gardens of a land trust.
 edit-local = What you ask of local groups
 edit-local-note = For an organization with groups of its own.
 inherit = Bring in what you have
@@ -153,6 +155,28 @@ make-own = Make It Ours
 make-own-note = How things are done is each group's to say. It is yours to change from then on, and no longer follows theirs.
 own-chapter = Our own ways
 held-articles = { $name }'s articles come first, and are not yours to change.
+# Over the editors of the bylaws, of the P&P's chapters, and of the positions and committees.
+repository-articles = The articles kept in the repository come first, and are changed there. Yours go after them.
+repository-chapters = The chapters kept in the repository come first, and are changed there. Yours go after them.
+repository-structure = These are kept in the repository, and are changed there: { $titles }.
+# Over a draft that changes something of the repository's: it is written there as it is written here.
+public-draft = This changes something public, so anybody can read this draft too, as you write it.
+# The same, where only some people can read what it changes.
+protected-draft = This changes something protected. Whoever can see the files this site is built from can read this draft too, as you write it.
+# Over a draft that cannot go to the repository by itself. Before a list of what it goes by, each by its name.
+needs-title = This goes by something that is kept only here
+needs-note = What this changes is kept with the files this site is built from, and has to work there by itself. It goes by what is listed here, which was adopted on this site and is not there. Nothing more of this draft is sent until that is.
+needs-public = Anybody can read what is there.
+needs-protected = Whoever can see those files could read it from then on.
+needs-or-else = Or change this draft, so that it does not go by them.
+needs-officer = An officer can have them put there too.
+needs-more = { $count ->
+    [one] and one more
+   *[other] and { $count } more
+  }
+needs-send = Put Them There Too
+for-keepers-note = Where this is in the repository.
+repository-local = What you ask of your local groups is kept in the repository, and is changed there.
 no-procedures-yet = No procedures yet. What is one thing your group does again and again?
 no-policies-yet = No policies yet. They come out of the steps of a procedure.
 new-procedure = A procedure, step by step
@@ -220,6 +244,8 @@ ask-for-review = Send It for Review
 changed-since-sent = It has been changed since it was sent, and the others do not see that yet.
 send-changes = Send the Changes
 take-back = Keep Working on It
+# For one that everybody agreed to, before it is in force: an officer's to do.
+take-it-back = Take It Back
 give-up = Give Up This Draft
 needs-nothing = It changes nothing yet.
 need-approvals = { $needed ->
@@ -572,6 +598,58 @@ local-example-library = An example: { $title }
 local-example-ours = Ours: { $title }
 local-add = Add to the List
 
+## The organizations affiliated with this one, and what in the documents makes them so
+
+affiliates = Affiliated organizations
+affiliates-lede = The groups that go by your documents as well as their own, and what makes each of them one.
+affiliations = What a group can be to you
+affiliations-note = Such as a member, or a licensee. Your documents say what makes a group one.
+affiliation-name = What is one called?
+affiliation-set-in = Where do your documents say what makes one?
+affiliation-set-in-unsaid = Not said
+new-affiliation = Another one
+new-affiliation-example = Licensee
+add-affiliation = Add It
+who-is-affiliated = Who they are
+who-is-affiliated-note = Adopted like everything else here, so a group is one from the day a version says it is.
+affiliate-name = Its name, in full
+affiliate-is = What is it to you?
+affiliate-url = The address of its own bylaws and procedures
+affiliate-url-note = If it has a site like this one. It is told there what you adopt, and may read your documents, as nobody else may who is not a member here.
+new-affiliate = Another organization
+new-affiliate-example = Maple Street Garden
+add-affiliate = Add an Organization
+pnp-affiliates-within = Days they have to go by a change to your documents
+pnp-affiliates-within-note = Each of them looks over what changed first, beside its own documents, and is told the date.
+
+## Policies that bind an affiliated organization to something in the documents
+
+bindings = Who is bound to what
+bindings-note = An agreement stays as it was adopted, whoever signs it. Each organization bound by it has a policy of its own here, with what was settled for them.
+binding-who = Who is bound?
+binding-who-title = Who
+binding-to-what = To what?
+binding-signed = Signatures
+binding-signed-yes = It takes both sides to sign
+binding-signed-note = As an agreement does. Adopting this authorizes it, and it takes effect once both have signed.
+start-binding = Write It
+binding-to = What they keep to
+binding-more = Bind them to something else too
+binding-more-document = A part of the documents
+binding-more-policy = One policy by itself
+binding-add = Add It
+binding-terms = Settled for them
+binding-terms-note = What those policies ask that is the same for them every time. It is not asked again, and nobody can answer it another way.
+binding-clear = Ask It Each Time
+# $title is the policy that asks these things.
+binding-settle-more = Settle what “{ $title }” asks
+binding-settle = Settle These
+binding-words = In words
+binding-words-note = The first sentence and the list follow what is above. Add whatever else was agreed.
+binding-why-title = Why, and anything else
+binding-signed-next = Once this is adopted, it is signed on its own page.
+binding-signed-already = This has been signed. What you change takes effect once both sides have signed the change.
+
 ## Chapters, and positions and committees
 outline = Chapters
 outline-lede = How your policies and procedures are laid out, and which committee looks after each part.
@@ -593,6 +671,9 @@ position-title = Title
 position-duties = What does it do?
 position-chosen = How does somebody come to hold it?
 position-on = Sits on
+position-signs = Signing
+position-signs-yes = Signs for the group what it has agreed to
+position-signs-note = Such as an agreement with another organization. The president does, while nobody is said to.
 new-position = New position
 new-position-example = Secretary
 add-position = Add a Position
@@ -679,6 +760,7 @@ problem-examples-need-no = Give an example of when the answer is no.
 problem-examples-need-outcome = No example comes to “{ $what }”. Give one that does, or take that out if nothing ever can.
 problem-examples-skip-requirement = No example is refused for requirement { $what } alone, so nothing would show if it went missing.
 problem-inherited-changed = “{ $what }” is theirs, and has been changed here. Bring in their documents again to put it back.
+problem-repository-changed = “{ $what }” is kept in the repository, and has been changed here. Bring this draft up to date to put it back.
 problem-belongs-in-bylaws = It looks like one for the bylaws.
 problem-belongs-in-pnp = It may be better in the policies and procedures.
 problem-votes-outside-meeting = It has people voting outside of a meeting, where both sides have not been heard. Only the bylaws can allow that. If it is a few people saying yes to something, say that they agree to it or approve it.
@@ -748,6 +830,15 @@ problem-position-unknown-body = It sits on a board or a committee that is gone.
 problem-position-on-nothing = It sits on nothing, so whoever holds it can do nothing here.
 problem-committee-without-head = Nobody heads it. Its head chairs its meetings and keeps its minutes: name a position on it for that.
 problem-committee-head-unknown = Its head or its secretary, { $what }, is no position on it. The two are different positions, each sitting on the committee.
+problem-binding-unknown-who = It binds somebody your documents no longer have: { $what }.
+problem-binding-unknown-policy = It binds them to something your documents no longer have: { $what }.
+problem-binding-to-nothing = It binds them to nothing.
+problem-binding-signed-by-many = It binds each one of a kind, and takes signatures. Each signs for itself, so bind each by a policy of its own.
+problem-binding-term-misfit = What it settles is not an answer to what the policy asks: { $what }.
+problem-binding-terms-differ = Another policy settles this for them another way: { $what }.
+problem-affiliate-unnamed = It needs a name.
+problem-affiliate-unknown-affiliation = It is down as something your documents no longer have: { $what }.
+problem-affiliate-is-nothing = Nothing says what it is to you, such as a member or a licensee.
 problem-chapter-untitled = It needs a title.
 problem-chapter-unknown-owner = The committee that looks after it is gone.
 problem-chapter-unowned = No committee looks after it, so whoever acts between meetings does.

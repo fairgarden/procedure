@@ -3,7 +3,7 @@ import { readLocal } from '../lib/forms/outline.ts'
 import { buildBasic, setUnneeded, usualAnswers } from '../lib/handbook/basics.ts'
 import { candidatesIn, checklistOf, copyTheirs, couldSettle, draftedItems, isOpen, itemIn, retitled, settleWith, standingOfItem, titleFor, writeItem, writtenFor } from '../lib/handbook/checklist.ts'
 import { follow } from '../lib/handbook/inherit.ts'
-import { emptyHandbook, Handbook } from '../lib/handbook/model.ts'
+import { emptyHandbook, Handbook, type PermissionPolicy } from '../lib/handbook/model.ts'
 import { setLeads } from '../lib/handbook/bodies.ts'
 import { addStarter } from '../lib/handbook/starters.ts'
 import { problemsIn } from '../lib/handbook/structure.ts'
@@ -305,5 +305,56 @@ describe('what a title is about', () => {
     expect(starts).not.toContain('starter:tools')
     expect(new Set(starts).size).toBe(starts.length)
     expect(checklistOf(handbook).filter((item) => isOpen(standingOfItem(handbook, item))).every(({ id }) => starts.includes(`item:${id}`))).toBe(true)
+  })
+})
+
+describe('Rules under other names', () => {
+  /** One a group wrote before there was a checklist, by the standard it says it fills. */
+  const rule = (id: string, standard: string, title = id): PermissionPolicy => ({
+    id,
+    title,
+    topic: 'membership',
+    kind: 'permission',
+    subject: 'Somebody',
+    action: 'do it',
+    standard: `${standard.replace('/', '.fairgarden.org/policies/')}`,
+    facts: [{ id: 'asked', type: 'yes-no', label: 'they asked', negative: 'they did not ask' }],
+    requirements: [{ id: 'asked', condition: { match: 'all', tests: [{ fact: 'asked', is: true }] } }],
+    examples: [],
+  })
+  const written = () => {
+    const handbook = emptyHandbook('Maple Street Garden')
+    handbook.policies = {
+      sprouts: rule('sprouts', 'membership/joining', 'Becoming a sprout'),
+      heard: rule('heard', 'membership/due-process', 'Being heard'),
+      roberts: rule('roberts', 'procedure/parliamentary-authority', 'Robert’s Rules'),
+    }
+    handbook.bylaws.articles = [{ id: 'people', title: 'People', sections: [{ id: 'sprouts', title: 'Sprouts', text: 'Anybody can ask.', policy: 'sprouts' }] }]
+    handbook.pnp.chapters = [{ id: 'order', title: 'Special Rules of Order', policy: 'roberts', procedures: ['upset'], policies: ['heard'] }]
+    handbook.procedures = { upset: { id: 'upset', title: 'When somebody is upset', topic: 'membership', steps: [{ id: 'hear', title: 'Hear them', policies: [{ policy: 'heard' }] }] } } as never
+    return handbook
+  }
+  const standing = (handbook: Handbook, id: string) => standingOfItem(handbook, itemIn(handbook, id)!)
+
+  test('settle what they are about, and are shown there', () => {
+    const handbook = written()
+    expect(standing(handbook, 'who-belongs')).toBe('settled')
+    expect(writtenFor(handbook, itemIn(handbook, 'who-belongs')!).sections.map(({ section }) => section.id)).toEqual(['sprouts'])
+    // Kept in a chapter's own words, and not in the bylaws.
+    expect(standing(handbook, 'rules-of-order')).toBe('settled')
+    expect(writtenFor(handbook, itemIn(handbook, 'rules-of-order')!).policies.map(({ policy }) => policy.id)).toEqual(['roberts'])
+    expect(standing(handbook, 'handling-a-complaint')).toBe('settled')
+    expect(writtenFor(handbook, itemIn(handbook, 'handling-a-complaint')!).procedures.map(({ procedure }) => procedure.id)).toEqual(['upset'])
+  })
+
+  test('settle nothing else', () => {
+    const handbook = written()
+    // Who can join is in the bylaws; what is done when somebody asks to is nowhere.
+    expect(standing(handbook, 'welcoming-a-member')).toBe('open')
+    expect(standing(handbook, 'electing')).toBe('open')
+    handbook.procedures = {}
+    expect(standing(handbook, 'handling-a-complaint')).toBe('open')
+    delete handbook.policies.sprouts.standard
+    expect(standing(handbook, 'who-belongs')).toBe('open')
   })
 })

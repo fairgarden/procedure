@@ -11,6 +11,13 @@ export function DraftState({ state }: { state: State }) {
       </Badge>
     )
   }
+  if (state === 'approved') {
+    return (
+      <Badge status="info">
+        <Locale.StateApproved />
+      </Badge>
+    )
+  }
   if (state === 'adopted') {
     return (
       <Badge status="success">

@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { db, type Executor } from './db.ts'
 import type { Roster } from './handbook/approval.ts'
 import type { Id } from './handbook/model.ts'
-import { handbookAt, latestAdoption } from './documents.ts'
+import { handbookAt, inForce, latestAdoption } from './documents.ts'
 import { idFrom, type Position } from './handbook/model.ts'
 import { bodiesOf, positionsHeld } from './handbook/positions.ts'
 import { BOARD, committeeIn, EXECUTIVE, MEMBERSHIP, OFFICERS, type AdHocKind, type GroupRef } from './groups.ts'
@@ -11,9 +11,9 @@ import type { Session } from './session.ts'
 
 /**
  * Who may do what here, by the bodies they are on: `groups.ts` says what each
- * is. Anyone signed in can read what is in force. Anyone on any body can start
- * a draft, and work on one a body of theirs works on; an officer can work on
- * any.
+ * is. It is for members alone: nobody else reads anything (see `session.ts`).
+ * Anyone on any body, as every member is, can start a draft, and work on one a
+ * body of theirs works on; an officer can work on any.
  *
  * Nobody is put on anything here. The positions there are, and what each sits
  * on, are in the documents; which are somebody's, the id service says as they
@@ -24,6 +24,11 @@ import type { Session } from './session.ts'
  */
 
 export type Person = typeof people.$inferSelect
+
+/** What something is by where an affiliate's own site did it, in place of somebody's `sub`: see `countersigning.ts`. */
+const AFFILIATE = 'affiliate:'
+export const byAffiliate = (id: Id) => `${AFFILIATE}${id}`
+export const affiliateBehind = (by: string): Id | undefined => (by.startsWith(AFFILIATE) ? by.slice(AFFILIATE.length) : undefined)
 
 export interface Standing {
   sub: string
@@ -39,16 +44,37 @@ export interface Standing {
   drafts: boolean
 }
 
-/** Keep who signed in, with only an address they have proven is theirs, and what another service says they are. */
+/**
+ * Keep who signed in, with only an address they have proven is theirs, and what
+ * another service says they are. Of somebody who is no member nothing is kept;
+ * of one who was, only that they are not any more, beside what they did here.
+ */
 export const rememberSignIn = async (
   tenant: string,
   { sub, email, emailVerified, name, member, roles = [] }: Pick<Session, 'sub' | 'email' | 'emailVerified' | 'name'> & { member: boolean; roles?: string[] }
 ): Promise<void> => {
+  const database = await db()
+  if (!member) {
+    await database
+      .update(people)
+      .set({ member, roles: [], updatedAt: sql`now()` })
+      .where(and(eq(people.tenant, tenant), eq(people.sub, sub)))
+    return
+  }
   const known = { email: (emailVerified && email) || null, name, member, roles }
-  await (await db())
+  await database
     .insert(people)
     .values({ tenant, sub, ...known })
     .onConflictDoUpdate({ target: [people.tenant, people.sub], set: { ...known, updatedAt: sql`now()` } })
+}
+
+/** Whether they were a member when they last signed in, in this browser or another. */
+export const isMember = async (tenant: string, sub: string): Promise<boolean> => {
+  const [person] = await (await db())
+    .select({ member: people.member })
+    .from(people)
+    .where(and(eq(people.tenant, tenant), eq(people.sub, sub)))
+  return person?.member === true
 }
 
 /** The bodies there are to be on: what is in force, and the groups in no document. */
@@ -114,6 +140,15 @@ export const namesOf = async (tenant: string, subs: Iterable<string>, unnamed: s
     .from(people)
     .where(and(eq(people.tenant, tenant), inArray(people.sub, wanted)))
   const names = new Map(found.map(({ sub, name }) => [sub, name ?? unnamed]))
+  // An affiliate, for what its own site sent: nobody here did it.
+  const organizations = wanted.filter((by) => affiliateBehind(by) !== undefined)
+  if (organizations.length > 0) {
+    const { affiliates } = (await inForce(tenant)).handbook
+    for (const by of organizations) {
+      const id = affiliateBehind(by)!
+      if (Object.hasOwn(affiliates, id)) names.set(by, affiliates[id].name)
+    }
+  }
   return new Map(wanted.map((sub) => [sub, names.get(sub) ?? unnamed]))
 }
 

@@ -54,7 +54,7 @@ const header = (headers: Headers, name: string): string | undefined => {
 const hostnameOf = (host: string): string => host.replace(/:\d+$/, '').replace(/\.$/, '').toLowerCase()
 
 /** Where an app mounted at `mount` is for a site: the tenant after its mount on a preview, if it has a tenant segment. */
-const appUrl = (site: Pick<Site, 'base' | 'inPath' | 'tenant'>, mount: string, tenantAware = true): string =>
+export const appUrl = (site: Pick<Site, 'base' | 'inPath' | 'tenant'>, mount: string, tenantAware = true): string =>
   `${site.base}${mount}${site.inPath && tenantAware ? `/${site.tenant}` : ''}`
 
 /**

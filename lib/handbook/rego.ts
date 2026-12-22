@@ -11,6 +11,7 @@ import {
   field,
   namespaceOf,
   isNamespace,
+  Signed,
   type Namespace,
   termValue,
   type ChoicePolicy,
@@ -253,6 +254,8 @@ export const POLICY_ORDER: readonly string[] = [
   'examples',
   'standard',
   'bindsFollowers',
+  'binds',
+  'agrees',
   'setBy',
   'covers',
   'from',
@@ -304,8 +307,16 @@ const pad = (depth: number) => `# ${'  '.repeat(depth)}`
 const wrappedString = (value: string, first: string, rest: string): string[] => {
   const quoted = yamlString(value)
   if (first.length + quoted.length <= METADATA_WIDTH) return [`${first}${quoted}`]
+  if (Signed.safeParse(value).success) return brokenString(value, first, rest)
   const words = quoted.split(/(?<=\S) (?=\S)/)
   return breakWords(words, METADATA_WIDTH, first, rest, (at) => !words[at].startsWith('METADATA'))
+}
+
+/** One long word that nobody reads, over as many lines as it needs: YAML takes the end of a line after a backslash for nothing at all. */
+const brokenString = (word: string, first: string, rest: string): string[] => {
+  const lines = [`${first}"${word.slice(0, METADATA_WIDTH - first.length - 2)}`]
+  for (let at = METADATA_WIDTH - first.length - 2; at < word.length; at += METADATA_WIDTH - rest.length - 1) lines.push(`${rest}${word.slice(at, at + METADATA_WIDTH - rest.length - 1)}`)
+  return lines.map((line, index) => `${line}${index === lines.length - 1 ? '"' : '\\'}`)
 }
 
 /**
@@ -400,6 +411,19 @@ export const yamlWords = (key: string, text: string, depth: number): string[] =>
 }
 
 /**
+ * What a package's METADATA says, under `custom`, that is for the organization
+ * and not for whoever comes by: an affiliate, or what was agreed with one, and
+ * who signed it. Services that show the policy to anybody leave it out, as
+ * `forAnyone` in `@fairgarden/policy` does. Never read back: it is written
+ * wherever it has to be.
+ */
+export const WITHHELD_LINE = '#   withheld: true'
+
+/** Whether it is about one other organization, or says who signed it: what was agreed with somebody is not for everybody to read. */
+const namesSomebody = (policy: Policy): boolean =>
+  policy.kind === 'statement' && (policy.agrees !== undefined || (policy.binds !== undefined && (policy.binds.who.startsWith('affiliate:') || policy.binds.signings !== undefined)))
+
+/**
  * The rest of a package's METADATA: links to the words it is read from, and
  * to its comments, and the policy as it is kept, one part a line. Its longer
  * words are in its comments, under its heading there, which `comments` links
@@ -414,6 +438,7 @@ const sourceLines = (policy: Policy): string[] => {
     `#   - ref: ${yamlString(comments)}`,
     '#     description: "How it reads them, and why: not binding"',
     '# custom:',
+    ...(namesSomebody(policy) ? [WITHHELD_LINE] : []),
     '#   policy:',
   ]
   for (const [key, value] of inOrder({ ...(policy as Record<string, unknown>), comments })) {
@@ -995,7 +1020,7 @@ const statementRego = (policy: StatementPolicy, options: RegoOptions): string[][
   return [
     ...header(policy, options),
     [
-      ...metadata({ title: policy.title || policy.id, description: words, entrypoint: true, custom: { kind: 'statement', topic: policy.topic, ...termsOf(policy), ...(options.standards?.has(policy.id) ? { standard: options.standards.get(policy.id) } : {}), ...(options.clauses?.has(policy.id) ? { clause_of: options.clauses.get(policy.id) } : {}), ...(policy.bindsFollowers ? { binds_followers: true } : {}) } }),
+      ...metadata({ title: policy.title || policy.id, description: words, entrypoint: true, custom: { kind: 'statement', topic: policy.topic, ...termsOf(policy), ...(options.standards?.has(policy.id) ? { standard: options.standards.get(policy.id) } : {}), ...(options.clauses?.has(policy.id) ? { clause_of: options.clauses.get(policy.id) } : {}), ...(policy.bindsFollowers ? { binds_followers: true } : {}), ...(policy.binds ? { binds: policy.binds.who } : {}) } }),
       'decision := {"statement": statement, "terms": terms}',
     ],
     wordsRule('statement', words, ['What it says, in words.']),

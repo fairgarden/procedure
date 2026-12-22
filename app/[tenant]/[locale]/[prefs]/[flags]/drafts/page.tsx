@@ -8,6 +8,7 @@ import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import type { Organization } from '@fairgarden/procedure/lib/handbook/model'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { namesOf, adHocGroupsOf } from '@fairgarden/procedure/lib/people'
+import { BY_REPOSITORY } from '@fairgarden/procedure/lib/repository'
 import type { Draft } from '@fairgarden/procedure/lib/schema'
 import { StartDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/StartDraft'
 import { DraftState } from '@fairgarden/procedure/lib/ui/DraftState'
@@ -59,6 +60,7 @@ export default async function DraftsPage({ params }: PageProps) {
     adHocGroupsOf(site.tenant),
   ])
   const names = await namesOf(site.tenant, [...underway, ...finished].map(({ author }) => author), await Locale.Unnamed.text())
+  names.set(BY_REPOSITORY, await LocaleDrafts.AnUpdate.text())
   const known = knownIn(handbook, adHoc)
 
   return (

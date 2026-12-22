@@ -1,9 +1,10 @@
 import type { Metadata } from 'next'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { inForce } from '@fairgarden/procedure/lib/drafts'
-import { holderOf } from '@fairgarden/procedure/lib/handbook/inherit'
-import { chapterOf, homesOf } from '@fairgarden/procedure/lib/handbook/placement'
-import { ProcedureSteps } from '@fairgarden/procedure/lib/ui/Documents'
+import { homesOf } from '@fairgarden/procedure/lib/handbook/placement'
+import { inRepository, isFixed } from '@fairgarden/procedure/lib/handbook/repository'
+import { ProcedureReference, ProcedureSteps } from '@fairgarden/procedure/lib/ui/Documents'
+import { RepositoryBadge } from '@fairgarden/procedure/lib/ui/InRepository'
 import { Page } from '@fairgarden/procedure/lib/ui/Page'
 import { TakenOut } from '@fairgarden/procedure/lib/ui/TakenOut'
 import { UpkeepSection } from '@fairgarden/procedure/lib/ui/Upkeep'
@@ -22,11 +23,18 @@ export default async function ProcedurePage({ params }: Props) {
   const { handbook } = await inForce(site.tenant)
   if (!Object.hasOwn(handbook.procedures, id)) return <TakenOut tenant={site.tenant} kind="procedures" id={id} />
   const { title } = handbook.procedures[id]
-  const [chapter, number] = chapterOf(handbook, id)?.number ?? []
+  const thing = { kind: 'procedures', id } as const
   return (
-    <Page eyebrow={chapter && number ? <Locale.ProcedureNumber chapter={chapter} number={number} /> : undefined} title={title}>
+    <Page
+      eyebrow={
+        <>
+          <ProcedureReference handbook={handbook} id={id} /> {inRepository(handbook, thing) ? <RepositoryBadge handbook={handbook} /> : null}
+        </>
+      }
+      title={title}
+    >
       <ProcedureSteps handbook={handbook} id={id} homes={homesOf(handbook)} hrefOf={(kind, thing) => `/${kind}/${thing}`} />
-      <UpkeepSection tenant={site.tenant} place={place} handbook={handbook} kind="procedures" id={id} title={title} writes={standing.drafts && !holderOf(handbook, { kind: 'procedures', id })} />
+      <UpkeepSection tenant={site.tenant} place={place} handbook={handbook} kind="procedures" id={id} title={title} writes={standing.drafts && !isFixed(handbook, thing)} />
     </Page>
   )
 }

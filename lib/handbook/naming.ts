@@ -1,5 +1,5 @@
 import { pathOf } from './files.ts'
-import { holderOf } from './inherit.ts'
+import { isFixed } from './repository.ts'
 import type { Handbook } from './model.ts'
 import { digestOfThing } from './written.ts'
 
@@ -41,7 +41,7 @@ export const reword = (handbook: Handbook, change: (text: string) => string): vo
   for (const kind of ['policies', 'procedures'] as const) {
     const things = handbook[kind]
     for (const id of Object.keys(things)) {
-      if (holderOf(handbook, { kind, id })) continue
+      if (isFixed(handbook, { kind, id })) continue
       // What a basic or an example wrote, it would write in the new name too: so it is still as it wrote it.
       const path = pathOf(kind, id)
       const known = handbook.written?.[path]
@@ -51,10 +51,10 @@ export const reword = (handbook: Handbook, change: (text: string) => string): vo
     }
   }
   const { bylaws, pnp } = handbook
-  bylaws.articles = bylaws.articles.map((article) => (holderOf(handbook, { kind: 'articles', id: article.id }) ? article : everywhere(article, change)))
-  pnp.chapters = pnp.chapters.map((chapter) => (holderOf(handbook, { kind: 'chapters', id: chapter.id }) ? chapter : everywhere(chapter, change)))
+  bylaws.articles = bylaws.articles.map((article) => (isFixed(handbook, { kind: 'articles', id: article.id }) ? article : everywhere(article, change)))
+  pnp.chapters = pnp.chapters.map((chapter) => (isFixed(handbook, { kind: 'chapters', id: chapter.id }) ? chapter : everywhere(chapter, change)))
   for (const kind of ['positions', 'committees'] as const) {
     const things = handbook[kind] as Record<string, unknown>
-    for (const id of Object.keys(things)) things[id] = everywhere(things[id], change)
+    for (const id of Object.keys(things)) if (!isFixed(handbook, { kind, id })) things[id] = everywhere(things[id], change)
   }
 }

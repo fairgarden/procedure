@@ -68,6 +68,8 @@ export interface MountedApp {
   mount: string
   /** Whether its routes sit under a tenant segment, so a preview has the tenant after its mount. */
   tenant?: boolean
+  /** What its package.json says for the others: here, whether it runs the policy, and takes each version of it. */
+  fairgarden?: { policyDeliveries?: boolean }
 }
 
 /**

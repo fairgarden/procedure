@@ -1,4 +1,5 @@
 import { AMENDING, changesSaidBy, numbersIn, sameChanges } from './amending.ts'
+import { bindingsIn, boundIn, factOfTerm, misfitTerms, policiesAt, policiesBoundBy } from './bindings.ts'
 import { conditionsOf, factsIn } from './conditions.ts'
 import { authorityIn, committeeRoles } from './authority.ts'
 import { budgetsOf, fiscalYearOf, startsFiscalYear } from './budget.ts'
@@ -6,6 +7,7 @@ import { bodyExists } from './bodies.ts'
 import type { Condition, DecidingPolicy, Fact, Handbook, Id, Policy, Procedure } from './model.ts'
 import { decides, factOfQuantity, headingsOf, partsOf, policiesIn, yearEnding } from './model.ts'
 import { changedFrom, holderOf } from './inherit.ts'
+import { changedInRepository, inRepository, type KeptThing } from './repository.ts'
 import { adviceFor, homesOf, usesOf, votesOutsideMeeting } from './placement.ts'
 import { routinesOf, scheduleOf } from './routines.ts'
 import { agreementNamed, standardNamed, STANDARDS, untoldIn } from './standards.ts'
@@ -28,8 +30,11 @@ export type Subject =
   | { kind: 'bylaws' }
   | { kind: 'position'; id: Id }
   | { kind: 'committee'; id: Id }
+  | { kind: 'affiliation'; id: Id }
+  | { kind: 'affiliate'; id: Id }
   | { kind: 'origin'; id: Id }
   | { kind: 'inconsistencies' }
+  | { kind: 'repository' }
 
 export const PROBLEMS = {
   'organization-unnamed': 'error',
@@ -57,6 +62,7 @@ export const PROBLEMS = {
   'examples-need-outcome': 'error',
   'examples-skip-requirement': 'advice',
   'inherited-changed': 'error',
+  'repository-changed': 'error',
   'belongs-in-bylaws': 'advice',
   'belongs-in-pnp': 'advice',
   'votes-outside-meeting': 'advice',
@@ -96,6 +102,15 @@ export const PROBLEMS = {
   'position-on-nothing': 'advice',
   'committee-without-head': 'advice',
   'committee-head-unknown': 'error',
+  'affiliate-unnamed': 'error',
+  'affiliate-unknown-affiliation': 'error',
+  'affiliate-is-nothing': 'advice',
+  'binding-unknown-who': 'error',
+  'binding-unknown-policy': 'error',
+  'binding-to-nothing': 'error',
+  'binding-signed-by-many': 'error',
+  'binding-term-misfit': 'error',
+  'binding-terms-differ': 'error',
   'chapter-untitled': 'error',
   'chapter-unknown-owner': 'error',
   'chapter-unowned': 'advice',
@@ -272,6 +287,8 @@ export const problemsIn = (handbook: Handbook): Problem[] => {
     }
   }
 
+  if (!handbook.repository?.changeable) for (const { title } of changedInRepository(handbook)) add({ kind: 'repository' }, [{ code: 'repository-changed', what: title }])
+
   // One that another policy goes by is used, whatever no step says.
   const goneBy = new Set(Object.values(handbook.policies).flatMap((policy) => (decides(policy) ? policy.facts.flatMap((fact) => (fact.type === 'yes-no' && fact.policy ? [fact.policy] : [])) : [])))
   const homes = homesOf(handbook)
@@ -319,6 +336,42 @@ export const problemsIn = (handbook: Handbook): Problem[] => {
     const { head, secretary } = committeeRoles(handbook, committee)
     if (!committee.head) add(about, [{ code: 'committee-without-head' }])
     if ((committee.head && !head) || (committee.secretary && !secretary)) add(about, [{ code: 'committee-head-unknown', what: [committee.head, committee.secretary].filter(Boolean).join(', ') }])
+  }
+
+  for (const affiliation of Object.values(handbook.affiliations)) if (!affiliation.name) add({ kind: 'affiliation', id: affiliation.id }, [{ code: 'affiliate-unnamed' }])
+  for (const affiliate of Object.values(handbook.affiliates)) {
+    const about: Subject = { kind: 'affiliate', id: affiliate.id }
+    if (!affiliate.name) add(about, [{ code: 'affiliate-unnamed' }])
+    const gone = affiliate.affiliations.filter((id) => !Object.hasOwn(handbook.affiliations, id))
+    if (gone.length > 0) add(about, [{ code: 'affiliate-unknown-affiliation', what: gone.map((id) => id.replaceAll('-', ' ')).join(', ') }])
+    if (affiliate.affiliations.length === 0) add(about, [{ code: 'affiliate-is-nothing' }])
+  }
+
+  // A binding policy binds somebody there is to something there is, and settles what those policies ask as they ask it.
+  const settled = new Map<string, string>()
+  for (const binding of bindingsIn(handbook)) {
+    const about: Subject = { kind: 'policy', id: binding.id }
+    const { who, to } = binding.binds
+    if (!boundIn(handbook, who)) add(about, [{ code: 'binding-unknown-who', what: who.split(':')[1].replaceAll('-', ' ') }])
+    const gone = to.filter((one) => policiesAt(handbook, one) === undefined)
+    if (gone.length > 0) add(about, [{ code: 'binding-unknown-policy', what: gone.join(', ') }])
+    if (to.length === 0) add(about, [{ code: 'binding-to-nothing' }])
+    if (binding.binds.signings && who.startsWith('affiliation:')) add(about, [{ code: 'binding-signed-by-many' }])
+    const misfits = misfitTerms(handbook, binding)
+    if (misfits.length > 0) add(about, [{ code: 'binding-term-misfit', what: misfits.map(({ label }) => label).join('; ') }])
+    // Two that bind the same ones to the same policy, each on terms of its own that the other does not have.
+    for (const term of binding.terms ?? []) {
+      const value = factOfTerm(term)
+      if (value === undefined) continue
+      for (const policy of policiesBoundBy(handbook, binding)) {
+        const key = `${who} ${policy} ${term.id}`
+        const before = settled.get(key)
+        settled.set(key, before ?? JSON.stringify(value))
+        if (before === undefined || before === JSON.stringify(value)) continue
+        add(about, [{ code: 'binding-terms-differ', what: term.label }])
+        break
+      }
+    }
   }
 
   for (const chapter of handbook.pnp.chapters) {
@@ -374,6 +427,7 @@ export const problemsIn = (handbook: Handbook): Problem[] => {
   for (const position of Object.values(handbook.positions)) setIn({ kind: 'position', id: position.id }, position.setIn)
   for (const procedure of Object.values(handbook.procedures)) setIn({ kind: 'procedure', id: procedure.id }, procedure.setIn)
   for (const committee of Object.values(handbook.committees)) setIn({ kind: 'organization' }, committee.setIn)
+  for (const affiliation of Object.values(handbook.affiliations)) setIn({ kind: 'affiliation', id: affiliation.id }, affiliation.setIn)
   setIn({ kind: 'bylaws' }, handbook.bylaws.changes.setIn)
   for (const policy of Object.values(handbook.policies)) {
     // What its words leave open is set by a policy, or by a procedure: how a routine is done, by the body it is left to.
@@ -438,5 +492,15 @@ export const problemsIn = (handbook: Handbook): Problem[] => {
       if (section.also?.length && !section.text) add(about, [{ code: 'section-also-without-words', what: section.title }])
     }
   }
-  return problems
+  // What is worth a thought about what the repository has is thought about there: nobody here could do anything about it.
+  return problems.filter(({ level, about }) => level === 'error' || handbook.repository?.changeable || !isRepositorys(handbook, about))
+}
+
+const KEPT_AS: Partial<Record<Subject['kind'], KeptThing['kind']>> = { policy: 'policies', procedure: 'procedures', chapter: 'chapters', article: 'articles', position: 'positions', committee: 'committees', affiliation: 'affiliations', affiliate: 'affiliates' }
+
+const isRepositorys = (handbook: Handbook, about: Subject): boolean => {
+  if (about.kind === 'organization') return inRepository(handbook, 'organization')
+  if (about.kind === 'bylaws') return handbook.bylaws.articles.length > 0 && handbook.bylaws.articles.every(({ id }) => inRepository(handbook, { kind: 'articles', id }))
+  const kind = KEPT_AS[about.kind]
+  return kind !== undefined && 'id' in about && inRepository(handbook, { kind, id: about.id })
 }

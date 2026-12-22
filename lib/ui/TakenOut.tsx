@@ -27,7 +27,7 @@ export async function TakenOut({ tenant, kind, id }: { tenant: string; kind: Kep
     <Page
       eyebrow={<Locale.NoLongerInForce />}
       title={thing.title}
-      lede={<Locale.TakenOutIn number={gone.out.number} title={gone.out.title} date={localTo(handbook.organization, gone.out.adoptedAt)} />}
+      lede={<Locale.TakenOutIn number={gone.out.number} title={gone.out.title ?? (await Locale.VersionFromRepositoryTitle.text())} date={localTo(handbook.organization, gone.out.adoptedAt)} />}
     >
       <Section title={<Locale.WhatItSaid />}>{said(handbook, kind, id)}</Section>
       <Stack row>

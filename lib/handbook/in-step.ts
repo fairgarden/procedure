@@ -2,7 +2,7 @@ import { AMENDING, changesSaidBy, sameChanges } from './amending.ts'
 import { inTheirWords } from './bodies.ts'
 import { factsIn } from './conditions.ts'
 import { canonical } from './files.ts'
-import { holderOf } from './inherit.ts'
+import { isFixed } from './repository.ts'
 import { changingTheBylaws } from './library/bylaws.ts'
 import type { BylawsChanges, FactValue, Handbook, PermissionPolicy, Policy } from './model.ts'
 
@@ -22,8 +22,8 @@ export interface Step {
 
 const saidIn = ({ policies }: Pick<Handbook, 'policies'>): Policy | undefined => (Object.hasOwn(policies, AMENDING) ? policies[AMENDING] : undefined)
 
-/** A parent organization's, which is never written over here, whatever this group's bylaws say. */
-const held = (handbook: Handbook): boolean => holderOf(handbook, { kind: 'policies', id: AMENDING }) !== undefined
+/** Either of them a parent organization's, or the repository's, which is never written over here, whatever the other says. */
+const held = (handbook: Handbook): boolean => isFixed(handbook, { kind: 'policies', id: AMENDING }) || isFixed(handbook, 'bylaws/changes')
 
 export const stepOf = (handbook: Pick<Handbook, 'bylaws' | 'policies'>): Step => structuredClone({ changes: handbook.bylaws.changes, said: saidIn(handbook) })
 

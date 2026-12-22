@@ -16,7 +16,6 @@ status-success = Done
 sign-out = Sign Out
 remove = Remove
 print = Print
-version = Version { $number }
 not-in-force-yet = Nothing is in force yet
 yes = Yes
 no = No
@@ -143,13 +142,33 @@ nav-versions = Past versions
 ## Signing in
 
 welcome = How your group does things, written down
-welcome-lede = Your bylaws, and how you do things. Answer a few questions, and it writes them with you. Sign in to read yours, or to start.
+welcome-lede = Your bylaws, and how you do things. Answer a few questions, and it writes them with you. It is for members: sign in to read yours, or to start.
 sign-in = Sign In
+
+# The page for somebody who signed in, and is not a member as far as this site
+# was told.
+members-only = This is for members
+members-only-lede = Only members can read the bylaws, the policies and the drafts here.
+# Variables:
+#   $who (String) - The address they signed in with, or their name.
+members-only-who = You are signed in as { $who }, and this site was not told that you are a member.
+# The same, where they shared neither.
+members-only-somebody = You are signed in, and this site was not told that you are a member.
+members-only-already = If you have just joined, or are a member already, press Check Again.
+# A button, to the page where somebody joins.
+become-a-member = Become a Member
+# A button, that signs them in again.
+check-again = Check Again
+# Where the site has no list of members at all.
+members-only-none = Nothing here says who the members are yet, so nobody can come in. Whoever looks after this site sets that up.
 
 error-title = That didn't work.
 error-access-denied = You cancelled signing in.
 error-expired = Signing in took too long. Try again.
 error-sign-in-failed = Signing in did not work. Try again.
+error-unanswered = Their site did not take the signature, so nothing is signed. Try again in a while.
+error-unknown-key = Their site does not know the key that this one signs with now. An officer of each meets, and they confirm each other: see “Confirm Each Other in Person”.
+error-signs-there = They have a site of their own, and sign there. Nobody writes it down for them here.
 error-unknown = Something went wrong. Try again.
 
 ## Any form, and what went wrong with it
@@ -173,7 +192,10 @@ error-session-ended = You have been signed out. Sign in again: what you saved is
 error-unreadable = That is not a file of documents this can read. It is the one that Download These Documents gives, whole.
 error-unfit = What your agent gave back does not fit in the draft, and nothing has been changed. Copy what to tell it, and paste what it answers.
 error-held = That is another organization's to change. You can add a rule of your own beside it.
+error-in-repository = That is kept in the repository, and is changed there. You can add a rule of your own beside it.
+error-on-its-way = This has been agreed to, and is on its way. It cannot be changed any more.
 error-incomplete = Fill in everything it asks for.
+error-address = Nothing has been changed: one of the addresses is not one. It looks like https://maple.example/procedure.
 error-numbers = Nothing has been changed: these need a number it can read.
 error-number-whole = “{ $label }”: a whole number from { $min } to { $max }.
 error-number-amount = “{ $label }”: a number from { $min } to { $max }.
@@ -209,6 +231,7 @@ ask-agent-example-complaint = Two members are not speaking to each other. What d
 
 state-open = Being written
 state-review = In review
+state-approved = On its way
 state-adopted = Adopted
 state-closed = Given up
 
@@ -303,6 +326,42 @@ policy-number = Policy { $chapter }.{ $number }
 #   $name (String) - Another organization.
 from-parent = From { $name }
 from-previous = Taken over from { $name }
+# Over the documents of an organization that this one follows, as a garden does its land trust.
+followed = What your group follows
+followed-note = These apply here too, and are for the organization they come from to change.
+# Variables:
+#   $name (String) - The organization they come from.
+applies-here = Applies here too
+followed-as-of = What { $name } had adopted when this site was last updated, on { DATETIME($date, dateStyle: "long") }. It applies here too.
+# The same, where they come from its own site.
+followed-now = What { $name } adopted on { DATETIME($date, dateStyle: "long") }. It applies here too.
+# After it: what the parent's own documents have this group down as.
+# Variables:
+#   $name (String) - The parent: The Manhattan Land Trust.
+#   $affiliations (String) - Member Garden, Licensee.
+followed-is = What your group is to { $name }: { $affiliations }.
+# A badge, on what is kept in a repository that anybody can read. Pressed, it says what that means.
+is-public = Public
+is-public-note = Anybody can read this, whether or not they can sign in here, and see every change that was ever made to it.
+is-public-change = Change it here like anything else. A draft that does is public too, as it is written, and is in force once it is adopted and the site has been updated.
+# The same badge where only some people can read that repository, or nobody can say.
+is-protected = Protected
+is-protected-note = It is kept with the files this site is built from, and only whoever can see those can read it there.
+is-protected-fixed = It is changed there, by whoever looks after them, and is in force here once the site is updated. You can write rules of your own beside it.
+is-protected-change = Change it here like anything else. They can read a draft that does as well, as it is written, and it is in force once it is adopted and the site has been updated.
+# A title, where something cannot be changed here: it is one of the files that
+# the site is built from, and not adopted here.
+in-repository = Kept in the repository
+in-repository-note = It is one of the files this site is built from. It is changed there, by whoever looks after them, and is in force here once the site is updated. You can write rules of your own beside it.
+# A link to those files.
+in-repository-see = See where it is kept
+# Agreed to here, and kept in the repository: it is in force once the site has been updated with it, by itself.
+on-its-way = Agreed to, and on its way
+on-its-way-note = It is in force once this site has been updated with it. That is usually a few minutes, and nobody has to do anything.
+on-its-way-stopped = Agreed to, and not in force yet
+on-its-way-stopped-note = Whoever keeps the site may have something to do first. It is tried again by itself.
+# Folded away: what the repository answered, and a link there.
+for-keepers = For whoever keeps the site
 looked-after-by = Looked after by the { $committee }
 nobody-looks-after = Looked after by the executive committee
 starts-when = Starts when
@@ -340,6 +399,10 @@ pnp-change-approvals = { $count ->
    *[other] A change takes the approval of { $count } people who look after each part it touches, and did not write it.
   }
 pnp-under-bylaws = Where this document and the bylaws disagree, the bylaws are followed.
+pnp-affiliates-within = { $days ->
+    [one] An affiliated organization looks over a change to these documents, and goes by it, within { $days } day.
+   *[other] An affiliated organization looks over a change to these documents, and goes by it, within { $days } days.
+  }
 
 ## One policy
 
@@ -384,21 +447,7 @@ download-bundle = Download the Bundle
 ## Past versions
 
 versions = Past versions
-versions-lede = Every version that has been in force, and what each one changed.
-version-first = The first version
-# How many things a version changed, said one after the other: 2 new, 3 changed.
-count-added = { $count } new
-count-changed = { $count } changed
-count-removed = { $count } removed
-no-versions = Nothing has been in force yet.
-version-adopted = In force from { DATETIME($date, dateStyle: "long") }, adopted by { $name }
-in-force-now = In force
-# Over what a version changed from the one before it.
-changed-from = What changed from version { $number }
-changed-nothing = Nothing that anybody reads. Only what was answered to write it.
-read-whole = Read it whole
-read-whole-note = The bylaws, and the policies and procedures, as they were in this version.
-reading-past = This is version { $number }, which is no longer in force.
+version-from-repository-title = Changed in the repository
 read-current = Read what is in force
 
 ## What one version of the documents changes from another
@@ -452,6 +501,10 @@ known-as = Assigned as
 chosen-elected = Elected
 chosen-appointed = Appointed
 chosen-volunteers = Volunteers
+affiliates = Affiliated organizations
+affiliates-note = They go by your documents as well. What each is to you is set out in them.
+# Before the heading that says so: "Licensee, as set out in:" License Agreement.
+affiliation-set-in = { $name }, as set out in:
 ad-hoc = Task forces and working groups
 ad-hoc-note = A task force is brought together for one thing, and ends when that is done. A working group goes on looking after something, such as a tutorial. Neither approves changes, and neither is in the documents.
 no-ad-hoc = There are none right now.
@@ -471,8 +524,6 @@ who-does-what = Who does what
 
 print-note = Your browser prints this, or saves it as a PDF.
 print-page = Print This
-download-handbook = Download These Documents
-download-handbook-note = For a local group to follow, or for whoever comes after you.
 print-draft = Draft, not in force
 print-as-of = Version { $number }, in force from { DATETIME($date, dateStyle: "long") }
 
@@ -492,3 +543,138 @@ no-longer-in-force = No longer in force
 taken-out-in = It was taken out on { DATETIME($date, dateStyle: "long") }, in version { $number }: “{ $title }”.
 what-it-said = What it said
 what-changed-in = What Version { $number } Changed
+
+## An organization that this one follows has changed its documents, and nobody here has looked that over yet
+
+waiting-title = { $name } has changed its documents
+waiting-any = Until somebody here looks that over, you go by them as they were.
+waiting-by = Look over what changed by { DATETIME($date, dateStyle: "long") }. Until somebody here does, you go by them as they were.
+waiting-overdue = It asked for that to be looked over by { DATETIME($date, dateStyle: "long") }. You still go by them as they were.
+waiting-see = See What Changed
+
+## Policies that bind an affiliated organization, and who has signed them
+
+binding-in-effect = In effect
+binding-authorized = Waiting for signatures
+# $name is a kind of affiliate, such as a licensee.
+binding-each = Each { $name }
+binding-title = Who is bound
+binding-who = It binds:
+binding-to = To keep to:
+bound-by = Who is bound by it
+bound-here = What binds you to them
+binding-signed = Both sides have signed it, as of { DATETIME($date, dateStyle: "long") }.
+binding-waiting = Agreed to, and not in effect yet
+binding-waiting-both = It takes effect once both sides have signed.
+binding-waiting-for = It takes effect once { $organization } has signed too.
+# The day the later of the two signed.
+signing-changed = It has changed since both sides signed it
+signing-changed-note = It stays in effect as it was signed on { DATETIME($date, dateStyle: "long") }, until both sides sign what changed.
+signing-before = As it was signed
+signing-after = As it would be
+signing-before-gone = What it said when it was last signed cannot be shown just now. All of it, as it is now, is here to read.
+signing-same-words = It reads the same. What changed is how a program applies it.
+signing-whole = Read all of what is signed
+signing-whole-now = Read all of it, with what changed
+signing-title = What is signed
+signing-read = Read or download what was signed
+signing-print = Print it, or save a PDF to send
+signing-back = Back to the policy
+signing-between = Between { $us } and { $them }.
+signing-to-sign = To be signed by both sides.
+signing-change-to-sign = What changed since both sides last signed, to be signed by both.
+signing-first = All of it, signed on { DATETIME($date, dateStyle: "long") }.
+signing-later = What changed, signed on { DATETIME($date, dateStyle: "long") }.
+signing-attached = Attached: all of it, with what changed
+signing-attached-note = To read. What is signed is what changed, and this is what the agreement says with that. It has been signed { $number ->
+    [2] twice
+   *[other] { NUMBER($number) } times
+  }, counting this one.
+signatures = Signatures
+download-pdf = Download PDF
+download-data = Download to Check
+line-signature = Signature
+line-name = Name
+line-as = Position
+line-date = Date
+signing-gone = What was signed cannot be shown just now. The signatures are here.
+signed-first = All of it, on { DATETIME($date, dateStyle: "long") }
+signed-later = What changed, on { DATETIME($date, dateStyle: "long") }
+signings-past = Signed before
+sign-all = Sign all { $count } for the group
+# What there is to say of a signature that was made on a site, to whoever relies on it.
+proof-first = Verified: signed on { $host }.
+proof-same = Verified: signed on { $host }, by the same organization that signed on { DATETIME($date, dateStyle: "long") }.
+proof-met = Verified: signed on { $host }, by an organization an officer confirmed in person on { DATETIME($date, dateStyle: "long") }.
+proof-unknown = Signed on { $host }, but nothing shows that it is the same organization that signed on { DATETIME($date, dateStyle: "long") }. An officer of each should meet and confirm it.
+proof-invalid = This is not what was signed. Do not rely on it.
+# Two organizations making sure of each other in person.
+meet-them = Confirm Each Other in Person
+meet-title = Meet { $organization }
+meet-lede = So that each of your sites knows the other for certain, an officer of { $organization } points their phone's camera at this code, on your screen.
+meet-whose = An officer does this, with an officer of theirs beside them.
+meet-code = A code for an officer of { $organization } to scan
+meet-note = It opens a page on their site, which asks them to confirm that they are with you. Show it to nobody who is not an officer of { $organization }.
+meet-no-camera = Their camera does not read it
+meet-address = They can type this address instead:
+confirm-title = Confirm { $organization }
+confirm-lede = This code is from { $host }. Once you confirm it, your site takes what is signed there as signed by { $organization }.
+confirm-only-if = Only if an officer of theirs is with you now
+confirm-only-if-note = You scanned this from their own screen, and you know them. If the link came in a message, close this page.
+confirm-button = They Are Here, and Showed Me This
+confirm-not = { $host } does not have this key
+confirm-not-note = Do not confirm it. Ask them to open their page again, and scan the code that is there now.
+confirmed = { $organization } was confirmed on { DATETIME($date, dateStyle: "long") }
+confirm-back = Now let them confirm you
+confirm-back-note = Show this to the officer of { $organization }, for them to scan.
+signed-for = For { $organization }
+signed-on = Signed on { DATETIME($date, dateStyle: "long") }.
+signed-on-paper = Signed on paper, on { DATETIME($date, dateStyle: "long") }.
+unsigned = Not signed yet.
+seal-of = The seal of { $organization }
+sign-name = Your name, as you sign it
+sign-as = What you sign as
+sign-as-example = President
+sign-seal = Seal
+sign-seal-yes = Affix the seal of { $organization }
+sign-note = Sign with your name, the seal, or both. It counts from today for { $organization }, and whoever may read the policy sees it.
+sign-button = Sign for { $organization }
+sign-whose = { $positions } signs for the group.
+sign-nobody = { $positions } signs for the group, and nobody who has signed in here is one yet. Say who is where your members are looked after, and they sign in here.
+sign-whose-officer = An officer signs for the group.
+paper-title = It was signed on paper
+paper-note = Once you have it, and it says what this does, write down who signed it, that it has their seal, or both.
+paper-name = Who signed it
+paper-as = What they signed as
+paper-on = The day it was signed
+paper-seal = It has the seal of { $organization }
+paper-button = Write It Down
+paper-file = The signed PDF
+paper-add = Keep the signed PDF
+paper-keep = Keep It
+paper-copy = The PDF that was signed
+paper-remove = Take This Out
+signed-in-repository = It is kept in the group's files, so signatures are written there.
+they-sign = They agree to it and sign on their own site, and the signature is sent here.
+they-sign-on-paper = They have no site like this one, so they sign on paper.
+# Before a link to the policy that says it.
+how-it-is-sent = How it may be sent to them:
+# On the site of the one who is bound.
+agree-first = { $organization } has agreed to this. Your group decides whether it does too, the way it decides anything, and then somebody signs.
+agree-again = It has changed since your group agreed to it. Your group decides whether it agrees to what changed, and then somebody signs that.
+agree-start = Draft Your Agreement
+agree-start-again = Draft Your Agreement to the Change
+agreed-in = Your group has agreed to it:
+agrees-to = What it agrees to
+agreed-to-changed = That has changed since this was agreed to.
+sign-on-paper-for = This site does not know of one of { $organization } to send a signature to. If they have one, whoever looks after this site can add its address. If they have none, sign it on paper, and they write that down.
+to-sign = { $count ->
+    [one] Something waits for you to agree and sign
+   *[other] { $count } things wait for you to agree and sign
+  }
+try-about = Asked about
+try-about-nobody = Nobody in particular
+try-settled = Settled already for { $name }: { $settled }
+# Variables:
+#   $policies (String) - What each policy that was asked so is called.
+try-as-signed = This has changed since { $name } last signed it. They still go by what was signed on { DATETIME($date, dateStyle: "long") }: { $policies }

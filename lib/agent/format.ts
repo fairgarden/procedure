@@ -68,6 +68,7 @@ type SetIn = string
 // pnp/changes.json
 interface ProceduresChanges {
   approvals: number // how many people approve a change, for each part it touches
+  affiliatesWithin?: number // the days an affiliated organization has to go by a change to these documents
 }
 
 // pnp/chapters/{id}.json: a part of the P&P.
@@ -206,6 +207,20 @@ type Authority = 'membership' | 'officers' | 'board' | 'executive' | \`position:
 interface StatementPolicy extends Described {
   kind: 'statement'
   text: string // in whole sentences: "Members are told {notice} ahead." {notice} puts the term with that id in it.
+  // Makes it a binding policy: an affiliated organization, or each that is one kind of them, is expected to keep to
+  // other policies. Say who is bound here, and never in the agreement or the policy they are bound to, which is then
+  // not changed for each of them. Its terms are what is settled for them: a term with the id and type of a fact those
+  // policies ask is what they go by, as { id: 'threshold', type: 'money', value: 500, … } for one garden.
+  binds?: {
+    who: \`affiliate:\${Id}\` | \`affiliation:\${Id}\`
+    // 'bylaws', 'bylaws/{article}/{section}', 'pnp/{chapter}', 'pnp/{chapter}/{part}', or 'policies/{id}'
+    to: string[]
+    // Where it takes both sides to sign, as an agreement does. Adopting it only authorizes it: it is in effect once
+    // both have signed, which they do on the site. Write [], and never write one, or change one there is.
+    signings?: object[]
+  }
+  // That this group agrees to be bound by a policy of an organization it follows, written by the site. Leave it as it is.
+  agrees?: object
 }
 
 // What has to be known to decide. Labels go straight into sentences, with no capital.
@@ -275,6 +290,7 @@ interface Position {
   duties?: string // "Keeps the accounts, and pays the bills."
   chosen?: 'elected' | 'appointed' | 'volunteers' // who appoints them goes in duties
   on: ('officers' | 'board' | 'executive' | \`committee:\${string}\`)[]
+  signs?: true // signs for the group what it has decided to, as a president does an agreement
   covers?: Id
   setIn?: SetIn // the words that make it, as the bylaws' section on the officers
 }
@@ -288,6 +304,21 @@ interface Committee {
   head?: Id // the position on it that chairs its meetings, and keeps its minutes unless it has a secretary
   secretary?: Id // another position on it, which a large committee names to keep its minutes
   setIn?: SetIn // the words that make it
+}
+
+// affiliations/{id}.json: what another organization can be to this one, where others are affiliated with it, as a land
+// trust's gardens are. Each is made so by words in these documents.
+interface Affiliation {
+  id: Id
+  name: string // "Licensee"
+  setIn?: SetIn // the words that make one: the bylaws' section on who belongs, or the agreement each of them signs
+}
+// affiliates/{id}.json: an organization that is one or more of those. Never a person.
+interface Affiliate {
+  id: Id
+  name: string // its name, in full
+  affiliations: Id[]
+  url?: string // where its own documents are kept online, "https://…". Leave it as it is, and never guess one.
 }
 
 // organization.json. Leave leads, board, officersApart, executive, member and boardRun as they are: every text that

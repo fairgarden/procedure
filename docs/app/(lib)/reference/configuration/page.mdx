@@ -9,7 +9,13 @@ Every environment variable the service reads.
 | `FG_PROCEDURE_ID_URL` | The id service's issuer. Mounted beside it in a monolith, worked out. Otherwise required anywhere but localhost, and when building too, which is when the logo's way there is fixed. |
 | `FG_PROCEDURE_CLIENT_ID` | As enrolled at the id service. Default `procedure`. |
 | `FG_PROCEDURE_SECRET` | Encrypts the session cookie, and the keys this signs in to the id service with. Required anywhere but localhost. Rotated, it is `FG_PROCEDURE_SECRET_A` to `_C`, with `FG_PROCEDURE_ROTATION` naming the one that encrypts. |
-| `FG_PROCEDURE_API_TOKEN` | What another service sends to ask a policy. Without it, only someone signed in can. |
+| `FG_PROCEDURE_API_TOKEN` | What another service sends to ask a policy. Without it, only a member who is signed in can. |
+| `FG_PROCEDURE_SERVICE_<NAME>_URL` | A service to [tell what is adopted](/overview/delivering), as `FG_PROCEDURE_SERVICE_MEMBERS_URL`. Those mounted beside this one in a monolith are known already. |
+| `FG_PROCEDURE_PARENT_<NAME>_URL` | The procedure service of an organization [this one follows](/overview/following), as `FG_PROCEDURE_PARENT_MLT_URL`. Not needed where `parents.json` says. The organizations that follow this one are no setting: its documents say who [is affiliated](/overview/following#who-is-affiliated) with it. |
+| `FG_PROCEDURE_GITHUB_APP_ID`, `FG_PROCEDURE_GITHUB_APP_KEY` | A GitHub App to [change the repository](/overview/changing-the-repository) with from the dashboard. Without one, what it has is only read. |
+| `FG_PROCEDURE_GITHUB_REPOSITORY` | As `owner/name`. Default: the one Vercel builds from, else the one the documents' `.manifest` names. |
+| `FG_PROCEDURE_GITHUB_BRANCH` | Where changes go. Default: the repository's own default. |
+| `FG_PROCEDURE_GITHUB_API_URL` | GitHub Enterprise Server's API. Default `https://api.github.com`. |
 | `BLOB_READ_WRITE_TOKEN` or `BLOB_STORE_ID` | Set by Vercel when a Blob store is connected: compiled policies are kept there. |
 | `FG_PROCEDURE_S3_BUCKET` | Otherwise, a bucket for them. |
 | `FG_PROCEDURE_S3_REGION` | Default `AWS_REGION`, else `us-east-1`. |
@@ -23,4 +29,8 @@ Every environment variable the service reads.
 | `FG_PROCEDURE_MIGRATIONS_DIR` | Where the migrations are, when not beside the module. |
 | `FG_OPERATOR_TOKEN` | Has the service replace its keys, once, for whoever sends it. |
 | `FG_BRAND_DIR`, `FG_ID_NAME` | Read when building: the site's logos and name, as for members. |
+| `FG_PROCEDURE_CHROMIUM` | The Chromium that [prints agreements](/overview/binding#printing-the-pdf). Default: the one a Vercel build brought, else Playwright's. |
 | `OPA` | The opa CLI to compile with, rather than the one the build brought. |
+
+In each address, `{tenant}` stands for a site's hostname, where one deployment
+serves many.

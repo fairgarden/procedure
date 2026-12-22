@@ -1,4 +1,5 @@
 import { replaceKeys } from './client-keys.ts'
+import { atMost } from '@fairgarden/policy/delivery'
 import { operate, Refused } from './operator.ts'
 import { resolveSite } from './site.ts'
 
@@ -36,7 +37,7 @@ const read = (body: unknown): { retire: boolean; allTenants: boolean } | string 
 export const rotateKeys = async (request: Request, tenant: unknown): Promise<Response> => {
   const site = resolveSite(tenant, request.headers)
   if (!site) return failure(404, 'NotFound', 'There is no such site.')
-  const spec = read(await request.json().catch(() => undefined))
+  const spec = read(await atMost(request, 64 * 1024).json().catch(() => undefined))
   if (typeof spec === 'string') return failure(422, 'Invalid', spec)
 
   const { retire, allTenants } = spec

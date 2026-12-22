@@ -49,7 +49,7 @@ const borrowing: PermissionPolicy = {
 const adopt = async (title: string, change: (handbook: Handbook) => void) => {
   const draft = await on.drafts.createDraft(TENANT, 'ana', { title })
   await on.drafts.editDraft(TENANT, draft.id, 'ana', change)
-  return on.drafts.promote(TENANT, draft.id, 'ana')
+  return (await on.drafts.promote(TENANT, draft.id, 'ana'))!
 }
 
 describe('what is in force', () => {

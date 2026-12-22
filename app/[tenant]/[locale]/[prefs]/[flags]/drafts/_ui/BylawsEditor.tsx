@@ -17,6 +17,8 @@ import styles from '@fairgarden/procedure/lib/ui/editor.module.css'
 /** The bylaws: articles and their sections, some of them policies; and what it takes to change any of it. */
 export function BylawsEditor({
   bylaws,
+  after = 0,
+  changing = true,
   policies,
   prompts,
   draft,
@@ -24,6 +26,10 @@ export function BylawsEditor({
   seen,
 }: {
   bylaws: Handbook['bylaws']
+  /** How many articles there are before these, which are not to be changed here: they are numbered on from there. */
+  after?: number
+  /** Whether what it takes to change them can be changed here. */
+  changing?: boolean
   /** For each of the basics, what a section settling it could say. */
   prompts: Readonly<Record<string, string>>
   policies: readonly KnownPolicy[]
@@ -47,7 +53,7 @@ export function BylawsEditor({
           const name = `articles.${index}`
           return (
             <li key={article.id} className={styles.row}>
-              <Part title={<LocaleDrafts.Article number={index + 1} />}>
+              <Part title={<LocaleDrafts.Article number={after + index + 1} />}>
                 <input type="hidden" name={`${name}.id`} value={article.id} />
                 <TextField name={`${name}.title`} label={<LocaleDrafts.ArticleTitle />} defaultValue={article.title} />
                 <ol className={styles.rows} data-rows={`${name}.sections`}>
@@ -57,7 +63,7 @@ export function BylawsEditor({
                       <li key={section.id} className={styles.exception}>
                         <input type="hidden" name={`${name}.sections.${at}.id`} value={section.id} />
                         {section.policy ? <input type="hidden" name={`${name}.sections.${at}.policy`} value={section.policy} /> : null}
-                        <TextField name={`${name}.sections.${at}.title`} label={<LocaleDrafts.Section number={`${index + 1}.${at + 1}`} />} defaultValue={section.title} />
+                        <TextField name={`${name}.sections.${at}.title`} label={<LocaleDrafts.Section number={`${after + index + 1}.${at + 1}`} />} defaultValue={section.title} />
                         {policy ? (
                           <p className={type.typeBodyUi}>
                             <LocaleDrafts.SectionHasPolicy />{' '}
@@ -103,7 +109,7 @@ export function BylawsEditor({
               key={articles.map(({ id }) => id).join()}
               name="write.article"
               label={<LocaleDrafts.InArticle />}
-              items={articles.map(({ id, title }, index) => ({ value: id, label: title || String(index + 1) }))}
+              items={articles.map(({ id, title }, index) => ({ value: id, label: title || String(after + index + 1) }))}
               defaultValue={articles.at(-1)!.id}
             />
           </div>
@@ -115,45 +121,47 @@ export function BylawsEditor({
         </Part>
       ) : null}
 
-      <Part title={<LocaleDrafts.ChangesTitle />} note={<LocaleDrafts.ChangesNote />}>
-        <TextField name="changes.noticeDays" label={<LocaleDrafts.NoticeDays />} numeric chars={4} defaultValue={changes.noticeDays} />
-        <div className={styles.columns}>
-          <RadioField
-            name="changes.votes.rule"
-            label={<LocaleDrafts.VotesNeeded />}
-            items={[
-              { value: 'more-than', label: <LocaleDrafts.VotesMoreThan /> },
-              { value: 'at-least', label: <LocaleDrafts.VotesAtLeast /> },
-            ]}
-            defaultValue={changes.votes.atLeast ? 'at-least' : 'more-than'}
-          />
-          <ShareField name="changes.votes" label={<LocaleDrafts.VotesShare />} value={changes.votes} />
-        </div>
-        <div className={styles.columns}>
-          <RadioField
-            name="changes.quorate"
-            label={<LocaleDrafts.Quorum />}
-            items={[
-              { value: 'yes', label: <LocaleDrafts.QuorumYes /> },
-              { value: 'no', label: <LocaleDrafts.QuorumNo /> },
-            ]}
-            defaultValue={changes.quorum ? 'yes' : 'no'}
-          />
-          <ShareField name="changes.quorum" label={<LocaleDrafts.QuorumShare />} value={changes.quorum ?? { numerator: 1, denominator: 10 }} />
-        </div>
-        <div className={styles.columns}>
-          <RadioField
-            name="changes.unannounced"
-            label={<LocaleDrafts.Unannounced />}
-            items={[
-              { value: 'yes', label: <LocaleDrafts.UnannouncedYes /> },
-              { value: 'no', label: <LocaleDrafts.QuorumNo /> },
-            ]}
-            defaultValue={changes.withoutNotice ? 'yes' : 'no'}
-          />
-          <ShareField name="changes.withoutNotice" label={<LocaleDrafts.UnannouncedShare />} value={changes.withoutNotice ?? { numerator: 1, denominator: 2 }} />
-        </div>
-      </Part>
+      {changing ? (
+        <Part title={<LocaleDrafts.ChangesTitle />} note={<LocaleDrafts.ChangesNote />}>
+          <TextField name="changes.noticeDays" label={<LocaleDrafts.NoticeDays />} numeric chars={4} defaultValue={changes.noticeDays} />
+          <div className={styles.columns}>
+            <RadioField
+              name="changes.votes.rule"
+              label={<LocaleDrafts.VotesNeeded />}
+              items={[
+                { value: 'more-than', label: <LocaleDrafts.VotesMoreThan /> },
+                { value: 'at-least', label: <LocaleDrafts.VotesAtLeast /> },
+              ]}
+              defaultValue={changes.votes.atLeast ? 'at-least' : 'more-than'}
+            />
+            <ShareField name="changes.votes" label={<LocaleDrafts.VotesShare />} value={changes.votes} />
+          </div>
+          <div className={styles.columns}>
+            <RadioField
+              name="changes.quorate"
+              label={<LocaleDrafts.Quorum />}
+              items={[
+                { value: 'yes', label: <LocaleDrafts.QuorumYes /> },
+                { value: 'no', label: <LocaleDrafts.QuorumNo /> },
+              ]}
+              defaultValue={changes.quorum ? 'yes' : 'no'}
+            />
+            <ShareField name="changes.quorum" label={<LocaleDrafts.QuorumShare />} value={changes.quorum ?? { numerator: 1, denominator: 10 }} />
+          </div>
+          <div className={styles.columns}>
+            <RadioField
+              name="changes.unannounced"
+              label={<LocaleDrafts.Unannounced />}
+              items={[
+                { value: 'yes', label: <LocaleDrafts.UnannouncedYes /> },
+                { value: 'no', label: <LocaleDrafts.QuorumNo /> },
+              ]}
+              defaultValue={changes.withoutNotice ? 'yes' : 'no'}
+            />
+            <ShareField name="changes.withoutNotice" label={<LocaleDrafts.UnannouncedShare />} value={changes.withoutNotice ?? { numerator: 1, denominator: 2 }} />
+          </div>
+        </Part>
+      ) : null}
       <SaveButton>
         <LocaleDrafts.Save />
       </SaveButton>

@@ -4,11 +4,13 @@ import type { Handbook, Id } from '@fairgarden/procedure/lib/handbook/model'
 import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import { digestOf } from '@fairgarden/procedure/lib/handbook/files'
 import { monthsAfter, monthsBetweenReviews, type KeptKind, type Upkeep } from '@fairgarden/procedure/lib/handbook/upkeep'
+import { inRepository } from '@fairgarden/procedure/lib/handbook/repository'
 import type { Place } from '@fairgarden/procedure/lib/href'
 import { namesOf } from '@fairgarden/procedure/lib/people'
 import { upkeepOf } from '@fairgarden/procedure/lib/upkeep'
 import { IntentButton } from './EditorForm'
 import { Folded } from './Folds'
+import { RepositoryNote } from './InRepository'
 import { Item, Items } from './Items'
 import { OneButton } from './OneButton'
 import { Section } from './Page'
@@ -38,21 +40,23 @@ export async function UpkeepSection({ tenant, place, handbook, kind, id, title, 
   if (!last) return null
   const { organization } = handbook
   const lookedSince = looked && looked.at > last.adoptedAt ? looked : undefined
+  const cameWith = await Locale.VersionFromRepositoryTitle.text()
   const months = monthsBetweenReviews(handbook)
   const names = lookedSince ? await namesOf(tenant, [lookedSince.by], await Locale.Unnamed.text()) : undefined
   const due = monthsAfter(lookedSince?.at ?? last.adoptedAt, months) <= new Date()
   return (
     <Section title={<Locale.UpkeepTitle />}>
       <p>
-        <Locale.UpkeepChanged date={localTo(organization, last.adoptedAt)} number={last.number} title={last.title} />{' '}
+        <Locale.UpkeepChanged date={localTo(organization, last.adoptedAt)} number={last.number} title={last.title ?? cameWith} />{' '}
         {lookedSince ? <Locale.UpkeepLooked name={names!.get(lookedSince.by) ?? ''} date={localTo(organization, lookedSince.at)} /> : null} {due ? <Locale.UpkeepDue months={months} /> : null}
       </p>
+      {inRepository(handbook, { kind, id }) ? <RepositoryNote handbook={handbook} /> : null}
       {writes ? <UpkeepButtons place={place} handbook={handbook} kind={kind} id={id} title={title} /> : null}
       {changes.length > 1 ? (
         <Folded title={<Locale.UpkeepVersions count={changes.length} />}>
           <Items>
             {changes.map(({ number, title: named, adoptedAt }) => (
-              <Item key={number} href={`/versions/${number}`} title={named} meta={<Locale.InForceSince number={number} date={localTo(organization, adoptedAt)} />} />
+              <Item key={number} href={`/versions/${number}`} title={named ?? cameWith} meta={<Locale.InForceSince number={number} date={localTo(organization, adoptedAt)} />} />
             ))}
           </Items>
         </Folded>

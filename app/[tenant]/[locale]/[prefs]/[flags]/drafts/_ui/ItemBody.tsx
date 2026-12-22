@@ -3,9 +3,8 @@ import { Link as TextLink } from '@fairgarden/design/actions/link'
 import type from '@fairgarden/design/utils/type.module.css'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
 import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
-import { couldSettle, goesBy, isOpen, questionsIn, standingOfItem, writtenFor, type Item } from '@fairgarden/procedure/lib/handbook/checklist'
-import { holderOf } from '@fairgarden/procedure/lib/handbook/inherit'
-import { policiesIn, type Handbook, type Origin, type Policy } from '@fairgarden/procedure/lib/handbook/model'
+import { couldSettle, goesBy, isOpen, questionsIn, standingOfItem, whoseIs, writtenFor, type Item, type Whose } from '@fairgarden/procedure/lib/handbook/checklist'
+import { policiesIn, type Handbook, type Policy } from '@fairgarden/procedure/lib/handbook/model'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { Folded } from '@fairgarden/procedure/lib/ui/Folds'
 import { InNumbers } from '@fairgarden/procedure/lib/ui/InNumbers'
@@ -32,51 +31,47 @@ function Settled({ handbook, item, draft }: { handbook: Handbook; item: Item; dr
   // The rules its steps turn on, each once: what most people come back to change.
   const shown = new Set([...sections.flatMap(({ section }) => policiesIn(section)), ...policies.map(({ policy }) => policy.id)])
   const used = [...new Set(procedures.flatMap(({ procedure }) => goesBy(procedure)))].filter((id) => !shown.has(id) && Object.hasOwn(handbook.policies, id))
-  const from = (holder?: Origin) =>
-    holder ? (
-      <Note>
-        <LocaleDrafts.ItemFrom name={holder.name} />
-      </Note>
-    ) : null
+  const whose = ({ holder, fixed }: Whose) => (holder ? <LocaleDrafts.ItemFrom name={holder.name} /> : fixed ? <LocaleDrafts.ItemInRepository /> : undefined)
+  const from = (thing: Whose) => (thing.fixed ? <Note>{whose(thing)}</Note> : null)
   return (
     <>
-      {sections.map(({ section, holder }) => {
+      {sections.map(({ section, holder, fixed }) => {
         const policy = section.policy ? handbook.policies[section.policy] : undefined
         return (
           <Stack tight key={`${holder?.id ?? ''}/${section.id}`}>
             <h3 className={type.typeSubhead}>{section.title || policy?.title}</h3>
-            {from(holder)}
+            {from({ holder, fixed })}
             <Prose>{section.text}</Prose>
             {policy ? <Rule handbook={handbook} policy={policy} /> : null}
           </Stack>
         )
       })}
-      {policies.map(({ policy, holder }) => (
+      {policies.map(({ policy, holder, fixed }) => (
         <Stack tight key={policy.id}>
           <h3 className={type.typeSubhead}>{policy.title}</h3>
-          {from(holder)}
+          {from({ holder, fixed })}
           <Rule handbook={handbook} policy={policy} />
         </Stack>
       ))}
       {used.map((id) => {
         const policy = handbook.policies[id]
-        const holder = holderOf(handbook, { kind: 'policies', id })
+        const { holder, fixed } = whoseIs(handbook, { kind: 'policies', id })
         return (
           <Stack tight key={id}>
-            <h3 className={type.typeSubhead}>{draft && !holder ? <TextLink render={<Link href={`/drafts/${draft}/policies/${id}`} />}>{policy.title}</TextLink> : policy.title}</h3>
-            {from(holder)}
+            <h3 className={type.typeSubhead}>{draft && !fixed ? <TextLink render={<Link href={`/drafts/${draft}/policies/${id}`} />}>{policy.title}</TextLink> : policy.title}</h3>
+            {from({ holder, fixed })}
             <Rule handbook={handbook} policy={policy} />
           </Stack>
         )
       })}
       {procedures.length > 0 ? (
         <Items>
-          {procedures.map(({ procedure: { id, title, purpose }, holder }) => (
+          {procedures.map(({ procedure: { id, title, purpose }, holder, fixed }) => (
             <Listed
               key={id}
-              href={draft && !holder ? `/drafts/${draft}/procedures/${id}` : undefined}
+              href={draft && !fixed ? `/drafts/${draft}/procedures/${id}` : undefined}
               title={title}
-              meta={holder ? <LocaleDrafts.ItemFrom name={holder.name} /> : undefined}
+              meta={whose({ holder, fixed })}
             >
               {purpose}
             </Listed>
@@ -111,9 +106,12 @@ export function ItemBody({
   toChange?: boolean
 }) {
   const standing = standingOfItem(handbook, item)
-  // Not only a parent's, which is nobody's to write over here.
   const { sections, procedures, policies } = writtenFor(handbook, item)
-  const ours = [...sections, ...procedures, ...policies].some(({ holder }) => !holder)
+  const written: Whose[] = [...sections, ...procedures, ...policies]
+  // Not only a parent's, or the repository's, which are nobody's to write over here.
+  const ours = written.some(({ fixed }) => !fixed)
+  // Beside a parent's, a group can write its own. The repository's is its own already.
+  const changeable = ours || written.some(({ holder }) => holder)
   const have = couldSettle(handbook, item)
   // The questions write what their own example is, so it is only another one that is worth offering beside them.
   const examples = item.starters.filter(({ questions }) => !item.form || !questions)
@@ -139,13 +137,13 @@ export function ItemBody({
                 </Button>
               ) : null}
             </Stack>
-            {action && !draft ? (
+            {action && !draft && changeable ? (
               <OneButton action={action} intent="open">
                 <LocaleDrafts.ItemChange />
               </OneButton>
             ) : null}
           </Section>
-          {draft && action && item.form ? (
+          {draft && action && item.form && changeable ? (
             <Section>
               <Folded title={ours ? <LocaleDrafts.ItemAgain /> : <LocaleDrafts.ItemOwn />} open={ours && toChange}>
                 <Note>{ours ? <LocaleDrafts.ItemAgainNote /> : <LocaleDrafts.ItemOwnNote />}</Note>
@@ -158,8 +156,8 @@ export function ItemBody({
                     <LocaleDrafts.ItemByHandNote />
                   </Note>
                   <Items>
-                    {sections.flatMap(({ section, holder }) => {
-                      const policy = section.policy && !holder ? handbook.policies[section.policy] : undefined
+                    {sections.flatMap(({ section, fixed }) => {
+                      const policy = section.policy && !fixed ? handbook.policies[section.policy] : undefined
                       return policy ? [<Listed key={section.id} href={`${at}/policies/${policy.id}`} title={policy.title} />] : []
                     })}
                     <Listed href={`${at}/bylaws`} title={<LocaleDrafts.ItemEditBylaws />} />

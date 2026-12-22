@@ -29,6 +29,8 @@ drafts-finished = Finished
 no-drafts = No drafts yet.
 cannot-draft = You can read drafts, and not change them. That takes a position, or being in a group.
 by-author = Started by { $name }
+# Who a draft is by, where it is what an update of the site left out: "Started by an update of the site".
+an-update = an update of the site
 updated = Changed { DATETIME($date, dateStyle: "medium") }
 group-membership = Everyone who votes
 group-officers = The officers
@@ -113,6 +115,8 @@ item-again = Change your answers
 item-again-note = It is written again from these, over what it says now.
 # { $name } is the parent organization whose rule it is.
 item-from = From { $name }, and binding here too.
+# Beside what settles something on the checklist: it is one of the files that the site is built from.
+item-in-repository = Kept in the repository, and changed there.
 item-own = Write one of your own as well
 item-own-note = It goes in your own bylaws, beside theirs.
 item-change = Change It in a Draft

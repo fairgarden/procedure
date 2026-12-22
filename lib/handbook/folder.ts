@@ -1,8 +1,12 @@
 import { parse } from 'yaml'
 import { isWorkedOut, responsibilitiesOf, type Responsibility } from './authority.ts'
+import { bindingsIn, inEffect, policiesBoundBy, policiesHeldTo, type BindingPolicy } from './bindings.ts'
+import { canonical } from './files.ts'
 import { commentsOf, layoutsIn, sectionsOf } from './markdown.ts'
-import { field, Handbook, namespaceOf, Policy, type Chapter, type Id, type Position } from './model.ts'
+import { field, Handbook, namespaceOf, Policy, termValue, type Binds, type Chapter, type Id, type Position } from './model.ts'
 import {
+  AFFILIATES,
+  affiliationFolder,
   changesFolder,
   chapterFolder,
   chaptersInOrder,
@@ -30,6 +34,7 @@ import {
 } from './pages.ts'
 import { readRecord, recordRego, RecordError, type RecordShape } from './records.ts'
 import { anchorOf, fileLink, handbookToRego, IN_MARKDOWN } from './rego.ts'
+import { agreementsIn, standardsIn } from './standards.ts'
 
 /**
  * The documents as a folder of files, for keeping in git and compiling when
@@ -65,7 +70,8 @@ import { anchorOf, fileLink, handbookToRego, IN_MARKDOWN } from './rego.ts'
  * `records.ts`): the organization in `organization.rego`, what it takes to
  * change the bylaws in `bylaws/changes/changes.rego`, each committee in its folder's
  * `committee.rego`, each position in the `positions/` of the body it sits on,
- * each procedure in its folder's `procedure.rego`, and what the checklist and
+ * each organization affiliated with this one in `affiliates/`, and what makes
+ * it one beside the words that do; each procedure in its folder's `procedure.rego`, and what the checklist and
  * its templates keep in `checklist.rego` and `templates.rego`, and where the
  * documents disagree with themselves in `inconsistencies.rego`. No JSON.
  *
@@ -112,6 +118,8 @@ const shapesIn = (namespace: Id) => ({
   inconsistencies: (): RecordShape => ({ kind: 'inconsistencies', pkg: `handbook${field(namespace)}.inconsistencies`, title: 'Where the documents disagree with themselves, still to be settled' }),
   // In its own folder, its purpose is on its page; beside the words that make it, it is said with the rest of it.
   committee: (id: Id, title: string, own: boolean): RecordShape => ({ kind: 'committee', pkg: `handbook${field(namespace)}.committees${field(id)}`, title, ...(own ? { onPage: { purpose: 'purpose' } } : {}) }),
+  affiliation: (id: Id, title: string): RecordShape => ({ kind: 'affiliation', pkg: `handbook${field(namespace)}.affiliations${field(id)}`, title }),
+  affiliate: (id: Id, title: string): RecordShape => ({ kind: 'affiliate', pkg: `handbook${field(namespace)}.affiliates${field(id)}`, title }),
   position: (id: Id, title: string): RecordShape => ({ kind: 'position', pkg: `handbook${field(namespace)}.positions${field(id)}`, title }),
   // Its purpose is in the comments beside it: on their own, or under its heading, beside the words that set it.
   procedure: (id: Id, title: string, under?: string): RecordShape => ({ kind: 'procedure', pkg: `handbook${field(namespace)}.procedures${field(id)}`, title, onPage: { purpose: under ?? 'purpose' }, page: COMMENTS }),
@@ -120,8 +128,8 @@ const shapesIn = (namespace: Id) => ({
 /** Rego the documents wrote: their own packages, and nobody else's. */
 const isOurRego = (text: string) => /^package (handbook|org\.fairgarden\.[a-z]+\.policies)[.[]/m.test(text)
 
-/** Where the documents keep anything: the folder of each body that adopts some of them, and the bylaws. */
-const OURS = /^(bylaws|membership|board|executive|committees)\//
+/** Where the documents keep anything: the folder of each body that adopts some of them, the bylaws, and who is affiliated. */
+const OURS = /^(bylaws|membership|board|executive|committees|affiliates)\//
 
 export { policyFolder, procedureFolder }
 
@@ -207,6 +215,43 @@ export const folderOf = (given: Handbook, { manifest, existing }: { manifest?: s
   }
   for (const position of Object.values(handbook.positions)) {
     put(positionFile(handbook, position), recordRego(position, { ...SHAPES.position(position.id, position.title), besides: { responsibilities: besides('positions', position.id, responsible.tasks) } }))
+  }
+
+  // What each is bound to, or will be once both sides have signed, by the policies that bind it: beside it, for procedure's own policies to answer from.
+  const standards = [...standardsIn(handbook)].map(([standard, { id }]) => [id, standard] as const)
+  const agreements = new Map([...agreementsIn(handbook)].map(([agreement, { chapter }]) => [`pnp/${chapter}`, agreement]))
+  const boundTo = (who: Binds['who']) => {
+    const bindings = bindingsIn(handbook).filter(({ binds }) => binds.who === who)
+    if (bindings.length === 0) return {}
+    const to = (binding: BindingPolicy | undefined, policies: Id[]) => {
+      if (!binding) return []
+      const ids = new Set(policies)
+      return [...new Set([...ids, ...standards.flatMap(([id, standard]) => (ids.has(id) ? [standard] : [])), ...binding.binds.to.flatMap((one) => agreements.get(one) ?? [])])].sort()
+    }
+    const having = (entries: (readonly [Id, unknown])[]) => (entries.length > 0 ? Object.fromEntries(entries) : undefined)
+    const settles = ({ terms = [] }: BindingPolicy) => Object.fromEntries(terms.map((term) => [term.id, termValue(term)]))
+    const signed = bindings.map((binding) => ({ binding, now: inEffect(binding) }))
+    return {
+      besides: {
+        boundTo: having(signed.flatMap(({ binding, now }) => (now ? [[binding.id, to(now, policiesHeldTo(handbook, binding))] as const] : []))),
+        // What was adopted, and is not signed: all of it, or what is new in it.
+        authorizedTo: having(
+          signed.flatMap(({ binding, now }) => {
+            const already = new Set(to(now, policiesHeldTo(handbook, binding)))
+            const more = to(binding, policiesBoundBy(handbook, binding)).filter((id) => !already.has(id))
+            return more.length > 0 ? [[binding.id, more] as const] : []
+          })
+        ),
+        // The terms gone by, where others were adopted since and wait to be signed.
+        signedTerms: having(signed.flatMap(({ binding, now }) => (now && canonical(now.terms ?? []) !== canonical(binding.terms ?? []) ? [[binding.id, settles(now)] as const] : []))),
+      },
+    }
+  }
+  for (const affiliation of Object.values(handbook.affiliations)) {
+    put(`${affiliationFolder(handbook, affiliation)}/${recordFile(affiliation.id, 'affiliation')}`, recordRego(affiliation, { ...SHAPES.affiliation(affiliation.id, affiliation.name), ...boundTo(`affiliation:${affiliation.id}`) }))
+  }
+  for (const affiliate of Object.values(handbook.affiliates)) {
+    put(`${AFFILIATES}/${recordFile(affiliate.id, 'affiliate')}`, recordRego(affiliate, { ...SHAPES.affiliate(affiliate.id, affiliate.name), withheld: true, ...boundTo(`affiliate:${affiliate.id}`) }))
   }
 
   for (const procedure of Object.values(handbook.procedures)) {
@@ -366,6 +411,8 @@ export const handbookFromFolder = (given: Folder): Handbook => {
   const folder: Folder = new Map([...given].map(([file, text]) => [file, file.endsWith('.md') ? unlinked(text, file) : text]))
   const committees: Record<Id, unknown> = {}
   const positions: Record<Id, unknown> = {}
+  const affiliations: Record<Id, unknown> = {}
+  const affiliates: Record<Id, unknown> = {}
   const procedures: Record<Id, unknown> = {}
   const policies: Record<Id, Policy> = {}
   const where = new Map<Id, string>()
@@ -391,6 +438,12 @@ export const handbookFromFolder = (given: Folder): Handbook => {
     } else if (base.endsWith('.position.rego')) {
       const position = recordIn(folder, file, 'position')
       if (position) positions[String(position.id)] = position
+    } else if (base.endsWith('.affiliation.rego')) {
+      const affiliation = recordIn(folder, file, 'affiliation')
+      if (affiliation) affiliations[String(affiliation.id)] = affiliation
+    } else if (base.endsWith('.affiliate.rego')) {
+      const affiliate = recordIn(folder, file, 'affiliate')
+      if (affiliate) affiliates[String(affiliate.id)] = affiliate
     } else {
       // A policy's rules, or something else of it: its tests and its standard say nothing of what it is.
       const policy = policyIn(folder, file)
@@ -420,6 +473,8 @@ export const handbookFromFolder = (given: Folder): Handbook => {
     policies,
     committees,
     positions,
+    affiliations,
+    affiliates,
     origins: Object.fromEntries(origins.map((origin) => [origin.id, origin])),
     ...(checklist ? { checklist } : {}),
     ...(inconsistencies ? { inconsistencies } : {}),

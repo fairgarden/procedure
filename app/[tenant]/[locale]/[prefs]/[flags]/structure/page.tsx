@@ -12,6 +12,7 @@ import { TryPolicy } from '@fairgarden/procedure/lib/ui/TryPolicy'
 import { boardName, hasBoard, hasExecutive } from '@fairgarden/procedure/lib/handbook/bodies'
 import { positionsOn } from '@fairgarden/procedure/lib/handbook/positions'
 import { adHocGroupsOf } from '@fairgarden/procedure/lib/people'
+import { Affiliates, hasAffiliates } from '@fairgarden/procedure/lib/ui/Affiliates'
 import { Handles } from '@fairgarden/procedure/lib/ui/Handles'
 import { EndGroup, NewGroup } from '@fairgarden/procedure/lib/ui/NewGroup'
 import { Note, Page, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
@@ -149,6 +150,15 @@ export default async function StructurePage({ params }: PageProps) {
           )
         })}
       </Section>
+
+      {hasAffiliates(handbook) ? (
+        <Section title={<Locale.Affiliates />}>
+          <Note>
+            <Locale.AffiliatesNote />
+          </Note>
+          <Affiliates handbook={handbook} linked />
+        </Section>
+      ) : null}
 
       <Section title={<Locale.AdHoc />}>
         <Note>

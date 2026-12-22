@@ -4,6 +4,7 @@ import { addChapter, placePolicy } from '../forms/outline.ts'
 import { articleFor } from './articles.ts'
 import { pathOf } from './files.ts'
 import { holderOf } from './inherit.ts'
+import { inRepository, isFixed } from './repository.ts'
 import { digestOfThing, noteWritten } from './written.ts'
 import { releaseOfStarter } from './releases.ts'
 import { STARTERS } from './library/index.ts'
@@ -155,7 +156,8 @@ export const takenOver = (handbook: Handbook, written: Written, overwrites: (id:
     const theirs = standard ? filled.get(standard) : undefined
     if (!theirs || theirs.kind !== policy.kind || holderOf(handbook, { kind: 'policies', id: theirs.id })) continue
     if (written.policies.some(({ id }) => id === theirs.id) || [...renamed.values(), ...kept.values()].includes(theirs.id)) continue
-    ;(overwrites(policy.id, theirs.id) ? renamed : kept).set(policy.id, theirs.id)
+    // One in the repository is gone by as it is, whatever would be written over here.
+    ;(!isFixed(handbook, { kind: 'policies', id: theirs.id }) && overwrites(policy.id, theirs.id) ? renamed : kept).set(policy.id, theirs.id)
   }
   if (renamed.size + kept.size === 0) return { written, renamed, kept }
   const to = (id: Id) => renamed.get(id) ?? kept.get(id) ?? id
@@ -189,7 +191,7 @@ export const sameNamed = (handbook: Handbook, written: Written): { written: Writ
   const ids = new Map<Id, Id>()
   const policies = written.policies.map((policy): Policy => {
     const theirs = Object.hasOwn(handbook.policies, policy.id) ? handbook.policies[policy.id] : undefined
-    if (!theirs || theirs.kind !== policy.kind || holderOf(handbook, { kind: 'policies', id: policy.id }) || !wordsAt(handbook, homes.get(policy.id))) return policy
+    if (!theirs || theirs.kind !== policy.kind || isFixed(handbook, { kind: 'policies', id: policy.id }) || !wordsAt(handbook, homes.get(policy.id))) return policy
     ids.set(policy.id, policy.id)
     return { ...policy, title: theirs.title, ...(theirs.purpose ? { purpose: theirs.purpose } : {}), ...(theirs.standard ? { standard: theirs.standard } : {}) } as Policy
   })
@@ -283,7 +285,7 @@ export const buildStarter = (handbook: Handbook, starter: Starter, given: Answer
     if (asItWas) withoutProcedure(handbook, id)
     else delete handbook.procedures[id].carriesOut
   }
-  for (const { id } of written.procedures) if (!holderOf(handbook, { kind: 'procedures', id })) delete handbook.procedures[id]
+  for (const { id } of written.procedures) if (!isFixed(handbook, { kind: 'procedures', id })) delete handbook.procedures[id]
   put(handbook, starter, written, written.policies.filter(own).map(({ id }) => id), { by, of: releaseOfStarter(starter) })
   keepSteps(handbook, worked, written.procedures.flatMap(({ id }) => handbook.procedures[id] ?? []))
   noteWords(handbook, starter, renamed)
@@ -301,7 +303,7 @@ export const buildStarter = (handbook: Handbook, starter: Starter, given: Answer
 const proceduresBy = (handbook: Handbook, by: Source): [id: Id, asItWas: boolean][] =>
   Object.values(handbook.procedures).flatMap((procedure): [Id, boolean][] => {
     const note = handbook.written?.[pathOf('procedures', procedure.id)]
-    return note?.by === by && !holderOf(handbook, { kind: 'procedures', id: procedure.id }) ? [[procedure.id, note.digest === digestOfThing(procedure)]] : []
+    return note?.by === by && !isFixed(handbook, { kind: 'procedures', id: procedure.id }) ? [[procedure.id, note.digest === digestOfThing(procedure)]] : []
   })
 
 const withoutProcedure = (handbook: Handbook, id: Id): void => {
@@ -356,7 +358,7 @@ export const put = (
   const policies = made.map((policy) => (over.includes(policy.id) && Object.hasOwn(handbook.policies, policy.id) ? carryOver(handbook.policies[policy.id], policy) : policy))
   // In its place wherever that is, and in every step that turns on it.
   for (const policy of policies) {
-    if (over.includes(policy.id) && Object.hasOwn(handbook.policies, policy.id) && !holderOf(handbook, { kind: 'policies', id: policy.id })) handbook.policies[policy.id] = policy
+    if (over.includes(policy.id) && Object.hasOwn(handbook.policies, policy.id) && !isFixed(handbook, { kind: 'policies', id: policy.id })) handbook.policies[policy.id] = policy
   }
   const fresh = new Set(policies.filter((policy) => !Object.hasOwn(handbook.policies, policy.id)).map((policy) => policy.id))
   for (const policy of policies) if (fresh.has(policy.id)) handbook.policies[policy.id] = policy
@@ -379,7 +381,7 @@ export const put = (
   const unplaced = wanted.filter(({ id }) => !handbook.pnp.chapters.some((chapter) => chapter.procedures.includes(id)))
   if (loose.length + unplaced.length === 0) return
   const name = title ?? named
-  const chapter = handbook.pnp.chapters.find((candidate) => candidate.title === name && !holderOf(handbook, { kind: 'chapters', id: candidate.id })) ?? newChapter(handbook, name, adoptedBy)
+  const chapter = handbook.pnp.chapters.find((candidate) => candidate.title === name && !isFixed(handbook, { kind: 'chapters', id: candidate.id })) ?? newChapter(handbook, name, adoptedBy)
   for (const { id } of unplaced) chapter.procedures.push(id)
   for (const policy of loose) placePolicy(handbook, policy.id, { place: 'pnp', chapter: chapter.id })
 }
@@ -391,7 +393,8 @@ const newChapter = (handbook: Handbook, title: string, adoptedBy?: 'membership')
   chapter.adoptedBy = adoptedBy
   const { chapters } = handbook.pnp
   chapters.splice(chapters.indexOf(chapter), 1)
-  chapters.splice(chapters.findLastIndex((other) => other.adoptedBy === 'membership') + 1, 0, chapter)
+  // Never among the repository's, whose own words name one another by number.
+  chapters.splice(chapters.findLastIndex((other) => other.adoptedBy === 'membership' || inRepository(handbook, { kind: 'chapters', id: other.id })) + 1, 0, chapter)
   return chapter
 }
 
@@ -399,7 +402,7 @@ const newChapter = (handbook: Handbook, title: string, adoptedBy?: 'membership')
 export const drop = (handbook: Handbook, ids: readonly Id[]): void => {
   const used = new Set(Object.values(handbook.procedures).flatMap(({ steps }) => steps.flatMap(({ policies }) => policies.map(({ policy }) => policy))))
   for (const id of ids) {
-    if (used.has(id) || !Object.hasOwn(handbook.policies, id) || holderOf(handbook, { kind: 'policies', id })) continue
+    if (used.has(id) || !Object.hasOwn(handbook.policies, id) || isFixed(handbook, { kind: 'policies', id })) continue
     delete handbook.policies[id]
     for (const article of handbook.bylaws.articles) article.sections = article.sections.filter(({ policy }) => policy !== id)
     for (const chapter of handbook.pnp.chapters) chapter.policies = chapter.policies.filter((policy) => policy !== id)

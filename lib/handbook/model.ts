@@ -478,11 +478,113 @@ export const ChoicePolicy = z.object({
 })
 export type ChoicePolicy = z.infer<typeof ChoicePolicy>
 
+/** What somebody can be bound to: the bylaws, or an article or section of them; a chapter of the P&P, or a part of one; or one policy. */
+export const BoundTo = z
+  .string()
+  .max(400)
+  .regex(/^(bylaws(\/[a-z][a-z0-9-]*){0,2}|pnp(\/[a-z][a-z0-9-]*)+|policies\/[a-z][a-z0-9-]*)$/)
+export type BoundTo = z.infer<typeof BoundTo>
+
+/** What a policy that binds somebody comes to, told apart by what it says. */
+export const AgreedDigest = z.string().regex(/^[0-9a-f]{64}$/)
+
+/** Something signed with a key, that anybody can check: a compact JWS. */
+export const Signed = z.string().max(4000).regex(/^[\w-]+\.[\w-]+\.[\w-]+$/)
+
+/**
+ * That a signature came from the organization's own site: what was signed,
+ * signed again with the key the site had that day, which is in it. The site has
+ * another every month, and none for long, so with it comes what shows that this
+ * one is the same organization's as signed before: `since` then, each key signed
+ * by the one before it. See `proofs.ts`.
+ */
+export const Proof = z.object({ signed: Signed, since: z.array(Signed).max(1000).optional() })
+export type Proof = z.infer<typeof Proof>
+
+/**
+ * An organization's signature: the name of whoever signed for it, and as what
+ * they did; or its seal, in place of a name or beside one.
+ */
+export const Signature = z
+  .object({
+    /** The day it was signed. */
+    on: Day,
+    /** The name they signed. */
+    name: line(200).optional(),
+    /** What they hold, which lets them: "President". */
+    as: line(200).optional(),
+    seal: z.literal(true).optional(),
+    /** Signed on paper, and written down here by an officer who has seen it. */
+    paper: z.literal(true).optional(),
+    proof: Proof.optional(),
+  })
+  .refine(({ name, seal }) => Boolean(name || seal), 'A signature is a name, or the seal')
+export type Signature = z.infer<typeof Signature>
+
+/**
+ * Both sides signing it: the whole of it the first time, and what has changed
+ * since they last did each time after. It is of the documents that were in
+ * force at one moment, which is all that has to be kept of what was signed:
+ * they are the same whenever they are asked for.
+ */
+export const Signing = z.object({
+  asOf: z.iso.datetime(),
+  /** What they said of it, told apart by what they said: see `agreed.ts`. */
+  digest: AgreedDigest,
+  /** What it bound them to by then, and on which terms: what is gone by until they sign again. */
+  to: z.array(BoundTo).max(60),
+  /** Every policy among that, by its id: one that was added since binds nobody who has not signed it. */
+  policies: z.array(Id).max(400),
+  terms: z.array(Term).max(40).optional(),
+  us: Signature.optional(),
+  them: Signature.optional(),
+})
+export type Signing = z.infer<typeof Signing>
+
+/**
+ * Who a policy binds, and to what, which makes it a binding policy: one
+ * affiliate, or everyone that is one kind of affiliate. What they are bound to
+ * stays as it was adopted, and says nothing of who they are, so another one is
+ * bound by a policy of its own, or by becoming a licensee, and never by
+ * changing the agreement itself. See `bindings.ts`.
+ */
+export const Binds = z.object({
+  who: z.templateLiteral([z.enum(['affiliate:', 'affiliation:']), z.string().regex(ID_PATTERN).max(MAX_ID)]),
+  to: z.array(BoundTo).max(60),
+  /**
+   * Where it takes both sides to sign, as an agreement does: each time they
+   * have, the latest last. Adopting it authorizes it, as a board does before
+   * its president signs, and it is in effect once both have. Left out, it is
+   * in effect as soon as it is adopted.
+   */
+  signings: z.array(Signing).max(200).optional(),
+})
+export type Binds = z.infer<typeof Binds>
+
+/**
+ * That this organization agrees to be bound by a policy that another adopted,
+ * as a garden does to its land trust's: decided here the way anything is, and
+ * before anybody signs for it. What was agreed to is the policy as it read then.
+ */
+export const Agrees = z.object({
+  /** The other organization, by its documents' namespace. */
+  with: Namespace,
+  /** Its binding policy, by its id there. */
+  to: Id,
+  /** What that said, and what it binds this one to: see `agreed.ts`. */
+  digest: AgreedDigest,
+})
+export type Agrees = z.infer<typeof Agrees>
+
 /** Something to keep to, rather than to decide: its words, and what they settle. */
 export const StatementPolicy = z.object({
   ...described,
   kind: z.literal('statement'),
   text: prose(),
+  /** Whom it binds, and to what: its terms are then what those policies go by for them. */
+  binds: Binds.optional(),
+  /** That this organization agrees to be bound by another's: see `Agrees`. */
+  agrees: Agrees.optional(),
 })
 export type StatementPolicy = z.infer<typeof StatementPolicy>
 
@@ -677,6 +779,8 @@ export type BylawsChanges = z.infer<typeof BylawsChanges>
 export const ProceduresChanges = z.object({
   /** How many people approve it for each part it touches. */
   approvals: z.number().int().min(1).max(20),
+  /** The days an organization that follows these documents has to look over a change to them, and go by it. No set time when left out. */
+  affiliatesWithin: z.number().int().min(1).max(730).optional(),
 })
 export type ProceduresChanges = z.infer<typeof ProceduresChanges>
 
@@ -707,6 +811,8 @@ export const Position = z.object({
   /** How somebody comes to hold it. */
   chosen: z.enum(CHOSEN).optional(),
   on: z.array(BodyRef).max(20),
+  /** Signs for the organization what it has decided to: see `signatoriesOf` in `bindings.ts`. */
+  signs: z.literal(true).optional(),
   /** Which of the basics wrote it: see `basics.ts`. */
   covers: Id.optional(),
   /** The words that make it, where the documents have them, as the bylaws' section on the officers. */
@@ -740,6 +846,48 @@ export const Committee = z.object({
   setIn: SetIn.optional(),
 })
 export type Committee = z.infer<typeof Committee>
+
+/**
+ * What another organization can be to this one, as its documents make it: a
+ * member garden, by a section of its bylaws; a licensee, by the license
+ * agreement it signs with each. It is a matter of policy, so it names the
+ * words that make it so, and is kept beside them.
+ */
+export const Affiliation = z.object({
+  id: Id,
+  /** What one is called: "Licensee". */
+  name: line(),
+  /** The words that make one: the bylaws' section on who belongs, or an agreement in the P&P. */
+  setIn: SetIn.optional(),
+})
+export type Affiliation = z.infer<typeof Affiliation>
+
+/**
+ * Where an organization's own service is: somewhere this one sends what it
+ * adopts, and signed, so always over TLS, but on somebody's own machine.
+ */
+export const isServiceUrl = (url: string): boolean => {
+  if (!URL.canParse(url)) return false
+  const { protocol, hostname, username, password, search, hash } = new URL(url)
+  if (username || password || search || hash) return false
+  return protocol === 'https:' || (protocol === 'http:' && (hostname === 'localhost' || hostname.endsWith('.localhost')))
+}
+
+/**
+ * An organization affiliated with this one, which goes by its documents: a
+ * garden of a land trust's. Who they are is adopted like the rest, so nobody is
+ * given the documents, or told of a change to them, that has not been agreed to.
+ */
+export const Affiliate = z.object({
+  id: Id,
+  /** Its name, in full: "Maple Street Garden". */
+  name: line(),
+  /** What it is to this one: each an affiliation's id. */
+  affiliations: z.array(Id).max(20),
+  /** Its own procedure service, where it has one: it is told there of what is adopted here. */
+  url: z.string().max(400).refine(isServiceUrl, 'It is not a whole https address').optional(),
+})
+export type Affiliate = z.infer<typeof Affiliate>
 
 export const isTimeZone = (zone: string): boolean => {
   try {
@@ -929,6 +1077,29 @@ export const Written = z.object({
 })
 export type Written = z.infer<typeof Written>
 
+/**
+ * What of the documents an organization keeps in its repository, as files the
+ * site is built from, and not only here: see `repository.ts`.
+ */
+export const Repository = z.object({
+  /** A digest of all of it, by which one deployment's is told from another's. */
+  digest: z.string().max(64),
+  /** When the site it came with was built: a later one's takes its place, and an earlier one's never does. */
+  builtAt: z.iso.datetime(),
+  /** Where it is kept, for whoever would change it there. */
+  url: z.url({ protocol: /^https?$/ }).max(400).optional(),
+  /** Each thing of it, and a digest of it as it came, by which the checks know that nobody here has changed it. */
+  holds: z.record(z.string().max(200), z.string().max(64)),
+  /**
+   * Whether a draft here can change it all the same, by proposing it there: see
+   * `pulls.ts`. As the site is set up when it is read, and never kept.
+   */
+  changeable: z.boolean().optional(),
+  /** Whether anybody at all can read it where it is kept. As the site was built, and never kept. */
+  public: z.boolean().optional(),
+})
+export type Repository = z.infer<typeof Repository>
+
 /** Everything, at one moment. */
 export const Handbook = z.object({
   organization: Organization,
@@ -943,12 +1114,17 @@ export const Handbook = z.object({
   policies: z.record(Id, Policy),
   committees: z.record(Id, Committee),
   positions: z.record(Id, Position),
+  /** What another organization can be to this one, and those that are: see `affiliates.ts`. */
+  affiliations: z.record(Id, Affiliation),
+  affiliates: z.record(Id, Affiliate),
   origins: z.record(Id, Origin),
   checklist: Checklist.optional(),
   /** Where the documents disagree with themselves, still to be settled. */
   inconsistencies: z.array(Inconsistency).max(60).optional(),
   answers: z.record(Id, Said).optional(),
   written: z.record(z.string().max(200), Written).optional(),
+  /** What of all this is kept in the organization's repository, where any is. */
+  repository: Repository.optional(),
 })
 export type Handbook = z.infer<typeof Handbook>
 
@@ -961,6 +1137,8 @@ export const emptyHandbook = (name = ''): Handbook => ({
   policies: {},
   committees: {},
   positions: {},
+  affiliations: {},
+  affiliates: {},
   origins: {},
 })
 

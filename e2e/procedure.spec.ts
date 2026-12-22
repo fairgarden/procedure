@@ -16,8 +16,8 @@ const ROOT = path.resolve(import.meta.dirname, '..')
 const ANA = 'ana-1@example.com'
 const SAM = 'sam-1@example.com'
 
-/** Sign in through the mock id service's development screens. */
-const signIn = async (browser: Browser, email: string): Promise<Page> => {
+/** Sign in through the mock id service's development screens, to the overview, or whatever they are shown in its place. */
+const signIn = async (browser: Browser, email: string, heading = 'Overview'): Promise<Page> => {
   const page = await (await browser.newContext()).newPage()
   await page.goto('/')
   await page.getByRole('link', { name: 'Sign In' }).click()
@@ -26,7 +26,7 @@ const signIn = async (browser: Browser, email: string): Promise<Page> => {
   await page.getByPlaceholder('and password').fill('anything')
   await page.getByRole('button', { name: 'Sign-in' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
-  await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible()
   return page
 }
 
@@ -452,12 +452,12 @@ test('a policy in force says when it changed, and is looked over or changed from
   await press(page, 'Give Up This Draft')
 })
 
-test('what is in force is taken to an AI agent, by somebody signed in', async ({ browser }) => {
-  const guest = await signIn(browser, 'guest-2@example.com')
-  await guest.goto('/policies/who-may-borrow-a-power-tool')
-  await guest.getByRole('link', { name: 'Ask an AI Agent', exact: true }).click()
-  await expect(guest.getByRole('heading', { name: 'Ask an AI agent about “Who may borrow a power tool”', level: 1 })).toBeVisible()
-  const prompt = await copying(guest, 'Copy the Prompt')
+test('what is in force is taken to an AI agent, by any member', async ({ browser }) => {
+  const kim = await signIn(browser, 'kim-1@example.com')
+  await kim.goto('/policies/who-may-borrow-a-power-tool')
+  await kim.getByRole('link', { name: 'Ask an AI Agent', exact: true }).click()
+  await expect(kim.getByRole('heading', { name: 'Ask an AI agent about “Who may borrow a power tool”', level: 1 })).toBeVisible()
+  const prompt = await copying(kim, 'Copy the Prompt')
   expect(prompt).toContain('In force: version 2')
   expect(prompt).toContain('package handbook["maple-street-garden"].policies["who-may-borrow-a-power-tool"]')
   expect(prompt).toContain('I am asking about "Who may borrow a power tool"')
@@ -494,13 +494,25 @@ test('it prints, and is written as files', async ({ browser }) => {
   expect(existsSync(path.join(policy, 'who-may-borrow-a-power-tool_test.rego'))).toBe(true)
 })
 
-test('a member works on a draft once it is given to the membership, and a guest only reads', async ({ browser }) => {
-  const guest = await signIn(browser, 'guest-1@example.com')
-  await guest.goto('/drafts')
-  await expect(guest.getByText('You can read drafts, and not change them.')).toBeVisible()
-  await guest.goto('/procedures')
-  await expect(guest.getByText('Someone borrows a tool').first()).toBeVisible()
+test('somebody with an account who is not a member reads nothing, and is told how to come in', async ({ browser }) => {
+  const guest = await signIn(browser, 'guest-1@example.com', 'This is for members')
+  await expect(guest.getByText('guest-1@example.com')).toBeVisible()
+  await expect(guest.getByRole('link', { name: 'Check Again' })).toBeVisible()
+  await expect(guest.getByRole('navigation').getByRole('link', { name: 'Drafts' })).toHaveCount(0)
+  for (const page of ['/procedures', '/bylaws', '/drafts', '/versions', '/policies/who-may-borrow-a-power-tool', '/print/bylaws']) {
+    await guest.goto(page)
+    await expect(guest).toHaveURL(/:3140\/$/)
+    await expect(guest.getByRole('heading', { name: 'This is for members', level: 1 })).toBeVisible()
+  }
+  for (const file of ['/ask/prompt', '/api/v1alpha1/policies', '/api/v1alpha1/handbooks/current', '/api/v1alpha1/revisions/current/bundle']) {
+    expect((await guest.request.get(file)).status(), file).toBe(401)
+  }
+  // They came with the wrong account, say: the way out is where it always is.
+  await guest.getByRole('button', { name: 'Account' }).click()
+  await expect(guest.getByRole('button', { name: 'Sign Out' })).toBeVisible()
+})
 
+test('a member works on a draft once it is given to the membership', async ({ browser }) => {
   const lee = await signIn(browser, 'lee-1@example.com')
   await lee.goto('/drafts')
   await lee.getByLabel('What is it about?').fill('Who we are')
@@ -521,11 +533,6 @@ test('a member works on a draft once it is given to the membership, and a guest 
   await kim.getByLabel('In your words').fill('Anyone who gardens here.')
   await press(kim, 'Save')
   await expect(kim.getByRole('complementary')).toContainText('Anyone who gardens here.')
-
-  // Somebody who is in no group that works on it is sent back to read it.
-  await guest.goto(bylaws)
-  await expect(guest).toHaveURL(bylaws.replace('/bylaws', ''))
-  await expect(guest.getByRole('button', { name: /^Write by hand/ })).toHaveCount(0)
 
   await kim.goto(bylaws.replace('/bylaws', ''))
   await saveVersion(kim, 'Who we are')
@@ -669,11 +676,13 @@ test('the checklist leads the overview, and an answer there starts the draft', a
   // Named for what its answers settled: the procedure for a complaint comes with them.
   await expect(page.getByRole('listitem').filter({ hasText: 'What happens when one member has a complaint' })).toContainText('On its way in “Grievances and handling a complaint”')
 
-  // Somebody in no group reads it, and is not asked to write.
-  const guest = await signIn(browser, 'guest-1@example.com')
-  await guest.goto('/drafts/new/meetings')
-  await expect(guest.getByRole('heading', { name: 'Meetings', level: 1 })).toBeVisible()
-  await expect(guest.getByRole('button', { name: 'Write It From These Answers' })).toHaveCount(0)
+  // A member who is in no group that works on it is sent back from its editor, to read it.
+  const grievances = await page.getByRole('listitem').filter({ hasText: 'What happens when one member has a complaint' }).getByRole('link').first().getAttribute('href')
+  const draft = grievances!.replace(/^(\/drafts\/[0-9a-f]+).*$/, '$1')
+  const kim = await signIn(browser, 'kim-1@example.com')
+  await kim.goto(`${draft}/bylaws`)
+  await expect(kim).toHaveURL(new RegExp(`${draft}$`))
+  await expect(kim.getByRole('button', { name: /^Write by hand/ })).toHaveCount(0)
 })
 
 test('a board is asked about only where there is one, and is a body of its own', async ({ browser }) => {
@@ -734,4 +743,55 @@ test('a rule in force is found by what somebody types, and a link to it still an
   expect((await sam.goto('/policies/nothing-like-this'))?.status()).toBe(404)
   await expect(sam.getByRole('heading', { name: 'There is nothing here' })).toBeVisible()
   await expect(sam.getByRole('main').getByRole('link', { name: 'Policies and Procedures' })).toBeVisible()
+})
+
+test('an agreement binds another organization once both have signed it, and is kept as a PDF', async ({ browser }) => {
+  const ana = await signIn(browser, ANA)
+  await ana.goto('/drafts')
+  await ana.getByLabel('What is it about?').fill('Oak Street Garden joins us')
+  // Past what it suggests.
+  await ana.keyboard.press('Tab')
+  await ana.getByRole('button', { name: 'Start It', exact: true }).click()
+  await expect(ana).toHaveURL(/\/drafts\/[0-9a-f]+/)
+  const at = new URL(ana.url()).pathname.match(/^\/drafts\/[0-9a-f]+/)![0]
+
+  // Who they are to the group, and then what they keep to: neither changes what the bylaws say.
+  await ana.goto(`${at}/affiliates`)
+  await ana.getByLabel('Another one').fill('Partner')
+  await press(ana, 'Add It')
+  await ana.getByLabel('Another organization').fill('Oak Street Garden')
+  await press(ana, 'Add an Organization')
+  await ana.getByRole('checkbox', { name: 'Partner' }).click()
+  await press(ana, 'Save')
+  await pick(ana, 'Who is bound?', 'Oak Street Garden')
+  await pick(ana, 'To what?', 'Bylaws')
+  await ana.getByRole('button', { name: 'Write It' }).click()
+  await expect(ana).toHaveURL(/\/policies\/oak-street-garden-bylaws$/)
+  await ana.goto(at)
+  await press(ana, 'Send It for Review')
+  const sam = await signIn(browser, SAM)
+  await sam.goto(at)
+  await press(sam, 'Approve')
+  await press(sam, 'Adopt It')
+  await expect(sam.getByText('This was adopted')).toBeVisible()
+
+  const binding = '/policies/oak-street-garden-bylaws'
+  await sam.goto(binding)
+  await expect(sam.getByText('Agreed to, and not in effect yet')).toBeVisible()
+
+  // On paper, both of them: Oak Street has no site, and nobody here has signed in who is the one that signs.
+  for (const who of ['Sam Reyes', 'Cleo Marsh']) {
+    await sam.getByRole('button', { name: 'It was signed on paper' }).first().click()
+    await sam.getByLabel('Who signed it').first().fill(who)
+    await sam.getByLabel('The day it was signed').first().fill('2026-12-01')
+    await press(sam, 'Write It Down')
+    await expect(sam.getByText(who, { exact: true })).toBeVisible()
+  }
+  await expect(sam.getByText('Both sides have signed it, as of December 1, 2026.')).toBeVisible()
+
+  await sam.getByRole('link', { name: 'Read or download what was signed' }).click()
+  await expect(sam).toHaveURL(new RegExp(`${binding}/signed/1$`))
+  const [pdf] = await Promise.all([sam.waitForEvent('download', { timeout: 60_000 }), sam.getByRole('link', { name: 'Download PDF' }).click()])
+  expect(pdf.suggestedFilename()).toBe('oak-street-garden-bylaws-1.pdf')
+  expect(readFileSync(await pdf.path()).subarray(0, 5).toString()).toBe('%PDF-')
 })

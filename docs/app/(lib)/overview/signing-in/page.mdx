@@ -16,9 +16,15 @@ Mounted beside the id service in a monolith, it is enrolled by itself
 ```bash
 FG_ID_SERVICE_PROCEDURE_URL=https://procedures.example.org
 FG_ID_SERVICE_PROCEDURE_NAME=Procedures
+FG_ID_SERVICE_PROCEDURE_REQUIRES=membership
 ```
 
 and finds its public keys at `/auth/jwks`. The two share no secret.
+
+The last says that this service is no use without knowing whether somebody is a
+member, since [only members come in](/overview/groups#who-can-come-in). So the id
+service shows the membership as always shared here, as the account ID is, and asks
+anybody who declined it before that once more. A monolith says so by itself.
 
 ## What is kept
 

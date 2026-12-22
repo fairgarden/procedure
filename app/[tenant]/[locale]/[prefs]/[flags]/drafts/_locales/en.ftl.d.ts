@@ -147,6 +147,14 @@ export interface Messages {
     name: string | number | NumberValue | Date | DateValue
   }>
   /**
+   * Who a draft is by, where it is what an update of the site left out: "Started by an update of the site".
+   *
+   * ```ftl
+   * an-update = an update of the site
+   * ```
+   */
+  AnUpdate: Message<Record<never, never>>
+  /**
    * ```ftl
    * updated = Changed { DATETIME($date, dateStyle: "medium") }
    * ```
@@ -544,6 +552,14 @@ export interface Messages {
   ItemFrom: Message<{
     name: string | number | NumberValue | Date | DateValue
   }>
+  /**
+   * Beside what settles something on the checklist: it is one of the files that the site is built from.
+   *
+   * ```ftl
+   * item-in-repository = Kept in the repository, and changed there.
+   * ```
+   */
+  ItemInRepository: Message<Record<never, never>>
   /**
    * ```ftl
    * item-own = Write one of your own as well

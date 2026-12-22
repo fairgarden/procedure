@@ -4,7 +4,8 @@ import { BackToDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]
 import { StructureEditor } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/StructureEditor'
 import { saveStructure } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { editorOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
-import { Page } from '@fairgarden/procedure/lib/ui/Page'
+import { onlyThere } from '@fairgarden/procedure/lib/handbook/repository'
+import { Note, Page } from '@fairgarden/procedure/lib/ui/Page'
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: await LocaleDrafts.Structure.text() }
@@ -13,8 +14,17 @@ export async function generateMetadata(): Promise<Metadata> {
 /** The positions and committees there are, apart from anybody in them. */
 export default async function StructurePage({ params }: { params: Promise<DraftParams> }) {
   const { place, draft, handbook } = await editorOf(params, '/structure')
+  const kept = [
+    ...Object.values(handbook.committees).flatMap(({ id, name }) => (onlyThere(handbook, { kind: 'committees', id }) ? [name] : [])),
+    ...Object.values(handbook.positions).flatMap(({ id, title }) => (onlyThere(handbook, { kind: 'positions', id }) ? [title] : [])),
+  ]
   return (
     <Page eyebrow={<BackToDraft draft={draft} />} title={<LocaleDrafts.Structure />} lede={<LocaleDrafts.StructureLede />}>
+      {kept.length > 0 ? (
+        <Note>
+          <LocaleDrafts.RepositoryStructure titles={new Intl.ListFormat(place.locale).format(kept)} />
+        </Note>
+      ) : null}
       <StructureEditor handbook={handbook} action={saveStructure.bind(null, place, draft.id)} seen="" />
     </Page>
   )

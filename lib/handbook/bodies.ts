@@ -1,7 +1,7 @@
 import { additionsSaid } from './additions.ts'
 import { apartFromTyped, calling, MEMBERS, votersOf } from './calling.ts'
 import { pathOf } from './files.ts'
-import { holderOf } from './inherit.ts'
+import { isFixed } from './repository.ts'
 import { decides, type Article, type BodyRef, type Handbook, type Inconsistency, type Organization, type Source } from './model.ts'
 import { everywhere, rename, saying } from './naming.ts'
 import type { Answers, Question } from './questions.ts'
@@ -159,7 +159,7 @@ export const setVoters = (handbook: Handbook, { boardRun = false, member }: { bo
 
   for (const kind of ['policies', 'procedures'] as const) {
     for (const [id, thing] of Object.entries(handbook[kind])) {
-      if (holderOf(handbook, { kind, id })) continue
+      if (isFixed(handbook, { kind, id })) continue
       const path = pathOf(kind, id)
       const note = handbook.written?.[path]
       const asWritten = note !== undefined && note.digest === digestOfThing(thing)
@@ -174,17 +174,17 @@ export const setVoters = (handbook: Handbook, { boardRun = false, member }: { bo
     ...[...(policy ? [policy] : []), ...also].flatMap((id) => handbook.written?.[pathOf('policies', id)]?.by ?? []),
   ]
   bylaws.articles = bylaws.articles.map((article) => {
-    if (holderOf(handbook, { kind: 'articles', id: article.id })) return article
+    if (isFixed(handbook, { kind: 'articles', id: article.id })) return article
     const { sections, ...rest } = article
     return { ...said(rest, sections.flatMap(sourcesOf), article.title), sections: sections.map((section) => said(section, sourcesOf(section), section.title)) }
   })
   pnp.chapters = pnp.chapters.map((chapter) => {
-    if (holderOf(handbook, { kind: 'chapters', id: chapter.id })) return chapter
+    if (isFixed(handbook, { kind: 'chapters', id: chapter.id })) return chapter
     const from = [...chapter.policies.map((id) => pathOf('policies', id)), ...chapter.procedures.map((id) => pathOf('procedures', id))]
     return said(chapter, from.flatMap((path) => handbook.written?.[path]?.by ?? []), chapter.title)
   })
-  for (const [id, position] of Object.entries(handbook.positions)) handbook.positions[id] = said(position, position.covers ? [`basic:${position.covers}`] : [], position.title)
-  for (const [id, committee] of Object.entries(handbook.committees)) handbook.committees[id] = said(committee, [], committee.name)
+  for (const [id, position] of Object.entries(handbook.positions)) if (!isFixed(handbook, { kind: 'positions', id })) handbook.positions[id] = said(position, position.covers ? [`basic:${position.covers}`] : [], position.title)
+  for (const [id, committee] of Object.entries(handbook.committees)) if (!isFixed(handbook, { kind: 'committees', id })) handbook.committees[id] = said(committee, [], committee.name)
 
   const rest = (handbook.inconsistencies ?? []).filter(({ id }) => id !== CALLED)
   const places = [...new Set(theirs)]

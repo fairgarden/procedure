@@ -5,6 +5,7 @@ import { bylawsText, proceduresText, referenceOf } from '../handbook/document.ts
 import { shareName } from '../handbook/english.ts'
 import { linksIn } from '../handbook/links.ts'
 import type { Handbook, Id } from '../handbook/model.ts'
+import { fixedHere } from '../handbook/repository.ts'
 import { policyPath, policyToRego, regoOptions } from '../handbook/rego.ts'
 import { isComplete, problemsIn } from '../handbook/structure.ts'
 import { sidesOf } from '../handbook/text.ts'
@@ -50,7 +51,7 @@ const titleOf = (path: string, sides: readonly Handbook[]): string => {
   const [folder, file = ''] = path.split('/')
   const id = file.replace(/\.json$/, '')
   for (const handbook of sides) {
-    const kept = folder === 'policies' || folder === 'procedures' || folder === 'positions' ? handbook[folder][id]?.title : folder === 'committees' ? handbook.committees[id]?.name : undefined
+    const kept = folder === 'policies' || folder === 'procedures' || folder === 'positions' ? handbook[folder][id]?.title : folder === 'committees' || folder === 'affiliations' || folder === 'affiliates' ? handbook[folder][id]?.name : undefined
     if (kept) return `${kept} (${path})`
   }
   return path
@@ -58,6 +59,7 @@ const titleOf = (path: string, sides: readonly Handbook[]): string => {
 
 /** What is so of the documents, and is not in them. They are changed by the rules `current`ly in force, and not by the ones a draft would have. */
 const aboutThem = (handbook: Handbook, { today, inForce }: Told, draft?: DraftTold, current: Handbook = handbook): string => {
+  const fixed = fixedHere(handbook)
   const { organization, origins } = handbook
   const { bylaws, pnp } = inForce ? current : handbook
   const { noticeDays, votes, quorum } = bylaws.changes
@@ -74,9 +76,10 @@ const aboutThem = (handbook: Handbook, { today, inForce }: Told, draft?: DraftTo
     `To change the P&P takes ${pnp.changes.approvals === 1 ? 'one approval' : `${pnp.changes.approvals} approvals`} from whoever looks after each part it touches.`,
     ...Object.values(origins).map(({ name, kind, holds }) =>
       kind === 'parent'
-        ? `The group follows ${name}, whose rules bind it and are not its own to change: ${Object.keys(holds ?? {}).join(', ') || 'none'}.`
+        ? `The group follows ${name}, whose rules bind it and are not its own to change${holds ? `: ${Object.keys(holds).join(', ') || 'none'}` : ''}.`
         : `Some of it was taken over from ${name}, and is the group's own now.`
     ),
+    fixed.length > 0 && `These are kept in the repository this site is built from. They are in force, are changed there, and cannot be changed or taken out here: ${fixed.join(', ')}.`,
     going.length > 0 && ['Policies that go by another:', ...going].join('\n')
   )
 }
@@ -174,6 +177,7 @@ const PLACES = `- Start from what people do. A procedure says who does what, ste
 - What is done again and again, as watering or a report each quarter, is a "schedule" term of the policy that says how often and who sees to it. How it is done is a procedure that names it in "carriesOut".
 - A budget the members adopt is a policy of its own, "the-budget", with a "fiscal-year" term and a "budget-line" term for each line: what comes in and what goes out, by category, each with its reason, and who may spend it where it says. While it is not yet in effect, the one before it stays, as "the-previous-budget". Only those two are kept.
 - Name everything for what it is or decides ("who-may-vote", "the-annual-meeting"), never by its number or where it is printed. Where the group writes rules for groups under it, as a land trust for its gardens, start their ids with a word for them ("garden-annual-budget"), and give those that bind them "bindsFollowers".
+- An agreement says what anybody who signs it agrees to, and never who has. Another organization is bound to it by a policy of its own, a statement with "binds": who, what to keep to, and as its terms what is settled for them alone, such as an amount. Leave its "signings" as they are, and the "digest" of an "agrees": only the app writes those.
 - Refer to another part by the number the documents print for it now: "Section 2.5", "Article 3 of these Bylaws", "Policy 2.1", "Chapter 2". Where something moves or is numbered again, find every reference to it and correct the number.
 - Where the group has no view, Robert's Rules of Order is the usual answer. Say that it is.`
 
