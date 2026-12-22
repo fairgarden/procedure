@@ -225,3 +225,15 @@ describe('an answer that is not one', () => {
     for (const id of liar.policies) expect(() => liar.evaluate(id, {}), id).toThrow(EvaluationError)
   })
 })
+
+describe('documents with a great deal to say', () => {
+  it('open, and answer, however many words they have', async () => {
+    // Past what a small memory holds, as an organization's with a parent's beside it are.
+    const words = 'Everybody who comes is welcome. '.repeat(200).trim()
+    const statements = Array.from({ length: 70 }, (_, index) => ({ id: `saying-${index}`, title: `Saying ${index}`, topic: 'other' as const, kind: 'statement' as const, text: `${words} ${index}.` }))
+    const { archive } = await compileHandbook(handbookOf(...statements))
+    const evaluator = await openBundle(archive!)
+    for (const { id, text } of [statements[0], statements.at(-1)!]) expect(evaluator.evaluate(id, {})).toMatchObject({ kind: 'statement', statement: text })
+  }, 60_000)
+})
+

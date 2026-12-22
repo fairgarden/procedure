@@ -36,6 +36,14 @@ case "$mode:$1" in
     exit 2 ;;
   slow:check)
     exec sleep 5 ;;
+  fail-check-slow-build:check)
+    echo '{"errors":[{"message":"something is wrong","code":"rego_type_error"}]}' >&2
+    exit 1 ;;
+  fail-check-slow-build:build)
+    exec sleep 20 ;;
+  fail-both:*)
+    echo "{\"errors\":[{\"message\":\"the $1 is wrong\",\"code\":\"rego_type_error\"}]}" >&2
+    exit 1 ;;
 esac
 exec ${JSON.stringify(real)} "$@"
 `
@@ -113,5 +121,21 @@ describe('opa, as the compiler runs it', () => {
     expect((error as Error).message).toMatch(/took longer than 0\.3 seconds/)
     expect(Date.now() - started).toBeLessThan(3000)
     expect(readdirSync(scratch)).toEqual([])
+  })
+
+  it('checks and builds at once, and stops building what does not pass', async () => {
+    mode('fail-check-slow-build')
+    const started = performance.now()
+    const error = await compileHandbook(handbookOf(membership(), purchases())).catch((caught: unknown) => caught)
+    expect((error as CompileError).messages[0]).toContain('something is wrong')
+    expect(performance.now() - started).toBeLessThan(10_000)
+    // Nobody is still writing where it was.
+    expect(readdirSync(scratch).filter((name) => name.startsWith('fg-procedure-'))).toEqual([])
+  })
+
+  it('says what the check found, where building it failed too', async () => {
+    mode('fail-both')
+    const error = await compileHandbook(handbookOf(membership(), purchases())).catch((caught: unknown) => caught)
+    expect((error as CompileError).messages[0]).toContain('the check is wrong')
   })
 })

@@ -102,3 +102,22 @@ describe('compiling a handbook', () => {
     expect(disclosed.sources).toHaveLength(1)
   })
 })
+
+describe('what compiles it', () => {
+  it('can be anything that makes the bundle opa makes, given the rules and their tests apart', async () => {
+    const handbook = handbookOf(membership())
+    const asked: { bundle: string[]; tests: string[] }[] = []
+    const { opaCli } = await import('../../lib/handbook/opa-cli.ts')
+    const compiled = await compileHandbook(handbook, {
+      compiler: {
+        compile(rego, options) {
+          asked.push({ bundle: rego.bundle.map(({ path }) => path), tests: rego.tests.map(({ path }) => path) })
+          return opaCli.compile(rego, options)
+        },
+      },
+    })
+    expect(asked).toEqual([{ bundle: expect.arrayContaining(['.manifest']), tests: ['handbook/tests/becoming-a-member_test.rego'] }])
+    expect(compiled.digest).toBe((await compileHandbook(handbook)).digest)
+  })
+})
+
