@@ -49,11 +49,11 @@
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",
     "@electric-sql/pglite-socket": "^0.3.1",
-    "@fairgarden/distribution": "^0.1.0-alpha.9",
+    "@fairgarden/distribution": "^0.1.0-alpha.13",
     "@fairgarden/indicators": "^0.1.0-alpha.3",
     "@fairgarden/localization": "^0.1.0-alpha.1",
     "@fairgarden/monolith": "^0.1.0-alpha.0",
-    "@fairgarden/policy": "^0.1.0-alpha.4",
+    "@fairgarden/policy": "^0.1.0-alpha.5",
     "@fontsource/great-vibes": "^5.3.1",
     "@open-policy-agent/opa-wasm": "^1.10.0",
     "@sparticuz/chromium": "^158.0.1",

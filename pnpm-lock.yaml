@@ -173,8 +173,8 @@ importers:
         specifier: ^0.3.1
         version: 0.3.4(@electric-sql/pglite-age@0.1.3(@electric-sql/pglite@0.6.3))(@electric-sql/pglite-pg_hashids@0.1.3(@electric-sql/pglite@0.6.3))(@electric-sql/pglite-pg_ivm@0.1.3(@electric-sql/pglite@0.6.3))(@electric-sql/pglite-pg_textsearch@0.1.3(@electric-sql/pglite@0.6.3))(@electric-sql/pglite-pg_uuidv7@0.1.3(@electric-sql/pglite@0.6.3))(@electric-sql/pglite-pgtap@0.1.3(@electric-sql/pglite@0.6.3))(@electric-sql/pglite-pgvector@0.1.3(@electric-sql/pglite@0.6.3))(@electric-sql/pglite@0.6.3)
       '@fairgarden/distribution':
-        specifier: ^0.1.0-alpha.9
-        version: 0.1.0-alpha.10
+        specifier: ^0.1.0-alpha.13
+        version: 0.1.0-alpha.13
       '@fairgarden/indicators':
         specifier: ^0.1.0-alpha.3
         version: 0.1.0-alpha.3(next@16.5.2(@babel/core@7.29.20)(@playwright/test@1.66.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
@@ -185,8 +185,8 @@ importers:
         specifier: ^0.1.0-alpha.0
         version: 0.1.0-alpha.1(next@16.5.2(@babel/core@7.29.20)(@playwright/test@1.66.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@fairgarden/policy':
-        specifier: ^0.1.0-alpha.4
-        version: 0.1.0-alpha.4(drizzle-orm@0.45.4(@electric-sql/pglite@0.6.3)(@types/pg@8.23.1)(pg@8.23.1))
+        specifier: ^0.1.0-alpha.5
+        version: 0.1.0-alpha.5(drizzle-orm@0.45.4(@electric-sql/pglite@0.6.3)(@types/pg@8.23.1)(pg@8.23.1))
       '@fontsource/great-vibes':
         specifier: ^5.3.1
         version: 5.3.1
@@ -1119,8 +1119,8 @@ packages:
       react-email:
         optional: true
 
-  '@fairgarden/distribution@0.1.0-alpha.10':
-    resolution: {integrity: sha512-sY37hATZSisS5GNrZdaX9DsLASTd9MrIvrrH5tyDP+3IQ00XGicApemhvI923Atp4sfGMT0BbsR+VeglrnEkng==}
+  '@fairgarden/distribution@0.1.0-alpha.13':
+    resolution: {integrity: sha512-uT8w1TebpwX0h59aTMqh+IWnQVgyiVnn74aK2h0MgGJWF6wMaxF7eIU+3ZU9lUY659PrL8Xl4pZuAQWax3hlHw==}
     hasBin: true
 
   '@fairgarden/docs@0.14.0-canary.1':
@@ -1169,8 +1169,8 @@ packages:
       react:
         optional: true
 
-  '@fairgarden/policy@0.1.0-alpha.4':
-    resolution: {integrity: sha512-J8/tnrOe8VisxKAx3DdiK0FSry4gcuNtHqJNQCqEy0j5oz46RBWN2uXSupNjh6b30MAVfM66AMU7g8zHsHkP/A==}
+  '@fairgarden/policy@0.1.0-alpha.5':
+    resolution: {integrity: sha512-q/39f31cOvJsj+jiwZ3H8xnsJ5ZtNvd/VfcMVNWKDXFubBGPZ8M0WtjY6ElW5MBqTnN6Vaa0vCUJCKZRxP497w==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
@@ -5714,7 +5714,7 @@ snapshots:
       - react-is
       - redux
 
-  '@fairgarden/distribution@0.1.0-alpha.10':
+  '@fairgarden/distribution@0.1.0-alpha.13':
     dependencies:
       '@babel/parser': 8.1.8
       '@next/env': 16.5.2
@@ -5797,7 +5797,7 @@ snapshots:
   '@fairgarden/monolith@0.1.0-alpha.1(next@16.5.2(@babel/core@7.29.20)(@playwright/test@1.66.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@babel/parser': 8.1.8
-      '@fairgarden/distribution': 0.1.0-alpha.10
+      '@fairgarden/distribution': 0.1.0-alpha.13
       merge-package.json: 9.1.0
       next: 16.5.2(@babel/core@7.29.20)(@playwright/test@1.66.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       semver: 7.8.6
@@ -5808,7 +5808,7 @@ snapshots:
       - pg-native
       - supports-color
 
-  '@fairgarden/policy@0.1.0-alpha.4(drizzle-orm@0.45.4(@electric-sql/pglite@0.6.3)(@types/pg@8.23.1)(pg@8.23.1))':
+  '@fairgarden/policy@0.1.0-alpha.5(drizzle-orm@0.45.4(@electric-sql/pglite@0.6.3)(@types/pg@8.23.1)(pg@8.23.1))':
     dependencies:
       '@open-policy-agent/opa-wasm': 1.10.0
       jose: 6.3.1
