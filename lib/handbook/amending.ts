@@ -29,7 +29,11 @@ const shareIn = (test: Test | undefined, fact: string, of: string, compares: rea
 }
 
 /** What the numbers of a rule for changing the bylaws are, whether or not they are ones that can be kept with them. */
-export type Numbers = { noticeDays: number; votes: Share & { atLeast: boolean; of?: 'present' }; quorum?: Share; withoutNotice?: Share }
+export type Numbers = { noticeDays: number; votes: Share & { atLeast: boolean; of?: 'present' }; quorum?: Share; withoutNotice?: Share; consent?: string }
+
+/** How the policy says that another organization agreed, with its name: written, and read back, here. */
+export const agreedBy = (name: string): string => `${name} has agreed to it in writing`
+const AGREED = /^(.+) has agreed to it in writing$/
 
 /**
  * The numbers a policy holds for changing the bylaws, whatever they are:
@@ -39,7 +43,7 @@ export type Numbers = { noticeDays: number; votes: Share & { atLeast: boolean; o
 export const numbersIn = (policy: Policy | undefined): Numbers | undefined => {
   if (policy?.kind !== 'permission') return undefined
   const requirement = (id: string) => policy.requirements.find((each) => each.id === id)
-  const [votes, notice, quorum] = [requirement('votes'), requirement('notice'), requirement('quorum')]
+  const [votes, notice, quorum, agreed] = [requirement('votes'), requirement('notice'), requirement('quorum'), requirement('consent')]
 
   const ofCast = shareIn(only(votes?.condition), 'votes-for', 'votes-cast', ['at-least', 'more-than'])
   const cast = ofCast ?? shareIn(only(votes?.condition), 'votes-for', 'members-taking-part', ['at-least', 'more-than'])
@@ -62,11 +66,19 @@ export const numbersIn = (policy: Policy | undefined): Numbers | undefined => {
     if (!part) return undefined
     taking = { numerator: part.numerator, denominator: part.denominator }
   }
+  let consent: string | undefined
+  if (agreed) {
+    const test = only(agreed.condition)
+    const fact = test && 'is' in test && test.is === true ? policy.facts.find(({ id }) => id === test.fact) : undefined
+    consent = fact && AGREED.exec(fact.label)?.[1]
+    if (!consent) return undefined
+  }
   return {
     noticeDays,
     votes: { numerator: cast.numerator, denominator: cast.denominator, atLeast: cast.compare === 'at-least', ...(ofCast ? {} : { of: 'present' as const }) },
     ...(taking ? { quorum: taking } : {}),
     ...(withoutNotice ? { withoutNotice } : {}),
+    ...(consent ? { consent } : {}),
   }
 }
 
@@ -87,4 +99,5 @@ export const sameChanges = (a: BylawsChanges, b: BylawsChanges): boolean =>
   a.votes.of === b.votes.of &&
   sameShare(a.votes, b.votes) &&
   sameShare(a.quorum, b.quorum) &&
+  a.consent === b.consent &&
   (a.noticeDays === 0 || sameShare(a.withoutNotice, b.withoutNotice))

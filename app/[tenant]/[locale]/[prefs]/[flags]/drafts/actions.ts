@@ -2,7 +2,12 @@
 
 import { refresh } from 'next/cache'
 import { redirect } from 'next/navigation'
+import { after } from 'next/server'
+import { deliver } from '@fairgarden/procedure/lib/deliveries'
 import * as drafts from '@fairgarden/procedure/lib/drafts'
+import { signTheirs, UnansweredError } from '@fairgarden/procedure/lib/countersigning'
+import { AddressError, readAffiliates } from '@fairgarden/procedure/lib/forms/affiliates'
+import { readBinding, startBinding as writeBinding } from '@fairgarden/procedure/lib/forms/binding'
 import { DraftError, type DraftErrorCode } from '@fairgarden/procedure/lib/drafts'
 import { IncompleteError, fieldsOf, intentOf, nextId, number, oneOf, optional, row, text } from '@fairgarden/procedure/lib/forms/fields'
 import {
@@ -20,15 +25,20 @@ import {
   wantedPolicy,
 } from '@fairgarden/procedure/lib/forms/outline'
 import { putExample, readExample, readPolicy } from '@fairgarden/procedure/lib/forms/policy'
+import { agreedDigest } from '@fairgarden/procedure/lib/handbook/agreed'
+import { agreementSentence, agreementTitle, agreementTo, bindingsOnUs, isBinding } from '@fairgarden/procedure/lib/handbook/bindings'
+import { aYearAgo, dayOf } from '@fairgarden/procedure/lib/handbook/dates'
 import { pathOf } from '@fairgarden/procedure/lib/handbook/files'
 import { bylawsAsRule, ruleAsBylaws } from '@fairgarden/procedure/lib/handbook/in-step'
 import { keysToKeep, takeUpdate, updatesIn } from '@fairgarden/procedure/lib/handbook/updates'
 import { keep, keepAbout, keptIn } from '@fairgarden/procedure/lib/kept'
+import { followedBy, newestOf } from '@fairgarden/procedure/lib/parents'
+import { sign, writeDown, type Side, type SignedAs } from '@fairgarden/procedure/lib/signatures'
 import { lookOver } from '@fairgarden/procedure/lib/upkeep'
 import type { KeptKind } from '@fairgarden/procedure/lib/handbook/upkeep'
 import { standingOf } from '@fairgarden/procedure/lib/people'
 import { updatesNow, updatingOf } from '@fairgarden/procedure/lib/updates-page'
-import { ABOUT, decides, emptyHandbook, Id, isRefusal, type Handbook } from '@fairgarden/procedure/lib/handbook/model'
+import { ABOUT, Day, decides, emptyHandbook, Id, idFrom, isRefusal, namespaceOf, READERS, type Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import { chapterOf, homesOf } from '@fairgarden/procedure/lib/handbook/placement'
 import { alsoTakes, alsoWhen } from '@fairgarden/procedure/lib/handbook/additions'
 import { agree, setTerms, takeOut, turn, unreadIn } from '@fairgarden/procedure/lib/handbook/adjust'
@@ -42,14 +52,19 @@ import { askedFor, blankCandidates, candidatesIn, copyTheirs, formFor, itemIn, o
 import { FIRST_QUESTIONS, writeFirst } from '@fairgarden/procedure/lib/handbook/first'
 import { readAnswers, unanswered, unreadable, wholeOnly, type Answers, type Question } from '@fairgarden/procedure/lib/handbook/questions'
 import { tryOut } from '@fairgarden/procedure/lib/handbook/trial'
-import { follow, holderOf, makeOwn, readPasted, readSent, stopFollowing, takeOver, UnreadableError } from '@fairgarden/procedure/lib/handbook/inherit'
+import { follow, makeOwn, readPasted, readSent, stopFollowing, takeOver, UnreadableError } from '@fairgarden/procedure/lib/handbook/inherit'
+import { namesSomebody, setReaders } from '@fairgarden/procedure/lib/handbook/readers'
+import { amongFixed, besideFixed, onlyThere, isFixed } from '@fairgarden/procedure/lib/handbook/repository'
 import { addStarter, STARTERS } from '@fairgarden/procedure/lib/handbook/starters'
 import { isGroupRef } from '@fairgarden/procedure/lib/groups'
 import { href, type Place } from '@fairgarden/procedure/lib/href'
 import { dropReply, keepReply, putIn } from '@fairgarden/procedure/lib/replies'
 import { VERDICTS } from '@fairgarden/procedure/lib/schema'
 import { currentSession } from '@fairgarden/procedure/lib/session'
+import type { Site } from '@fairgarden/procedure/lib/site'
 import { siteOf } from '@fairgarden/procedure/lib/site-request'
+import { canPropose } from '@fairgarden/procedure/lib/propose'
+import { tendPulls } from '@fairgarden/procedure/lib/pulls'
 
 /*
  * Each action is bound to where the page is — its tenant and locale, and
@@ -69,7 +84,7 @@ export interface Unread {
 }
 
 export interface ActionState {
-  error?: DraftErrorCode | 'session_ended' | 'incomplete' | 'numbers' | 'unreadable' | 'unfit' | 'held' | 'unknown'
+  error?: DraftErrorCode | 'session_ended' | 'incomplete' | 'address' | 'numbers' | 'unreadable' | 'unfit' | 'held' | 'unanswered' | 'unknown'
   /** When it was answered, so the same answer twice is two. */
   at?: number
   /** The list a row was added to, to go on in. */
@@ -84,16 +99,17 @@ export interface ActionState {
 
 export type EditorAction = (state: ActionState, form: FormData) => Promise<ActionState>
 
-type Who = { tenant: string; sub: string }
+type Who = { tenant: string; sub: string; site: Site }
 
 /** Do something as whoever is signed in, and say what went wrong as a code the form has words for. Goes `to` a page, if it says where. */
 const act = async (place: Place, work: (who: Who) => Promise<{ to?: string; added?: string } | void>): Promise<ActionState> => {
   const site = await siteOf(place.tenant)
   const session = await currentSession(site)
   if (!session) return { error: 'session_ended', at: Date.now() }
+  const since = new Date()
   let done
   try {
-    done = await work({ tenant: site.tenant, sub: session.sub })
+    done = await work({ tenant: site.tenant, sub: session.sub, site })
   } catch (error) {
     if (error instanceof DraftError) {
       // What is there now is somebody else's, or the checks have more to say: show it.
@@ -106,12 +122,19 @@ const act = async (place: Place, work: (who: Who) => Promise<{ to?: string; adde
     }
     if (error instanceof ReplyError) return { error: 'unfit', at: Date.now(), tell: tellAgent(error.findings) }
     if (error instanceof UnreadableError) return { error: 'unreadable', at: Date.now() }
+    if (error instanceof UnansweredError) {
+      console.warn('[procedure] a signature was not taken:', error.message)
+      return { error: 'unanswered', at: Date.now() }
+    }
     if (error instanceof HeldError) return { error: 'held', at: Date.now() }
+    if (error instanceof AddressError) return { error: 'address', at: Date.now() }
     if (error instanceof NumbersError) return { error: 'numbers', at: Date.now(), numbers: error.numbers }
     if (error instanceof IncompleteError || isRefusal(error)) return { error: 'incomplete', at: Date.now() }
     console.error('[procedure] an action failed', error)
     return { error: 'unknown', at: Date.now() }
   }
+  // What it changes of the repository's goes there too, which nobody waits for.
+  if (canPropose()) after(() => tendPulls(site, since))
   if (done?.to) redirect(href(done.to, place))
   refresh()
   return { at: Date.now(), ...(done?.added ? { added: done.added } : {}) }
@@ -141,7 +164,8 @@ class StoppedError extends Error {
 }
 
 const refuseHeld = (handbook: Handbook, kind: 'policies' | 'procedures', id: string) => {
-  if (holderOf(handbook, { kind, id })) throw new HeldError()
+  if (onlyThere(handbook, { kind, id })) throw new DraftError('in_repository')
+  if (isFixed(handbook, { kind, id })) throw new HeldError()
 }
 
 /** Fill in everything a form cannot do without. */
@@ -256,14 +280,22 @@ export async function saveVersion(place: Place, draft: string, _state: ActionSta
 
 /** Everything on a draft's page that is one button: the checks, review, and giving up. `sent` is what a version saved along the way is called, since only a page has words. */
 export async function moveDraft(place: Place, draft: string, sent: string, _state: ActionState, form: FormData): Promise<ActionState> {
-  return act(place, async ({ tenant, sub }) => {
+  return act(place, async ({ tenant, sub, site }) => {
     const { verb } = intentOf(form)
     if (verb === 'check') await drafts.runChecks(tenant, draft, sub)
     if (verb === 'review') await sending(tenant, draft, () => drafts.sendForReview(tenant, draft, sub, sent))
     if (verb === 'reopen') await drafts.setState(tenant, draft, sub, 'open')
     if (verb === 'close') await drafts.setState(tenant, draft, sub, 'closed')
-    if (verb === 'adopt') await drafts.adopt(tenant, draft, sub)
+    if (verb === 'adopt') {
+      // Every service that runs the policy is given it, which nobody waits for here; or, once a site is built with it, then.
+      if (await drafts.adopt(tenant, draft, sub)) after(() => deliver(site))
+    }
   })
+}
+
+/** Have what was adopted here go to the repository too, where what this draft changes there does not hold without it: those that were shown. */
+export async function sendAlso(place: Place, draft: string, keys: string[], _state: ActionState, _form: FormData): Promise<ActionState> {
+  return act(place, ({ tenant, sub }) => drafts.sendAlso(tenant, draft, sub, keys))
 }
 
 export async function catchUp(place: Place, draft: string, _state: ActionState, form: FormData): Promise<ActionState> {
@@ -293,6 +325,9 @@ export async function saveScope(place: Place, draft: string, seen: string, _stat
   })
 }
 
+/** A day, as a date field sends one. */
+const isDay = (sent: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(sent) && !Number.isNaN(Date.parse(sent))
+
 export async function saveVote(place: Place, draft: string, _state: ActionState, form: FormData): Promise<ActionState> {
   return act(place, async ({ tenant, sub }) => {
     const fields = fieldsOf(form)
@@ -303,8 +338,7 @@ export async function saveVote(place: Place, draft: string, _state: ActionState,
     }
     const [inFavor, against, abstained, entitled] = ['inFavor', 'against', 'abstained', 'entitled'].map(count)
     if (
-      !/^\d{4}-\d{2}-\d{2}$/.test(heldOn) ||
-      Number.isNaN(Date.parse(heldOn)) ||
+      !isDay(heldOn) ||
       inFavor === undefined ||
       against === undefined ||
       abstained === undefined ||
@@ -314,8 +348,11 @@ export async function saveVote(place: Place, draft: string, _state: ActionState,
     ) {
       throw new IncompleteError()
     }
+    const agreedOn = optional(fields.agreedOn) ?? null
+    // What was agreed to longer ago than that was something else.
+    if (agreedOn && (!isDay(agreedOn) || agreedOn < aYearAgo((await drafts.inForce(tenant)).handbook.organization))) throw new IncompleteError()
     const minutes = optional(fields.minutes)?.slice(0, 500) ?? null
-    await drafts.recordVote(tenant, draft, sub, { heldOn, inFavor, against, abstained, entitled, minutes, seen: text(fields.seen) })
+    await drafts.recordVote(tenant, draft, sub, { heldOn, inFavor, against, abstained, entitled, minutes, agreedOn, seen: text(fields.seen) })
   })
 }
 
@@ -324,7 +361,7 @@ export async function saveVote(place: Place, draft: string, _state: ActionState,
  */
 
 /** The chapters that are this organization's to put things in. */
-const ours = (handbook: Handbook) => handbook.pnp.chapters.filter(({ id }) => !holderOf(handbook, { kind: 'chapters', id }))
+const ours = (handbook: Handbook) => handbook.pnp.chapters.filter(({ id }) => !isFixed(handbook, { kind: 'chapters', id }))
 
 export async function writeProcedure(place: Place, draft: string, title: string, _state: ActionState, form: FormData): Promise<ActionState> {
   return act(place, async ({ tenant, sub }) => {
@@ -386,8 +423,7 @@ export async function savePolicy(place: Place, draft: string, id: string, named:
       (handbook) => {
         const before = own(handbook.policies, id)
         if (intent.verb === 'own') {
-          const chapter = handbook.pnp.chapters.find(({ title, from }) => title === named && !from) ?? addChapter(handbook, named)
-          return makeOwn(handbook, id, chapter)
+          return makeOwn(handbook, id, chapterFor(handbook, named))
         }
         refuseHeld(handbook, 'policies', id)
         if (intent.verb === 'delete') return removePolicy(handbook, id)
@@ -402,6 +438,27 @@ export async function savePolicy(place: Place, draft: string, id: string, named:
     )
     if (intent.verb === 'delete') return { to: `/drafts/${draft}` }
     return intent.verb === 'add' ? { added: addedTo(intent.path) } : undefined
+  })
+}
+
+/** Who can read a policy once it is adopted. */
+export async function saveReaders(place: Place, draft: string, id: string, _state: ActionState, form: FormData): Promise<ActionState> {
+  return act(place, async ({ tenant, sub }) => {
+    const readers = READERS.find((each) => each === form.get('readers'))
+    if (!readers) throw new IncompleteError()
+    await drafts.editDraft(
+      tenant,
+      draft,
+      sub,
+      (handbook) => {
+        const policy = own(handbook.policies, id)
+        refuseHeld(handbook, 'policies', id)
+        // What names somebody is never for everybody, whatever is asked.
+        if (namesSomebody(policy)) throw new DraftError('not_found')
+        setReaders(handbook, id, readers)
+      },
+      seenIn(form, pathOf('policies', id))
+    )
   })
 }
 
@@ -512,12 +569,13 @@ export async function saveBylaws(place: Place, draft: string, _state: ActionStat
       sub,
       (handbook) => {
         const before = homesOf(handbook)
-        // A parent's articles are not on the form, and stay first.
-        const theirs = handbook.bylaws.articles.filter(({ id }) => holderOf(handbook, { kind: 'articles', id }))
-        const ours = handbook.bylaws.articles.filter((article) => !theirs.includes(article))
+        // Those that are not to be changed here are not on the form, and stay where they are.
+        const ours = handbook.bylaws.articles.filter(({ id }) => !isFixed(handbook, { kind: 'articles', id }))
         const read = readBylaws({ ...handbook.bylaws, articles: ours }, fields, intent)
         // The rule that says how they change, in their words, is kept in step by `editDraft`.
-        handbook.bylaws = { ...read, articles: [...theirs, ...read.articles] }
+        besideFixed(handbook, () => {
+          handbook.bylaws = { ...handbook.bylaws, ...read, articles: amongFixed(handbook, 'articles', read.articles) }
+        })
         keepPlaced(handbook, before)
         if (intent.verb !== 'write') return undefined
         const wanted = row(fields.write)
@@ -552,11 +610,11 @@ export async function saveOutline(place: Place, draft: string, _state: ActionSta
   return act(place, async ({ tenant, sub }) => {
     const [fields, intent] = [fieldsOf(form), intentOf(form)]
     await drafts.editDraft(tenant, draft, sub, (handbook) => {
-      // A parent's chapters are not on the form either, and come after one's own.
-      const theirs = handbook.pnp.chapters.filter(({ id }) => holderOf(handbook, { kind: 'chapters', id }))
-      handbook.pnp.chapters = handbook.pnp.chapters.filter((chapter) => !theirs.includes(chapter))
-      readOutline(handbook, fields, intent)
-      handbook.pnp.chapters.push(...theirs)
+      // Those that are not to be changed here are not on the form either.
+      const before = { ...handbook, pnp: { ...handbook.pnp } }
+      handbook.pnp.chapters = ours(handbook)
+      besideFixed(handbook, () => readOutline(handbook, fields, intent))
+      handbook.pnp.chapters = amongFixed(before, 'chapters', handbook.pnp.chapters)
     }, seenIn(form, 'pnp/chapters.json'))
   })
 }
@@ -564,7 +622,7 @@ export async function saveOutline(place: Place, draft: string, _state: ActionSta
 export async function saveStructure(place: Place, draft: string, _state: ActionState, form: FormData): Promise<ActionState> {
   return act(place, async ({ tenant, sub }) => {
     const [fields, intent] = [fieldsOf(form), intentOf(form)]
-    await drafts.editDraft(tenant, draft, sub, (handbook) => readStructure(handbook, fields, intent))
+    await drafts.editDraft(tenant, draft, sub, (handbook) => besideFixed(handbook, () => readStructure(handbook, fields, intent)))
   })
 }
 
@@ -754,7 +812,7 @@ export async function keepUp(place: Place, kind: KeptKind, thing: string, title:
       if (!(await lookOver(tenant, sub, kept, id, seen))) throw new DraftError('changed_meanwhile')
       return
     }
-    if (holderOf(handbook, { kind: kept, id })) throw new HeldError()
+    refuseHeld(handbook, kept, id)
     const draft = await drafts.createDraft(tenant, sub, { title: title.slice(0, 200) })
     return { to: `/drafts/${draft.id}/${askedFor(handbook, kept, id) ?? `${kept}/${id}`}` }
   })
@@ -772,6 +830,111 @@ export async function saveAbout(place: Place, _state: ActionState, form: FormDat
 /** A draft, called `title`, to find where what is in force disagrees with itself, with an AI agent. */
 export async function startReviewing(place: Place, title: string, _state: ActionState, _form: FormData): Promise<ActionState> {
   return act(place, async ({ tenant, sub }) => ({ to: `/drafts/${(await drafts.createDraft(tenant, sub, { title })).id}/agent/review` }))
+}
+
+/** The organizations affiliated with this one, and what in its documents makes them so. */
+export async function saveAffiliates(place: Place, draft: string, _state: ActionState, form: FormData): Promise<ActionState> {
+  return act(place, async ({ tenant, sub }) => {
+    const [fields, intent] = [fieldsOf(form), intentOf(form)]
+    await drafts.editDraft(tenant, draft, sub, (handbook) => readAffiliates(handbook, fields, intent))
+  })
+}
+
+/** The chapter that what is between this organization and others is kept in, called `named` until somebody calls it something else. */
+const chapterFor = (handbook: Handbook, named: string) => ours(handbook).find(({ title, from }) => title === named && !from) ?? addChapter(handbook, named)
+
+/** Write a policy that binds an affiliate, or everyone that is one kind of them, to something in the documents. */
+export async function startBinding(place: Place, draft: string, named: string, _state: ActionState, form: FormData): Promise<ActionState> {
+  return act(place, async ({ tenant, sub }) => {
+    const made = await drafts.editDraft(tenant, draft, sub, (handbook) => {
+      const binding = writeBinding(handbook, fieldsOf(form), () => chapterFor(handbook, named))
+      if (!binding) throw new IncompleteError()
+      return binding.id
+    })
+    return { to: `/drafts/${draft}/policies/${made}` }
+  })
+}
+
+export async function saveBinding(place: Place, draft: string, id: string, _state: ActionState, form: FormData): Promise<ActionState> {
+  return act(place, async ({ tenant, sub }) => {
+    const [fields, intent] = [fieldsOf(form), intentOf(form)]
+    await drafts.editDraft(
+      tenant,
+      draft,
+      sub,
+      (handbook) => {
+        const before = own(handbook.policies, id)
+        refuseHeld(handbook, 'policies', id)
+        if (intent.verb === 'delete') return removePolicy(handbook, id)
+        if (!isBinding(before)) throw new DraftError('not_found')
+        handbook.policies[id] = readBinding(handbook, before, fields, intent)
+      },
+      seenIn(form, pathOf('policies', id))
+    )
+    if (intent.verb === 'delete') return { to: `/drafts/${draft}/affiliates` }
+  })
+}
+
+/*
+ * Signing what is in force: no change to what was decided, and so no draft.
+ */
+
+/** A signature as somebody gave it: a name, the seal, or both. */
+const signingIn = (form: FormData): SignedAs => {
+  const said = (name: string) => text(String(form.get(name) ?? '')).slice(0, 200) || undefined
+  const signing = { name: said('name'), as: said('as'), seal: form.get('seal') === 'yes' || undefined } as SignedAs
+  if (!signing.name && !signing.seal) throw new IncompleteError()
+  return signing
+}
+
+/** Sign policies that each bind an affiliate, for this organization: every one by its id, as it was `shown`. */
+export async function signPolicies(place: Place, shown: Record<string, string>, _state: ActionState, form: FormData): Promise<ActionState> {
+  return act(place, async ({ sub, site }) => {
+    if ((await sign(site, shown, sub, signingIn(form))).inForce) after(() => deliver(site))
+  })
+}
+
+/** Write down what one side signed on paper, or, with `remove:signature`, take it out again. */
+export async function writeDownSignature(place: Place, id: string, side: Side, _state: ActionState, form: FormData): Promise<ActionState> {
+  return act(place, async ({ tenant, sub, site }) => {
+    const removing = intentOf(form).verb === 'remove'
+    const on = Day.safeParse(form.get('on')).data
+    // Nobody has signed on a day that has yet to come.
+    if (!removing && (!on || on > dayOf((await drafts.inForce(tenant)).handbook.organization, new Date()))) throw new IncompleteError()
+    const { inForce } = await writeDown(tenant, id, sub, side === 'us' ? 'us' : 'them', removing ? undefined : { ...signingIn(form), on: on! })
+    if (inForce) after(() => deliver(site))
+  })
+}
+
+/** The draft in which this organization agrees to a policy of another's that binds it, as that says now: the one open for that, or a new one. */
+export async function startAgreeing(place: Place, parent: string, id: string, named: string, _state: ActionState, _form: FormData): Promise<ActionState> {
+  return act(place, async ({ tenant, sub, site }) => {
+    const followed = (await followedBy(site)).organizations.find((organization) => organization.id === parent)
+    const theirs = followed && newestOf(followed)
+    const binding = theirs && bindingsOnUs(theirs).find((one) => one.id === id)
+    if (!binding) throw new DraftError('not_found')
+    const title = agreementTitle(theirs, binding)
+    const agrees = { with: namespaceOf(theirs.organization), to: binding.id, digest: agreedDigest(theirs, binding) }
+    const open = (await drafts.draftsOf(tenant, ['open'])).find((one) => one.title === title)
+    const draft = open ?? (await drafts.createDraft(tenant, sub, { title }))
+    await drafts.editDraft(tenant, draft.id, sub, (handbook) => {
+      const said = agreementTo(handbook, theirs, id)
+      if (said) refuseHeld(handbook, 'policies', said.id)
+      const policy = { title, topic: binding.topic, kind: 'statement' as const, ...said, id: said?.id ?? idFrom(title, Object.keys(handbook.policies), 'agreement'), text: agreementSentence(handbook, theirs, binding), agrees }
+      handbook.policies[policy.id] = policy
+      if (!said) chapterFor(handbook, named).policies.push(policy.id)
+    })
+    return { to: `/drafts/${draft.id}` }
+  })
+}
+
+/** Sign it for this organization, whose members have agreed to it, and send that to the other's site. */
+export async function signTheirPolicy(place: Place, parent: string, id: string, _state: ActionState, form: FormData): Promise<ActionState> {
+  return act(place, async ({ sub, site }) => {
+    await signTheirs(site, parent, id, sub, signingIn(form))
+    // What this site goes by may have moved with it.
+    after(() => deliver(site))
+  })
 }
 
 /** What this organization asks of its local groups. */

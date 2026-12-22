@@ -36,6 +36,8 @@ export function TextField({
   suffix,
   numeric,
   type: kind,
+  since,
+  most,
   suggestions,
 }: Named & {
   example?: string
@@ -50,6 +52,10 @@ export function TextField({
   suffix?: ReactNode
   numeric?: boolean
   type?: 'date' | 'url'
+  /** The earliest day it takes. */
+  since?: string
+  /** How many characters it takes. */
+  most?: number
   /** What has been said before, to say the same way: anything else can be typed. */
   suggestions?: readonly string[]
 }) {
@@ -63,6 +69,8 @@ export function TextField({
         <Input
           required={required}
           type={kind}
+          min={since}
+          maxLength={most}
           defaultValue={defaultValue ?? ''}
           placeholder={example}
           chars={chars}

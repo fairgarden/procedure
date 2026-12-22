@@ -68,6 +68,8 @@ export interface MountedApp {
   mount: string
   /** Whether its routes sit under a tenant segment, so a preview has the tenant after its mount. */
   tenant?: boolean
+  /** What its package.json says for the others: here, whether it runs the policy, and takes each version of it. */
+  fairgarden?: { policyDeliveries?: boolean }
 }
 
 /**
@@ -111,6 +113,19 @@ export const isLocalHost = (hostname: string): boolean =>
   hostname.endsWith('.localhost') ||
   hostname === '127.0.0.1' ||
   hostname === '[::1]'
+
+/**
+ * Scheme, host and port of the site a request came to. Which port, and whether
+ * it was https, is only what whoever sent it says, and what a site is called is
+ * signed and kept: so anywhere but on a computer it is being worked on, that is
+ * https on the usual port, unless `FG_PROCEDURE_URL` is somewhere else.
+ */
+export const originAt = (host: string, scheme: string): string => {
+  const { hostname } = new URL(`http://${host}`)
+  if (isLocalHost(hostname) || process.env.NODE_ENV === 'development') return `${scheme}://${host}`
+  const known = new URL(publicUrl())
+  return isLocalHost(known.hostname) ? `https://${hostname}` : `${known.protocol}//${hostname}${known.port ? `:${known.port}` : ''}`
+}
 
 const s3Settings = (): S3Settings | undefined => {
   const bucket = env('FG_PROCEDURE_S3_BUCKET')

@@ -22,7 +22,7 @@ export interface DraftPage {
   editable: boolean
 }
 
-/** The draft a page is about. Anyone signed in may read one; someone who may not change it is sent from an editor to where they can. */
+/** The draft a page is about. Any member may read one; someone who may not change it is sent from an editor to where they can. */
 export const draftOf = async (params: Promise<DraftParams>, page = '', { editing = false } = {}): Promise<DraftPage> => {
   const { draft: id } = await params
   const { site, place, standing } = await readerOf(params, `/drafts/${id}${page}`)

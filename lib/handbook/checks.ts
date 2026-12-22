@@ -2,7 +2,7 @@ import { policiesOf } from './authority.ts'
 import { CompileError, compileHandbook } from './compile.ts'
 import { openBundle } from './evaluate.ts'
 import { runExamples, type ExampleResult } from './examples.ts'
-import { holderOf } from './inherit.ts'
+import { isFixed } from './repository.ts'
 import { disagreementsIn } from './overlaps.ts'
 import { type Handbook, type Id } from './model.ts'
 import { problemsIn, type Problem } from './structure.ts'
@@ -38,8 +38,8 @@ export interface Checked {
 /** Requirements that no example fails by alone: drop one, and nothing would notice. */
 const unshown = (handbook: Handbook, examples: ExampleResult[]): Problem[] =>
   Object.values(handbook.policies).flatMap((policy) => {
-    // A parent's examples are its own to add to.
-    if (policy.kind !== 'permission' || holderOf(handbook, { kind: 'policies', id: policy.id })) return []
+    // A parent's examples are its own to add to, and the repository's are added to there.
+    if (policy.kind !== 'permission' || isFixed(handbook, { kind: 'policies', id: policy.id })) return []
     const alone = new Set(
       examples.flatMap(({ policy: id, answer }) => {
         const reasons = id === policy.id && answer?.kind === 'permission' ? Object.keys(answer.reasons) : []

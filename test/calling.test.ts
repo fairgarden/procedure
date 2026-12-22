@@ -149,8 +149,8 @@ describe('the documents of a group its board alone runs', () => {
 
   it('ask another service the same questions as anybody’s: only words differ', () => {
     const facts = (handbook: Handbook) => Object.values(handbook.policies).map((policy) => [policy.id, 'facts' in policy ? policy.facts.map(({ id }) => id) : []])
-    // Beside who sets the dues, which a board has none of.
-    expect(facts(first({ votes: 'board', dues: 'no' }))).toEqual(facts(first({ dues: 'no' })).filter(([id]) => id !== 'who-sets-the-dues'))
+    // Beside who sets the dues, which a board has none of, and what is said of the people on one.
+    expect(facts(first({ votes: 'board', dues: 'no' })).filter(([id]) => id !== 'the-directors')).toEqual(facts(first({ dues: 'no' })).filter(([id]) => id !== 'who-sets-the-dues'))
   })
 
   it('can take up any example there is, and still be adopted', async () => {

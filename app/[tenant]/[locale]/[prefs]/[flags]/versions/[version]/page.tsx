@@ -3,6 +3,7 @@ import { Alert } from '@fairgarden/design/feedback/alert'
 import { Button } from '@fairgarden/design/actions/button'
 import type from '@fairgarden/design/utils/type.module.css'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
+import { LocaleVersions } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/versions/_locales'
 import { inForce, versionOf } from '@fairgarden/procedure/lib/drafts'
 import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import { href } from '@fairgarden/procedure/lib/href'
@@ -38,11 +39,11 @@ export default async function VersionPage({ params }: { params: Promise<{ tenant
   )
   return (
     <Page
-      title={<Locale.Version number={number} />}
+      title={<LocaleVersions.Version number={number} />}
       lede={<Locale.InForceSince number={number} date={localTo(handbook.organization, adoption.adoptedAt)} />}
     >
       {current.adoption?.number === number ? null : (
-        <Alert status="info" statusLabel={<Locale.StatusInformation />} title={<Locale.ReadingPast number={number} />}>
+        <Alert status="info" statusLabel={<Locale.StatusInformation />} title={<LocaleVersions.ReadingPast number={number} />}>
           <Button render={<Link href="/procedures" />} nativeButton={false}>
             <Locale.ReadCurrent />
           </Button>
@@ -54,26 +55,26 @@ export default async function VersionPage({ params }: { params: Promise<{ tenant
         </Button>
         {/* A file rather than a page, so never `Link`, which would fetch it. */}
         <Button render={<a href={href(`/api/v1alpha1/handbooks/${number}`, place)} download />} nativeButton={false}>
-          <Locale.DownloadHandbook />
+          <LocaleVersions.DownloadHandbook />
         </Button>
       </Stack>
       <Note>
-        <Locale.DownloadHandbookNote />
+        <LocaleVersions.DownloadHandbookNote />
       </Note>
       {before ? (
         <>
           <h2 className={type.typeItemhead}>
-            <Locale.ChangedFrom number={number - 1} />
+            <LocaleVersions.ChangedFrom number={number - 1} />
           </h2>
           <Changes
             before={before.handbook}
             after={handbook}
-            beforeLabel={<Locale.Version number={number - 1} />}
-            afterLabel={<Locale.Version number={number} />}
-            nothing={<Locale.ChangedNothing />}
+            beforeLabel={<LocaleVersions.Version number={number - 1} />}
+            afterLabel={<LocaleVersions.Version number={number} />}
+            nothing={<LocaleVersions.ChangedNothing />}
           />
           <Folds>
-            <Fold value="whole" title={<Locale.ReadWhole />} note={<Locale.ReadWholeNote />}>
+            <Fold value="whole" title={<LocaleVersions.ReadWhole />} note={<LocaleVersions.ReadWholeNote />}>
               {whole}
             </Fold>
           </Folds>

@@ -53,20 +53,23 @@ const listedFor = (segments: string[]): string => {
 
 /**
  * The bar over every page, the one at its foot that says something was done,
- * and the sidebar beside it for someone signed in. Someone who is not has one
- * thing to do here, and gets it in a column in the middle.
+ * and the sidebar beside it for a member. Anybody else has one thing to do
+ * here, and gets it in a column in the middle.
  *
  * A page for printing has none of it on paper: see `print.module.css`.
  */
 export function Frame({
   brand,
   account,
+  member,
   updates,
   children,
 }: {
   brand: Brand | undefined
   /** Null when nobody is signed in. */
   account: AccountLinks | null
+  /** Whether whoever is signed in is a member, whom the pages are for. */
+  member: boolean
   /** How many things there are to look over in `/updates`, for whoever can; none for anybody else. */
   updates?: number
   children: ReactNode
@@ -82,7 +85,6 @@ export function Frame({
   const renderLink = (href: string) => <Link href={href} />
   const name = brand ? `${brand.name} ${procedures}` : procedures
   const home = useText(Locale.SiteHome, { name })
-  const signedIn = account !== null
 
   return (
     <ToastProvider
@@ -107,11 +109,11 @@ export function Frame({
             logoLabel={home}
             renderLink={renderLink}
             search={account ? <AccountMenu {...account} /> : undefined}
-            drawer={signedIn ? <DocsLayoutDrawer label={menu} closeLabel={<Locale.Close />} /> : undefined}
+            drawer={member ? <DocsLayoutDrawer label={menu} closeLabel={<Locale.Close />} /> : undefined}
           />
         }
         sidebar={
-          signedIn ? (
+          member ? (
             <SidebarNav
               className={styles.sidebar}
               label={procedures}
@@ -123,7 +125,7 @@ export function Frame({
           ) : undefined
         }
       >
-        <div className={signedIn ? styles.page : styles.step}>{children}</div>
+        <div className={member ? styles.page : styles.step}>{children}</div>
       </DocsLayout>
     </ToastProvider>
   )

@@ -41,7 +41,7 @@ export const votersOf = ({ member, boardRun }: Called): Voters => {
 const IRREGULAR: Readonly<Record<string, string>> = { people: 'person', children: 'child', alumni: 'alumnus', women: 'woman', men: 'man' }
 
 /** Names for people that start with a capital only because they were typed first in a field: any other keeps it, as "Quakers" do. */
-const COMMON = /^(?:adults|alumni|artists|associates|caregivers|children|citizens|congregants|directors|employees|families|farmers|fellows|friends|gardeners|growers|homeowners|households|landowners|leaseholders|members|men|neighbors|neighbours|owners|parents|parishioners|partners|patrons|people|players|residents|shareholders|staff|students|subscribers|supporters|teachers|tenants|trustees|unit|users|volunteers|voting|women|workers|writers|youth)\b/i
+const COMMON = /^(?:adults|affiliates|alumni|artists|associates|associations|chapters|churches|clubs|congregations|groups|leagues|locals|lodges|organizations|parishes|schools|societies|teams|troops|unions|caregivers|children|citizens|congregants|directors|employees|families|farmers|fellows|friends|gardeners|growers|homeowners|households|landowners|leaseholders|members|men|neighbors|neighbours|owners|parents|parishioners|partners|patrons|people|players|residents|shareholders|staff|students|subscribers|supporters|teachers|tenants|trustees|unit|users|volunteers|voting|women|workers|writers|youth)\b/i
 /** Where a name for them goes on to say which: "parents of a pupil", "owners at Elm Court". */
 const WHICH = /\s+(?:at|of|in|on|from|for|to|by|with|who|whose|that|living|over|under|aged)\s.*$/i
 const LONGEST = 40
@@ -66,6 +66,8 @@ export const oneOfThem = (many: string): string => {
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[’']/g, '[’\']')
 const starting = (like: string, word: string) => (/^\p{Lu}/u.test(like) ? word.replace(/^./, (first) => first.toUpperCase()) : word)
 const article = (word: string) => (/^[aeiou]/i.test(word) && !/^(u[ns]i|eu|one\b)/i.test(word) ? 'an' : 'a')
+/** "a club", "an organization". */
+export const withArticle = (word: string): string => `${article(word)} ${word}`
 
 /** Somebody on a committee is its member, whatever the group calls its own. */
 const APART = String.raw`\b(?:an? )?(?:committee|board|family|household|team|crew|council|staff) members?\b|\b(?:an? )?members? of (?:[\w’'-]+ ){0,4}(?:committee|board|executive|household|family|public|staff|team|council)\b`
@@ -80,8 +82,8 @@ export const calling = (from: Voters, to: Voters, bodies: readonly string[] = []
   const theirs = bodies.filter((name) => name.trim() !== '').map(literal)
   const apart = from.one === MEMBERS.one ? `${APART}|${theirs.length > 0 ? `\\b(?:an? )?(?:${theirs.join('|')}) members?\\b|\\b(?:an? )?members? of (?:the )?(?:${theirs.join('|')})\\b|` : ''}` : ''
   const body = from.body === `the ${from.many}` ? '' : `(?<body>\\b${literal(from.body)}\\b)${from.body === MEMBERS.body ? NOT_ALL : '(?! meetings?\\b)'}|`
-  // An id, an address and a path are nobody's name: nothing right beside another part of one.
-  const found = new RegExp(`${NAMED}${apart}(?:\\b(?<at>an?) )?(?<![\\w@/.-])(?<meeting>${literal(from.meeting)})(?<meetings>s?)\\b|${body}(?:\\b(?<a>an?) )?(?<![\\w@/.-])(?<word>${[from.many, from.one, ...(from.being === to.being ? [] : [from.being])].map(literal).join('|')})(?<of>[’']s|(?<=s)[’'](?![\\w]))?(?![\\w@-]|\\.\\w)`, 'gi')
+  // An id, an address and a path are nobody's name: nothing right beside another part of one. Nor is `{members}`, which a value goes in place of.
+  const found = new RegExp(`${NAMED}${apart}(?:\\b(?<at>an?) )?(?<![\\w@/.{-])(?<meeting>${literal(from.meeting)})(?<meetings>s?)\\b|${body}(?:\\b(?<a>an?) )?(?<![\\w@/.{-])(?<word>${[from.many, from.one, ...(from.being === to.being ? [] : [from.being])].map(literal).join('|')})(?<of>[’']s|(?<=s)[’'](?![\\w]))?(?![\\w@-]|\\.\\w)`, 'gi')
   // What the library calls a "voting member" is one still, and no voting voting member, in a group whose members are all called that.
   const which = to.one.split(' ').slice(0, -1).join(' ')
   const twice = which ? new RegExp(`\\b(${literal(which)}) ${literal(which)}(?= )`, 'gi') : undefined
@@ -103,21 +105,28 @@ export const calling = (from: Voters, to: Voters, bodies: readonly string[] = []
   }
 }
 
-/** What somebody in the group typed, a few words or more of it: theirs, and never said in other words. */
+/** What somebody in the group typed, a few words or more of it, or the name of something, as "Members First": theirs, and never said in other words. */
 const TYPED = 12
-const typedIn = (answers: Handbook['answers'], usual: ReadonlySet<string>): string[] => {
+const isName = (said: string) => /^\p{Lu}\S*\s+(?:\S+\s+)*\p{Lu}/u.test(said)
+const typedIn = ({ answers, bylaws, affiliates, origins }: Named, usual: ReadonlySet<string>, change: (text: string) => string): string[] => {
   const found = new Set<string>()
   const look = (said: unknown): void => {
-    if (typeof said === 'string' && said.trim().length >= TYPED && !usual.has(said.trim())) found.add(said.trim().replace(/[.!?]+$/, ''))
+    if (typeof said === 'string' && (said.trim().length >= TYPED || isName(said.trim())) && !usual.has(said.trim())) found.add(said.trim().replace(/[.!?]+$/, ''))
     else if (said && typeof said === 'object') Object.values(said).forEach(look)
   }
   look(answers)
+  // Another organization is called what it is, wherever it was named. There can be hundreds, and few have the word in their name.
+  const others = [bylaws?.changes.consent ?? '', ...Object.values({ ...affiliates, ...origins }).map(({ name }) => name)]
+  look(others.filter((name) => change(name) !== name))
   return [...found].sort((one, other) => other.length - one.length)
 }
 
-/** `change`, for everything but what the group typed into its answers, wherever that is in a text. `usual` is what was in the fields already. */
-export const apartFromTyped = (answers: Handbook['answers'], usual: ReadonlySet<string>, change: (text: string) => string): ((text: string) => string) => {
-  const typed = typedIn(answers, usual)
+/** Where a group has named somebody, or said something in its own words. */
+export type Named = Partial<Pick<Handbook, 'answers' | 'bylaws' | 'affiliates' | 'origins'>>
+
+/** `change`, for everything but what the group typed into its answers, and what other organizations are called, wherever that is in a text. `usual` is what was in the fields already. */
+export const apartFromTyped = (named: Named, usual: ReadonlySet<string>, change: (text: string) => string): ((text: string) => string) => {
+  const typed = typedIn(named, usual, change)
   if (typed.length === 0) return change
   const theirs = new RegExp(`(${typed.map((text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'gi')
   // What is between them, in other words; and each of them, at every second place, as it is.

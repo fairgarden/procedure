@@ -60,6 +60,7 @@ interface BylawsChanges {
   votes: { numerator: number; denominator: number; atLeast: boolean; of?: 'present' } // of the votes cast, or with of "present", of the members who took part, abstaining or not. More than it, or at least it.
   quorum?: { numerator: number; denominator: number } // of those entitled to vote
   withoutNotice?: { numerator: number; denominator: number } // more than this share of everyone, and no notice is needed
+  consent?: string // another organization that has to agree in writing as well, by its name
   setIn?: SetIn // the section that says so, where the bylaws have one: then the app prints no article of its own for it
 }
 // Where in the documents something is set: the heading whose words set it, as "bylaws/officers/president"
@@ -68,6 +69,7 @@ type SetIn = string
 // pnp/changes.json
 interface ProceduresChanges {
   approvals: number // how many people approve a change, for each part it touches
+  affiliatesWithin?: number // the days an affiliated organization has to go by a change to these documents
 }
 
 // pnp/chapters/{id}.json: a part of the P&P.
@@ -153,6 +155,11 @@ interface Described {
   // It binds each group that follows these documents too, as a land trust's rule on its gardens' budgets binds
   // each garden, which can add to it and never take from it. Left out, it is this group's alone.
   bindsFollowers?: true
+  // Who can read it once it is adopted, where that is not the usual: 'members' is only the group's own people;
+  // 'terms' is anyone, in its terms of membership; 'privacy' is anyone, in its privacy policy. Left out, a policy with a
+  // "standard" under membership.fairgarden.org is in the terms, the ones on personal information and the membership
+  // list in the privacy policy, and every other is for the group's own people. Leave it as it is unless I ask.
+  readers?: 'members' | 'terms' | 'privacy'
   // Where its words leave something for another to set, as "the Board may establish": the policies that set it.
   // One nobody has set yet can be a permission with "always", in the chapter of whoever is to set it.
   setBy?: Id[]
@@ -206,6 +213,20 @@ type Authority = 'membership' | 'officers' | 'board' | 'executive' | \`position:
 interface StatementPolicy extends Described {
   kind: 'statement'
   text: string // in whole sentences: "Members are told {notice} ahead." {notice} puts the term with that id in it.
+  // Makes it a binding policy: an affiliated organization, or each that is one kind of them, is expected to keep to
+  // other policies. Say who is bound here, and never in the agreement or the policy they are bound to, which is then
+  // not changed for each of them. Its terms are what is settled for them: a term with the id and type of a fact those
+  // policies ask is what they go by, as { id: 'threshold', type: 'money', value: 500, … } for one garden.
+  binds?: {
+    who: \`affiliate:\${Id}\` | \`affiliation:\${Id}\`
+    // 'bylaws', 'bylaws/{article}/{section}', 'pnp/{chapter}', 'pnp/{chapter}/{part}', or 'policies/{id}'
+    to: string[]
+    // Where it takes both sides to sign, as an agreement does. Adopting it only authorizes it: it is in effect once
+    // both have signed, which they do on the site. Write [], and never write one, or change one there is.
+    signings?: object[]
+  }
+  // That this group agrees to be bound by a policy of an organization it follows, written by the site. Leave it as it is.
+  agrees?: object
 }
 
 // What has to be known to decide. Labels go straight into sentences, with no capital.
@@ -275,6 +296,7 @@ interface Position {
   duties?: string // "Keeps the accounts, and pays the bills."
   chosen?: 'elected' | 'appointed' | 'volunteers' // who appoints them goes in duties
   on: ('officers' | 'board' | 'executive' | \`committee:\${string}\`)[]
+  signs?: true // signs for the group what it has decided to, as a president does an agreement
   covers?: Id
   setIn?: SetIn // the words that make it, as the bylaws' section on the officers
 }
@@ -290,7 +312,22 @@ interface Committee {
   setIn?: SetIn // the words that make it
 }
 
-// organization.json. Leave leads, board, officersApart, executive, member and boardRun as they are: every text that
+// affiliations/{id}.json: what another organization can be to this one, where others are affiliated with it, as a land
+// trust's gardens are. Each is made so by words in these documents.
+interface Affiliation {
+  id: Id
+  name: string // "Licensee"
+  setIn?: SetIn // the words that make one: the bylaws' section on who belongs, or the agreement each of them signs
+}
+// affiliates/{id}.json: an organization that is one or more of those. Never a person.
+interface Affiliate {
+  id: Id
+  name: string // its name, in full
+  affiliations: Id[]
+  url?: string // where its own documents are kept online, "https://…". Leave it as it is, and never guess one.
+}
+
+// organization.json. Leave leads, board, officersApart, executive, member, sends and boardRun as they are: every text that
 // names them would have to change too, and "Positions and groups" in the app does that.
 interface Organization {
   name: string
@@ -300,6 +337,7 @@ interface Organization {
   officersApart?: true
   executive?: string
   member?: { one: string; many: string } // what whoever votes is called, if not "member": "resident", "residents". Every text then says so
+  sends?: { one: string; many: string } // a federation: what the organizations that belong to it are called, "club", "clubs". Each sends delegates, and every text says "delegate" where another's says "member"
   boardRun?: true // its board alone votes: every text says "director" and "board meeting" where another's says "member" and "members’ meeting"
   timeZone?: string // "America/New_York". Ask where they are, if there is none yet.
 }

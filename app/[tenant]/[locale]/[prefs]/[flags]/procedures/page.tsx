@@ -5,8 +5,11 @@ import { inForce } from '@fairgarden/procedure/lib/drafts'
 import { readable } from '@fairgarden/procedure/lib/handbook/checklist'
 import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import { Link } from '@fairgarden/procedure/lib/link'
+import { followedBy } from '@fairgarden/procedure/lib/parents'
 import { ProceduresDocument, Contents } from '@fairgarden/procedure/lib/ui/Documents'
 import { FindPolicy } from '@fairgarden/procedure/lib/ui/FindPolicy'
+import { FollowedDocuments } from '@fairgarden/procedure/lib/ui/Followed'
+import { wholeBadge } from '@fairgarden/procedure/lib/ui/InRepository'
 import { Note, Page, Stack } from '@fairgarden/procedure/lib/ui/Page'
 import { readerOf, type PageProps } from '@fairgarden/procedure/lib/viewer'
 
@@ -20,19 +23,26 @@ const FEW = 12
 /** The policies and procedures in force. */
 export default async function PoliciesAndProceduresPage({ params }: PageProps) {
   const { site } = await readerOf(params, '/procedures')
-  const { adoption, handbook } = await inForce(site.tenant)
+  const [{ adoption, handbook }, followed] = await Promise.all([inForce(site.tenant), followedBy(site)])
+  const theirs = <FollowedDocuments followed={followed} document="procedures" />
   if (!adoption || handbook.pnp.chapters.length === 0) {
     return (
       <Page title={<Locale.PoliciesAndProcedures />}>
         <Note>
           <Locale.ProceduresEmpty />
         </Note>
+        {theirs}
       </Page>
     )
   }
-  const findable = readable(handbook)
+  // Those of an organization it follows too, each by whose it is.
+  const findable = [
+    ...readable(handbook),
+    ...followed.organizations.flatMap(({ id, name, handbook: other }) => readable(other).map((found) => ({ ...found, start: `${id}:${found.start}`, title: `${found.title} (${name})`, to: `parents/${id}/${found.to}` }))),
+  ]
   return (
     <Page
+      eyebrow={wholeBadge(handbook)}
       title={<Locale.PoliciesAndProcedures />}
       lede={<Locale.InForceSince number={adoption.number} date={localTo(handbook.organization, adoption.adoptedAt)} />}
     >
@@ -45,6 +55,7 @@ export default async function PoliciesAndProceduresPage({ params }: PageProps) {
         </Button>
       </Stack>
       {findable.length > FEW ? <FindPolicy candidates={findable} /> : null}
+      {theirs}
       <Contents handbook={handbook} document="procedures" />
       <ProceduresDocument handbook={handbook} hrefOf={(kind, id) => `/${kind}/${id}`} />
     </Page>

@@ -1,5 +1,5 @@
 import { pathOf } from './files.ts'
-import { holderOf } from './inherit.ts'
+import { isFixed } from './repository.ts'
 import type { Handbook, Id } from './model.ts'
 import { standardsIn } from './standards.ts'
 
@@ -46,7 +46,7 @@ export const dueIn = (handbook: Handbook, sinceOf: (path: string) => Date | unde
   return (['policies', 'procedures'] as const)
     .flatMap((kind) =>
       Object.values(handbook[kind]).flatMap(({ id, title }): Upkeep[] => {
-        const since = holderOf(handbook, { kind, id }) ? undefined : sinceOf(pathOf(kind, id))
+        const since = isFixed(handbook, { kind, id }) ? undefined : sinceOf(pathOf(kind, id))
         return since && monthsAfter(since, months) <= now ? [{ kind, id, title, since }] : []
       })
     )

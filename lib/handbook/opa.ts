@@ -75,6 +75,9 @@ export const opaPath = (): Promise<string> =>
     throw error
   }))
 
+/** Whether there is an opa here to run. Only some of a deployment's functions have one: see `withOpa`. */
+export const canCompile = async (): Promise<boolean> => Boolean(process.env.OPA) || (await deployed()) !== undefined || !process.env.VERCEL
+
 /** A bare command, such as `opa`, as the file on the PATH it runs. */
 const resolveCommand = async (command: string): Promise<string> => {
   if (command.includes('/') || command.includes(path.sep)) return path.resolve(command)

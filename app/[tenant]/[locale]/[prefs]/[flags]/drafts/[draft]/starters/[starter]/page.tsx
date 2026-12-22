@@ -6,8 +6,9 @@ import { editorOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page
 import { inTheirWords } from '@fairgarden/procedure/lib/handbook/bodies'
 import { BLANKS } from '@fairgarden/procedure/lib/handbook/blanks'
 import { formFor, named, questionsIn } from '@fairgarden/procedure/lib/handbook/checklist'
+import { WillBeRead } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/ReadBy'
 import { LeftOut } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/LeftOut'
-import { STARTERS } from '@fairgarden/procedure/lib/handbook/starters'
+import { readersWritten, STARTERS } from '@fairgarden/procedure/lib/handbook/starters'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { Item, Items } from '@fairgarden/procedure/lib/ui/Items'
 import { Page, Section } from '@fairgarden/procedure/lib/ui/Page'
@@ -55,6 +56,7 @@ export default async function StarterPage({ params }: Props) {
           </Items>
         </Section>
       ) : null}
+      {starter ? <WillBeRead readers={readersWritten(starter.policies)} /> : null}
       {form ? <LeftOut handbook={handbook} form={form} questions={questionsIn(handbook, form)} /> : null}
       <BasicForm
         // Afresh once it is written: the answers are the ones it has now.

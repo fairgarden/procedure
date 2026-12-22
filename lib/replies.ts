@@ -3,7 +3,8 @@ import { findingsIn, onlyText, onlyTextIn, type OnlyText } from './agent/finding
 import { overwritten, ReplyError, withReply, type Reply } from './agent/reply.ts'
 import { db } from './db.ts'
 import { readTree } from './documents.ts'
-import { DraftError, draftHandbook, editDraft, findDraft, isFinished, writeFiles, type Draft } from './drafts.ts'
+import { DraftError, draftHandbook, editDraft, findDraft, finishedAs, isFinished, type Draft } from './drafts.ts'
+import { writeFiles } from './documents.ts'
 import { check, type Report } from './handbook/checks.ts'
 import { changedFiles, digestOf, filesOf, treeOf, type Tree } from './handbook/files.ts'
 import type { Handbook } from './handbook/model.ts'
@@ -51,7 +52,7 @@ const mine = (tenant: string, draft: string, person: string) => and(eq(agentRepl
 export const keepReply = async (tenant: string, id: string, by: string, reply: Reply): Promise<void> => {
   const draft = await findDraft(tenant, id)
   if (!draft) throw new DraftError('not_found')
-  if (isFinished(draft)) throw new DraftError('finished')
+  if (isFinished(draft)) throw finishedAs(draft)
   if (!worksOn(await standingOf(tenant, by), draft)) throw new DraftError('not_allowed')
   const handbook = await draftHandbook(draft)
   if (changedFiles(treeOf(filesOf(handbook)), treeOf(filesOf(withReply(handbook, reply)))).length === 0) throw new DraftError('nothing_changed')

@@ -31,7 +31,7 @@ function Titled({ document, handbook, children }: { document: 'bylaws' | 'proced
   return (
     <article className={styles.document}>
       <header className={styles.header}>
-        <h1 className={type.typeDisplay}>
+        <h1 id={`title-${document}`} className={type.typeDisplay}>
           {document === 'bylaws' ? (
             name ? <Locale.BylawsOf organization={name} /> : <Locale.Bylaws />
           ) : name ? (
@@ -42,7 +42,7 @@ function Titled({ document, handbook, children }: { document: 'bylaws' | 'proced
         </h1>
         <p className={type.typeLead}>{children}</p>
       </header>
-      <Contents handbook={handbook} document={document} />
+      <Contents handbook={handbook} document={document} titledBy={`title-${document}`} />
       {document === 'bylaws' ? <BylawsDocument handbook={handbook} /> : <ProceduresDocument handbook={handbook} />}
     </article>
   )

@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function PromotePage({ params }: PageProps) {
   if (!canPromote()) notFound()
   const { site, place } = await readerOf(params, '/drafts/promote')
-  const [drafts, adoptions] = await Promise.all([draftsOf(site.tenant), adoptionsOf(site.tenant)])
+  const [drafts, adoptions] = await Promise.all([draftsOf(site.tenant), adoptionsOf(site.tenant, { limit: 10 })])
   return (
     <Page title={<LocaleDrafts.Promote />} lede={<LocaleDrafts.PromoteLede />}>
       {drafts.length > 0 ? (
@@ -48,7 +48,7 @@ export default async function PromotePage({ params }: PageProps) {
       {adoptions.length > 0 ? (
         <Section title={<LocaleDrafts.Promoted />}>
           <Items>
-            {adoptions.slice(0, 10).map(({ number, title }) => (
+            {adoptions.map(({ number, title }) => (
               <Item key={number} href={`/versions/${number}`} title={<LocaleDrafts.PromotedVersion number={number} title={title} />} />
             ))}
           </Items>

@@ -29,7 +29,13 @@ file := name if {
 }
 
 # What a record of each kind is kept as, beside the words that set it.
-records := {"positions": "position", "committees": "committee", "procedures": "procedure"}
+records := {
+	"affiliates": "affiliate",
+	"affiliations": "affiliation",
+	"committees": "committee",
+	"positions": "position",
+	"procedures": "procedure",
+}
 
 # The file each shape of package is kept in: what is after `handbook.<namespace>`.
 expected(["policies", id]) := $"{id}.rego"

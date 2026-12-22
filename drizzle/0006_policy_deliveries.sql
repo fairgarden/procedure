@@ -1,0 +1,40 @@
+CREATE TABLE "procedure_parent_documents" (
+	"tenant" text NOT NULL,
+	"parent" text NOT NULL,
+	"url" text NOT NULL,
+	"version" integer,
+	"adopted_at" timestamp with time zone,
+	"documents" jsonb,
+	"bundle" jsonb,
+	"digest" text,
+	"as_of" timestamp with time zone,
+	"taken_at" timestamp with time zone,
+	"taken_by" text,
+	"latest_version" integer,
+	"latest_adopted_at" timestamp with time zone,
+	"latest_documents" jsonb,
+	"latest_bundle" jsonb,
+	"latest_digest" text,
+	"waiting_since" timestamp with time zone,
+	CONSTRAINT "procedure_parent_documents_tenant_parent_pk" PRIMARY KEY("tenant","parent")
+);
+--> statement-breakpoint
+CREATE TABLE "procedure_policy_deliveries" (
+	"tenant" text NOT NULL,
+	"service" text NOT NULL,
+	"url" text NOT NULL,
+	"version" integer,
+	"adopted_at" timestamp with time zone,
+	"revision" text,
+	"deployed" text,
+	"delivered_at" timestamp with time zone,
+	"delivered_by" text,
+	"problem" text,
+	"goes_by" integer,
+	"waiting_since" timestamp with time zone,
+	"declined" boolean DEFAULT false NOT NULL,
+	"attempts" integer DEFAULT 0 NOT NULL,
+	"tried_at" timestamp with time zone,
+	"next_at" timestamp with time zone,
+	CONSTRAINT "procedure_policy_deliveries_tenant_service_pk" PRIMARY KEY("tenant","service")
+);

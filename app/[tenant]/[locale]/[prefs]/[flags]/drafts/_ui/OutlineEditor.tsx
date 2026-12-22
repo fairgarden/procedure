@@ -7,6 +7,7 @@ import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs
 import { LocaleDrafts as LocaleDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { boardName, hasBoard } from '@fairgarden/procedure/lib/handbook/bodies'
+import { MEMBERS_ADOPT } from '@fairgarden/procedure/lib/handbook/limits'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import { EditorForm, IntentButton, RowControls, SaveButton } from '@fairgarden/procedure/lib/ui/EditorForm'
 import { SelectField, TextField } from '@fairgarden/procedure/lib/ui/fields'
@@ -16,17 +17,24 @@ import styles from '@fairgarden/procedure/lib/ui/editor.module.css'
 /** How the P&P is laid out, and which committee looks after what. */
 export function OutlineEditor({
   handbook,
+  naming = true,
+  changing = true,
   timeZones,
   action,
   seen,
 }: {
   handbook: Handbook
+  /** Whether what the organization is called can be changed here. */
+  naming?: boolean
+  /** And whether what it takes to change the P&P can. */
+  changing?: boolean
   /** Every one there is, from the server: a browser may know of others, and the page would not match. */
   timeZones: readonly string[]
   action: EditorAction
   seen: string
 }) {
   const executive = useText(LocaleDrafts.GroupExecutive)
+  const everyone = useText(LocaleDraft.ChapterOwnerEveryone)
   const { organization } = handbook
   // Whoever leads, by its own name.
   const nobody = (hasBoard(organization) ? boardName(organization) : organization.executive) ?? executive
@@ -37,11 +45,13 @@ export function OutlineEditor({
 
   return (
     <EditorForm action={action} seen={seen}>
-      <div className={styles.columns}>
-        <TextField name="organization.name" label={<LocaleDraft.OrganizationName />} note={<LocaleDraft.OrganizationNameNote />} defaultValue={handbook.organization.name} />
-        <TextField name="organization.currency" label={<LocaleDraft.Currency />} chars={5} defaultValue={handbook.organization.currency} />
-        <SelectField name="organization.timeZone" label={<LocaleDraft.TimeZone />} items={zones} defaultValue={handbook.organization.timeZone} />
-      </div>
+      {naming ? (
+        <div className={styles.columns}>
+          <TextField name="organization.name" label={<LocaleDraft.OrganizationName />} note={<LocaleDraft.OrganizationNameNote />} defaultValue={handbook.organization.name} />
+          <TextField name="organization.currency" label={<LocaleDraft.Currency />} chars={5} defaultValue={handbook.organization.currency} />
+          <SelectField name="organization.timeZone" label={<LocaleDraft.TimeZone />} items={zones} defaultValue={handbook.organization.timeZone} />
+        </div>
+      ) : null}
 
       <Part title={<LocaleDraft.Chapters />}>
         <ol className={styles.rows}>
@@ -56,8 +66,8 @@ export function OutlineEditor({
                     key={committees.map(({ id }) => id).join()}
                     name={`${name}.owner`}
                     label={<LocaleDraft.ChapterOwner />}
-                    items={[{ value: '', label: nobody }, ...committees.map(({ id, name: called }) => ({ value: id, label: called || id }))]}
-                    defaultValue={chapter.owner ?? ''}
+                    items={[{ value: '', label: nobody }, { value: MEMBERS_ADOPT, label: everyone }, ...committees.map(({ id, name: called }) => ({ value: id, label: called || id }))]}
+                    defaultValue={chapter.adoptedBy === 'membership' ? MEMBERS_ADOPT : (chapter.owner ?? '')}
                   />
                 </div>
                 <TextField name={`${name}.intro`} label={<LocaleDraft.ChapterIntro />} optional lines={3} defaultValue={chapter.intro} />
@@ -115,7 +125,7 @@ export function OutlineEditor({
         </div>
       </Part>
 
-      <TextField name="changes.approvals" label={<LocaleDraft.PnpApprovals />} numeric chars={4} defaultValue={changes.approvals} />
+      {changing ? <TextField name="changes.approvals" label={<LocaleDraft.PnpApprovals />} numeric chars={4} defaultValue={changes.approvals} /> : null}
       <SaveButton>
         <LocaleDraft.Save />
       </SaveButton>

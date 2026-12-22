@@ -1,9 +1,11 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
+import { atMost, claimedIssuer, TooLargeError, whoAsks } from '@fairgarden/policy/delivery'
 import { BundleUnavailableError, fetchBundle, adoptedBundles, type AdoptedBundle } from './bundles.ts'
 import { getConfig } from './config.ts'
 import { ask, bundleFor, UnknownPolicyError } from './decisions.ts'
-import { inForce, versionOf, type InForce } from './documents.ts'
+import { inForce, versionAt, versionOf, type InForce } from './documents.ts'
+import { affiliateAt, asToldTo } from './handbook/affiliates.ts'
 import { policyText } from './handbook/english.ts'
 import { EvaluationError, STANDARD_NAME } from './handbook/evaluate.ts'
 import { isWorkedOut, policiesOf } from './handbook/authority.ts'
@@ -12,6 +14,9 @@ import { Id, idFrom, namespaceOf, termValue, type Answer, type Committee, type P
 import { homesOf, usesOf } from './handbook/placement.ts'
 import { positionsOn } from './handbook/positions.ts'
 import { entrypointFor, policyToRego, regoOptions } from './handbook/rego.ts'
+import { asKept } from './handbook/repository.ts'
+import { bringRepository } from './repository.ts'
+import { reaching, servicesOf } from './services.ts'
 import { currentSession } from './session.ts'
 import { resolveSite, type Site } from './site.ts'
 
@@ -24,14 +29,14 @@ import { resolveSite, type Site } from './site.ts'
 
 export const API_VERSION = 'procedure.fairgarden.org/v1alpha1'
 
-const NO_STORE = { 'Cache-Control': 'no-store' }
+export const NO_STORE = { 'Cache-Control': 'no-store' }
 
 export const failure = (code: number, reason: string, message: string): Response =>
   Response.json({ apiVersion: 'v1', kind: 'Status', metadata: {}, status: 'Failure', code, reason, message }, { status: code, headers: NO_STORE })
 
 const digest = (value: string) => createHash('sha256').update(value).digest()
 
-/** A service with `FG_PROCEDURE_API_TOKEN`, or someone signed in, whose session is the site's own. */
+/** A service with `FG_PROCEDURE_API_TOKEN`, or a member who is signed in, whose session is the site's own. */
 const isAllowed = async (request: Request, site: Site): Promise<boolean> => {
   const authorization = request.headers.get('authorization')
   // Whoever sends one is asking by it alone: a token that is wrong, or is none, is never let in by a session beside it.
@@ -44,15 +49,17 @@ const isAllowed = async (request: Request, site: Site): Promise<boolean> => {
   return (await currentSession(site)) !== undefined
 }
 
-/** Answer for a site, to someone who may ask; and say what went wrong as a `Status`. */
-export const answering = async (request: Request, tenant: unknown, answer: (site: Site) => Promise<Response>): Promise<Response> => {
+/** Answer for a site, to someone who may ask, or to the affiliate that `orAllowed` says it is; and say what went wrong as a `Status`. */
+export const answering = async (request: Request, tenant: unknown, answer: (site: Site, affiliate?: string) => Promise<Response>, orAllowed?: (request: Request, site: Site) => Promise<string | undefined>): Promise<Response> => {
   const site = resolveSite(tenant, request.headers)
   if (!site) return failure(404, 'NotFound', 'There is no such site.')
-  if (!(await isAllowed(request, site))) {
-    return failure(401, 'Unauthorized', 'Sign in, or send FG_PROCEDURE_API_TOKEN as a bearer token.')
+  const affiliate = (await isAllowed(request, site)) ? undefined : ((await orAllowed?.(request, site)) ?? null)
+  if (affiliate === null) {
+    return failure(401, 'Unauthorized', 'Sign in as a member, or send FG_PROCEDURE_API_TOKEN as a bearer token.')
   }
   try {
-    return await answer(site)
+    await bringRepository(site.tenant)
+    return await answer(site, affiliate)
   } catch (error) {
     if (error instanceof UnknownPolicyError) return failure(404, 'NotFound', `${error.message}.`)
     if (error instanceof BundleUnavailableError || error instanceof EvaluationError) {
@@ -198,15 +205,36 @@ export const getCommittee = async (site: Site, name: string) => {
  * over, or a local group of this one follows. See `handbook/inherit.ts`.
  */
 
-export const getHandbook = async (site: Site, name: string) => {
+/** Where the affiliate is that asks, with the keys it signs in to its own id service with: see `parents.ts`. */
+export const affiliateAsking = async (request: Request, site: Site): Promise<string | undefined> => {
+  const issuer = claimedIssuer(request)
+  const service = issuer && (await servicesOf(site)).find(({ follows, url }) => follows && url === issuer)
+  return service && whoAsks(request, { audience: site.url, among: [service.url], fetch: reaching(site, service) })
+}
+
+/** The documents at a version, or as they were at a moment. An `affiliate` is given them as they concern it. */
+export const getHandbook = async (site: Site, name: string, { asOf = null, affiliate }: { asOf?: string | null; affiliate?: string } = {}) => {
   const number = Number(name)
+  if (asOf !== null) {
+    const moment = new Date(asOf)
+    if (name !== 'current' || !/^\d{4}-\d{2}-\d{2}T/.test(asOf) || Number.isNaN(moment.getTime())) return failure(400, 'BadRequest', 'Send `asOf` with `current`, as a moment in RFC 3339.')
+    // What is in force then is not settled yet, and might be another by the time it is.
+    if (moment.getTime() > Date.now()) return failure(422, 'Invalid', 'That moment has yet to come.')
+    const then = await versionAt(site.tenant, moment)
+    // It is asked for as what it is now, wherever it was then.
+    const known = affiliate === undefined ? undefined : affiliateAt((await inForce(site.tenant)).handbook, affiliate)?.id
+    return then ? handbookObject(then, affiliate, known) : failure(404, 'NotFound', 'Nothing had been adopted then.')
+  }
   const found =
     name === 'current' ? await inForce(site.tenant) : Number.isSafeInteger(number) && number > 0 && number < 2 ** 31 ? await versionOf(site.tenant, number) : undefined
-  if (!found?.adoption) return failure(404, 'NotFound', `There is no version ${name}.`)
-  const { adoption, handbook } = found
-  const { number: version, adoptedAt } = adoption
+  return found?.adoption ? handbookObject(found, affiliate) : failure(404, 'NotFound', `There is no version ${name}.`)
+}
+
+const handbookObject = ({ adoption, handbook: whole }: InForce, affiliate?: string, known?: Id) => {
+  const { number: version, adoptedAt } = adoption!
+  const handbook = affiliate ? asToldTo(whole, affiliate, known) : whole
   return Response.json(
-    { apiVersion: API_VERSION, kind: 'Handbook', metadata: { name: String(version), version, creationTimestamp: adoptedAt.toISOString() }, spec: handbook },
+    { apiVersion: API_VERSION, kind: 'Handbook', metadata: { name: String(version), version, creationTimestamp: adoptedAt.toISOString() }, spec: asKept(handbook) },
     { headers: { ...NO_STORE, 'Content-Disposition': `attachment; filename="${idFrom(handbook.organization.name, [], 'handbook')}-${version}.json"` } }
   )
 }
@@ -261,6 +289,8 @@ export const PolicyReview = z.object({
     facts: z.record(z.string(), z.union([z.boolean(), z.number(), z.string()])),
     /** One that has been in force, rather than the one that is now. */
     revision: z.string().max(100).optional(),
+    /** The affiliate it is asked about, by its id: what the policies that bind it settle is gone by, before anything in `facts`. */
+    affiliate: Id.optional(),
   }),
 })
 
@@ -268,21 +298,20 @@ export const PolicyReview = z.object({
 const MOST_BYTES = 64 * 1024
 
 export const reviewPolicy = async (site: Site, request: Request) => {
-  const body = await request.text()
-  if (Buffer.byteLength(body) > MOST_BYTES) return failure(413, 'RequestEntityTooLarge', 'That is more than any policy asks for.')
   let given: unknown
   try {
-    given = JSON.parse(body)
-  } catch {
+    given = await atMost(request, MOST_BYTES).json()
+  } catch (error) {
+    if (error instanceof TooLargeError) return failure(413, 'RequestEntityTooLarge', 'That is more than any policy asks for.')
     return failure(400, 'BadRequest', 'Send a PolicyReview as JSON.')
   }
   const review = PolicyReview.safeParse(given)
   if (!review.success) return failure(422, 'Invalid', z.prettifyError(review.error))
 
   const { spec } = review.data
-  const { answer, behind, revision, version } = await ask(site.tenant, spec)
+  const { answer, behind, settled, asSigned, revision, version } = await ask(site.tenant, spec)
   const told = ({ kind: _kind, ...said }: Answer) => said
   // What each policy it went by said on the way, where it went by any.
   const policies = behind.map(({ policy, answer: said }) => ({ policy, ...told(said) }))
-  return json({ ...review.data, status: { ...told(answer), ...(policies.length > 0 ? { policies } : {}), revision, version, evaluationTimestamp: new Date().toISOString() } })
+  return json({ ...review.data, status: { ...told(answer), ...(policies.length > 0 ? { policies } : {}), ...(settled ? { settled } : {}), ...(asSigned ? { asSigned } : {}), revision, version, evaluationTimestamp: new Date().toISOString() } })
 }

@@ -65,6 +65,13 @@ Only what has been adopted can be asked, with `spec.revision` for one that was
 in force before. A policy that cannot be run is a 503 and never a yes: take it
 as no. Nothing asked is kept.
 
+With `spec.affiliate`, an [affiliated organization's](/overview/following#who-is-affiliated)
+id, a policy answers about that one: what the policies that [bind it](/overview/binding)
+settle goes before anything in `facts`, and the answer has it, as `settled`. Where a
+policy it signed has changed since, it is answered by what
+[both sides last signed](/overview/binding#when-it-changes), and `asSigned` has the
+day they did, by the policy's id. If that cannot be had, the answer is a 503.
+
 `GET policies` lists every one in force, with each fact's id, its type and the
 words for it. `status.needs` is everything that has to be known for an answer,
 and an example's `facts` can be sent as they are. What comes back goes by what
@@ -139,7 +146,8 @@ everywhere, each the module's of the service that asks it:
 `finances.fairgarden.org/policies/spending-approval`,
 `authorities.fairgarden.org/policies/responsibilities`. The modules are
 membership, growth, documents, www, procedure, finances, donations, meetings,
-events, authorities and operations, with projects to come. Each standard fixes
+events, authorities, operations, staff and programs, with projects and delivery
+to come. Each standard fixes
 the kind of answer it gives and the facts its service may tell it, in
 `lib/handbook/standards.ts`: who may join, which kind of member someone is, a
 member in good standing, who may vote, hold office or get in, the officers and
@@ -357,6 +365,12 @@ give it to somebody: a position, a committee, or a task force by name. So
 Committee's; and `approving-the-spring-fair-2025`, as its head's. A committee
 can adopt a rule of its own on who approves what it spends, a choice that says
 so as `spendingOf`, and then that rule answers in place of its head.
+
+The chapter is the members' (`adoptedBy: membership`), so
+[changing the budget](/overview/drafts#what-it-takes-to-adopt) takes their vote
+as adopting it did. A committee's own approval is enough where all that changes is
+how the lines it was given are laid out, and they come to no more than before. A
+group whose board adopts the budget says so in the answers it is written from.
 
 Two budgets are kept at most: `the-budget`, the newest, and
 `the-previous-budget`, which is still in effect until the newest's year begins.

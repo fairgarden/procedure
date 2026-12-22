@@ -1,6 +1,7 @@
 import { capitalize, days, MONTH_NAMES, months, options, permission, phrase, type Part } from '../basics/write.ts'
 import { decides, emptyHandbook, type BylawsChanges, type PermissionPolicy, type Policy, type Procedure, type StatementPolicy, type Step } from '../model.ts'
 import type { Starter } from '../starters.ts'
+import { agreedBy } from '../amending.ts'
 import { asked } from './asked.ts'
 import { TIME_SINCE_JOINED, IN_GOOD_STANDING, VOTES_CAST, VOTES_FOR, VOTING_MEMBERS } from './facts.ts'
 import { all, atLeast, count, duration, fails, holds, lessThan, no, share, yes, yesNo } from './helpers.ts'
@@ -428,7 +429,7 @@ const fewest = (of: number, { numerator, denominator }: { numerator: number; den
   atLeast ? Math.ceil((of * numerator) / denominator) : Math.floor((of * numerator) / denominator) + 1
 
 /** What it takes to change the bylaws, as the rule kept with them has it: see `BylawsChanges`. */
-export const changingTheBylaws = ({ noticeDays, votes, quorum, withoutNotice }: BylawsChanges): PermissionPolicy => {
+export const changingTheBylaws = ({ noticeDays, votes, quorum, withoutNotice, consent }: BylawsChanges): PermissionPolicy => {
   // Of the members present, abstaining or not, as some bylaws count it, rather than of the votes cast: as many there as a quorum takes.
   const present = votes.of === 'present'
   const entitled = 30
@@ -471,6 +472,16 @@ export const changingTheBylaws = ({ noticeDays, votes, quorum, withoutNotice }: 
             facts: present ? [VOTING_MEMBERS] : [takingPart, VOTING_MEMBERS],
             met: { 'members-taking-part': Math.max(cast, there), 'voting-members': entitled },
             no: [{ id: 'too-few', title: `Only ${there - 1} of ${entitled} members take part, and all of them agree`, facts: { 'members-taking-part': there - 1, 'votes-for': Math.min(cast, there - 1), ...(present ? {} : { 'votes-cast': Math.min(cast, there - 1) }) } }],
+          },
+        ]
+      : []),
+    ...(consent
+      ? [
+          {
+            requirement: { id: 'consent', condition: all(holds('other-organization-agreed')), reason: `${capitalize(consent)} has to agree to it as well, in writing.` },
+            facts: [yesNo('other-organization-agreed', agreedBy(consent), `${consent} has not agreed to it in writing`)],
+            met: { 'other-organization-agreed': true },
+            no: [{ id: 'not-agreed-to', title: `Everyone is for it, and ${consent} has not agreed`, facts: { 'other-organization-agreed': false } }],
           },
         ]
       : []),

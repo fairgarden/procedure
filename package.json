@@ -49,12 +49,14 @@
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",
     "@electric-sql/pglite-socket": "^0.3.1",
-    "@fairgarden/distribution": "^0.1.0-alpha.9",
+    "@fairgarden/distribution": "^0.1.0-alpha.13",
     "@fairgarden/indicators": "^0.1.0-alpha.3",
     "@fairgarden/localization": "^0.1.0-alpha.1",
     "@fairgarden/monolith": "^0.1.0-alpha.0",
-    "@fairgarden/policy": "^0.1.0-alpha.4",
+    "@fairgarden/policy": "^0.1.0-alpha.5",
+    "@fontsource/great-vibes": "^5.3.1",
     "@open-policy-agent/opa-wasm": "^1.10.0",
+    "@sparticuz/chromium": "^158.0.1",
     "@vercel/blob": "^2.9.0",
     "classnames": "^2.5.1",
     "drizzle-orm": "^0.45.4",
@@ -64,11 +66,13 @@
     "next": "^16.5.0",
     "openid-client": "^6.9.1",
     "pg": "^8.23.1",
+    "playwright-core": "^1.65.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "remark-parse": "^11.0.0",
     "remark-stringify": "^11.0.0",
     "unified": "^11.0.5",
+    "uqr": "^0.1.3",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },
@@ -96,6 +100,7 @@
   },
   "packageManager": "pnpm@12.6.0+sha512.3ef68f951cb111ac204b4a5a16f0b2ddf0da56a96e0413e81d855d9f0b55ef926714709028e1cd00c405c2c5fb7b9e8ec4dc46777c805d0373c2f2ff00fd20ec",
   "fairgarden": {
+    "deployed": ".handbook/deployed.json",
     "migrations": {
       "directory": "drizzle",
       "table": "procedure_migrations",
@@ -110,7 +115,8 @@
       "clientId": "procedure",
       "name": {
         "en": "Procedures"
-      }
+      },
+      "requires": "membership"
     },
     "env": {
       "FG_TENANT": {
@@ -145,6 +151,18 @@
         "description": "A bucket to keep compiled policies in, when no Vercel Blob store is connected to the project.",
         "example": "example-policies"
       },
+      "FG_PROCEDURE_GITHUB_APP_ID": {
+        "description": "The number of a GitHub App of the organization's own, installed on the repository its documents are kept in: its dashboard can change those then, by pull requests. Without it they are only read there.",
+        "example": "123456"
+      },
+      "FG_PROCEDURE_GITHUB_APP_KEY": {
+        "description": "That app's private key, as GitHub gives it: a PEM file, whose line breaks can be written \\n, or all of it in base64.",
+        "sensitive": true
+      },
+      "FG_PROCEDURE_CHROMIUM": {
+        "description": "The Chromium that prints signed agreements as PDFs, by its path. Vercel's builds bring one along, and elsewhere it is the one Playwright has installed.",
+        "example": "/usr/bin/chromium"
+      },
       "FG_ID_SERVICE_PROCEDURE_URL": {
         "description": "Where procedure is, for the id service to send people back to.",
         "deployment": "@fairgarden/id",
@@ -157,6 +175,13 @@
         "deployment": "@fairgarden/id",
         "required": "deployed",
         "value": "{\"en\":\"Procedures\"}",
+        "unlessMounted": "@fairgarden/id"
+      },
+      "FG_ID_SERVICE_PROCEDURE_REQUIRES": {
+        "description": "What procedure is no use without, which whoever signs in to it always shares: whether they are a member.",
+        "deployment": "@fairgarden/id",
+        "required": "deployed",
+        "value": "membership",
         "unlessMounted": "@fairgarden/id"
       }
     }

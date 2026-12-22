@@ -10,13 +10,18 @@ import {
   type Handbook,
   type Policy,
   type PolicyKind,
+  type Position,
   type Procedure,
   type StepPolicy,
   type Topic,
 } from '../handbook/model.ts'
+import { boardAs, directorsAsLed } from '../handbook/basics.ts'
 import { answerAsLed } from '../handbook/basics/board.ts'
-import { hasBoard, LEADS, officerSeats, seatDirectors, setLeads } from '../handbook/bodies.ts'
+import { hasBoard, headsSit, isElected, LEADS, officerSeats, seatDirectors, setLeads } from '../handbook/bodies.ts'
+import { LONGEST_NAME } from '../handbook/limits.ts'
 import { chapterOf, homesOf, type Place } from '../handbook/placement.ts'
+import { MEMBERS_ADOPT } from '../handbook/limits.ts'
+import { inRepository, isFixed } from '../handbook/repository.ts'
 import { list, nextId, number, optional, rearrange, row, rows, text, type Fields, type Intent, readShare } from './fields.ts'
 import { newPolicy } from './policy.ts'
 
@@ -112,22 +117,23 @@ export const removeProcedure = (handbook: Handbook, procedure: Id): void => {
 export const movePolicy = (handbook: Handbook, policy: Id, to: Place, title: string): void => {
   const moving = handbook.policies[policy]
   if (!moving) return
+  const ours = <T extends { id: Id }>(kind: 'articles' | 'chapters', things: readonly T[]) => things.filter(({ id }) => !isFixed(handbook, { kind, id }))
   if (to === 'bylaws') {
     const homes = homesOf(handbook)
     const fellow = Object.values(handbook.policies).find(
       ({ id, topic }) => id !== policy && topic === moving.topic && homes.get(id)?.place === 'bylaws'
     )
     const article =
-      handbook.bylaws.articles.find(({ id }) => fellow && id === homes.get(fellow.id)!.part) ??
-      handbook.bylaws.articles.find((candidate) => candidate.title === title) ??
+      ours('articles', handbook.bylaws.articles).find(({ id }) => fellow && id === homes.get(fellow.id)!.part) ??
+      ours('articles', handbook.bylaws.articles).find((candidate) => candidate.title === title) ??
       addArticle(handbook, title)
     placePolicy(handbook, policy, { place: 'bylaws', article: article.id })
     return
   }
   const user = Object.values(handbook.procedures).find(({ steps }) => steps.some((step) => step.policies.some((used) => used.policy === policy)))
   const chapter =
-    handbook.pnp.chapters.find(({ id }) => user && id === chapterOf(handbook, user.id)?.id) ??
-    handbook.pnp.chapters.find((candidate) => candidate.title === title) ??
+    ours('chapters', handbook.pnp.chapters).find(({ id }) => user && id === chapterOf(handbook, user.id)?.id) ??
+    ours('chapters', handbook.pnp.chapters).find((candidate) => candidate.title === title) ??
     addChapter(handbook, title)
   placePolicy(handbook, policy, { place: 'pnp', chapter: chapter.id })
 }
@@ -232,6 +238,7 @@ export const readBylaws = (before: Handbook['bylaws'], fields: Fields, { verb, p
         ? { quorum: readShare(row(changes.quorum), before.changes.quorum ?? A_TENTH) ?? before.changes.quorum ?? A_TENTH }
         : {}),
       ...(text(changes.unannounced) === 'yes' ? { withoutNotice: readShare(row(changes.withoutNotice), before.changes.withoutNotice ?? HALF) ?? before.changes.withoutNotice ?? HALF } : {}),
+      ...(optional(changes.consent) ? { consent: optional(changes.consent)!.replace(/\s+/g, ' ').slice(0, LONGEST_NAME).trim() } : {}),
     },
   }
   if (path[0] !== 'articles') return bylaws
@@ -260,7 +267,7 @@ export const readOutline = (handbook: Handbook, fields: Fields, { verb, path }: 
   const zone = text(organization.timeZone)
   if (zone && isTimeZone(zone)) handbook.organization.timeZone = zone
   const approvals = number(row(fields.changes).approvals)
-  if (approvals !== undefined) handbook.pnp.changes = { approvals: Math.min(20, Math.max(1, Math.round(approvals))) }
+  if (approvals !== undefined) handbook.pnp.changes = { ...handbook.pnp.changes, approvals: Math.min(20, Math.max(1, Math.round(approvals))) }
 
   const before = handbook.pnp.chapters
   let chapters: Chapter[] = rows(fields.chapters).flatMap((chapter) => {
@@ -272,7 +279,8 @@ export const readOutline = (handbook: Handbook, fields: Fields, { verb, path }: 
         ...was,
         title: text(chapter.title),
         intro: optional(chapter.intro),
-        owner: owner && handbook.committees[owner] ? owner : undefined,
+        // The members' to adopt, whichever committee looks after it otherwise.
+        ...(owner === MEMBERS_ADOPT ? {} : { owner: owner && handbook.committees[owner] ? owner : undefined }),
       },
     ]
   })
@@ -299,6 +307,8 @@ export const readOutline = (handbook: Handbook, fields: Fields, { verb, path }: 
     }
   }
   handbook.pnp.chapters = chapters
+  const members = new Set(rows(fields.chapters).flatMap(({ id, owner }) => (text(owner) === MEMBERS_ADOPT ? [text(id)] : [])))
+  for (const chapter of chapters.filter(({ id }) => !isFixed(handbook, { kind: 'chapters', id }))) adoptedAs(handbook, chapter, members.has(chapter.id) ? 'membership' : undefined)
 
   const wanted = row(fields.wanted)
   if (verb === 'add' && path[0] === 'chapters' && text(wanted.chapter)) addChapter(handbook, text(wanted.chapter))
@@ -309,14 +319,29 @@ export const readOutline = (handbook: Handbook, fields: Fields, { verb, path }: 
  */
 
 /**
+ * Changes `handbook`: a chapter is the members' to adopt, or is not. Those that
+ * are come first, where the documents keep them: see `chaptersInOrder`.
+ */
+export const adoptedAs = (handbook: Handbook, chapter: Chapter, by: Chapter['adoptedBy']): Chapter => {
+  if (chapter.adoptedBy === by) return chapter
+  if (by) chapter.adoptedBy = by
+  else delete chapter.adoptedBy
+  const { chapters } = handbook.pnp
+  chapters.splice(chapters.indexOf(chapter), 1)
+  // Never among the repository's, whose own words name one another by number.
+  chapters.splice(chapters.findLastIndex((other) => other.adoptedBy === 'membership' || inRepository(handbook, { kind: 'chapters', id: other.id })) + 1, 0, chapter)
+  return chapter
+}
+
+/**
  * A committee, and a head for it, who chairs its meetings and keeps its
  * minutes, and sits on the executive committee too where that is all there
- * is: the way most groups have it, to change.
+ * is, unless their bylaws say otherwise: the way most groups have it, to change.
  */
 export const addCommittee = (handbook: Handbook, name: string): void => {
   const id = idFrom(name, [...Object.keys(handbook.committees), ...Object.keys(handbook.positions)], 'committee')
   handbook.committees[id] = { id, name }
-  const head = addPosition(handbook, `${name} Head`, [`committee:${id}`, ...(hasBoard(handbook.organization) ? [] : (['executive'] as const))])
+  const head = addPosition(handbook, `${name} Head`, [`committee:${id}`, ...(hasBoard(handbook.organization) || !headsSit(handbook) ? [] : (['executive'] as const))])
   handbook.committees[id].head = head
 }
 
@@ -327,10 +352,35 @@ export const addPosition = (handbook: Handbook, title: string, on: BodyRef[]): I
   return id
 }
 
+/** The head of each committee, and whether they have a seat on the executive committee. */
+const headsOf = ({ committees, positions }: Handbook): { id: Id; head?: Id; seated: boolean }[] =>
+  Object.values(committees).map(({ id, head }) => ({ id, head, seated: Boolean(head && positions[head]?.on.includes('executive')) }))
+
+/**
+ * Changes `handbook`, where the head of each committee sits on the executive
+ * committee: that is whoever heads it now, and not who did. An officer sits on
+ * it whatever they head, and so does somebody elected to it.
+ */
+const passSeats = (handbook: Handbook, before: ReturnType<typeof headsOf>): void => {
+  if (!headsSit(handbook)) return
+  const heads = new Set(Object.values(handbook.committees).map(({ head }) => head))
+  const changeable = (id: Id | undefined): Position | undefined => (id && Object.hasOwn(handbook.positions, id) && !isFixed(handbook, { kind: 'positions', id }) ? handbook.positions[id] : undefined)
+  for (const { id, head: was, seated } of before) {
+    const head = Object.hasOwn(handbook.committees, id) ? handbook.committees[id].head : undefined
+    if (!was || !seated || was === head) continue
+    const [left, next] = [changeable(was), changeable(head)]
+    if (left && !heads.has(was) && !isElected(left) && !left.on.includes('officers')) left.on = left.on.filter((body) => body !== 'executive')
+    if (next && !next.on.some((body) => body === 'executive' || body === 'officers')) next.on.push('executive')
+  }
+}
+
 /** Changes `handbook`: the positions there are and what each sits on, and the committees. Who holds one is nowhere in it. */
 export const readStructure = (handbook: Handbook, fields: Fields, { verb, path }: Intent): void => {
-  handbook.committees = Object.fromEntries(
-    rows(fields.committees).flatMap((committee) => {
+  // Those the repository has are not on the form, and stay as they are.
+  const fixed = <T>(kind: 'committees' | 'positions', things: Record<Id, T>) => Object.fromEntries(Object.entries(things).filter(([id]) => isFixed(handbook, { kind, id })))
+  const changeable = (kind: 'committees' | 'positions') => Object.keys(handbook[kind]).filter((id) => !isFixed(handbook, { kind, id }))
+  const committees = Object.fromEntries(
+    rows(fields.committees).filter(({ id }) => !isFixed(handbook, { kind: 'committees', id: text(id) })).flatMap((committee) => {
       const id = text(committee.id)
       const handles = text(committee.handles)
         .split('\n')
@@ -358,8 +408,10 @@ export const readStructure = (handbook: Handbook, fields: Fields, { verb, path }
         : []
     })
   )
-  handbook.positions = Object.fromEntries(
-    rows(fields.positions).flatMap((position) => {
+  const headed = headsOf(handbook)
+  handbook.committees = { ...fixed('committees', handbook.committees), ...committees }
+  const positions = Object.fromEntries(
+    rows(fields.positions).filter(({ id }) => !isFixed(handbook, { kind: 'positions', id: text(id) })).flatMap((position) => {
       const was = Object.hasOwn(handbook.positions, text(position.id)) ? handbook.positions[text(position.id)] : undefined
       if (!was) return []
       const chosen = CHOSEN.find((way) => way === position.chosen)
@@ -372,36 +424,41 @@ export const readStructure = (handbook: Handbook, fields: Fields, { verb, path }
             duties: optional(position.duties),
             chosen,
             on: list(position.on).flatMap((body) => BodyRef.safeParse(body).data ?? []),
+            signs: list(position.signs).includes('yes') || undefined,
           },
         ],
       ]
     })
   )
+  handbook.positions = { ...fixed('positions', handbook.positions), ...positions }
 
   const index = Number(path[1])
   if (path[0] === 'positions' && verb === 'remove') {
-    const gone = Object.keys(handbook.positions)[index]
+    const gone = changeable('positions')[index]
     if (gone) delete handbook.positions[gone]
   }
   // A head or a secretary is a position on the committee, and goes with it.
-  for (const committee of Object.values(handbook.committees)) {
+  for (const committee of changeable('committees').map((id) => handbook.committees[id])) {
     const on = (id: Id | undefined) => id !== undefined && Object.hasOwn(handbook.positions, id) && handbook.positions[id].on.includes(`committee:${committee.id}`)
     if (!on(committee.head)) delete committee.head
     if (!on(committee.secretary)) delete committee.secretary
   }
   if (path[0] === 'committees' && verb === 'remove') {
-    const gone = Object.keys(handbook.committees)[index]
+    const gone = changeable('committees')[index]
     if (gone) {
+      const { head } = handbook.committees[gone]
       delete handbook.committees[gone]
       for (const chapter of handbook.pnp.chapters) if (chapter.owner === gone) delete chapter.owner
       for (const position of Object.values(handbook.positions)) {
         if (!position.on.includes(`committee:${gone}`)) continue
         position.on = position.on.filter((body) => body !== `committee:${gone}`)
-        // A head of nothing sits nowhere.
-        if (position.on.every((body) => body === 'executive' || body === 'board')) delete handbook.positions[position.id]
+        // A head of nothing sits nowhere; anybody else who was on it keeps whatever other seat they have.
+        const onlyHeaded = position.id === head && headsSit(handbook) && !isElected(position) && position.on.every((body) => body === 'executive')
+        if (position.on.length === 0 || onlyHeaded) delete handbook.positions[position.id]
       }
     }
   }
+  passSeats(handbook, headed)
   const wanted = row(fields.wanted)
   if (verb === 'add' && path[0] === 'committees' && text(wanted.committee)) addCommittee(handbook, text(wanted.committee))
   if (verb === 'add' && path[0] === 'positions' && text(wanted.position)) {
@@ -411,6 +468,7 @@ export const readStructure = (handbook: Handbook, fields: Fields, { verb, path }
   const organization = row(fields.organization)
   const leads = LEADS.find((way) => way === organization.leads)
   if (!leads) return
+  const board = boardAs(handbook)
   setLeads(handbook, {
     leads,
     // A name not asked for yet is kept, or the usual one.
@@ -419,6 +477,7 @@ export const readStructure = (handbook: Handbook, fields: Fields, { verb, path }
     officersApart: handbook.organization.officersApart,
   })
   answerAsLed(handbook)
+  directorsAsLed(handbook, board)
   seatDirectors(handbook)
 }
 

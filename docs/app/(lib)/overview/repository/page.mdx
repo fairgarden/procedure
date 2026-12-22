@@ -1,0 +1,65 @@
+# Documents in a repository
+
+An organization can keep its documents in its repository, in its distribution's
+`policies/`, and adopt others on its dashboard. They are one set of documents:
+read together, checked together, and compiled as one policy.
+
+## Which is which
+
+Whatever is kept in the repository has a badge, and is otherwise like the rest:
+*Public*, where the repository is, since anybody can read it there; or
+*Protected*, where only some can. Pressed, it says what that means. Anything else
+was adopted on the dashboard, for members.
+
+Which of the two is found out once, as the site is built, by opening the
+repository as somebody who has signed in to nothing. A site never asks. Where a
+build cannot tell, it says so in its log and the badge says *Protected*, so
+nothing is called public that might not be. A repository that is made public, or
+private, is shown as that once the site is next built, which a deployment leaves
+to a build cache while nothing in it has changed.
+
+The other services go by the same: what is protected, or was adopted on the
+dashboard, is on none of their pages for whoever comes by.
+
+The repository's cannot be changed on the dashboard, since a rule that said one
+thing in each would be two rules. A draft can add beside them: an article, a
+chapter, a policy in it, a committee. With a GitHub App, a draft can change the
+repository's too, and is
+[proposed there](/overview/changing-the-repository) as it is written.
+
+## How they come into force
+
+A site is built with the documents beside it: see
+[Built with the site](/overview/compiled#built-with-the-site). The first time
+anybody opens it after a deployment, they take the place of the ones before, as
+the next version, so there is one history whichever way a version came.
+
+What was adopted on the dashboard stays, after the repository's, which say
+"Article 7, Section 2" of one another and go on being right. Where both have the
+same thing, by its id, the repository's is the one in force.
+
+Where the two no longer fit, as when a rule adopted here goes by one that is
+gone from the repository, the repository's are in force alone, and what was
+adopted here is put in a draft for somebody to fit to them again. Nothing is
+lost, and nothing broken is in force.
+
+A preview changes nothing: it shares the site's database, unless
+`FG_MIGRATE=build` says that it has one of its own. Of two deployments, the one
+made last decides, so one brought back does not undo what a later one brought.
+
+When a deployment was made is not when it was built: where a change is taken back
+in the repository, a build cache gives back the build from before it. So the step
+that every deployment runs after its build, `fg-dist migrate --build`, writes when
+it began, and its commit, in `.handbook/deployed.json`. Deployed without that
+step, the time of the build is gone by, and this service's build has to be left
+out of any cache.
+
+A cached build brings back only what it is said to have written. For this service
+that is `.handbook/`, `.opa/` and, on Vercel, `.chromium/`, beside `.next/`. The
+last two are for the machine that built them, so `VERCEL` is among the variables
+its cache goes by, as a distribution's `turbo.json` has it.
+
+## Several organizations
+
+Where one distribution serves several, each in a folder of `policies/`, a site
+has the documents of its own tenant and no others.

@@ -102,9 +102,12 @@ const settledFacts = (policy: DecidingPolicy, added: ReadonlySet<Id>, rules: rea
  * A rule written again, from a template's questions, with what the group had
  * added to it before: each thing it also takes, or case, what it goes by, and
  * the situations that show it. Where the two are no longer the same kind of
- * rule, or it cannot be told how to show it, only what is written is left.
+ * rule, or it cannot be told how to show it, only what is written is left. Who
+ * can read it is the group's to say, and stays as they said.
  */
-export const carryOver = (before: Policy | undefined, written: Policy): Policy => {
+export const carryOver = (before: Policy | undefined, written: Policy): Policy => ({ ...withAdditions(before, written), ...(before?.readers ? { readers: before.readers } : {}) })
+
+const withAdditions = (before: Policy | undefined, written: Policy): Policy => {
   if (!before || before.kind !== written.kind || !decides(before) || !decides(written)) return written
   const has = new Set(rulesOf(written).map(({ id }) => id))
   const rules = additionsIn(before).filter(({ id }) => !has.has(id))

@@ -1,12 +1,12 @@
 import { addChapter, placePolicy } from '../forms/outline.ts'
 import { articleFor } from './articles.ts'
 import { carryOver } from './additions.ts'
-import { builtHere, BASICS, type Basic } from './basics.ts'
+import { boardOf, builtHere, BASICS, notAsked, type Basic } from './basics.ts'
 import { inTheirWords } from './bodies.ts'
 import { pathOf } from './files.ts'
-import { holderOf } from './inherit.ts'
+import { isFixed } from './repository.ts'
 import { idFrom, type Handbook, type Id, type Policy, type Procedure, type Section, type Source } from './model.ts'
-import { freshIn, readAnswers, saidFor, usualAnswers, type Question } from './questions.ts'
+import { forThem, freshIn, readAnswers, saidFor, saidNow, usualAnswers, type Question } from './questions.ts'
 import { releaseOfBasic, releaseOfStarter } from './releases.ts'
 import { saidAs, sameNamed, settledFor, STARTERS, takenOver, type Starter } from './starters.ts'
 import { digestOfThing, thingAt, type Kind } from './written.ts'
@@ -87,7 +87,7 @@ interface Placing {
 
 /** What it would write now, for what the group answered it, in the group's own words: the policies and procedures that are its to write, and where they go. */
 const writes = (handbook: Handbook, template: Template): { policies: Policy[]; procedures: Procedure[]; placing: Placing } => {
-  const said = template.said === undefined ? undefined : saidFor(handbook, template.said)
+  const said = template.said === undefined ? undefined : saidNow(handbook, template.said, questionsOf(template))
   // As answering it again would leave it: with what the group added.
   const kept = (policy: Policy) => carryOver(Object.hasOwn(handbook.policies, policy.id) ? handbook.policies[policy.id] : undefined, policy)
   const questions = questionsOf(template)
@@ -121,7 +121,8 @@ const sourcesIn = (handbook: Handbook): Source[] => {
     ...BASICS.filter(({ id }) => saidFor(handbook, id)).map(({ id }): Source => `basic:${id}`),
     ...STARTERS.filter((starter) => starter.questions && saidFor(handbook, saidAs(starter))).map(({ id }): Source => `starter:${id}`),
   ]
-  return [...new Set([...noted, ...answered])]
+  // What was said of the people on a board is kept for when there is one again.
+  return [...new Set([...noted, ...answered])].filter((by) => by !== 'basic:directors' || boardOf(handbook.organization) !== undefined)
 }
 
 /** What something offered is known by, if the group chooses not to have it: what it would be, or which question it is. */
@@ -154,7 +155,7 @@ const offersIn = (handbook: Handbook, kept: ReadonlySet<string>): Offer[] => {
       const now = thingAt(handbook, kind, next.id)
       const known = handbook.written?.[path]
       // A parent's, another's, already somebody else's here, or written by this release.
-      if (holderOf(handbook, { kind, id: next.id }) || (known && known.by !== by) || (!known && claimed.has(path)) || known?.of === release) continue
+      if (isFixed(handbook, { kind, id: next.id }) || (known && known.by !== by) || (!known && claimed.has(path)) || known?.of === release) continue
       // Gone: taken out by the group, or something it never wrote here, where what it wrote here is known.
       if (!now && (known || notes.length === 0)) continue
       claimed.add(path)
@@ -169,7 +170,9 @@ const offersIn = (handbook: Handbook, kept: ReadonlySet<string>): Offer[] => {
       if (would === is || would === was || kept.has(key)) continue
       things.push({ key, path, kind, id: next.id, title: next.title, now, next, edited: was === undefined ? 'unknown' : was === is ? 'no' : 'yes' })
     }
-    const questions = template.said === undefined ? [] : freshIn(questionsOf(template), saidFor(handbook, template.said)).filter(({ id }) => !kept.has(keyOf.question(by, id)))
+    // Nor what an organization like this is not asked: answering again would never have it.
+    const elsewhere = 'basic' in template ? notAsked(handbook.organization, template.basic.id) : []
+    const questions = template.said === undefined ? [] : freshIn(forThem(handbook, questionsOf(template)), saidFor(handbook, template.said)).filter(({ id }) => !elsewhere.includes(id) && !kept.has(keyOf.question(by, id)))
     if (things.length === 0 && questions.length === 0) continue
     const asked = 'basic' in template ? `checklist/${template.basic.id}` : template.said ? `starters/${template.starter.id}` : undefined
     const title = 'basic' in template ? template.basic.title : template.starter.title
@@ -193,7 +196,7 @@ const place = (handbook: Handbook, { kind, id }: Changed, { article, sections, c
     return
   }
   // A parent's own chapters are never written in.
-  const chapter = handbook.pnp.chapters.find((candidate) => candidate.title === title && !holderOf(handbook, { kind: 'chapters', id: candidate.id })) ?? addChapter(handbook, title)
+  const chapter = handbook.pnp.chapters.find((candidate) => candidate.title === title && !isFixed(handbook, { kind: 'chapters', id: candidate.id })) ?? addChapter(handbook, title)
   if (kind === 'procedures') chapter.procedures.push(id)
   else placePolicy(handbook, id, { place: 'pnp', chapter: chapter.id })
 }

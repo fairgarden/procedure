@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { removePolicy, removeProcedure } from '../forms/outline.ts'
 import { canonical } from '../handbook/files.ts'
 import { holderOf } from '../handbook/inherit.ts'
+import { amongFixed, isFixed } from '../handbook/repository.ts'
 import { keepInStep, stepOf } from '../handbook/in-step.ts'
 import { Handbook, type Id } from '../handbook/model.ts'
 import { MANY, ONE, partAt, partsOf, thingAt, type Many } from './parts.ts'
@@ -110,11 +111,17 @@ const strays = (given: unknown, read: unknown, path: readonly PropertyKey[] = []
  * Putting it in.
  */
 
-const HELD = { policies: 'policies', procedures: 'procedures', articles: 'articles', chapters: 'chapters' } as const
+const IN_REPOSITORY = "is kept in the repository this site is built from, and is changed there"
 
-/** The parent organization whose it is, and not this group's to change. */
-const heldBy = (handbook: Handbook, many: Many, id: Id): string | undefined =>
-  Object.hasOwn(HELD, many) ? holderOf(handbook, { kind: HELD[many as keyof typeof HELD], id })?.name : undefined
+/** Why something is not to be changed here: a parent organization's, or kept in the repository. */
+const fixedBy = (handbook: Handbook, many: Many, id: Id): string | undefined => {
+  const holder = many === 'policies' || many === 'procedures' || many === 'articles' || many === 'chapters' ? holderOf(handbook, { kind: many, id }) : undefined
+  if (holder) return `is ${holder.name}'s, which this group follows`
+  return isFixed(handbook, { kind: many, id }) ? IN_REPOSITORY : undefined
+}
+
+/** What there is one of, by its file, where that is the repository's to say. */
+const FIXED_FILES = { 'organization.json': 'organization', 'bylaws/changes.json': 'bylaws/changes', 'pnp/changes.json': 'pnp/changes' } as const
 
 const PATHS = `A path is one of ${Object.keys(ONE).map((path) => `"${path}"`).join(', ')}, or ${Object.values(MANY).map(({ at }) => `"${at}/{id}.json"`).join(', ')}, where an id is small letters, digits and underscores, and starts with a letter.`
 
@@ -147,8 +154,8 @@ export const withReply = (handbook: Handbook, { put, remove }: Reply): Handbook 
     else if (Object.hasOwn(put, path)) findings.push(`"${path}" is both in "put" and in "remove".`)
     else {
       const { many, id } = part
-      const held = heldBy(handbook, many, id)
-      if (held) findings.push(`remove: "${path}" is ${held}'s, which this group follows, and cannot be taken out here.`)
+      const fixed = fixedBy(handbook, many, id)
+      if (fixed) findings.push(`remove: "${path}" ${fixed}. It cannot be taken out here.`)
       // Gone already is as good as taken out.
       else if (!thingAt(after, part)) continue
       else if (many === 'policies') removePolicy(after, id)
@@ -179,21 +186,31 @@ export const withReply = (handbook: Handbook, { put, remove }: Reply): Handbook 
     if (Object.hasOwn(now, path) && canonical(now[path]) === canonical(read.data)) continue
     if (many) {
       const thing = read.data as { id: Id }
-      const held = heldBy(handbook, many.many, many.id)
-      if (held) findings.push(`${path}: it is ${held}'s, which this group follows, and cannot be changed here. Write one of the group's own beside it.`)
+      const fixed = fixedBy(handbook, many.many, many.id)
+      if (fixed) findings.push(`${path}: it ${fixed}. It cannot be changed here: write one of the group's own beside it.`)
       else if (thing.id !== many.id) findings.push(`${path}: its id is "${thing.id}", and has to be "${many.id}", as in its path.`)
       else if (many.many === 'articles') set(after.bylaws.articles, thing as Handbook['bylaws']['articles'][number])
       else if (many.many === 'chapters') set(after.pnp.chapters, thing as Handbook['pnp']['chapters'][number])
       else Object.assign(after[many.many], { [many.id]: thing })
       continue
     }
+    if (Object.hasOwn(FIXED_FILES, path) && isFixed(handbook, FIXED_FILES[path as keyof typeof FIXED_FILES])) {
+      findings.push(`${path}: it ${IN_REPOSITORY}. Leave it out of what you give back.`)
+      continue
+    }
     if (path === 'organization.json') after.organization = read.data as Handbook['organization']
     if (path === 'bylaws/changes.json') after.bylaws.changes = read.data as Handbook['bylaws']['changes']
     if (path === 'pnp/changes.json') after.pnp.changes = read.data as Handbook['pnp']['changes']
-    if (path === 'checklist.json') after.checklist = read.data as Handbook['checklist']
+    if (path === 'checklist.json') {
+      after.checklist = read.data as Handbook['checklist']
+      if (isFixed(handbook, 'checklist/local') && canonical(after.checklist?.local ?? null) !== canonical(handbook.checklist?.local ?? null)) findings.push(`${path}: its "local" ${IN_REPOSITORY}. Give it back as it is.`)
+    }
     // An empty list is none: everything on it is settled.
     if (path === 'inconsistencies.json') {
       const list = read.data as NonNullable<Handbook['inconsistencies']>
+      for (const noted of handbook.inconsistencies ?? []) {
+        if (isFixed(handbook, { kind: 'inconsistencies', id: noted.id }) && canonical(list.find(({ id }) => id === noted.id) ?? null) !== canonical(noted)) findings.push(`${path}: "${noted.id}" ${IN_REPOSITORY}. Give it back as it is.`)
+      }
       if (list.length > 0) after.inconsistencies = list
       else delete after.inconsistencies
     }
@@ -202,17 +219,13 @@ export const withReply = (handbook: Handbook, { put, remove }: Reply): Handbook 
   }
   if (findings.length > 0) throw new ReplyError(findings)
 
-  // A parent's articles come first, and its chapters after one's own, however they are told to go.
-  const theirs = (kind: 'articles' | 'chapters') => (thing: { id: Id }) => heldBy(handbook, kind, thing.id) !== undefined
-  const split = <T extends { id: Id }>(things: T[], kind: 'articles' | 'chapters'): [T[], T[]] => {
-    const is = theirs(kind)
-    const own = things.filter((thing) => !is(thing))
-    return [things.filter(is), orders[kind] ? inOrder(own, orders[kind]) : own]
+  // What is not to be changed here stays where it is, however it is told to go.
+  const own = <T extends { id: Id }>(things: T[], kind: 'articles' | 'chapters'): T[] => {
+    const ours = things.filter(({ id }) => !isFixed(handbook, { kind, id }))
+    return orders[kind] ? inOrder(ours, orders[kind]) : ours
   }
-  const [theirArticles, articles] = split(after.bylaws.articles, 'articles')
-  const [theirChapters, chapters] = split(after.pnp.chapters, 'chapters')
-  after.bylaws.articles = [...theirArticles, ...articles]
-  after.pnp.chapters = [...chapters, ...theirChapters]
+  after.bylaws.articles = amongFixed(after, 'articles', own(after.bylaws.articles, 'articles'))
+  after.pnp.chapters = amongFixed(after, 'chapters', own(after.pnp.chapters, 'chapters'))
 
   keepInStep(after, stepOf(handbook))
   // Each is right by itself: what is left is how many there can be.

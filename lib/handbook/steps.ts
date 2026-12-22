@@ -1,6 +1,6 @@
 import { inTheirWords } from './bodies.ts'
 import { pathOf } from './files.ts'
-import { holderOf } from './inherit.ts'
+import { isFixed } from './repository.ts'
 import type { Handbook, Id, Procedure, Source } from './model.ts'
 import { writtenBy } from './usual.ts'
 import { digestOfThing } from './written.ts'
@@ -44,7 +44,7 @@ export type Before = ReadonlyMap<Id, { mine: Procedure; was?: Procedure }>
 export const stepsBefore = (handbook: Handbook, by: Source): Before => {
   const worked = Object.values(handbook.procedures).filter((procedure) => {
     const note = handbook.written?.[pathOf('procedures', procedure.id)]
-    return note?.by === by && note.digest !== digestOfThing(procedure) && !holderOf(handbook, { kind: 'procedures', id: procedure.id })
+    return note?.by === by && note.digest !== digestOfThing(procedure) && !isFixed(handbook, { kind: 'procedures', id: procedure.id })
   })
   if (worked.length === 0) return new Map()
   const { procedures = [] } = (inTheirWords(handbook, writtenBy(handbook, by)) ?? {}) as { procedures?: Procedure[] }

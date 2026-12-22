@@ -3,14 +3,19 @@ import { carryOver } from './additions.ts'
 import { articleFor } from './articles.ts'
 import { drop, noteWords, sameNamed, takenOver, type Written } from './starters.ts'
 import { BASICS } from './basics/index.ts'
-import { holderOf } from './inherit.ts'
-import { noteWritten } from './written.ts'
+import { FROM_SENDERS, saidOfSenders } from './library/delegates.ts'
+import { withArticle } from './calling.ts'
+import { pathOf } from './files.ts'
+import { everywhere } from './naming.ts'
+import { settleInconsistency } from './inconsistencies.ts'
+import { isFixed } from './repository.ts'
+import { digestOfThing, noteWritten } from './written.ts'
 import { releaseOfBasic } from './releases.ts'
 import { asInLibrary, hasBoard, inTheirWords, officerSeats, seatOfficers, setLeads, setVoters, type Leads } from './bodies.ts'
-import { readAnswers, remember, saidFor, type Answers, type Question } from './questions.ts'
+import { readAnswers, remember, saidFor, saidNow, usualAnswers, type Answers, type Question } from './questions.ts'
 import { keepSteps, stepsBefore } from './steps.ts'
 import { knowUsual, knowWriter } from './usual.ts'
-import { idFrom, type BylawsChanges, type Handbook, type Id, type Organization, type Policy, type Position, type Procedure, type Section } from './model.ts'
+import { idFrom, type BodyRef, type BylawsChanges, type Handbook, type Id, type Inconsistency, type Organization, type Policy, type Position, type Procedure, type Said, type Section } from './model.ts'
 
 /**
  * What every organization has to settle, sooner or later: who belongs, how
@@ -40,12 +45,15 @@ export interface Built {
   changes?: BylawsChanges
   organization?: Partial<Pick<Organization, 'name'>>
   /** Whether its board alone votes, or what it calls its members. */
-  voters?: { boardRun?: boolean; member?: { one: string; many: string } }
+  voters?: { boardRun?: boolean; member?: { one: string; many: string }; sends?: { one: string; many: string } }
   /** Who acts between the members' meetings, and what they are called. */
   leads?: { leads: Leads; board?: string; executive?: string; officersApart?: boolean }
   /** The parts in running things it names, whoever has them. */
   positions?: Position[]
 }
+
+/** What a group is, as far as who decides in it goes. */
+export type Kind = Partial<Pick<Organization, 'boardRun' | 'leads' | 'officersApart'>>
 
 export interface Basic {
   id: Id
@@ -55,7 +63,9 @@ export interface Basic {
   /** What goes wrong in a group that has not settled it. */
   why: string
   questions: readonly Question[]
-  build(answers: Answers): Built
+  /** For the few that say something else in another kind of group, `organization` is which it is, and `kinds` one of each. */
+  build(answers: Answers, organization?: Kind): Built
+  kinds?: readonly Kind[]
   /** Any of these in the bylaws settles it too: an example from the library, say. */
   policies: readonly Id[]
   /** Others it may write, which settle nothing by themselves: how an officer is removed does not say who they are. */
@@ -67,7 +77,7 @@ export interface Basic {
 knowUsual(BASICS)
 for (const basic of BASICS) {
   knowWriter(`basic:${basic.id}`, (handbook) => {
-    const said = saidFor(handbook, basic.id)
+    const said = saidNow(handbook, basic.id, basic.questions)
     return said && builtHere(handbook, basic, readAnswers(basic.questions, (id) => said[id]))
   })
 }
@@ -108,23 +118,26 @@ export const setUnneeded = (handbook: Handbook, id: Id, unneeded: boolean, becau
   }
 }
 
+const LEADING = 'leading'
+const DECIDING = 'deciding'
+
 /** Changes `handbook`, whose board alone votes now: that is the only board it has, whoever the members had elect one before. */
-const withoutSecondBoard = (handbook: Handbook): void => {
+const withoutSecondBoard = (handbook: Handbook, theirs: Theirs): void => {
   if (!hasBoard(handbook.organization)) return
-  const leading = BASICS.find(({ id }) => id === 'leading')!
-  const said = saidFor(handbook, leading.id)
   const { executive } = handbook.organization
+  // Nothing of theirs is renamed: that is another body, and not the same one called something else.
+  const was = structuredClone([...theirs.changed].map((id) => handbook.policies[id]))
   setLeads(handbook, { leads: 'executive', ...(executive ? { executive } : {}) })
   seatOfficers(handbook)
-  if (said) buildBasic(handbook, leading, readAnswers(leading.questions, (id) => said[id]))
+  const letBe = again(handbook, basicOf(LEADING), theirs)
+  for (const policy of was) if (letBe.includes(policy.id)) handbook.policies[policy.id] = policy
+  lookOver(handbook, letBe, {
+    id: OF_ANOTHER_BOARD.acting,
+    title: 'Who acts between meetings',
+    question: 'The directors decide everything now, and nobody elects another board. Is what the group wrote about who acts between meetings still so?',
+  })
 }
 
-/**
- * Write it from the answers. Answered again, it writes over what it wrote
- * before, where that is now, and over any rule of the group's own that goes by
- * the same name: the answers are what they have just said. A parent's rule is
- * never written over.
- */
 /** Written over a rule of theirs under its own name too, as under another: called what it was, its words looked over. See `sameNamed`. */
 const overTheirs = (handbook: Handbook, { written, renamed }: { written: Written; renamed: Map<Id, Id> }): { written: Written; renamed: Map<Id, Id> } => {
   const same = sameNamed(handbook, written)
@@ -134,33 +147,248 @@ const overTheirs = (handbook: Handbook, { written, renamed }: { written: Written
 /** The basic that says how the bylaws change: kept with them as well, so never written over another rule. */
 const CHANGING = 'changing-the-bylaws'
 
-/** The answers as they are for this group: where its board alone votes, the board is who meets, and there is no second one between its meetings. */
-export const answersHere = ({ organization }: Pick<Handbook, 'organization'>, basic: Pick<Basic, 'id'>, answers: Answers): Answers =>
-  organization.boardRun && basic.id === 'leading' ? { ...answers, choice: (id) => (id === 'leads' ? 'executive' : answers.choice(id)) } : answers
+/** The one about the people on a board, which is about another board once that is chosen another way. */
+const DIRECTORS = 'directors'
+
+/** Which questions of one an organization like this is not asked: how many directors its members elect is asked with who acts between their meetings, and on a board alone nobody else could fill a seat. */
+export const notAsked = ({ boardRun }: Pick<Organization, 'boardRun'>, id: Id): readonly Id[] => (id !== DIRECTORS ? [] : boardRun ? ['fills'] : ['fewest', 'most'])
+
+/**
+ * The answers as they are for this group. Where its board alone votes, the
+ * board is who meets, there is no second one between its meetings, and nobody
+ * else chose a director who leaves. Where the members elect one, how many are
+ * on it was asked with that, and is not asked again of the people on it.
+ */
+export const answersHere = ({ organization }: Pick<Handbook, 'organization'>, basic: Pick<Basic, 'id'>, answers: Answers): Answers => {
+  if (organization.boardRun && basic.id === 'leading') return { ...answers, choice: (id) => (id === 'leads' ? 'executive' : answers.choice(id)) }
+  if (basic.id !== DIRECTORS) return answers
+  if (organization.boardRun) return { ...answers, choice: (id) => (id === 'fills' ? 'chose' : answers.choice(id)) }
+  const usual = usualAnswers(BASICS.find(({ id }) => id === DIRECTORS)!.questions)
+  return { ...answers, number: (id) => (id === 'fewest' || id === 'most' ? usual : answers).number(id) }
+}
+
+const answered = (basic: Basic, said: Said): Answers => readAnswers(basic.questions, (id) => said[id])
+
+const basicOf = (id: Id): Basic => BASICS.find((basic) => basic.id === id)!
+
+/**
+ * What the group has made of the rules a basic wrote: which it changed by hand
+ * since, beyond adding to them, and which it took out. Those are theirs, and
+ * written again only for an answer to that very basic, never because of
+ * something said elsewhere.
+ */
+interface Theirs {
+  changed: ReadonlySet<Id>
+  gone: ReadonlySet<Id>
+}
+const NOTHING: Theirs = { changed: new Set(), gone: new Set() }
+
+const theirsIn = (handbook: Handbook, basic: Basic): Theirs => {
+  const said = saidNow(handbook, basic.id, basic.questions)
+  if (!said) return NOTHING
+  const { article, sections, policies, procedures = [] } = inTheirWords(handbook, builtHere(handbook, basic, answered(basic, said)))
+  const { written } = overTheirs(handbook, takenOver(handbook, { policies, procedures, bylaws: { article, sections } }))
+  const notes = Object.values(handbook.written ?? {}).filter(({ by }) => by === `basic:${basic.id}`)
+  const [changed, gone] = [new Set<Id>(), new Set<Id>()]
+  for (const fresh of written.policies) {
+    const known = handbook.written?.[pathOf('policies', fresh.id)]
+    if (!Object.hasOwn(handbook.policies, fresh.id)) {
+      // Or something it never wrote here, where what it wrote here is known.
+      if (known || notes.length === 0) gone.add(fresh.id)
+      continue
+    }
+    const there = handbook.policies[fresh.id]
+    const is = digestOfThing(there)
+    // As it was written, by this release or another.
+    if (is !== known?.digest && is !== digestOfThing(carryOver(there, fresh))) changed.add(fresh.id)
+  }
+  return { changed, gone }
+}
+
+/** Changes `handbook`: a basic that was answered writes again, as the group is now, all but what is `theirs`. Those that were let be. */
+const again = (handbook: Handbook, basic: Basic, { changed, gone }: Theirs): Id[] => {
+  const said = saidNow(handbook, basic.id, basic.questions)
+  if (!said) return []
+  const theirs = [...changed].flatMap((id) => (Object.hasOwn(handbook.policies, id) ? [structuredClone(handbook.policies[id])] : []))
+  buildBasic(handbook, basic, answered(basic, said))
+  drop(handbook, [...gone])
+  const still = theirs.filter(({ id }) => Object.hasOwn(handbook.policies, id))
+  for (const policy of still) handbook.policies[policy.id] = policy
+  return still.map(({ id }) => id)
+}
+
+/** What is noted where a rule the group changed by hand was let be, or went, because of something said elsewhere. */
+const OF_ANOTHER_BOARD = { acting: 'who-acts-beside-the-board', directors: 'the-directors-of-another-board', none: 'the-directors-of-no-board' } as const
+const OF_AN_ORGANIZATION = 'what-an-organization-does-itself'
+const LET_BE: readonly Id[] = [OF_ANOTHER_BOARD.acting, OF_ANOTHER_BOARD.directors, OF_AN_ORGANIZATION]
+
+type Note = Omit<Inconsistency, 'policies'>
+
+/** Changes `handbook`: this is for the group to look over. */
+const noteOf = (handbook: Handbook, note: Note, policies: readonly Id[]): void => {
+  const noted = handbook.inconsistencies ?? []
+  const now = { ...note, policies: [...policies] }
+  // In its place, where it is there already.
+  handbook.inconsistencies = noted.some(({ id }) => id === note.id) ? noted.map((each) => (each.id === note.id ? now : each)) : [...noted, now]
+}
+
+/** Changes `handbook`: those that were let be are for the group to look over, or none are any more. */
+const lookOver = (handbook: Handbook, letBe: readonly Id[], note: Omit<Note, 'says'>): void => {
+  if (letBe.length === 0) return settleInconsistency(handbook, note.id)
+  const says = `The group changed ${letBe.length > 1 ? 'these itself, so they were' : 'it itself, so it was'} not written again: ${letBe.map((id) => `“${handbook.policies[id].title}”`).join(', ')}.`
+  noteOf(handbook, { ...note, says }, letBe)
+}
+
+/** Changes `handbook`: rules that are written again, or gone, are not to be looked over any more. */
+const lookedOver = (handbook: Handbook, ids: readonly Id[]): void => {
+  for (const { policies, says: _said, ...note } of (handbook.inconsistencies ?? []).filter(({ id }) => LET_BE.includes(id))) {
+    const left = policies.filter((id) => !ids.includes(id) && Object.hasOwn(handbook.policies, id))
+    if (left.length < policies.length) lookOver(handbook, left, note)
+  }
+}
+
+/** How whoever is on its board comes to be: nobody else votes, or the members elect them, or it has none. */
+export const boardOf = ({ boardRun, leads }: Organization): 'alone' | 'elected' | undefined => (boardRun ? 'alone' : hasBoard({ leads }) ? 'elected' : undefined)
+
+/** The board there is, to tell by once something is answered whether there is another in its place. */
+export interface BoardAs {
+  kind: ReturnType<typeof boardOf>
+  /** Whether the officers are on it. */
+  officers: boolean
+  /** How many are, where the members elect them. */
+  seats?: number
+  /** What the group has made of what is said of the people on it. */
+  theirs: Theirs
+}
+
+export const boardAs = (handbook: Handbook): BoardAs => {
+  const { organization, policies } = handbook
+  const kind = boardOf(organization)
+  const seats = kind === 'elected' && Object.hasOwn(policies, 'acting-between-meetings') ? policies['acting-between-meetings'].terms?.find(({ id }) => id === 'directors') : undefined
+  return { kind, officers: !organization.officersApart, ...(seats?.type === 'number' ? { seats: seats.value } : {}), theirs: theirsIn(handbook, basicOf(DIRECTORS)) }
+}
+
+/** Changes `handbook`, whose board was another `before`: what it answered about the people on it is said of this one, or of none. */
+export const directorsAsLed = (handbook: Handbook, before: BoardAs): void => {
+  const { organization } = handbook
+  const kind = boardOf(organization)
+  const said = saidFor(handbook, DIRECTORS)
+  if (!said || (kind === before.kind && (kind !== 'elected' || before.officers === !organization.officersApart))) return
+  if (!kind) return withoutDirectors(handbook, before)
+  const directors = basicOf(DIRECTORS)
+  // As many as there were, where nobody was asked how few or how many there can be, or there are more or fewer by now.
+  if (kind === 'alone' && before.seats && !seatsSaid(said, before.seats)) rememberSeats(handbook, { fewest: String(before.seats), most: String(before.seats) })
+  // Taken out by hand, and not with the board there was: they say nothing of it, whichever board it is.
+  if (before.kind && before.theirs.gone.size > 0) return
+  const changed = [...before.theirs.changed].filter((id) => Object.hasOwn(handbook.policies, id))
+  if (changed.length > 0) {
+    lookOver(handbook, changed, { id: OF_ANOTHER_BOARD.directors, title: 'The people on the board', question: 'The board is chosen another way now, or by others. Is what the group wrote about its directors still so?' })
+    return
+  }
+  // In another article, beside whatever else is said of that board.
+  if (kind !== before.kind) drop(handbook, directors.policies)
+  // Not where nobody ever said how many there are: that is theirs to answer.
+  if (kind === 'elected' || seatsSaid(saidFor(handbook, DIRECTORS)!)) again(handbook, directors, NOTHING)
+}
+
+/** Whether the group has said how few and how many directors there can be, and `seats` is as many as that, where it is given. */
+const seatsSaid = ({ fewest, most }: Said, seats?: number): boolean => fewest !== undefined && most !== undefined && (seats === undefined || (Number(fewest) <= seats && seats <= Number(most)))
+
+/** Changes `handbook`: how few and how many directors there can be is what `said` has, or was never said. */
+const rememberSeats = (handbook: Handbook, said: Said | undefined): void => {
+  const { fewest: _fewest, most: _most, ...rest } = saidFor(handbook, DIRECTORS) ?? {}
+  handbook.answers = { ...handbook.answers, [DIRECTORS]: { ...rest, ...(said && seatsSaid(said) ? { fewest: said.fewest, most: said.most } : {}) } }
+}
+
+/**
+ * Changes `handbook`, which has no board any more: nothing is said of the
+ * people on one, until there is one again. Where the group had changed what
+ * was, or taken it out, it is not written again by itself; and it is told what
+ * went.
+ */
+const withoutDirectors = (handbook: Handbook, before: BoardAs): void => {
+  const said = saidFor(handbook, DIRECTORS)
+  if (!before.kind || !said) return
+  if (before.seats && !seatsSaid(said, before.seats)) rememberSeats(handbook, { fewest: String(before.seats), most: String(before.seats) })
+  const { policies } = basicOf(DIRECTORS)
+  const was = policies.flatMap((id) => (before.theirs.changed.has(id) && Object.hasOwn(handbook.policies, id) ? [handbook.policies[id]] : []))
+  drop(handbook, policies)
+  if (before.theirs.changed.size + before.theirs.gone.size > 0) handbook.answers = Object.fromEntries(Object.entries(handbook.answers ?? {}).filter(([id]) => id !== DIRECTORS))
+  lookedOver(handbook, policies)
+  // One that a step goes by is there still.
+  const titles = was.flatMap(({ id, title }) => (Object.hasOwn(handbook.policies, id) ? [] : [title]))
+  if (titles.length === 0) return
+  noteOf(
+    handbook,
+    {
+      id: OF_ANOTHER_BOARD.none,
+      title: 'The people on the board there was',
+      question: 'There is no board any more. Does anything the group wrote about its directors belong somewhere else?',
+      says: `“${titles.join('”, “')}” was taken out with the board, and the group had changed it itself. What it said is in the version before this one.`,
+    },
+    []
+  )
+}
 
 /** What a basic writes for this group. A board that pays no dues has nothing to say about them. */
 export const builtHere = (handbook: Pick<Handbook, 'organization'>, basic: Basic, given: Answers): Built => {
-  const built = structuredClone(basic.build(answersHere(handbook, basic, given)))
+  const sent = saidOfSenders(basic.id, handbook.organization.sends)
+  const made = structuredClone(basic.build(answersHere(handbook, basic, given), handbook.organization))
+  const built = sent ? everywhere(made, sent) : made
   if (!handbook.organization.boardRun || basic.id !== 'good-standing' || given.choice('dues') !== 'no') return built
   const DUES = 'who-sets-the-dues'
   return { ...built, sections: built.sections.filter(({ policy }) => policy !== DUES), policies: built.policies.filter(({ id }) => id !== DUES) }
 }
 
+/**
+ * Write it from the answers. Answered again, it writes over what it wrote
+ * before, where that is now, and over any rule of the group's own that goes by
+ * the same name: the answers are what they have just said. A parent's rule is
+ * never written over.
+ */
 export const buildBasic = (handbook: Handbook, basic: Basic, given: Answers): void => {
   const answers = answersHere(handbook, basic, asInLibrary(handbook, basic.questions, given))
   const built = builtHere(handbook, basic, answers)
   const steps = stepsBefore(handbook, `basic:${basic.id}`)
+  const [board, senders] = [boardAs(handbook), handbook.organization.sends?.one]
+  const ofSenders = built.voters && built.voters.sends?.one !== senders ? BASICS.filter(({ id }) => FROM_SENDERS.includes(id)).map((other) => [other, theirsIn(handbook, other)] as const) : []
+  const acting = built.voters?.boardRun && hasBoard(handbook.organization) ? theirsIn(handbook, basicOf(LEADING)) : NOTHING
+  const deciding = built.voters && Boolean(built.voters.boardRun) !== Boolean(handbook.organization.boardRun) ? theirsIn(handbook, basicOf(DECIDING)) : undefined
+  const [before, asked] = [saidFor(handbook, basic.id), saidNow(handbook, basic.id, basic.questions)]
   without(handbook, basic.id)
   remember(handbook, basic.id, basic.questions, answers)
-  if (built.organization?.name) handbook.organization.name = built.organization.name
+  if (basic.id === DIRECTORS && !handbook.organization.boardRun) rememberSeats(handbook, before)
+  // What another answer wrote goes first: it is not the group's own, to be looked over once whoever votes is called something else.
+  drop(
+    handbook,
+    [...basic.policies, ...(basic.more ?? [])].filter((id) => !built.policies.some((policy) => policy.id === id))
+  )
+  // Said again as it was asked, it is no other name than the one the organization goes by.
+  const named = basic.questions.find((question) => question.kind === 'text' && question.named)?.id
+  if (built.organization?.name && built.organization.name !== (named && asked?.[named])) handbook.organization.name = built.organization.name
+  // Before anything is said of what the group's own words call anybody: that rule goes, and is not one of them.
+  if (built.voters && !built.voters.boardRun && !hasBoard(handbook.organization)) withoutDirectors(handbook, board)
   if (built.voters) {
     setVoters(handbook, built.voters)
-    if (built.voters.boardRun) withoutSecondBoard(handbook)
+    if (built.voters.boardRun) withoutSecondBoard(handbook, acting)
+    // By as many as there are on a board, or in a group.
+    if (deciding) again(handbook, basicOf(DECIDING), deciding)
+    // What is so of an organization in a federation is so of a member anywhere else, and the other way around.
+    const letBe = ofSenders.flatMap(([other, theirs]) => again(handbook, other, theirs))
+    const { sends } = handbook.organization
+    if (ofSenders.length > 0) {
+      lookOver(handbook, letBe, {
+        id: OF_AN_ORGANIZATION,
+        title: sends ? `What ${withArticle(sends.one)} does itself` : 'What a member does',
+        question: sends ? `It is ${withArticle(sends.one)} that joins, pays and leaves here now, and it sends delegates. Is what the group wrote still so?` : `Whoever belongs here is a person now, and nobody ${withArticle(senders ?? 'organization')} sent. Is what the group wrote still so?`,
+      })
+    }
   }
   if (built.leads) {
     setLeads(handbook, built.leads)
     seatOfficers(handbook)
   }
+  directorsAsLed(handbook, board)
   const { article: title, sections: own, chapter: name, changes, positions = [], ...made } = inTheirWords(handbook, built)
   // A rule of the group's own for the same thing is written over in its place, words and all left as they are: see `takenOver`.
   // Not how the bylaws change, which is kept with them too, and in step with them.
@@ -169,26 +397,29 @@ export const buildBasic = (handbook: Handbook, basic: Basic, given: Answers): vo
     : overTheirs(handbook, takenOver(handbook, { policies: made.policies, procedures: made.procedures ?? [], bylaws: { article: title, sections: own } }))
   const sections = taken.bylaws?.sections ?? []
   // With whatever the group had added to each.
-  const policies = taken.policies.filter(({ id }) => !holderOf(handbook, { kind: 'policies', id })).map((policy) => carryOver(Object.hasOwn(handbook.policies, policy.id) ? handbook.policies[policy.id] : undefined, policy))
-  const procedures = taken.procedures.filter(({ id }) => !holderOf(handbook, { kind: 'procedures', id }))
+  const policies = taken.policies.filter(({ id }) => !isFixed(handbook, { kind: 'policies', id })).map((policy) => carryOver(Object.hasOwn(handbook.policies, policy.id) ? handbook.policies[policy.id] : undefined, policy))
+  const procedures = taken.procedures.filter(({ id }) => !isFixed(handbook, { kind: 'procedures', id }))
   if (changes) handbook.bylaws.changes = changes
 
-  for (const { id, covers } of Object.values(handbook.positions)) if (covers === basic.id) delete handbook.positions[id]
+  // Whoever is on a committee is on it still, once their position is written again.
+  const work = new Map<Id, BodyRef[]>()
+  for (const { id, covers, on } of Object.values(handbook.positions)) {
+    if (covers !== basic.id) continue
+    work.set(id, on.filter((body) => body.startsWith('committee:')))
+    delete handbook.positions[id]
+  }
   for (const position of positions) {
     const there = Object.hasOwn(handbook.positions, position.id) ? handbook.positions[position.id].covers : undefined
     // What another item wrote is another position, whatever it is called.
     const id = there ? idFrom(position.title, Object.keys(handbook.positions)) : position.id
-    handbook.positions[id] = { ...position, id, covers: basic.id, on: position.on.includes('officers') ? officerSeats(handbook.organization) : position.on }
+    handbook.positions[id] = { ...position, id, covers: basic.id, on: [...(position.on.includes('officers') ? officerSeats(handbook.organization) : position.on), ...(work.get(id) ?? [])] }
   }
   for (const policy of policies) handbook.policies[policy.id] = policy
-  drop(
-    handbook,
-    [...basic.policies, ...(basic.more ?? [])].filter((id) => !made.policies.some((policy) => policy.id === id))
-  )
   const { articles } = handbook.bylaws
-  const placed = new Set(articles.flatMap((article) => article.sections.flatMap(({ policy }) => policy ?? [])))
+  // Where the group has put it, in the P&P as well: it is printed once.
+  const placed = new Set([...articles.flatMap((article) => article.sections.flatMap(({ policy }) => policy ?? [])), ...handbook.pnp.chapters.flatMap((chapter) => chapter.policies)])
   // A parent's own articles are never written in.
-  const ours = articles.filter((article) => !holderOf(handbook, { kind: 'articles', id: article.id }))
+  const ours = articles.filter((article) => !isFixed(handbook, { kind: 'articles', id: article.id }))
   const thereFor = (section: Section, among: readonly Section[]) =>
     among.find(({ id, covers, title: named }) => covers === basic.id && (id === section.id || (!section.policy && named === section.title)))
   for (const [index, section] of sections.entries()) {
@@ -213,6 +444,8 @@ export const buildBasic = (handbook: Handbook, basic: Basic, given: Answers): vo
   noteWritten(handbook, `basic:${basic.id}`, releaseOfBasic(basic), { policies, procedures })
   keepSteps(handbook, steps, procedures)
   noteWords(handbook, basic, renamed)
+  lookedOver(handbook, [...basic.policies, ...(basic.more ?? []), ...policies.map(({ id }) => id)])
+  if (basic.id === DIRECTORS) settleInconsistency(handbook, OF_ANOTHER_BOARD.none)
   if (loose.length + fresh.length === 0) return
   const into = handbook.pnp.chapters.find((chapter) => chapter.title === (name ?? title)) ?? addChapter(handbook, name ?? title)
   for (const { id } of fresh) into.procedures.push(id)

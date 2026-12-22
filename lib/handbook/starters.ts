@@ -1,16 +1,18 @@
 import { carryOver } from './additions.ts'
 import { asInLibrary, inTheirWords } from './bodies.ts'
-import { addChapter, placePolicy } from '../forms/outline.ts'
+import { adoptedAs, addChapter, placePolicy } from '../forms/outline.ts'
 import { articleFor } from './articles.ts'
 import { pathOf } from './files.ts'
 import { holderOf } from './inherit.ts'
+import { inRepository, isFixed } from './repository.ts'
 import { digestOfThing, noteWritten } from './written.ts'
 import { releaseOfStarter } from './releases.ts'
 import { STARTERS } from './library/index.ts'
 import { readAnswers, remember, saidFor, usualAnswers, type Answers, type Question } from './questions.ts'
 import { keepSteps, stepsBefore } from './steps.ts'
-import { decides, idFrom, type Handbook, type Id, type Policy, type Procedure, type Section, type Source, type Topic } from './model.ts'
+import { decides, idFrom, type Handbook, type Id, type Policy, type Procedure, type Readers, type Section, type Source, type Topic } from './model.ts'
 import { homesOf } from './placement.ts'
+import { readersOfStandard } from './readers.ts'
 import { STANDARDS, standardsIn } from './standards.ts'
 import { knowUsual, knowWriter } from './usual.ts'
 
@@ -28,6 +30,8 @@ export interface Written {
   /** Every policy it has, or its procedures use. Those no section of `bylaws` holds go in the chapter. */
   policies: Policy[]
   bylaws?: { article: string; sections: Section[] }
+  /** The chapter is the members' to adopt, at a meeting, rather than the board's or a committee's: as a budget. */
+  adoptedBy?: 'membership'
 }
 
 /** What a group has said already, for what is written to agree with. */
@@ -50,8 +54,6 @@ export interface Starter extends Written {
   topic: Topic
   /** The chapter of the P&P it goes in, by its title. */
   chapter?: string
-  /** That chapter is the members' to adopt, at a meeting, rather than the board's or a committee's: as a budget. */
-  adoptedBy?: 'membership'
   /**
    * A few questions that write it the way a group does it, so that hardly
    * anybody has to change it by hand. As usually answered, they write what it
@@ -133,6 +135,9 @@ export const addStarter = (handbook: Handbook, id: Id): void => {
 /** The standard a policy it writes fills: the one it says, or the one that names it as its usual. */
 export const standardOf = (policy: Policy): string | undefined => policy.standard ?? STANDARDS.find((standard) => standard.usual === policy.id)?.name
 
+/** Who can read what a template writes, once it is adopted: see `readers.ts`. */
+export const readersWritten = (policies: readonly Policy[]): Set<Readers> => new Set(policies.map((policy) => policy.readers ?? readersOfStandard(standardOf(policy))))
+
 /**
  * What it writes, beside the group's own: where a policy it writes fills a
  * standard one of the group's own fills already under another id, that one is
@@ -155,7 +160,8 @@ export const takenOver = (handbook: Handbook, written: Written, overwrites: (id:
     const theirs = standard ? filled.get(standard) : undefined
     if (!theirs || theirs.kind !== policy.kind || holderOf(handbook, { kind: 'policies', id: theirs.id })) continue
     if (written.policies.some(({ id }) => id === theirs.id) || [...renamed.values(), ...kept.values()].includes(theirs.id)) continue
-    ;(overwrites(policy.id, theirs.id) ? renamed : kept).set(policy.id, theirs.id)
+    // One in the repository is gone by as it is, whatever would be written over here.
+    ;(!isFixed(handbook, { kind: 'policies', id: theirs.id }) && overwrites(policy.id, theirs.id) ? renamed : kept).set(policy.id, theirs.id)
   }
   if (renamed.size + kept.size === 0) return { written, renamed, kept }
   const to = (id: Id) => renamed.get(id) ?? kept.get(id) ?? id
@@ -175,7 +181,7 @@ export const takenOver = (handbook: Handbook, written: Written, overwrites: (id:
     ...written.bylaws,
     sections: written.bylaws.sections.filter(({ policy }) => !policy || (!renamed.has(policy) && !kept.has(policy))).map((section) => (section.also ? { ...section, also: section.also.map(to) } : section)),
   }
-  return { written: { procedures, policies, ...(bylaws ? { bylaws } : {}) }, renamed, kept }
+  return { written: { ...written, procedures, policies, ...(bylaws ? { bylaws } : {}) }, renamed, kept }
 }
 
 /**
@@ -189,7 +195,7 @@ export const sameNamed = (handbook: Handbook, written: Written): { written: Writ
   const ids = new Map<Id, Id>()
   const policies = written.policies.map((policy): Policy => {
     const theirs = Object.hasOwn(handbook.policies, policy.id) ? handbook.policies[policy.id] : undefined
-    if (!theirs || theirs.kind !== policy.kind || holderOf(handbook, { kind: 'policies', id: policy.id }) || !wordsAt(handbook, homes.get(policy.id))) return policy
+    if (!theirs || theirs.kind !== policy.kind || isFixed(handbook, { kind: 'policies', id: policy.id }) || !wordsAt(handbook, homes.get(policy.id))) return policy
     ids.set(policy.id, policy.id)
     return { ...policy, title: theirs.title, ...(theirs.purpose ? { purpose: theirs.purpose } : {}), ...(theirs.standard ? { standard: theirs.standard } : {}) } as Policy
   })
@@ -272,6 +278,9 @@ export const buildStarter = (handbook: Handbook, starter: Starter, given: Answer
   const by: Source = `starter:${starter.id}`
   const worked = stepsBefore(handbook, by)
   const { written, ids } = sameNamed(handbook, taken.written)
+  // Whose the chapter is to adopt is said again only by another answer: they may have settled it on the chapter itself since.
+  const said = saidFor(handbook, saidAs(starter))
+  const again = Boolean(said && starter.fill(readAnswers(starter.questions, (id) => said[id]), handbook).adoptedBy === written.adoptedBy)
   const renamed = new Map([...taken.renamed, ...[...ids].filter(([id]) => !settled.has(id))])
   remember(handbook, saidAs(starter), starter.questions, answers)
   const own = ({ id }: { id: Id }) => !settled.has(id)
@@ -283,8 +292,8 @@ export const buildStarter = (handbook: Handbook, starter: Starter, given: Answer
     if (asItWas) withoutProcedure(handbook, id)
     else delete handbook.procedures[id].carriesOut
   }
-  for (const { id } of written.procedures) if (!holderOf(handbook, { kind: 'procedures', id })) delete handbook.procedures[id]
-  put(handbook, starter, written, written.policies.filter(own).map(({ id }) => id), { by, of: releaseOfStarter(starter) })
+  for (const { id } of written.procedures) if (!isFixed(handbook, { kind: 'procedures', id })) delete handbook.procedures[id]
+  put(handbook, starter, written, written.policies.filter(own).map(({ id }) => id), { by, of: releaseOfStarter(starter), again })
   keepSteps(handbook, worked, written.procedures.flatMap(({ id }) => handbook.procedures[id] ?? []))
   noteWords(handbook, starter, renamed)
   // What it wrote for another answer, and does not for this one: as usually answered, or as it was answered before. Only its own: never a rule of the group's it wrote over, nor one of theirs in the bylaws that it never wrote.
@@ -301,7 +310,7 @@ export const buildStarter = (handbook: Handbook, starter: Starter, given: Answer
 const proceduresBy = (handbook: Handbook, by: Source): [id: Id, asItWas: boolean][] =>
   Object.values(handbook.procedures).flatMap((procedure): [Id, boolean][] => {
     const note = handbook.written?.[pathOf('procedures', procedure.id)]
-    return note?.by === by && !holderOf(handbook, { kind: 'procedures', id: procedure.id }) ? [[procedure.id, note.digest === digestOfThing(procedure)]] : []
+    return note?.by === by && !isFixed(handbook, { kind: 'procedures', id: procedure.id }) ? [[procedure.id, note.digest === digestOfThing(procedure)]] : []
   })
 
 const withoutProcedure = (handbook: Handbook, id: Id): void => {
@@ -346,17 +355,18 @@ const idsOf = (starter: Starter): Set<Id> => {
 /** `from` is the example that writes it, and which release of it, where one does: what it wrote is noted, for knowing when it has been improved. */
 export const put = (
   handbook: Handbook,
-  { chapter: title, title: named, adoptedBy }: Pick<Starter, 'chapter' | 'title' | 'adoptedBy'>,
+  { chapter: title, title: named }: Pick<Starter, 'chapter' | 'title'>,
   written: Written,
   over: readonly Id[],
-  from?: { by: Source; of: string }
+  /** `again` where it is answered as it was before as to who adopts it. */
+  from?: { by: Source; of: string; again?: boolean }
 ): void => {
   const { procedures, policies: made, bylaws } = inTheirWords(handbook, structuredClone({ procedures: written.procedures, policies: written.policies, bylaws: written.bylaws }))
   // With whatever the group had added to one that is written over.
   const policies = made.map((policy) => (over.includes(policy.id) && Object.hasOwn(handbook.policies, policy.id) ? carryOver(handbook.policies[policy.id], policy) : policy))
   // In its place wherever that is, and in every step that turns on it.
   for (const policy of policies) {
-    if (over.includes(policy.id) && Object.hasOwn(handbook.policies, policy.id) && !holderOf(handbook, { kind: 'policies', id: policy.id })) handbook.policies[policy.id] = policy
+    if (over.includes(policy.id) && Object.hasOwn(handbook.policies, policy.id) && !isFixed(handbook, { kind: 'policies', id: policy.id })) handbook.policies[policy.id] = policy
   }
   const fresh = new Set(policies.filter((policy) => !Object.hasOwn(handbook.policies, policy.id)).map((policy) => policy.id))
   for (const policy of policies) if (fresh.has(policy.id)) handbook.policies[policy.id] = policy
@@ -377,29 +387,37 @@ export const put = (
   for (const procedure of wanted) handbook.procedures[procedure.id] = procedure
   if (from) noteWritten(handbook, from.by, from.of, { policies, procedures })
   const unplaced = wanted.filter(({ id }) => !handbook.pnp.chapters.some((chapter) => chapter.procedures.includes(id)))
-  if (loose.length + unplaced.length === 0) return
   const name = title ?? named
-  const chapter = handbook.pnp.chapters.find((candidate) => candidate.title === name && !holderOf(handbook, { kind: 'chapters', id: candidate.id })) ?? newChapter(handbook, name, adoptedBy)
+  const its = new Set([...policies, ...procedures].map(({ id }) => id))
+  const { chapters } = handbook.pnp
+  const called = chapters.find((candidate) => candidate.title === name && !isFixed(handbook, { kind: 'chapters', id: candidate.id }))
+  // Whose it is to adopt is said of the chapter it is in, whatever that is called by now.
+  const holds = 'adoptedBy' in written ? chapters.find((candidate) => candidate.policies.some((id) => its.has(id)) && !isFixed(handbook, { kind: 'chapters', id: candidate.id })) : undefined
+  let there = holds ?? called
+  // As it is answered now, where that is asked: and of nothing else the group keeps there, which stays as it is.
+  if (there && 'adoptedBy' in written && !from?.again && there.adoptedBy !== written.adoptedBy) {
+    const { id: _id, title: _title, owner: _owner, adoptedBy: _adoptedBy, policies: _policies, procedures: _procedures, ...words } = there
+    if (there !== called && (Object.keys(words).length > 0 || [...there.policies, ...there.procedures].some((id) => !its.has(id)))) {
+      const [from, to] = [there, called ?? addChapter(handbook, name)]
+      for (const kind of ['policies', 'procedures'] as const) {
+        to[kind].push(...from[kind].filter((id) => its.has(id)))
+        from[kind] = from[kind].filter((id) => !its.has(id))
+      }
+      there = to
+    }
+    adoptedAs(handbook, there, written.adoptedBy)
+  }
+  if (loose.length + unplaced.length === 0) return
+  const chapter = there ?? adoptedAs(handbook, addChapter(handbook, name), written.adoptedBy)
   for (const { id } of unplaced) chapter.procedures.push(id)
   for (const policy of loose) placePolicy(handbook, policy.id, { place: 'pnp', chapter: chapter.id })
-}
-
-/** A chapter, and where it is the members' to adopt, after the others that are: where the documents keep it. See `chaptersInOrder`. */
-const newChapter = (handbook: Handbook, title: string, adoptedBy?: 'membership') => {
-  const chapter = addChapter(handbook, title)
-  if (!adoptedBy) return chapter
-  chapter.adoptedBy = adoptedBy
-  const { chapters } = handbook.pnp
-  chapters.splice(chapters.indexOf(chapter), 1)
-  chapters.splice(chapters.findLastIndex((other) => other.adoptedBy === 'membership') + 1, 0, chapter)
-  return chapter
 }
 
 /** Take away what was written for another answer, and is not for this one, unless a procedure turns on it. */
 export const drop = (handbook: Handbook, ids: readonly Id[]): void => {
   const used = new Set(Object.values(handbook.procedures).flatMap(({ steps }) => steps.flatMap(({ policies }) => policies.map(({ policy }) => policy))))
   for (const id of ids) {
-    if (used.has(id) || !Object.hasOwn(handbook.policies, id) || holderOf(handbook, { kind: 'policies', id })) continue
+    if (used.has(id) || !Object.hasOwn(handbook.policies, id) || isFixed(handbook, { kind: 'policies', id })) continue
     delete handbook.policies[id]
     for (const article of handbook.bylaws.articles) article.sections = article.sections.filter(({ policy }) => policy !== id)
     for (const chapter of handbook.pnp.chapters) chapter.policies = chapter.policies.filter((policy) => policy !== id)

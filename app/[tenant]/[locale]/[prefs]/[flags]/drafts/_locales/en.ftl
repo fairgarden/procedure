@@ -26,9 +26,15 @@ draft-groups-note = Everyone in these groups can edit it, as well as you.
 create-draft = Start It
 create-draft-with-agent = Start It With an AI Agent
 drafts-finished = Finished
+drafts-finished-all = See All { $count }
+drafts-finished-title = Finished drafts
+drafts-finished-lede = Every draft that was adopted, or given up.
+drafts-finished-none = No draft is finished yet.
 no-drafts = No drafts yet.
 cannot-draft = You can read drafts, and not change them. That takes a position, or being in a group.
 by-author = Started by { $name }
+# Who a draft is by, where it is what an update of the site left out: "Started by an update of the site".
+an-update = an update of the site
 updated = Changed { DATETIME($date, dateStyle: "medium") }
 group-membership = Everyone who votes
 group-officers = The officers
@@ -113,6 +119,8 @@ item-again = Change your answers
 item-again-note = It is written again from these, over what it says now.
 # { $name } is the parent organization whose rule it is.
 item-from = From { $name }, and binding here too.
+# Beside what settles something on the checklist: it is one of the files that the site is built from.
+item-in-repository = Kept in the repository, and changed there.
 item-own = Write one of your own as well
 item-own-note = It goes in your own bylaws, beside theirs.
 item-change = Change It in a Draft
@@ -124,6 +132,29 @@ item-go-on = Go On Writing
 item-prompts = It could say
 item-put-aside = You have said your group does without this.
 item-following = Next
+
+## What it takes to change something
+
+# Of something such as the budget. $voters is whoever votes at its meetings: members, or directors.
+placed-with-voters = The { $voters } adopt this, so changing it takes their vote at a meeting.
+# After that, of a budget with lines given to a committee.
+placed-with-lines = A committee can lay out the lines it was given another way by itself, as long as they come to no more than they did.
+
+## Who can read a policy once it is adopted: only the organization's own people, or anyone who comes by
+
+read-by-anyone = Anyone can read this once it is adopted.
+# After that, which page they read it on.
+read-by-terms = It is part of your terms of membership.
+read-by-privacy = It is part of your privacy policy.
+# Of one that is on neither of those pages, where the documents are kept in a public place.
+read-by-repository = Anyone can read this, because the files this site is built from are public.
+# Over questions, or an example: not all of what they write has to be about that.
+will-be-read-terms = Once it is adopted, anyone can read what this says about membership, in your terms of membership.
+will-be-read-privacy = Once it is adopted, anyone can read what this says about people’s details, in your privacy policy.
+# Each choice of who it is, and what was chosen.
+readers-members = Only people in your organization
+readers-terms = Anyone, in your terms of membership
+readers-privacy = Anyone, in your privacy policy
 
 ## Examples to start from
 

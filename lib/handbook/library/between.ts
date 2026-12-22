@@ -1,6 +1,7 @@
 import { USUAL_BOARD, USUAL_EXECUTIVE, type Leads } from '../bodies.ts'
 import { capitalize, listInEnglish } from '../english.ts'
 import type { StatementPolicy } from '../model.ts'
+import { appointedBy, type Appointed } from './directors.ts'
 import { either, numberOf, oneOf, shareOf } from './terms.ts'
 
 /**
@@ -21,6 +22,8 @@ export interface Between {
   meets: 'monthly' | 'quarterly' | 'called'
   /** Whether it may do anything the members could, between their meetings, rather than only what it was given. */
   full: boolean
+  /** The directors another organization appoints, where one does. */
+  appointed?: Appointed
 }
 
 export const USUAL_BETWEEN: Between = {
@@ -35,9 +38,10 @@ export const USUAL_BETWEEN: Between = {
   full: false,
 }
 
-export const actingBetweenMeetings = ({ leads, board, directors, direct, executive, heads, atLarge, meets, full }: Between): StatementPolicy => {
+export const actingBetweenMeetings = ({ leads, board, directors, direct, executive, heads, atLarge, meets, full, appointed }: Between): StatementPolicy => {
   const sitting = capitalize(listInEnglish(['the officers', ...(heads ? ['the heads of the committees'] : []), ...(atLarge ? ['members elected to it at large'] : [])], 'and'))
   const withBoard = leads !== 'executive'
+  const others = withBoard && appointed ? appointedBy(appointed) : undefined
   // Two, which every committee of more than one has: three could be all of a small one, or more than there are.
   const called = 'whenever two of the people on it, or the person who runs the members’ meetings, call it together'
   return {
@@ -48,7 +52,11 @@ export const actingBetweenMeetings = ({ leads, board, directors, direct, executi
     purpose: 'So that somebody looks after things between the members’ meetings, and everyone knows what they can decide and what they cannot.',
     ...(withBoard ? { notes: 'Where a group is incorporated, the law often says how many directors it has and what they are answerable for. Check what applies where you are.' } : {}),
     text: [
-      withBoard ? `The members elect the ${board}, of {directors}{officers-direct}.` : `${sitting} are the ${executive}.`,
+      others
+        ? `The ${board} has {directors}{officers-direct}. ${others.text} ${others.how} The members elect the others.`
+        : withBoard
+          ? `The members elect the ${board}, of {directors}{officers-direct}.`
+          : `${sitting} are the ${executive}.`,
       '{leads} {powers}',
       'It meets {meets}. To decide anything it takes {quorum} of the people on it being there.',
       'It tells each members’ meeting what it has done since the last.',
@@ -65,6 +73,7 @@ export const actingBetweenMeetings = ({ leads, board, directors, direct, executi
         ? [
             numberOf('directors', 'How many directors there are', directors, 'directors'),
             either('officers-direct', 'Whether the officers are directors', direct, ', the officers among them', '. The officers come to its meetings, and do not vote there'),
+            ...(others?.terms ?? []),
           ]
         : []),
       oneOf('powers', 'What it may decide', full ? 'full' : 'given', {

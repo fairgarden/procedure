@@ -1,4 +1,5 @@
 import { capitalize, days, months, options, orAlways, permission, phrase, type Part } from '../basics/write.ts'
+import { listInEnglish } from '../english.ts'
 import { idFrom, type ChoicePolicy } from '../model.ts'
 import type { Starter } from '../starters.ts'
 import { asked } from './asked.ts'
@@ -104,19 +105,55 @@ const GIVERS: Starter = asked({
   },
 })
 
+/** How something to be signed can reach the other side: a program that sends one asks by these. */
+const WAYS = { email: 'email', mail: 'mail', 'certified-mail': 'certified mail', 'in-person': 'hand, to be signed in person' }
+const waysOf = (chosen: readonly string[]) => (Object.keys(WAYS) as (keyof typeof WAYS)[]).filter((way) => chosen.includes(way))
+
+const sending = (ways: readonly (keyof typeof WAYS)[]) =>
+  permission(
+    {
+      id: 'sending-an-agreement',
+      title: 'Sending an agreement to be signed',
+      topic: 'money',
+      purpose: 'So that what the other side signs is what was agreed to, and nobody has to ask whether it arrived.',
+      notes: 'Certified mail shows that it arrived, and on which day: for whatever starts a deadline, or that somebody may say they never had.',
+      subject: 'An agreement',
+      action: 'be sent to the other side to sign',
+    },
+    [
+      {
+        requirement: { id: 'a-way-we-use', condition: all(among('how-it-is-sent', ...ways)), reason: `It goes by ${listInEnglish(ways.map((way) => WAYS[way]), 'or')}.` },
+        facts: [choice('how-it-is-sent', 'the way it is sent', { ...WAYS, 'another-way': 'another way' })],
+        met: { 'how-it-is-sent': ways[0] },
+        yes: ways.slice(1).map((way) => ({ id: `by-${way}`, title: `Sent by ${WAYS[way]}`, facts: { 'how-it-is-sent': way } })),
+        no: [{ id: 'a-text-message', title: 'A photo of it, in a text message', facts: { 'how-it-is-sent': 'another-way' } }],
+      },
+    ],
+    { id: `by-${ways[0]}`, title: `Sent by ${WAYS[ways[0]]}` }
+  )
+
 const CONTRACTS: Starter = asked({
   id: 'signing-a-contract',
   stage: 'running',
   title: 'Signing a contract',
-  description: 'Who can sign the group up to something, for how much and how long, and what is read first.',
+  description: 'Who can sign the group up to something, for how much and how long, what is read first, and how it reaches the other side.',
   topic: 'money',
   chapter: 'Money',
   questions: [
     { id: 'alone', kind: 'number', money: true, label: 'Up to how much can one officer sign for alone?', note: 'Over the whole of the contract. With 0, nobody signs anything alone.', min: 0, max: 1_000_000, value: 1000 },
     { id: 'months', kind: 'number', label: 'For how long at most, whether one signs or two?', unit: 'months', min: 1, max: 60, value: 12 },
     { id: 'two', kind: 'number', money: true, label: 'Up to how much can two officers sign for together?', note: 'Above that, the executive committee agrees to it first.', min: 0, max: 10_000_000, value: 10_000 },
+    {
+      id: 'ways',
+      kind: 'several',
+      label: 'How may it be sent to the other side to sign?',
+      note: 'Where both sides have a site like this one, each signs on its own, and nothing is sent.',
+      options: options({ email: 'By email', mail: 'By mail', 'certified-mail': 'By certified mail', 'in-person': 'By hand, to sign in person' }),
+      value: ['email', 'mail', 'certified-mail', 'in-person'],
+    },
   ],
   fill(answers) {
+    const ways = waysOf(answers.several('ways'))
     const [alone, length] = [answers.number('alone'), answers.number('months')]
     const two = Math.max(answers.number('two'), alone)
     const pair = two > alone
@@ -144,10 +181,11 @@ const CONTRACTS: Starter = asked({
         procedure('signing-something', 'Signing something', 'So everyone knows what the group has promised, and for how long.', 'Somebody asks the group to sign something', 'It is signed by the right people, and a copy is kept', [
           step('read', 'Somebody other than whoever brought it', 'reads it to the end: what it costs, how it renews, and how to get out of it'),
           step('sign', 'Whoever brought it', 'takes it to whoever signs it', ['who-signs-a-contract']),
+          ...(ways.length > 0 ? [step('send', 'Whoever signs it', 'sends it to the other side, to sign too', ['sending-an-agreement', 'Send it another way.'])] : []),
           step('keep', 'The secretary', 'keeps a copy, and writes on the calendar when it ends or renews'),
         ]),
       ],
-      policies: [policy],
+      policies: [policy, ...(ways.length > 0 ? [sending(ways)] : [])],
     }
   },
 })

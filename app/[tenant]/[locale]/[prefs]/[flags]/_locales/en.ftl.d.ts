@@ -60,14 +60,6 @@ export interface Messages {
   Print: Message<Record<never, never>>
   /**
    * ```ftl
-   * version = Version { $number }
-   * ```
-   */
-  Version: Message<{
-    number: string | number | NumberValue | Date | DateValue
-  }>
-  /**
-   * ```ftl
    * not-in-force-yet = Nothing is in force yet
    * ```
    */
@@ -719,7 +711,7 @@ export interface Messages {
   Welcome: Message<Record<never, never>>
   /**
    * ```ftl
-   * welcome-lede = Your bylaws, and how you do things. Answer a few questions, and it writes them with you. Sign in to read yours, or to start.
+   * welcome-lede = Your bylaws, and how you do things. Answer a few questions, and it writes them with you. It is for members: sign in to read yours, or to start.
    * ```
    */
   WelcomeLede: Message<Record<never, never>>
@@ -729,6 +721,73 @@ export interface Messages {
    * ```
    */
   SignIn: Message<Record<never, never>>
+  /**
+   * The page for somebody who signed in, and is not a member as far as this site
+   * was told.
+   *
+   * ```ftl
+   * members-only = This is for members
+   * ```
+   */
+  MembersOnly: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * members-only-lede = Only members can read the bylaws, the policies and the drafts here.
+   * ```
+   */
+  MembersOnlyLede: Message<Record<never, never>>
+  /**
+   * Variables:
+   *   $who (String) - The address they signed in with, or their name.
+   *
+   * ```ftl
+   * members-only-who = You are signed in as { $who }, and this site was not told that you are a member.
+   * ```
+   */
+  MembersOnlyWho: Message<{
+    /**
+     * The address they signed in with, or their name.
+     */
+    who: string
+  }>
+  /**
+   * The same, where they shared neither.
+   *
+   * ```ftl
+   * members-only-somebody = You are signed in, and this site was not told that you are a member.
+   * ```
+   */
+  MembersOnlySomebody: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * members-only-already = If you have just joined, or are a member already, press Check Again.
+   * ```
+   */
+  MembersOnlyAlready: Message<Record<never, never>>
+  /**
+   * A button, to the page where somebody joins.
+   *
+   * ```ftl
+   * become-a-member = Become a Member
+   * ```
+   */
+  BecomeAMember: Message<Record<never, never>>
+  /**
+   * A button, that signs them in again.
+   *
+   * ```ftl
+   * check-again = Check Again
+   * ```
+   */
+  CheckAgain: Message<Record<never, never>>
+  /**
+   * Where the site has no list of members at all.
+   *
+   * ```ftl
+   * members-only-none = Nothing here says who the members are yet, so nobody can come in. Whoever looks after this site sets that up.
+   * ```
+   */
+  MembersOnlyNone: Message<Record<never, never>>
   /**
    * ```ftl
    * error-title = That didn't work.
@@ -753,6 +812,24 @@ export interface Messages {
    * ```
    */
   ErrorSignInFailed: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * error-unanswered = Their site did not take the signature, so nothing is signed. Try again in a while.
+   * ```
+   */
+  ErrorUnanswered: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * error-unknown-key = Their site does not know the key that this one signs with now. An officer of each meets, and they confirm each other: see “Confirm Each Other in Person”.
+   * ```
+   */
+  ErrorUnknownKey: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * error-signs-there = They have a site of their own, and sign there. Nobody writes it down for them here.
+   * ```
+   */
+  ErrorSignsThere: Message<Record<never, never>>
   /**
    * ```ftl
    * error-unknown = Something went wrong. Try again.
@@ -875,10 +952,28 @@ export interface Messages {
   ErrorHeld: Message<Record<never, never>>
   /**
    * ```ftl
+   * error-in-repository = That is kept in the repository, and is changed there. You can add a rule of your own beside it.
+   * ```
+   */
+  ErrorInRepository: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * error-on-its-way = This has been agreed to, and is on its way. It cannot be changed any more.
+   * ```
+   */
+  ErrorOnItsWay: Message<Record<never, never>>
+  /**
+   * ```ftl
    * error-incomplete = Fill in everything it asks for.
    * ```
    */
   ErrorIncomplete: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * error-address = Nothing has been changed: one of the addresses is not one. It looks like https://maple.example/procedure.
+   * ```
+   */
+  ErrorAddress: Message<Record<never, never>>
   /**
    * ```ftl
    * error-numbers = Nothing has been changed: these need a number it can read.
@@ -1048,6 +1143,12 @@ export interface Messages {
    * ```
    */
   StateReview: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * state-approved = On its way
+   * ```
+   */
+  StateApproved: Message<Record<never, never>>
   /**
    * ```ftl
    * state-adopted = Adopted
@@ -1516,12 +1617,188 @@ export interface Messages {
     name: string | number | NumberValue | Date | DateValue
   }>
   /**
+   * Over the documents of an organization that this one follows, as a garden does its land trust.
+   *
+   * ```ftl
+   * followed = What your group follows
+   * ```
+   */
+  Followed: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * followed-note = These apply here too, and are for the organization they come from to change.
+   * ```
+   */
+  FollowedNote: Message<Record<never, never>>
+  /**
+   * Variables:
+   *   $name (String) - The organization they come from.
+   *
+   * ```ftl
+   * applies-here = Applies here too
+   * ```
+   */
+  AppliesHere: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * followed-as-of = What { $name } had adopted when this site was last updated, on { DATETIME($date, dateStyle: "long") }. It applies here too.
+   * ```
+   */
+  FollowedAsOf: Message<{
+    date: Date | number | DateValue
+    name: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * The same, where they come from its own site.
+   *
+   * ```ftl
+   * followed-now = What { $name } adopted on { DATETIME($date, dateStyle: "long") }. It applies here too.
+   * ```
+   */
+  FollowedNow: Message<{
+    date: Date | number | DateValue
+    name: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * After it: what the parent's own documents have this group down as.
+   * Variables:
+   *   $name (String) - The parent: The Manhattan Land Trust.
+   *   $affiliations (String) - Member Garden, Licensee.
+   *
+   * ```ftl
+   * followed-is = What your group is to { $name }: { $affiliations }.
+   * ```
+   */
+  FollowedIs: Message<{
+    /**
+     * Member Garden, Licensee.
+     */
+    affiliations: string
+    /**
+     * The parent: The Manhattan Land Trust.
+     */
+    name: string
+  }>
+  /**
+   * A badge, on what is kept in a repository that anybody can read. Pressed, it says what that means.
+   *
+   * ```ftl
+   * is-public = Public
+   * ```
+   */
+  IsPublic: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * is-public-note = Anybody can read this, whether or not they can sign in here, and see every change that was ever made to it.
+   * ```
+   */
+  IsPublicNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * is-public-change = Change it here like anything else. A draft that does is public too, as it is written, and is in force once it is adopted and the site has been updated.
+   * ```
+   */
+  IsPublicChange: Message<Record<never, never>>
+  /**
+   * The same badge where only some people can read that repository, or nobody can say.
+   *
+   * ```ftl
+   * is-protected = Protected
+   * ```
+   */
+  IsProtected: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * is-protected-note = It is kept with the files this site is built from, and only whoever can see those can read it there.
+   * ```
+   */
+  IsProtectedNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * is-protected-fixed = It is changed there, by whoever looks after them, and is in force here once the site is updated. You can write rules of your own beside it.
+   * ```
+   */
+  IsProtectedFixed: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * is-protected-change = Change it here like anything else. They can read a draft that does as well, as it is written, and it is in force once it is adopted and the site has been updated.
+   * ```
+   */
+  IsProtectedChange: Message<Record<never, never>>
+  /**
+   * A title, where something cannot be changed here: it is one of the files that
+   * the site is built from, and not adopted here.
+   *
+   * ```ftl
+   * in-repository = Kept in the repository
+   * ```
+   */
+  InRepository: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * in-repository-note = It is one of the files this site is built from. It is changed there, by whoever looks after them, and is in force here once the site is updated. You can write rules of your own beside it.
+   * ```
+   */
+  InRepositoryNote: Message<Record<never, never>>
+  /**
+   * A link to those files.
+   *
+   * ```ftl
+   * in-repository-see = See where it is kept
+   * ```
+   */
+  InRepositorySee: Message<Record<never, never>>
+  /**
+   * Agreed to here, and kept in the repository: it is in force once the site has been updated with it, by itself.
+   *
+   * ```ftl
+   * on-its-way = Agreed to, and on its way
+   * ```
+   */
+  OnItsWay: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * on-its-way-note = It is in force once this site has been updated with it. That is usually a few minutes, and nobody has to do anything.
+   * ```
+   */
+  OnItsWayNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * on-its-way-stopped = Agreed to, and not in force yet
+   * ```
+   */
+  OnItsWayStopped: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * on-its-way-stopped-note = Whoever keeps the site may have something to do first. It is tried again by itself.
+   * ```
+   */
+  OnItsWayStoppedNote: Message<Record<never, never>>
+  /**
+   * Folded away: what the repository answered, and a link there.
+   *
+   * ```ftl
+   * for-keepers = For whoever keeps the site
+   * ```
+   */
+  ForKeepers: Message<Record<never, never>>
+  /**
    * ```ftl
    * looked-after-by = Looked after by the { $committee }
    * ```
    */
   LookedAfterBy: Message<{
     committee: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * Of a chapter, such as the budget. $voters is whoever votes at its meetings: members, or directors.
+   *
+   * ```ftl
+   * adopted-by-voters = Adopted by the { $voters }, who vote on every change to it.
+   * ```
+   */
+  AdoptedByVoters: Message<{
+    voters: string | number | NumberValue | Date | DateValue
   }>
   /**
    * ```ftl
@@ -1687,6 +1964,14 @@ export interface Messages {
   }>
   /**
    * ```ftl
+   * bylaws-change-consent = { $by } has to agree to it as well, in writing.
+   * ```
+   */
+  BylawsChangeConsent: Message<{
+    by: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
    * bylaws-change-abstain = Someone who abstains takes part, and is neither for nor against.
    * ```
    */
@@ -1708,6 +1993,17 @@ export interface Messages {
    * ```
    */
   PnpUnderBylaws: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * pnp-affiliates-within = { $days ->
+   *     [one] An affiliated organization looks over a change to these documents, and goes by it, within { $days } day.
+   *    *[other] An affiliated organization looks over a change to these documents, and goes by it, within { $days } days.
+   *   }
+   * ```
+   */
+  PnpAffiliatesWithin: Message<{
+    days: number | NumberValue
+  }>
   /**
    * ```ftl
    * examples = Examples
@@ -1936,99 +2232,10 @@ export interface Messages {
   Versions: Message<Record<never, never>>
   /**
    * ```ftl
-   * versions-lede = Every version that has been in force, and what each one changed.
+   * version-from-repository-title = Changed in the repository
    * ```
    */
-  VersionsLede: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * version-first = The first version
-   * ```
-   */
-  VersionFirst: Message<Record<never, never>>
-  /**
-   * How many things a version changed, said one after the other: 2 new, 3 changed.
-   *
-   * ```ftl
-   * count-added = { $count } new
-   * ```
-   */
-  CountAdded: Message<{
-    count: string | number | NumberValue | Date | DateValue
-  }>
-  /**
-   * ```ftl
-   * count-changed = { $count } changed
-   * ```
-   */
-  CountChanged: Message<{
-    count: string | number | NumberValue | Date | DateValue
-  }>
-  /**
-   * ```ftl
-   * count-removed = { $count } removed
-   * ```
-   */
-  CountRemoved: Message<{
-    count: string | number | NumberValue | Date | DateValue
-  }>
-  /**
-   * ```ftl
-   * no-versions = Nothing has been in force yet.
-   * ```
-   */
-  NoVersions: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * version-adopted = In force from { DATETIME($date, dateStyle: "long") }, adopted by { $name }
-   * ```
-   */
-  VersionAdopted: Message<{
-    date: Date | number | DateValue
-    name: string | number | NumberValue | Date | DateValue
-  }>
-  /**
-   * ```ftl
-   * in-force-now = In force
-   * ```
-   */
-  InForceNow: Message<Record<never, never>>
-  /**
-   * Over what a version changed from the one before it.
-   *
-   * ```ftl
-   * changed-from = What changed from version { $number }
-   * ```
-   */
-  ChangedFrom: Message<{
-    number: string | number | NumberValue | Date | DateValue
-  }>
-  /**
-   * ```ftl
-   * changed-nothing = Nothing that anybody reads. Only what was answered to write it.
-   * ```
-   */
-  ChangedNothing: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * read-whole = Read it whole
-   * ```
-   */
-  ReadWhole: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * read-whole-note = The bylaws, and the policies and procedures, as they were in this version.
-   * ```
-   */
-  ReadWholeNote: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * reading-past = This is version { $number }, which is no longer in force.
-   * ```
-   */
-  ReadingPast: Message<{
-    number: string | number | NumberValue | Date | DateValue
-  }>
+  VersionFromRepositoryTitle: Message<Record<never, never>>
   /**
    * ```ftl
    * read-current = Read what is in force
@@ -2292,6 +2499,28 @@ export interface Messages {
   ChosenVolunteers: Message<Record<never, never>>
   /**
    * ```ftl
+   * affiliates = Affiliated organizations
+   * ```
+   */
+  Affiliates: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * affiliates-note = They go by your documents as well. What each is to you is set out in them.
+   * ```
+   */
+  AffiliatesNote: Message<Record<never, never>>
+  /**
+   * Before the heading that says so: "Licensee, as set out in:" License Agreement.
+   *
+   * ```ftl
+   * affiliation-set-in = { $name }, as set out in:
+   * ```
+   */
+  AffiliationSetIn: Message<{
+    name: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
    * ad-hoc = Task forces and working groups
    * ```
    */
@@ -2388,18 +2617,6 @@ export interface Messages {
   PrintPage: Message<Record<never, never>>
   /**
    * ```ftl
-   * download-handbook = Download These Documents
-   * ```
-   */
-  DownloadHandbook: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * download-handbook-note = For a local group to follow, or for whoever comes after you.
-   * ```
-   */
-  DownloadHandbookNote: Message<Record<never, never>>
-  /**
-   * ```ftl
    * print-draft = Draft, not in force
    * ```
    */
@@ -2482,6 +2699,859 @@ export interface Messages {
    * ```
    */
   WhatChangedIn: Message<{
+    number: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * waiting-title = { $name } has changed its documents
+   * ```
+   */
+  WaitingTitle: Message<{
+    name: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * waiting-any = Until somebody here looks that over, you go by them as they were.
+   * ```
+   */
+  WaitingAny: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * waiting-by = Look over what changed by { DATETIME($date, dateStyle: "long") }. Until somebody here does, you go by them as they were.
+   * ```
+   */
+  WaitingBy: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * ```ftl
+   * waiting-overdue = It asked for that to be looked over by { DATETIME($date, dateStyle: "long") }. You still go by them as they were.
+   * ```
+   */
+  WaitingOverdue: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * ```ftl
+   * waiting-see = See What Changed
+   * ```
+   */
+  WaitingSee: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * binding-in-effect = In effect
+   * ```
+   */
+  BindingInEffect: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * binding-authorized = Waiting for signatures
+   * ```
+   */
+  BindingAuthorized: Message<Record<never, never>>
+  /**
+   * $name is a kind of affiliate, such as a licensee.
+   *
+   * ```ftl
+   * binding-each = Each { $name }
+   * ```
+   */
+  BindingEach: Message<{
+    /**
+     * is a kind of affiliate, such as a licensee.
+     */
+    name: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * binding-title = Who is bound
+   * ```
+   */
+  BindingTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * binding-who = It binds:
+   * ```
+   */
+  BindingWho: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * binding-to = To keep to:
+   * ```
+   */
+  BindingTo: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * bound-by = Who is bound by it
+   * ```
+   */
+  BoundBy: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * bound-here = What binds you to them
+   * ```
+   */
+  BoundHere: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * binding-signed = Both sides have signed it, as of { DATETIME($date, dateStyle: "long") }.
+   * ```
+   */
+  BindingSigned: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * ```ftl
+   * binding-waiting = Agreed to, and not in effect yet
+   * ```
+   */
+  BindingWaiting: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * binding-waiting-both = It takes effect once both sides have signed.
+   * ```
+   */
+  BindingWaitingBoth: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * binding-waiting-for = It takes effect once { $organization } has signed too.
+   * ```
+   */
+  BindingWaitingFor: Message<{
+    organization: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * The day the later of the two signed.
+   *
+   * ```ftl
+   * signing-changed = It has changed since both sides signed it
+   * ```
+   */
+  SigningChanged: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * signing-changed-note = It stays in effect as it was signed on { DATETIME($date, dateStyle: "long") }, until both sides sign what changed.
+   * ```
+   */
+  SigningChangedNote: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * ```ftl
+   * signing-before = As it was signed
+   * ```
+   */
+  SigningBefore: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * signing-after = As it would be
+   * ```
+   */
+  SigningAfter: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * signing-before-gone = What it said when it was last signed cannot be shown just now. All of it, as it is now, is here to read.
+   * ```
+   */
+  SigningBeforeGone: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * signing-same-words = It reads the same. What changed is how a program applies it.
+   * ```
+   */
+  SigningSameWords: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * signing-whole = Read all of what is signed
+   * ```
+   */
+  SigningWhole: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * signing-whole-now = Read all of it, with what changed
+   * ```
+   */
+  SigningWholeNow: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * signing-title = What is signed
+   * ```
+   */
+  SigningTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * signing-read = Read or download what was signed
+   * ```
+   */
+  SigningRead: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * signing-print = Print it, or save a PDF to send
+   * ```
+   */
+  SigningPrint: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * signing-back = Back to the policy
+   * ```
+   */
+  SigningBack: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * signing-between = Between { $us } and { $them }.
+   * ```
+   */
+  SigningBetween: Message<{
+    them: string | number | NumberValue | Date | DateValue
+    us: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * signing-to-sign = To be signed by both sides.
+   * ```
+   */
+  SigningToSign: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * signing-change-to-sign = What changed since both sides last signed, to be signed by both.
+   * ```
+   */
+  SigningChangeToSign: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * signing-first = All of it, signed on { DATETIME($date, dateStyle: "long") }.
+   * ```
+   */
+  SigningFirst: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * ```ftl
+   * signing-later = What changed, signed on { DATETIME($date, dateStyle: "long") }.
+   * ```
+   */
+  SigningLater: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * ```ftl
+   * signing-attached = Attached: all of it, with what changed
+   * ```
+   */
+  SigningAttached: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * signing-attached-note = To read. What is signed is what changed, and this is what the agreement says with that. It has been signed { $number ->
+   *     [2] twice
+   *    *[other] { NUMBER($number) } times
+   *   }, counting this one.
+   * ```
+   */
+  SigningAttachedNote: Message<{
+    number: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * signatures = Signatures
+   * ```
+   */
+  Signatures: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * download-pdf = Download PDF
+   * ```
+   */
+  DownloadPdf: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * download-data = Download to Check
+   * ```
+   */
+  DownloadData: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * line-signature = Signature
+   * ```
+   */
+  LineSignature: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * line-name = Name
+   * ```
+   */
+  LineName: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * line-as = Position
+   * ```
+   */
+  LineAs: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * line-date = Date
+   * ```
+   */
+  LineDate: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * signing-gone = What was signed cannot be shown just now. The signatures are here.
+   * ```
+   */
+  SigningGone: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * signed-first = All of it, on { DATETIME($date, dateStyle: "long") }
+   * ```
+   */
+  SignedFirst: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * ```ftl
+   * signed-later = What changed, on { DATETIME($date, dateStyle: "long") }
+   * ```
+   */
+  SignedLater: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * ```ftl
+   * signings-past = Signed before
+   * ```
+   */
+  SigningsPast: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * sign-all = Sign all { $count } for the group
+   * ```
+   */
+  SignAll: Message<{
+    count: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * What there is to say of a signature that was made on a site, to whoever relies on it.
+   *
+   * ```ftl
+   * proof-first = Verified: signed on { $host }.
+   * ```
+   */
+  ProofFirst: Message<{
+    host: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * proof-same = Verified: signed on { $host }, by the same organization that signed on { DATETIME($date, dateStyle: "long") }.
+   * ```
+   */
+  ProofSame: Message<{
+    date: Date | number | DateValue
+    host: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * proof-met = Verified: signed on { $host }, by an organization an officer confirmed in person on { DATETIME($date, dateStyle: "long") }.
+   * ```
+   */
+  ProofMet: Message<{
+    date: Date | number | DateValue
+    host: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * proof-unknown = Signed on { $host }, but nothing shows that it is the same organization that signed on { DATETIME($date, dateStyle: "long") }. An officer of each should meet and confirm it.
+   * ```
+   */
+  ProofUnknown: Message<{
+    date: Date | number | DateValue
+    host: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * proof-invalid = This is not what was signed. Do not rely on it.
+   * ```
+   */
+  ProofInvalid: Message<Record<never, never>>
+  /**
+   * Two organizations making sure of each other in person.
+   *
+   * ```ftl
+   * meet-them = Confirm Each Other in Person
+   * ```
+   */
+  MeetThem: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * meet-title = Meet { $organization }
+   * ```
+   */
+  MeetTitle: Message<{
+    organization: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * meet-lede = So that each of your sites knows the other for certain, an officer of { $organization } points their phone's camera at this code, on your screen.
+   * ```
+   */
+  MeetLede: Message<{
+    organization: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * meet-whose = An officer does this, with an officer of theirs beside them.
+   * ```
+   */
+  MeetWhose: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * meet-code = A code for an officer of { $organization } to scan
+   * ```
+   */
+  MeetCode: Message<{
+    organization: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * meet-note = It opens a page on their site, which asks them to confirm that they are with you. Show it to nobody who is not an officer of { $organization }.
+   * ```
+   */
+  MeetNote: Message<{
+    organization: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * meet-no-camera = Their camera does not read it
+   * ```
+   */
+  MeetNoCamera: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * meet-address = They can type this address instead:
+   * ```
+   */
+  MeetAddress: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * confirm-title = Confirm { $organization }
+   * ```
+   */
+  ConfirmTitle: Message<{
+    organization: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * confirm-lede = This code is from { $host }. Once you confirm it, your site takes what is signed there as signed by { $organization }.
+   * ```
+   */
+  ConfirmLede: Message<{
+    host: string | number | NumberValue | Date | DateValue
+    organization: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * confirm-only-if = Only if an officer of theirs is with you now
+   * ```
+   */
+  ConfirmOnlyIf: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * confirm-only-if-note = You scanned this from their own screen, and you know them. If the link came in a message, close this page.
+   * ```
+   */
+  ConfirmOnlyIfNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * confirm-button = They Are Here, and Showed Me This
+   * ```
+   */
+  ConfirmButton: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * confirm-not = { $host } does not have this key
+   * ```
+   */
+  ConfirmNot: Message<{
+    host: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * confirm-not-note = Do not confirm it. Ask them to open their page again, and scan the code that is there now.
+   * ```
+   */
+  ConfirmNotNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * confirmed = { $organization } was confirmed on { DATETIME($date, dateStyle: "long") }
+   * ```
+   */
+  Confirmed: Message<{
+    date: Date | number | DateValue
+    organization: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * confirm-back = Now let them confirm you
+   * ```
+   */
+  ConfirmBack: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * confirm-back-note = Show this to the officer of { $organization }, for them to scan.
+   * ```
+   */
+  ConfirmBackNote: Message<{
+    organization: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * signed-for = For { $organization }
+   * ```
+   */
+  SignedFor: Message<{
+    organization: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * signed-on = Signed on { DATETIME($date, dateStyle: "long") }.
+   * ```
+   */
+  SignedOn: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * ```ftl
+   * signed-on-paper = Signed on paper, on { DATETIME($date, dateStyle: "long") }.
+   * ```
+   */
+  SignedOnPaper: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * ```ftl
+   * unsigned = Not signed yet.
+   * ```
+   */
+  Unsigned: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * seal-of = The seal of { $organization }
+   * ```
+   */
+  SealOf: Message<{
+    organization: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * sign-name = Your name, as you sign it
+   * ```
+   */
+  SignName: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * sign-as = What you sign as
+   * ```
+   */
+  SignAs: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * sign-as-example = President
+   * ```
+   */
+  SignAsExample: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * sign-seal = Seal
+   * ```
+   */
+  SignSeal: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * sign-seal-yes = Affix the seal of { $organization }
+   * ```
+   */
+  SignSealYes: Message<{
+    organization: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * sign-note = Sign with your name, the seal, or both. It counts from today for { $organization }, and whoever may read the policy sees it.
+   * ```
+   */
+  SignNote: Message<{
+    organization: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * sign-button = Sign for { $organization }
+   * ```
+   */
+  SignButton: Message<{
+    organization: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * sign-whose = { $positions } signs for the group.
+   * ```
+   */
+  SignWhose: Message<{
+    positions: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * sign-nobody = { $positions } signs for the group, and nobody who has signed in here is one yet. Say who is where your members are looked after, and they sign in here.
+   * ```
+   */
+  SignNobody: Message<{
+    positions: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * sign-whose-officer = An officer signs for the group.
+   * ```
+   */
+  SignWhoseOfficer: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * sign-nobody-officer = An officer signs for the group, and nobody who has signed in here is one yet. Say who is where your members are looked after, and they sign in here.
+   * ```
+   */
+  SignNobodyOfficer: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * paper-title = It was signed on paper
+   * ```
+   */
+  PaperTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * paper-note = Once you have it, and it says what this does, write down who signed it, that it has their seal, or both.
+   * ```
+   */
+  PaperNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * paper-name = Who signed it
+   * ```
+   */
+  PaperName: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * paper-as = What they signed as
+   * ```
+   */
+  PaperAs: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * paper-on = The day it was signed
+   * ```
+   */
+  PaperOn: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * paper-seal = It has the seal of { $organization }
+   * ```
+   */
+  PaperSeal: Message<{
+    organization: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * paper-button = Write It Down
+   * ```
+   */
+  PaperButton: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * paper-file = The signed PDF
+   * ```
+   */
+  PaperFile: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * paper-add = Keep the signed PDF
+   * ```
+   */
+  PaperAdd: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * paper-keep = Keep It
+   * ```
+   */
+  PaperKeep: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * paper-copy = The PDF that was signed
+   * ```
+   */
+  PaperCopy: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * paper-remove = Take This Out
+   * ```
+   */
+  PaperRemove: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * signed-in-repository = It is kept in the group's files, so signatures are written there.
+   * ```
+   */
+  SignedInRepository: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * they-sign = They agree to it and sign on their own site, and the signature is sent here.
+   * ```
+   */
+  TheySign: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * they-sign-on-paper = They have no site like this one, so they sign on paper.
+   * ```
+   */
+  TheySignOnPaper: Message<Record<never, never>>
+  /**
+   * Before a link to the policy that says it.
+   *
+   * ```ftl
+   * how-it-is-sent = How it may be sent to them:
+   * ```
+   */
+  HowItIsSent: Message<Record<never, never>>
+  /**
+   * On the site of the one who is bound.
+   *
+   * ```ftl
+   * agree-first = { $organization } has agreed to this. Your group decides whether it does too, the way it decides anything, and then somebody signs.
+   * ```
+   */
+  AgreeFirst: Message<{
+    organization: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * agree-again = It has changed since your group agreed to it. Your group decides whether it agrees to what changed, and then somebody signs that.
+   * ```
+   */
+  AgreeAgain: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * agree-start = Draft Your Agreement
+   * ```
+   */
+  AgreeStart: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * agree-start-again = Draft Your Agreement to the Change
+   * ```
+   */
+  AgreeStartAgain: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * agreed-in = Your group has agreed to it:
+   * ```
+   */
+  AgreedIn: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * agrees-to = What it agrees to
+   * ```
+   */
+  AgreesTo: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * agreed-to-changed = That has changed since this was agreed to.
+   * ```
+   */
+  AgreedToChanged: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * sign-on-paper-for = This site does not know of one of { $organization } to send a signature to. If they have one, whoever looks after this site can add its address. If they have none, sign it on paper, and they write that down.
+   * ```
+   */
+  SignOnPaperFor: Message<{
+    organization: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * to-sign = { $count ->
+   *     [one] Something waits for you to agree and sign
+   *    *[other] { $count } things wait for you to agree and sign
+   *   }
+   * ```
+   */
+  ToSign: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * try-about = Asked about
+   * ```
+   */
+  TryAbout: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * try-about-nobody = Nobody in particular
+   * ```
+   */
+  TryAboutNobody: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * try-settled = Settled already for { $name }: { $settled }
+   * ```
+   */
+  TrySettled: Message<{
+    name: string | number | NumberValue | Date | DateValue
+    settled: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * Variables:
+   *   $policies (String) - What each policy that was asked so is called.
+   *
+   * ```ftl
+   * try-as-signed = This has changed since { $name } last signed it. They still go by what was signed on { DATETIME($date, dateStyle: "long") }: { $policies }
+   * ```
+   */
+  TryAsSigned: Message<{
+    date: Date | number | DateValue
+    name: string | number | NumberValue | Date | DateValue
+    /**
+     * What each policy that was asked so is called.
+     */
+    policies: string
+  }>
+  /**
+   * What the row of page numbers under it is called, to somebody who cannot see it.
+   *
+   * ```ftl
+   * more-pages = More pages
+   * ```
+   */
+  MorePages: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * page-previous = Previous
+   * ```
+   */
+  PagePrevious: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * page-next = Next
+   * ```
+   */
+  PageNext: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * page-number = Page { $number }
+   * ```
+   */
+  PageNumber: Message<{
+    number: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * page-of = Page { $number } of { $count }
+   * ```
+   */
+  PageOf: Message<{
+    count: string | number | NumberValue | Date | DateValue
     number: string | number | NumberValue | Date | DateValue
   }>
 }

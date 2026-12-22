@@ -283,12 +283,18 @@ export const readPolicy = (before: Policy, fields: Fields, intent: Intent): Poli
     // Where it came from, and what it settles, are not on the form, and are not for it to lose.
     ...(before.from ? { from: before.from } : {}),
     ...(before.covers ? { covers: before.covers } : {}),
+    // Nor is what else it says of itself: the standard it fills, whom it binds, who can read it, who sets what it leaves open, and whose spending it is for.
+    ...(before.standard ? { standard: before.standard } : {}),
+    ...(before.bindsFollowers ? { bindsFollowers: before.bindsFollowers } : {}),
+    ...(before.readers ? { readers: before.readers } : {}),
+    ...(before.setBy ? { setBy: before.setBy } : {}),
+    ...(before.spendingOf ? { spendingOf: before.spendingOf } : {}),
   }
   // A value that no words say any more is not settled any more: a program is told what people read.
   const placed = new Set([...placedIn(before.kind === 'statement' ? text(fields.text) : undefined), ...placedIn(described.notes)])
   const terms = before.terms?.filter(({ id }) => placed.has(id))
   const settled = terms?.length ? { terms } : {}
-  if (before.kind === 'statement') return { ...described, ...settled, kind: 'statement', text: text(fields.text) }
+  if (before.kind === 'statement') return { ...described, ...settled, kind: 'statement', text: text(fields.text), ...(before.binds ? { binds: before.binds } : {}) }
 
   const facts = rows(fields.facts).map(readFact)
   const rules = rows(fields.rules)

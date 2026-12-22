@@ -41,6 +41,7 @@ export const MODULES = {
   projects: 'Projects',
   staff: 'Staff and Pay',
   programs: 'Programs and Services',
+  delivery: 'Sending and Delivery',
 } as const
 export type Module = keyof typeof MODULES
 
@@ -547,6 +548,8 @@ export const STANDARDS: readonly Standard[] = [
   standard('donations', 'restricted-gifts', 'Spending a gift meant for one thing', 'permission', { 'spent-on-what-it-is-for': yes, 'giver-agreed-in-writing': yes }, { usual: 'spending-a-gift-for-something' }),
   standard('donations', 'receipts', 'What somebody who gives is sent', 'choice', { 'gift-size': money }, { usual: 'what-a-giver-is-sent' }),
   standard('donations', 'naming-givers', 'Naming somebody who gave', 'permission', { 'agreed-to-be-named': yes }, { usual: 'naming-somebody-who-gave' }),
+  // Sending: which ways are right for what the group sends. Nothing asks it yet, and procedure sends nothing itself.
+  standard('delivery', 'agreements', 'Sending an agreement to be signed', 'permission', { 'how-it-is-sent': choice }, { usual: 'sending-an-agreement' }),
   standard('finances', 'contracts', 'Who signs a contract', 'choice', { 'contract-cost': money, 'contract-months': number }, { usual: 'who-signs-a-contract' }),
   standard('finances', 'large-purchases', 'Choosing who to buy from', 'permission', { 'prices-asked-for': number, 'only-one-sells-it': yes, 'purchase-cannot-wait': yes, 'decider-gains-from-it': yes }, { usual: 'choosing-a-seller' }),
   standard('finances', 'reserve', 'Using what is set aside', 'permission', { 'could-not-be-seen-coming': yes, 'reserve-use-agreed': yes, 'months-to-put-back': number }, { usual: 'using-the-reserve' }),
@@ -577,6 +580,8 @@ export const STANDARDS: readonly Standard[] = [
     { usual: 'spending-from-the-budget' }
   ),
 
+  // Who is bound by which of the policies, and on what terms: worked out from the binding policies.
+  standard('procedure', 'binding', 'Whether an affiliate is bound by a policy', 'permission', { affiliate: choice, policy: choice }),
   // Authorities: whose each responsibility is, worked out from the positions, committees and policies.
   standard('authorities', 'responsibilities', 'Whose a responsibility is', 'choice', { task: choice }, { usual: 'who-does-what' }),
   standard('authorities', 'steps', 'Who does each step', 'choice', { step: choice }, { usual: 'who-does-each-step' }),
@@ -587,12 +592,13 @@ export const standardNamed = (name: string): Standard | undefined => STANDARDS.f
 /**
  * The standards procedure's own policies answer, for every organization, from
  * what each one's documents keep (see `policies/` in this module): whose
- * something is, whether a routine is due, and what can be spent from the
- * budget. Built in layers, no policy of the documents answers them; the app's
+ * something is, whether a routine is due, what can be spent from the budget,
+ * and who is bound by what. Built in layers, no policy of the documents answers them; the app's
  * own compile works them out instead.
  */
 export const answeredByProcedure = (name: string): boolean =>
-  name.startsWith('authorities.') || name === 'operations.fairgarden.org/policies/routines' || name === 'finances.fairgarden.org/policies/budget-spending'
+  name.startsWith('authorities.') || OF_PROCEDURE.has(name)
+const OF_PROCEDURE = new Set(['operations.fairgarden.org/policies/routines', 'finances.fairgarden.org/policies/budget-spending', 'procedure.fairgarden.org/policies/binding'])
 
 /**
  * The package a standard or an agreement is asked at, by its name, in the

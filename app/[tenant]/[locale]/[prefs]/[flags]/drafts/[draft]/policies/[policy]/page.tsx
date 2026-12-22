@@ -8,21 +8,27 @@ import { askDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[f
 import { simulationOf } from '@fairgarden/procedure/lib/handbook/simulation'
 import { Terms } from '@fairgarden/procedure/lib/ui/Terms'
 import { TryPolicy } from '@fairgarden/procedure/lib/ui/TryPolicy'
-import { adjustPolicy, matchAmending, saveExample, savePolicy } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
+import { adjustPolicy, matchAmending, saveBinding, saveExample, savePolicy, saveReaders } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { changesSaidBy, numbersIn } from '@fairgarden/procedure/lib/handbook/amending'
 import { ChangesInWords } from '@fairgarden/procedure/lib/ui/Documents'
+import { documentsToBind, policiesToBind, settledIn, whomToBind } from '@fairgarden/procedure/lib/binding-page'
 import { editorOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
 import { isAdjustable, knobsIn, settable } from '@fairgarden/procedure/lib/handbook/adjust'
 import { capitalize, conditionInEnglish, factLabel, limitInEnglish, policyInEnglish, situationInEnglish } from '@fairgarden/procedure/lib/handbook/english'
 import { suggestExamples, type ExampleResult } from '@fairgarden/procedure/lib/handbook/examples'
+import { boundTitle, isAgreeing, isBinding, lastSigned } from '@fairgarden/procedure/lib/handbook/bindings'
 import { digestOf } from '@fairgarden/procedure/lib/handbook/files'
 import { canMakeOwn, holderOf } from '@fairgarden/procedure/lib/handbook/inherit'
+import { namesSomebody, readersIn } from '@fairgarden/procedure/lib/handbook/readers'
+import { inRepository, onlyThere } from '@fairgarden/procedure/lib/handbook/repository'
 import { decides, type Condition, type DecidingPolicy, type Example, type Organization } from '@fairgarden/procedure/lib/handbook/model'
 import { adviceFor, homesOf, usesOf, type Advice } from '@fairgarden/procedure/lib/handbook/placement'
 import { policyToRego, regoOptions } from '@fairgarden/procedure/lib/handbook/rego'
 import { isComplete, problemsIn } from '@fairgarden/procedure/lib/handbook/structure'
 import { tryOut, type Trial } from '@fairgarden/procedure/lib/handbook/trial'
 import { Link } from '@fairgarden/procedure/lib/link'
+import { followedBy } from '@fairgarden/procedure/lib/parents'
+import { AgreesTo } from '@fairgarden/procedure/lib/ui/BindingSections'
 import { askedFor } from '@fairgarden/procedure/lib/handbook/checklist'
 import { AskedBefore } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/AskedBefore'
 import { BackToDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BackToDraft'
@@ -30,10 +36,15 @@ import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
 import { IntentButton } from '@fairgarden/procedure/lib/ui/EditorForm'
 import { AlsoForm } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/AlsoForm'
 import { AdjustForm, type Adjustable } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/AdjustForm'
+import { BindingEditor } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BindingEditor'
 import { ExampleForm, SuggestedExample } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/ExampleForms'
 import { Fold, Folded, Folds } from '@fairgarden/procedure/lib/ui/Folds'
 import { InNumbers } from '@fairgarden/procedure/lib/ui/InNumbers'
+import { RepositoryAlert, RepositoryBadge } from '@fairgarden/procedure/lib/ui/InRepository'
 import { Note, Page, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
+import { ReadBy, ReadByShort } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/ReadBy'
+import { ReadersForm } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/ReadersForm'
+import { Placed } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Placed'
 import { PolicyEditor } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/PolicyEditor'
 import { PolicyText } from '@fairgarden/procedure/lib/ui/PolicyText'
 import { Problems } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Problems'
@@ -138,7 +149,7 @@ const tried = (policy: DecidingPolicy, organization: Organization): Promise<Tria
  */
 export default async function PolicyEditorPage({ params, searchParams }: Props) {
   const { policy: id } = await params
-  const { place, draft, handbook } = await editorOf(params, `/policies/${encodeURIComponent(id)}`)
+  const { site, place, draft, handbook } = await editorOf(params, `/policies/${encodeURIComponent(id)}`)
   if (!Object.hasOwn(handbook.policies, id)) notFound()
   const policy = handbook.policies[id]
   const { organization } = handbook
@@ -159,6 +170,7 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
   const english = policyInEnglish(policy, { currency })
   const reasons = english.kind === 'permission' ? english.items.map((item) => ({ value: item.id, label: item.text })) : []
   const uses = usesOf(handbook, id)
+  const readers = readersIn(handbook).get(id) ?? 'members'
 
   const resultOf = (example: string) => trial?.examples.find((result) => result.example === example)
   // What somebody changed, shown by the situations that come out another way for it.
@@ -189,6 +201,19 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
       </Note>
     ) : null
 
+  if (onlyThere(handbook, { kind: 'policies', id })) {
+    return (
+      <Page eyebrow={<BackToDraft draft={draft} />} title={policy.title}>
+        <RepositoryAlert handbook={handbook} />
+        <PolicyText policy={policy} currency={currency} />
+        <InNumbers policy={policy} />
+        <Rego open={<Locale.ReadRego />} close={<Locale.HideRego />} label={await Locale.RegoOf.text({ title: policy.title })}>
+          {policyToRego(policy, regoOptions(handbook))}
+        </Rego>
+      </Page>
+    )
+  }
+
   if (holder) {
     const ours = savePolicy.bind(null, place, draft.id, id, await LocaleDrafts.OwnChapter.text())
     return (
@@ -215,8 +240,55 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
     )
   }
 
+  if (isBinding(policy)) {
+    const { settled, open } = settledIn(handbook, policy)
+    const each = await Locale.BindingEach.text({ name: '%' })
+    const { signings, to } = policy.binds
+    return (
+      <Page
+        eyebrow={
+          <>
+            <BackToDraft draft={draft} /> {inRepository(handbook, { kind: 'policies', id }) ? <RepositoryBadge handbook={handbook} /> : null}
+          </>
+        }
+        title={policy.title || <LocaleDrafts.EditPolicyTitle />}
+      >
+        <ReadBy handbook={handbook} id={id} />
+        <PolicyText policy={policy} currency={currency} />
+        {problems.length > 0 ? <Problems problems={problems} handbook={handbook} /> : null}
+        {signings ? <Note>{lastSigned(policy) ? <LocaleDrafts.BindingSignedAlready /> : <LocaleDrafts.BindingSignedNext />}</Note> : null}
+        <BindingEditor
+          key={seen}
+          binding={policy}
+          whos={whomToBind(handbook, (name) => each.replace('%', name))}
+          documents={documentsToBind(handbook, to)}
+          policies={policiesToBind(handbook, to)}
+          titles={to.map((one) => boundTitle(handbook, one))}
+          settled={settled}
+          open={open}
+          currency={currency}
+          action={saveBinding.bind(null, place, draft.id, id)}
+          seen={seen}
+        />
+        <Section>
+          <OneButton action={saveBinding.bind(null, place, draft.id, id)} intent="delete" destructive>
+            <LocaleDrafts.DeletePolicy />
+          </OneButton>
+        </Section>
+      </Page>
+    )
+  }
+
   return (
-    <Page wide eyebrow={<BackToDraft draft={draft} />} title={policy.title || <LocaleDrafts.EditPolicyTitle />}>
+    <Page
+      wide
+      eyebrow={
+        <>
+          <BackToDraft draft={draft} /> {inRepository(handbook, { kind: 'policies', id }) ? <RepositoryBadge handbook={handbook} /> : null}
+        </>
+      }
+      title={policy.title || <LocaleDrafts.EditPolicyTitle />}
+    >
       {advice ? (
         <Alert
           status="info"
@@ -233,8 +305,9 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
           </Stack>
         </Alert>
       ) : home ? (
-        <Note>{home.place === 'bylaws' ? <LocaleDrafts.PlacedInBylaws /> : <LocaleDrafts.PlacedInPnp />}</Note>
+        <Placed handbook={handbook} id={id} />
       ) : null}
+      <ReadBy handbook={handbook} id={id} />
 
       {differs ? (
         <Alert status="warning" statusLabel={<Locale.StatusWarning />} title={<LocaleDrafts.AmendingDiffersTitle />}>
@@ -279,6 +352,7 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
       ) : null}
 
       <AskedBefore draft={draft.id} at={asked} />
+      {isAgreeing(policy) ? <AgreesTo policy={policy} followed={await followedBy(site)} /> : null}
 
       {decides(policy) && wrong.length > 0 ? (
         <Alert status="warning" statusLabel={<Locale.StatusWarning />} title={<LocaleDrafts.CameOut count={wrong.length} />}>
@@ -358,6 +432,12 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
             <TryPolicy policy={id} asking={simulation.asking} titles={simulation.titles} currency={currency} action={askDraft.bind(null, place, draft.id, id)} draft={draft.id} />
           </Fold>
         ) : null}
+
+        {namesSomebody(policy) ? null : (
+          <Fold value="readers" title={<LocaleDrafts.ReadersTitle />} note={<ReadByShort readers={readers} />}>
+            <ReadersForm key={seen} readers={readers} action={saveReaders.bind(null, place, draft.id, id)} seen={seen} />
+          </Fold>
+        )}
 
         {complete ? (
           <Fold value="terms" title={<Locale.ForPrograms />} note={<Locale.ForProgramsLede />}>

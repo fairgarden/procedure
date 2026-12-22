@@ -347,10 +347,9 @@ const BUDGET: Starter = asked({
   stage: 'running',
   title: 'The budget',
   description:
-    'What the group expects to take in and to spend over the year, line by line, adopted by the members. A line can be given to a committee, an officer or a task force to spend, up to its amount.',
+    'What the group expects to take in and to spend over the year, line by line, adopted by the members or by the executive committee. A line can be given to a committee, an officer or a task force to spend, up to its amount.',
   topic: 'money',
   chapter: 'The budget',
-  adoptedBy: 'membership',
   // Where the documents say when the fiscal year starts already, what they say stays.
   shares: ['the-fiscal-year'],
   questions: [
@@ -395,9 +394,23 @@ const BUDGET: Starter = asked({
       // With the income, as many terms as a policy has.
       most: 30,
     },
+    {
+      id: 'adopted-by',
+      more: true,
+      quiet: true,
+      kind: 'choice',
+      label: 'Who adopts it?',
+      note: 'Whoever adopts it also approves every change to it later, but for what a committee does with the lines it was given.',
+      options: options({
+        members: ['The members, at a meeting', 'Usual where the members run the group.'],
+        executive: ['The executive committee', 'Usual where the members choose who governs, and leave the money to them.'],
+      }),
+      value: 'members',
+    },
     { id: 'holder', more: true, kind: 'text', label: 'Who drafts it?', value: 'the treasurer' },
   ],
   fill(answers, handbook) {
+    const theirsToAdopt = answers.choice('adopted-by') === 'members'
     const holder = capitalize(phrase(answers.text('holder')))
     // The fiscal year as the documents say it starts, or else as asked; and the budget's, which starts there.
     const said = fiscalYearOf(handbook)
@@ -432,18 +445,21 @@ const BUDGET: Starter = asked({
     const expenses = answers.rows('expenses').flatMap((row) => lineOf('expense', row))
     const listed = (lines: Term[]) => lines.map(({ id }) => `- {${id}}`).join('\n')
     return {
+      adoptedBy: theirsToAdopt ? 'membership' : undefined,
       procedures: [
         {
           id: 'drafting-the-budget',
           title: 'Drafting the budget',
-          purpose: 'So the members adopt a budget before the year begins, made with the people who will spend it.',
+          purpose: `So ${theirsToAdopt ? 'the members adopt' : 'the executive committee adopts'} a budget before the year begins, made with the people who will spend it.`,
           trigger: 'The fiscal year is two months from its end',
-          outcome: 'The members have adopted a budget for the coming year, and everyone given a line knows what it is',
+          outcome: `${theirsToAdopt ? 'The members have' : 'The executive committee has'} adopted a budget for the coming year, and everyone given a line knows what it is`,
           steps: [
             { id: 'ask', actor: holder, action: 'asks each committee what it expects to take in and to spend over the coming year, and why', policies: [] },
             { id: 'draft', actor: holder, action: 'drafts the budget from what they say, with this year’s figures beside it', policies: [] },
-            { id: 'send', actor: holder, action: 'sends the draft to every member with the notice of the meeting that will adopt it', policies: [] },
-            { id: 'adopt', actor: 'The members', action: 'adopt it at a meeting before the year begins, changing any line they choose to', policies: [] },
+            { id: 'send', actor: holder, action: `sends the draft to ${theirsToAdopt ? 'every member' : 'everyone on the executive committee'} with the notice of the meeting that will adopt it`, policies: [] },
+            theirsToAdopt
+              ? { id: 'adopt', actor: 'The members', action: 'adopt it at a meeting before the year begins, changing any line they choose to', policies: [] }
+              : { id: 'adopt', actor: 'The executive committee', action: 'adopts it at a meeting before the year begins, changing any line it chooses to', policies: [] },
             { id: 'tell', actor: holder, action: 'tells each committee, officer and task force given a line what it has to spend', policies: [] },
           ],
         },
@@ -456,10 +472,10 @@ const BUDGET: Starter = asked({
           kind: 'statement',
           purpose: 'So everyone knows what the group expects to take in and to spend over the year, and who may spend each part of it.',
           text: [
-            'The members adopt this budget for the fiscal year {fiscal-year}.',
+            `${theirsToAdopt ? 'The members adopt' : 'The executive committee adopts'} this budget for the fiscal year {fiscal-year}.`,
             ...(income.length > 0 ? [`It expects to take in:\n${listed(income)}`] : []),
             ...(expenses.length > 0 ? [`It expects to spend:\n${listed(expenses)}`] : []),
-            'A line given to somebody is theirs to spend, up to its amount. What a committee spends from one is approved by its head, or as a rule of its own says. A task force’s line goes back to the members when it has reported. Anything else is spent as the policy on spending says.',
+            `A line given to somebody is theirs to spend, up to its amount. What a committee spends from one is approved by its head, or as a rule of its own says. A task force’s line goes back to ${theirsToAdopt ? 'the members' : 'the executive committee'} when it has reported. Anything else is spent as the policy on spending says.`,
           ].join('\n\n'),
           terms: [{ id: 'fiscal-year', label: 'The fiscal year it is for', type: 'fiscal-year', value: starts }, ...income, ...expenses],
         },

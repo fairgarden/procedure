@@ -1,10 +1,10 @@
 import { additionsSaid } from './additions.ts'
-import { apartFromTyped, calling, MEMBERS, votersOf } from './calling.ts'
+import { apartFromTyped, calling, MEMBERS, votersOf, type Named } from './calling.ts'
 import { pathOf } from './files.ts'
-import { holderOf } from './inherit.ts'
-import { decides, type Article, type BodyRef, type Handbook, type Inconsistency, type Organization, type Source } from './model.ts'
+import { isFixed } from './repository.ts'
+import { decides, type Article, type BodyRef, type Handbook, type Inconsistency, type Organization, type Position, type Source } from './model.ts'
 import { everywhere, rename, saying } from './naming.ts'
-import type { Answers, Question } from './questions.ts'
+import { saidFor, type Answers, type Question } from './questions.ts'
 import { usualWords, writtenBy } from './usual.ts'
 import { digestOfThing } from './written.ts'
 
@@ -97,6 +97,15 @@ export const seatOfficers = ({ organization, positions }: Handbook): void => {
   }
 }
 
+/** Whether the head of each committee sits on the executive committee, as in most groups, or the group answered otherwise. */
+export const headsSit = (handbook: Pick<Handbook, 'answers'>): boolean => {
+  const seated = saidFor(handbook, 'leading')?.seated
+  return !Array.isArray(seated) || seated.some((who) => who === 'heads')
+}
+
+/** Whether somebody was elected to where they sit, and not only for a committee they head. */
+export const isElected = ({ covers, chosen }: Pick<Position, 'covers' | 'chosen'>): boolean => covers === 'leading' || chosen === 'elected'
+
 /** Somebody has to be able to sit on a new board. */
 export const seatDirectors = (handbook: Handbook): void => {
   if (!hasBoard(handbook.organization) || Object.values(handbook.positions).some(({ on }) => on.includes('board'))) return
@@ -124,15 +133,19 @@ const LISTED = 8
  * had it been written afterwards. What the group wrote is left as it is, and
  * noted for it to look over where it uses the word there was before.
  */
-export const setVoters = (handbook: Handbook, { boardRun = false, member }: { boardRun?: boolean; member?: { one: string; many: string } }): void => {
+export const setVoters = (handbook: Handbook, { boardRun = false, member, sends }: { boardRun?: boolean; member?: { one: string; many: string }; sends?: { one: string; many: string } }): void => {
   const { organization, bylaws, pnp } = handbook
   const before = votersOf(organization)
   const covered = bylaws.articles.flatMap(({ sections }) => sections.flatMap(({ covers }): Source[] => (covers ? [`basic:${covers}`] : [])))
   const sources = [...new Set([...Object.values(handbook.written ?? {}).map(({ by }) => by), ...covered, ...Object.values(handbook.positions).flatMap(({ covers }): Source[] => (covers ? [`basic:${covers}`] : []))])]
-  const library = new Map(sources.map((by) => [by, [...new Set(textsIn(writtenBy(handbook, by)))]]))
+  // As it is said of any group, too: a rule let be when this became a federation, or its board's alone, has those words.
+  const { sends: _sends, boardRun: _boardRun, ...people } = organization
+  const library = new Map(sources.map((by) => [by, [...new Set([handbook, { ...handbook, organization: people }].flatMap((whose) => textsIn(writtenBy(whose, by))))]]))
   const was = new Map([...library].map(([by, texts]) => [by, inTheirWords(handbook, texts)]))
   delete organization.member
   delete organization.boardRun
+  delete organization.sends
+  if (sends) organization.sends = sends
   if (boardRun) organization.boardRun = true
   if (member && member.many.toLowerCase() !== votersOf(organization).many.toLowerCase()) organization.member = member
   const after = votersOf(organization)
@@ -140,7 +153,7 @@ export const setVoters = (handbook: Handbook, { boardRun = false, member }: { bo
 
   // What each wrote, by what it said before: the same words can be somebody who votes in one, and anybody at all in another.
   const now = new Map([...library].map(([by, texts]) => [by, new Map(inTheirWords(handbook, texts).map((text, index) => [was.get(by)![index], text]))]))
-  const change = apartFromTyped(handbook.answers, usualWords(), calling(before, after, bodiesOf(handbook)))
+  const change = apartFromTyped(handbook, usualWords(), calling(before, after, bodiesOf(handbook)))
   const theirs: string[] = []
   const said = <T>(thing: T, from: readonly Source[], named: string | undefined, untouched: (text: string) => boolean = () => false): T => {
     const words = from.flatMap((by) => now.get(by) ?? [])
@@ -159,7 +172,7 @@ export const setVoters = (handbook: Handbook, { boardRun = false, member }: { bo
 
   for (const kind of ['policies', 'procedures'] as const) {
     for (const [id, thing] of Object.entries(handbook[kind])) {
-      if (holderOf(handbook, { kind, id })) continue
+      if (isFixed(handbook, { kind, id })) continue
       const path = pathOf(kind, id)
       const note = handbook.written?.[path]
       const asWritten = note !== undefined && note.digest === digestOfThing(thing)
@@ -174,17 +187,17 @@ export const setVoters = (handbook: Handbook, { boardRun = false, member }: { bo
     ...[...(policy ? [policy] : []), ...also].flatMap((id) => handbook.written?.[pathOf('policies', id)]?.by ?? []),
   ]
   bylaws.articles = bylaws.articles.map((article) => {
-    if (holderOf(handbook, { kind: 'articles', id: article.id })) return article
+    if (isFixed(handbook, { kind: 'articles', id: article.id })) return article
     const { sections, ...rest } = article
     return { ...said(rest, sections.flatMap(sourcesOf), article.title), sections: sections.map((section) => said(section, sourcesOf(section), section.title)) }
   })
   pnp.chapters = pnp.chapters.map((chapter) => {
-    if (holderOf(handbook, { kind: 'chapters', id: chapter.id })) return chapter
+    if (isFixed(handbook, { kind: 'chapters', id: chapter.id })) return chapter
     const from = [...chapter.policies.map((id) => pathOf('policies', id)), ...chapter.procedures.map((id) => pathOf('procedures', id))]
     return said(chapter, from.flatMap((path) => handbook.written?.[path]?.by ?? []), chapter.title)
   })
-  for (const [id, position] of Object.entries(handbook.positions)) handbook.positions[id] = said(position, position.covers ? [`basic:${position.covers}`] : [], position.title)
-  for (const [id, committee] of Object.entries(handbook.committees)) handbook.committees[id] = said(committee, [], committee.name)
+  for (const [id, position] of Object.entries(handbook.positions)) if (!isFixed(handbook, { kind: 'positions', id })) handbook.positions[id] = said(position, position.covers ? [`basic:${position.covers}`] : [], position.title)
+  for (const [id, committee] of Object.entries(handbook.committees)) if (!isFixed(handbook, { kind: 'committees', id })) handbook.committees[id] = said(committee, [], committee.name)
 
   const rest = (handbook.inconsistencies ?? []).filter(({ id }) => id !== CALLED)
   const places = [...new Set(theirs)]
@@ -215,13 +228,14 @@ export const asInLibrary = (handbook: Pick<Handbook, 'organization' | 'answers'>
 }
 
 /** What the basics and the examples say, as this group would: its own name for whoever acts between meetings, and for whoever votes. */
-export const inTheirWords = <T>({ organization, answers }: Pick<Handbook, 'organization'> & Partial<Pick<Handbook, 'answers'>>, written: T): T => {
+export const inTheirWords = <T>(handbook: Pick<Handbook, 'organization'> & Named, written: T): T => {
+  const { organization } = handbook
   const names = new Map([[USUAL_EXECUTIVE, actingName(organization)]])
   if (!organization.member && !organization.boardRun) return saying(written, names)
   // Whoever votes first, while whoever sits on the executive committee is still one of its members.
   const change = calling(MEMBERS, votersOf(organization))
   return saying(
-    everywhere(written, apartFromTyped(answers, usualWords(), (text) => (organization.boardRun && text === 'Membership' ? 'Directors' : change(text)))),
+    everywhere(written, apartFromTyped(handbook, usualWords(), (text) => (organization.boardRun && text === 'Membership' ? 'Directors' : change(text)))),
     names
   )
 }

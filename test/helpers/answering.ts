@@ -24,6 +24,9 @@ export const ALLOWED_ADVICE = new Set(['chapter-unowned', 'organization-without-
 export const adoptable = async (handbook: Handbook, what: string, allowed: ReadonlySet<string> = ALLOWED_ADVICE): Promise<void> => {
   const parsed = HandbookSchema.safeParse(handbook)
   expect(parsed.success ? [] : parsed.error.issues, `${what} is a valid handbook`).toEqual([])
+  // Kept, it says the same: words are kept without a space at either end.
+  expect(parsed.data?.policies, `${what} as it is kept`).toEqual(handbook.policies)
+  expect(parsed.data?.bylaws, `${what} as it is kept`).toEqual(handbook.bylaws)
   const { report } = await check(handbook)
   expect(report.problems.filter((problem) => problem.level === 'error' || !allowed.has(problem.code)), what).toEqual([])
   expect(report.compiler, what).toBeNull()

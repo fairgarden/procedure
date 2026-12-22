@@ -37,6 +37,36 @@ const listOf = (kind: string) => ({
 
 export const openApiFor = ({ url, issuer }: Pick<Site, 'url' | 'issuer'>) => {
   const statusSchema = { $ref: `${issuer}/api/openapi/v3#/components/schemas/Status` }
+  const delivery = {
+    type: 'object',
+    properties: {
+      apiVersion: { const: 'policy.fairgarden.org/v1alpha1' },
+      kind: { const: 'PolicyDelivery' },
+      request: { type: 'object', properties: { service: { type: 'string', description: 'The service asking, by its URL, so that it is told whatever it said before.' } } },
+    },
+  }
+  const signature = {
+    type: 'object',
+    required: ['apiVersion', 'kind', 'spec'],
+    properties: {
+      apiVersion: { const: 'procedure.fairgarden.org/v1alpha1' },
+      kind: { const: 'Signature' },
+      spec: {
+        type: 'object',
+        required: ['signed'],
+        additionalProperties: false,
+        properties: {
+          signed: { type: 'string', description: 'A compact JWS, of type `fg-agreement+jwt`, with the key it was made with in its header: which policy (`sub`), the digest of what it says, who signed, and as what.' },
+          chain: { type: 'array', items: { type: 'string' }, default: [], description: 'How that key came after the earlier ones, first to last: each a JWS of type `fg-next-key+jwt`, made with the key before.' },
+        },
+      },
+      status: {
+        type: 'object',
+        readOnly: true,
+        properties: { policy: { type: 'string' }, inForce: { type: 'boolean', description: 'False while it is on its way into the organization’s repository.' } },
+      },
+    },
+  }
   const rotation = {
     type: 'object',
     required: ['spec'],
@@ -62,12 +92,12 @@ export const openApiFor = ({ url, issuer }: Pick<Site, 'url' | 'issuer'>) => {
   }
   const errors = { default: { description: 'An error', content: { 'application/json': { schema: statusSchema } } } }
   const security = [{ service: [] }, { session: [] }]
-  const read = (operationId: string, summary: string, schema: unknown, named = false) => ({
+  const read = (operationId: string, summary: string, schema: unknown, named = false, asked: unknown[] = []) => ({
     get: {
       operationId,
       summary,
       security,
-      ...(named ? { parameters: [{ name: 'name', in: 'path', required: true, schema: { type: 'string' } }] } : {}),
+      ...(named || asked.length > 0 ? { parameters: [...(named ? [{ name: 'name', in: 'path', required: true, schema: { type: 'string' } }] : []), ...asked] } : {}),
       responses: { 200: { description: summary, content: { 'application/json': { schema } } }, ...errors },
     },
   })
@@ -89,7 +119,9 @@ export const openApiFor = ({ url, issuer }: Pick<Site, 'url' | 'issuer'>) => {
       '/api/v1alpha1/positions/{name}': read('readPosition', 'A position, by the name people are assigned to it by', ref('Position'), true),
       '/api/v1alpha1/committees': read('listCommittees', 'Every committee', listOf('Committee')),
       '/api/v1alpha1/committees/{name}': read('readCommittee', 'A committee, by the name people are assigned to it by', ref('Committee'), true),
-      '/api/v1alpha1/handbooks/{name}': read('readHandbook', 'The documents whole, by the number of a version or `current`', ref('Handbook'), true),
+      '/api/v1alpha1/handbooks/{name}': read('readHandbook', 'The documents whole, by the number of a version or `current`, which an affiliated organization’s service may read too', ref('Handbook'), true, [
+        { name: 'asOf', in: 'query', description: 'With `current`: the ones that were in force at this moment, which are the same whenever they are asked for.', schema: { type: 'string', format: 'date-time' } },
+      ]),
       '/api/v1alpha1/revisions': read('listRevisions', 'Every compiled policy that has been in force', listOf('Revision')),
       '/api/v1alpha1/revisions/{name}': read('readRevision', 'A compiled policy, by its revision or `current`', ref('Revision'), true),
       '/api/v1alpha1/revisions/{name}/bundle': {
@@ -106,7 +138,7 @@ export const openApiFor = ({ url, issuer }: Pick<Site, 'url' | 'issuer'>) => {
           operationId: 'createPolicyReview',
           summary: 'Ask a policy in force',
           description:
-            'The facts go in `spec.facts`, and the answer comes back in `status`. A permission answers `allow`, and `reasons` for a no; a choice answers `outcome`, and its `authority` where that is a role; a statement answers its words and `terms`. A policy that goes by others is asked with what they have to know, or with what they would answer. With a fact `missing` the answer is no. `spec.policy` may be a standard policy’s name, such as `procedure.fairgarden.org/policies/membership`, which the policy that fills it answers; or a standard agreement’s, such as `finances.fairgarden.org/policies/fiscal-sponsorship-agreement`, with `spec.facts.clause` the standard one of its clauses fills, or that clause’s own id. Nothing is kept.',
+            'The facts go in `spec.facts`, and the answer comes back in `status`. A permission answers `allow`, and `reasons` for a no; a choice answers `outcome`, and its `authority` where that is a role; a statement answers its words and `terms`. A policy that goes by others is asked with what they have to know, or with what they would answer. With a fact `missing` the answer is no. `spec.policy` may be a standard policy’s name, such as `procedure.fairgarden.org/policies/membership`, which the policy that fills it answers; or a standard agreement’s, such as `finances.fairgarden.org/policies/fiscal-sponsorship-agreement`, with `spec.facts.clause` the standard one of its clauses fills, or that clause’s own id. With `spec.affiliate`, an affiliated organization’s id, what the policies in effect that bind it settle is used before anything in `spec.facts`, and is in `status.settled`. Where a policy it signed has changed since, it is asked as they last signed it, and `status.asSigned` says so. Nothing is kept.',
           security,
           requestBody: { required: true, content: { 'application/json': { schema: schemaOf(PolicyReview) } } },
           responses: { 200: { description: 'The review, answered', content: { 'application/json': { schema: ref('PolicyReview') } } }, ...errors },
@@ -130,9 +162,60 @@ export const openApiFor = ({ url, issuer }: Pick<Site, 'url' | 'issuer'>) => {
           'x-kubernetes-group-version-kind': { group: 'procedure.fairgarden.org', version: 'v1alpha1', kind: 'KeyRotation' },
         },
       },
+      '/api/v1alpha1/signatures': {
+        post: {
+          operationId: 'createSignature',
+          summary: 'Sign a policy that binds you, as an affiliated organization',
+          description:
+            'Sent by the affiliate’s own service once its members have agreed and somebody has signed for them. Authorized as when it reads the documents: by a request signed with the keys at its `/auth/jwks`, the same one as made `spec.signed`. A key that does not follow from the one it is known by is refused, with the reason `UnknownKey`, until an officer of each has confirmed it in person.',
+          security: [{ affiliate: [] }],
+          requestBody: { required: true, content: { 'application/json': { schema: signature } } },
+          responses: {
+            201: { description: 'Signed', content: { 'application/json': { schema: signature } } },
+            default: { description: 'An error', content: { 'application/json': { schema: statusSchema } } },
+          },
+          'x-kubernetes-action': 'create',
+          'x-kubernetes-group-version-kind': { group: 'procedure.fairgarden.org', version: 'v1alpha1', kind: 'Signature' },
+        },
+      },
+      '/api/v1alpha1/policydeliveries': {
+        post: {
+          operationId: 'createPolicyDelivery',
+          summary: 'Ask that every service be told what is in force',
+          description:
+            'For a service that was just deployed, or has missed something: it is told at its own `/api/v1alpha1/policydeliveries`, in a request signed with the keys at `/auth/jwks`, and answers what it has. Whoever asks learns nothing here, and nobody is told again within ten seconds.',
+          security: [],
+          requestBody: { content: { 'application/json': { schema: delivery } } },
+          responses: { 202: { description: 'They will be told', content: { 'application/json': { schema: delivery } } } },
+          'x-kubernetes-action': 'create',
+          'x-kubernetes-group-version-kind': { group: 'policy.fairgarden.org', version: 'v1alpha1', kind: 'PolicyDelivery' },
+        },
+      },
+      '/api/v1alpha1/policybundles': {
+        post: {
+          operationId: 'createPolicyBundle',
+          summary: 'The policy a service was told of, built into the one it was deployed with',
+          description:
+            'Authorized by the token of the delivery itself. `deployed` is what the service was deployed with, and each `only` a package whose decisions it asks. The answer has `delivered`, which says what it is; `minified`, with only those; and `whole`. The last two are left out where nothing is in force that it was not deployed with.',
+          security: [{ delivery: [] }],
+          requestBody: {
+            required: true,
+            content: { 'multipart/form-data': { schema: { type: 'object', required: ['deployed', 'only'], properties: { deployed: { type: 'string', format: 'binary' }, only: { type: 'array', items: { type: 'string' } } } } } },
+          },
+          responses: {
+            200: {
+              description: 'The policy',
+              content: { 'multipart/form-data': { schema: { type: 'object', required: ['delivered'], properties: { delivered: { type: 'string' }, minified: { type: 'string', format: 'binary' }, whole: { type: 'string', format: 'binary' } } } } },
+            },
+            default: { description: 'An error', content: { 'application/json': { schema: statusSchema } } },
+          },
+        },
+      },
     },
     components: {
       securitySchemes: {
+        delivery: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'The token this service sent with a PolicyDelivery, for five minutes.' },
+        affiliate: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'A token an affiliated organization’s service signs for this one, with a key it publishes, for a few minutes.' },
         operator: {
           type: 'http',
           scheme: 'bearer',
@@ -143,7 +226,7 @@ export const openApiFor = ({ url, issuer }: Pick<Site, 'url' | 'issuer'>) => {
           scheme: 'bearer',
           description: 'The deployment’s `FG_PROCEDURE_API_TOKEN`, for another service.',
         },
-        session: { type: 'apiKey', in: 'cookie', name: 'fg_procedure_session', description: 'Someone signed in here.' },
+        session: { type: 'apiKey', in: 'cookie', name: 'fg_procedure_session', description: 'A member who is signed in here.' },
       },
       schemas: {
         Policy: object('Policy', schemaOf(Policy), {
@@ -170,6 +253,7 @@ export const openApiFor = ({ url, issuer }: Pick<Site, 'url' | 'issuer'>) => {
             duties: { type: 'string' },
             chosen: { enum: ['elected', 'appointed', 'volunteers'] },
             on: { type: 'array', items: { type: 'string' }, description: '`officers`, `board`, `executive`, or `committee:` and its name.' },
+            signs: { type: 'boolean', description: 'Signs for the organization.' },
           },
         }),
         Committee: object('Committee', { type: 'object', properties: { title: { type: 'string' }, of: { enum: ['organization', 'board'] }, purpose: { type: 'string' }, handles: { type: 'array', items: { type: 'string' } } } }, {
@@ -192,6 +276,8 @@ export const openApiFor = ({ url, issuer }: Pick<Site, 'url' | 'issuer'>) => {
           statement: { type: 'string', description: 'What there is to keep to, for a policy that decides nothing.' },
           terms: { type: 'object', description: 'What it settles besides, by name.' },
           policies: { type: 'array', items: { type: 'object' }, description: 'What each policy it went by answered on the way.' },
+          settled: { type: 'object', description: 'What the policies that bind `spec.affiliate` settle of what it asks, by each fact’s id.' },
+          asSigned: { type: 'object', description: 'Each policy that was asked as `spec.affiliate` last signed it, where it has changed since, by its id: `on`, the day they did, and `asOf`, the moment the documents were read as of.' },
           missing: { type: 'array', items: { type: 'string' } },
           revision: { type: 'string' },
           version: { type: 'integer' },

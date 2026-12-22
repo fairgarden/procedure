@@ -1,11 +1,14 @@
-import type { Basic } from '../basics.ts'
+import type { Basic, Built } from '../basics.ts'
 import type { PermissionPolicy, Policy, StatementPolicy } from '../model.ts'
 import { aFairHearing, BECOMING_A_MEMBER, ENDING_A_MEMBERSHIP, leaving, MEMBER_IN_GOOD_STANDING, WHO_MAY_VOTE, whoSetsTheDues } from '../library/bylaws.ts'
 import { AGREEMENT_SIGNED, APPLICATION_REVIEWED, CAME_TO_A_MEETING, FEE_PAID, FORM_COMPLETED, IN_GOOD_STANDING, JOINED_A_COMMITTEE, MISSED_IN_A_ROW, TIME_SINCE_JOINED, VOTES_CAST, VOTES_FOR } from '../library/facts.ts'
 import { all, atLeast, count, fails, holds, lessThan, yesNo } from '../library/helpers.ts'
 import { words } from '../library/terms.ts'
 import { namedTogether, oneOfThem } from '../calling.ts'
-import { always, SHARES, days, enough, factIn, inWords, months, oneOf, options, orAlways, permission, sentence, shareTest, type Part, type ShareName } from './write.ts'
+import { appointedAsked, appointedIn } from './directors.ts'
+import { directorsAppointed } from '../library/directors.ts'
+import { federation, senderNamed } from '../library/delegates.ts'
+import { always, capitalize, SHARES, days, enough, factIn, inWords, months, oneOf, options, orAlways, permission, sentence, shareTest, type Part, type ShareName } from './write.ts'
 
 /**
  * The basics about members: what the group is for, who belongs, who is in
@@ -24,6 +27,7 @@ export const NAME_AND_PURPOSE_BASIC: Basic = {
       label: 'What is the group called?',
       note: 'As it appears on anything the group has signed or filed. Left empty, the name the documents have now stays.',
       optional: true,
+      named: true,
       example: 'Maple Street Community Garden',
       value: '',
     },
@@ -89,12 +93,16 @@ const COMMITTEE_WELCOMED = yesNo(
 
 const reasonOf = (policy: PermissionPolicy, id: string) => policy.requirements.find((requirement) => requirement.id === id)?.reason
 
-/** Who votes, as it is asked: its board alone, or its members, by what they are called where that is something else. */
-export const votersAsked = (votes: string, called: string): { boardRun?: boolean; member?: { one: string; many: string } } => {
+/** Who votes, as it is asked: its board alone, or those the organizations in it send, or its members, by what they are called where that is something else. */
+export const votersAsked = (votes: string, called: string, organizations: string): NonNullable<Built['voters']> => {
   if (votes === 'board') return { boardRun: true }
+  if (votes === 'delegates') return { member: { one: 'delegate', many: 'delegates' }, sends: senderNamed(organizations) }
   const many = namedTogether(called)
   return many && many.toLowerCase() !== 'members' ? { member: { one: oneOfThem(many), many } } : {}
 }
+
+/** Where whoever belongs is an organization: what is asked of somebody who joins is not, and the other way around. */
+const SENT = { question: 'votes', is: ['delegates'] }
 
 export const WHO_BELONGS_BASIC: Basic = {
   id: 'who-belongs',
@@ -110,6 +118,7 @@ export const WHO_BELONGS_BASIC: Basic = {
       options: options({
         members: ['Everyone who belongs to it', 'As in an association, a club, a co-op or a congregation.'],
         board: ['Its board, and nobody else', 'As in most charities: people give, volunteer or are helped, and a board answers for it.'],
+        delegates: ['The organizations that belong to it, through people they send', 'As in a federation of clubs, a coalition or a council of churches.'],
       }),
       value: 'members',
     },
@@ -124,6 +133,28 @@ export const WHO_BELONGS_BASIC: Basic = {
       example: 'residents',
       value: '',
     },
+    ...appointedAsked({ question: 'votes', is: ['board'] }, { every: true }),
+    {
+      id: 'organizations',
+      kind: 'text',
+      optional: true,
+      when: SENT,
+      label: 'What are the organizations that belong to it called, together?',
+      note: 'Left empty, they are called “organizations”.',
+      example: 'clubs',
+      value: '',
+    },
+    {
+      id: 'sends',
+      kind: 'choice',
+      when: SENT,
+      label: 'How many delegates does each send?',
+      options: options({ same: ['The same number each', 'A small one has as much of a say as a large one.'], size: ['More, the more people belong to it', 'With a limit, so that one cannot outvote all the rest.'] }),
+      value: 'same',
+    },
+    { id: 'delegates', kind: 'number', when: { question: 'sends', is: ['same'] }, label: 'How many is that?', unit: 'delegates', min: 1, max: 50, value: 2 },
+    { id: 'per', kind: 'number', when: { question: 'sends', is: ['size'] }, label: 'One delegate for every how many people?', note: 'Each sends at least one.', unit: 'people', min: 1, max: 100_000, value: 50 },
+    { id: 'most-delegates', kind: 'number', when: { question: 'sends', is: ['size'] }, label: 'And no more than how many?', unit: 'delegates', min: 1, max: 1000, value: 5 },
     {
       id: 'be',
       kind: 'text',
@@ -135,6 +166,7 @@ export const WHO_BELONGS_BASIC: Basic = {
     },
     {
       id: 'age',
+      unless: SENT,
       more: true,
       kind: 'number',
       label: 'How old does someone have to be to join?',
@@ -146,6 +178,7 @@ export const WHO_BELONGS_BASIC: Basic = {
     },
     {
       id: 'hours',
+      unless: SENT,
       kind: 'number',
       label: 'How many hours does someone volunteer before they join?',
       unit: 'hours',
@@ -157,6 +190,7 @@ export const WHO_BELONGS_BASIC: Basic = {
     },
     {
       id: 'first',
+      unless: SENT,
       kind: 'several',
       label: 'What else does someone do before they join?',
       options: options({
@@ -173,9 +207,23 @@ export const WHO_BELONGS_BASIC: Basic = {
       value: ['mentor', 'orientation'],
     },
     {
+      id: 'joins',
+      when: SENT,
+      kind: 'several',
+      label: 'What does one do before it joins?',
+      options: options({
+        vote: 'Decide to join, by its own rules',
+        application: 'Hand in an application, which is reviewed',
+        agree: 'Agree in writing to these bylaws',
+        fee: 'Pay the fee',
+      }),
+      value: ['vote', 'agree'],
+    },
+    {
       id: 'decides',
       kind: 'choice',
       label: 'Who says yes?',
+      unless: { question: 'appointed', is: ['all'] },
       options: options({
         members: 'The members, at a meeting',
         committee: 'A membership committee',
@@ -185,11 +233,22 @@ export const WHO_BELONGS_BASIC: Basic = {
     },
   ],
   build(answers) {
+    const voters = votersAsked(answers.choice('votes'), answers.text('called'), answers.text('organizations'))
+    if (voters.sends) return { article: 'Membership', ...federation(answers), voters }
     const age = answers.number('age')
     const hours = answers.number('hours')
     const first = answers.several('first')
     const decides = answers.choice('decides')
     const be = oneOf(answers.text('be'))
+    const appointed = answers.choice('votes') === 'board' ? appointedIn(answers) : undefined
+    // Where another organization appoints some of them, its word is enough; and where it appoints them all, nothing else is.
+    const chosen = appointed && {
+      fact: yesNo('appointed-by-another', `${appointed.by} has appointed the applicant`, `${appointed.by} has not appointed the applicant`),
+      reason: `${capitalize(appointed.by)} appoints every director, and has not told the secretary in writing that it appoints this one.`,
+    }
+    const instead = chosen && appointed.seats !== 'all' ? { unless: all(holds(chosen.fact.id)) } : {}
+    const alsoAsks = chosen && appointed.seats !== 'all' ? { facts: [chosen.fact], met: { [chosen.fact.id]: false } } : { facts: [], met: {} }
+    const appointedOne = (welcomed: string) => (chosen && appointed.seats !== 'all' ? { yes: [{ id: 'appointed', title: `Appointed by ${appointed.by}`, facts: { [welcomed]: false, [chosen.fact.id]: true } }] } : {})
     const parts: Part[] = []
     // An owner, a parent of a pupil, a nurse with a license: what a group that is not for everybody is for.
     if (be) {
@@ -263,22 +322,32 @@ export const WHO_BELONGS_BASIC: Basic = {
       if (!first.includes(option)) continue
       parts.push({ requirement: { id, condition: all(holds(fact.id)), reason }, facts: [fact], met: { [fact.id]: true }, no: [{ id: `without-${id}`, title, facts: { [fact.id]: false } }] })
     }
-    if (decides === 'members') {
+    if (chosen && appointed.seats === 'all') {
+      parts.push({
+        requirement: { id: 'appointed', condition: all(holds(chosen.fact.id)), reason: chosen.reason },
+        facts: [chosen.fact],
+        met: { [chosen.fact.id]: true },
+        no: [{ id: 'not-appointed', title: `Somebody the others would like, whom ${appointed.by} has not appointed`, facts: { [chosen.fact.id]: false } }],
+      })
+    } else if (decides === 'members') {
       parts.push({
         requirement: {
           id: 'welcomed',
           condition: all(holds('welcomed-at-a-meeting')),
+          ...instead,
           reason: 'The members have not welcomed you at a meeting yet. You are on the agenda of the next one.',
         },
-        facts: [WELCOMED_AT_A_MEETING],
-        met: { 'welcomed-at-a-meeting': true },
+        facts: [WELCOMED_AT_A_MEETING, ...alsoAsks.facts],
+        met: { 'welcomed-at-a-meeting': true, ...alsoAsks.met },
+        ...appointedOne('welcomed-at-a-meeting'),
         no: [{ id: 'meeting-next-week', title: 'Ready, but the meeting is next week', facts: { 'welcomed-at-a-meeting': false } }],
       })
     } else if (decides === 'committee') {
       parts.push({
-        requirement: { id: 'welcomed', condition: all(holds('committee-welcomed')), reason: 'The membership committee has not met you yet.' },
-        facts: [COMMITTEE_WELCOMED],
-        met: { 'committee-welcomed': true },
+        requirement: { id: 'welcomed', condition: all(holds('committee-welcomed')), ...instead, reason: 'The membership committee has not met you yet.' },
+        facts: [COMMITTEE_WELCOMED, ...alsoAsks.facts],
+        met: { 'committee-welcomed': true, ...alsoAsks.met },
+        ...appointedOne('committee-welcomed'),
         no: [{ id: 'committee-next-week', title: 'Ready, but the membership committee meets next week', facts: { 'committee-welcomed': false } }],
       })
     }
@@ -298,12 +367,16 @@ export const WHO_BELONGS_BASIC: Basic = {
           })
     return {
       article: 'Membership',
-      sections: [{ id: 'becoming-a-member', title: 'Becoming a member', policy: 'becoming-a-member' }],
-      policies: [policy],
-      voters: votersAsked(answers.choice('votes'), answers.text('called')),
+      sections: [
+        { id: 'becoming-a-member', title: 'Becoming a member', policy: 'becoming-a-member' },
+        ...(appointed ? [{ id: 'appointed-directors', title: 'Directors another organization appoints', policy: 'appointed-directors' }] : []),
+      ],
+      policies: [policy, ...(appointed ? [directorsAppointed(appointed)] : [])],
+      voters,
     }
   },
   policies: ['becoming-a-member'],
+  more: ['appointed-directors', 'joining-as-an-organization', 'sending-delegates'],
   prompts: [
     'Whether there is an age to join, and how a younger person can',
     'What someone does before they join: volunteering, an orientation, a talk',

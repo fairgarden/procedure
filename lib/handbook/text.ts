@@ -1,6 +1,10 @@
+import { affiliationsOf } from './affiliates.ts'
+import { boundIn, boundTitle, signatureLine } from './bindings.ts'
+import { headingTitles } from './headings.ts'
 import { boardName, executiveName, hasBoard, hasExecutive } from './bodies.ts'
+import { votersOf } from './calling.ts'
 import { notesInEnglish, policyText, shareName } from './english.ts'
-import { policiesIn, type Handbook, type Part } from './model.ts'
+import { policiesIn, type Binds, type Handbook, type Part, type Readers, type Signature } from './model.ts'
 import { INCONSISTENCIES } from './files.ts'
 
 /**
@@ -10,7 +14,7 @@ import { INCONSISTENCIES } from './files.ts'
 
 export const paragraphs = (...parts: (string | undefined | false)[]) => parts.filter(Boolean).join('\n\n')
 
-export const procedureText = ({ procedures, policies }: Handbook, id: string): string | undefined => {
+export const procedureText = ({ procedures, policies }: Pick<Handbook, 'procedures' | 'policies'>, id: string): string | undefined => {
   const procedure = Object.hasOwn(procedures, id) ? procedures[id] : undefined
   if (!procedure) return undefined
   const { title, purpose, trigger, outcome, steps } = procedure
@@ -38,6 +42,20 @@ export const procedureText = ({ procedures, policies }: Handbook, id: string): s
 
 const fraction = ({ numerator, denominator }: { numerator: number; denominator: number }) => shareName(numerator, denominator)
 
+/** Who has signed it, where it takes both sides to, each time they have. */
+const signed = ({ signings }: Binds) => {
+  if (!signings) return ''
+  const by = (signature: Signature | undefined) => (signature ? `${signatureLine(signature)}, ${signature.on}${signature.paper ? ', on paper' : ''}` : 'not yet')
+  return ['\nIn effect once both sides have signed.', ...(signings.length > 0 ? signings : [{ us: undefined, them: undefined }]).map(({ us, them }, index) => `${index === 0 ? 'Signed' : 'What changed, signed'} by this organization: ${by(us)}; by them: ${by(them)}`)].join('\n')
+}
+
+/** Who can read a policy, where somebody has said. */
+const CAN_READ: Record<Readers, string> = {
+  members: 'Only people in this organization can read this.',
+  terms: 'Anyone can read this, in the terms of membership.',
+  privacy: 'Anyone can read this, in the privacy policy.',
+}
+
 /** Undefined where there is no such file. */
 export const textOf = (handbook: Handbook, path: string): string | undefined => {
   const [folder, file = ''] = path.split('/')
@@ -45,8 +63,8 @@ export const textOf = (handbook: Handbook, path: string): string | undefined => 
   const { organization, bylaws, pnp, policies, committees } = handbook
   if (path === 'organization.json') return [organization.name, organization.currency, organization.timeZone, hasBoard(organization) && `Board: ${boardName(organization)}`, hasExecutive(organization) && hasBoard(organization) && 'An executive committee that acts for the board', organization.executive && `Executive committee: ${organization.executive}`].filter(Boolean).join('\n')
   if (path === 'bylaws/changes.json') {
-    const { noticeDays, votes, quorum, withoutNotice } = bylaws.changes
-    return `Notice: ${noticeDays} days\nVotes: ${votes.atLeast ? 'at least' : 'more than'} ${fraction(votes)}${votes.of === 'present' ? ' of the members present' : ''}\nQuorum: ${quorum ? fraction(quorum) : 'none'}${withoutNotice ? `\nWithout notice: more than ${fraction(withoutNotice)} of everyone entitled to vote` : ''}`
+    const { noticeDays, votes, quorum, withoutNotice, consent } = bylaws.changes
+    return `Notice: ${noticeDays} days\nVotes: ${votes.atLeast ? 'at least' : 'more than'} ${fraction(votes)}${votes.of === 'present' ? ' of the members present' : ''}\nQuorum: ${quorum ? fraction(quorum) : 'none'}${withoutNotice ? `\nWithout notice: more than ${fraction(withoutNotice)} of everyone entitled to vote` : ''}${consent ? `\nAgreed to as well by: ${consent}` : ''}`
   }
   if (path === 'checklist.json') {
     const { unneeded = [], because = {}, local = [] } = handbook.checklist ?? {}
@@ -63,7 +81,7 @@ export const textOf = (handbook: Handbook, path: string): string | undefined => 
     )
   }
   if (path === 'bylaws/title.json') return bylaws.title
-  if (path === 'pnp/changes.json') return `Approvals: ${pnp.changes.approvals}`
+  if (path === 'pnp/changes.json') return [`Approvals: ${pnp.changes.approvals}`, pnp.changes.affiliatesWithin && `Affiliated organizations go by a change within: ${pnp.changes.affiliatesWithin} days`].filter(Boolean).join('\n')
   if (path === 'bylaws/articles.json') {
     return paragraphs(
       ...bylaws.articles.map((article, a) =>
@@ -87,6 +105,7 @@ export const textOf = (handbook: Handbook, path: string): string | undefined => 
       ...pnp.chapters.map((chapter, c) =>
         [
           `Chapter ${c + 1}: ${chapter.title}`,
+          chapter.adoptedBy === 'membership' && `Adopted by: the ${votersOf(organization).many}`,
           `Looked after by: ${chapter.owner ? (committees[chapter.owner]?.name ?? chapter.owner) : (hasBoard(organization) ? `the ${boardName(organization)}` : `the ${executiveName(organization)}`)}`,
           chapter.intro,
           ...(chapter.parts ?? []).map(function partText(part: Part): string {
@@ -106,6 +125,14 @@ export const textOf = (handbook: Handbook, path: string): string | undefined => 
     const committee = Object.hasOwn(committees, id) ? committees[id] : undefined
     return committee && paragraphs(committee.name, committee.of && 'A committee of the board', committee.purpose, committee.handles?.map((line) => `- ${line}`).join('\n'))
   }
+  if (folder === 'affiliations') {
+    const affiliation = Object.hasOwn(handbook.affiliations, id) ? handbook.affiliations[id] : undefined
+    return affiliation && [`What an affiliated organization can be: ${affiliation.name}`, affiliation.setIn && `Set out in: ${headingTitles(handbook).get(affiliation.setIn) ?? affiliation.setIn}`].filter(Boolean).join('\n')
+  }
+  if (folder === 'affiliates') {
+    const affiliate = Object.hasOwn(handbook.affiliates, id) ? handbook.affiliates[id] : undefined
+    return affiliate && [`An affiliated organization: ${affiliate.name}`, affiliate.affiliations.length > 0 && `Is: ${affiliationsOf(handbook, affiliate).join(', ')}`, affiliate.url && `Told of a change at: ${affiliate.url}`].filter(Boolean).join('\n')
+  }
   if (folder === 'origins') {
     const origin = Object.hasOwn(handbook.origins, id) ? handbook.origins[id] : undefined
     return origin && `${origin.kind === 'parent' ? 'Followed' : 'Taken over'}: ${origin.name}${origin.version ? `, version ${origin.version}` : ''}`
@@ -113,11 +140,21 @@ export const textOf = (handbook: Handbook, path: string): string | undefined => 
   if (folder === 'positions') {
     const position = Object.hasOwn(handbook.positions, id) ? handbook.positions[id] : undefined
     const on = position?.on.map((body) => (body.startsWith('committee:') ? (committees[body.slice('committee:'.length)]?.name ?? body) : `the ${body === 'executive' ? executiveName(organization) : body === 'board' ? boardName(organization) : body}`))
-    return position && paragraphs(position.title, position.duties, on?.length ? `Sits on: ${on.join(', ')}` : undefined, position.chosen && `Comes to it: ${position.chosen}`)
+    return position && paragraphs(position.title, position.duties, on?.length ? `Sits on: ${on.join(', ')}` : undefined, position.chosen && `Comes to it: ${position.chosen}`, position.signs && 'Signs for the organization')
   }
   if (folder === 'policies') {
     const policy = Object.hasOwn(policies, id) ? policies[id] : undefined
-    return policy && paragraphs(policy.title, policyText(policy, organization), notesInEnglish(policy, organization), policy.purpose)
+    return (
+      policy &&
+      paragraphs(
+        policy.title,
+        policy.kind === 'statement' && policy.binds && `Binds: ${boundIn(handbook, policy.binds.who)?.name ?? policy.binds.who}\nTo: ${policy.binds.to.map((to) => boundTitle(handbook, to)).join('; ')}${signed(policy.binds)}`,
+        policyText(policy, organization),
+        notesInEnglish(policy, organization),
+        policy.purpose,
+        policy.readers && CAN_READ[policy.readers]
+      )
+    )
   }
   return undefined
 }

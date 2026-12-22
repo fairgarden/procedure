@@ -1,0 +1,90 @@
+# Changing the repository
+
+An organization that [keeps documents in its repository](/overview/repository)
+can change them on its dashboard, like any others, where the deployment has a
+GitHub App. Whoever drafts sees a badge, *Public* or *Protected*, and
+otherwise nothing different: no branch, no pull request, no account at GitHub.
+
+## What becomes of a draft
+
+A draft that changes something of the repository's is there as it goes:
+
+| On the dashboard | In the repository |
+| --- | --- |
+| Being written | A branch, `procedure/<draft>`, and a pull request that is a draft |
+| Sent for review | The pull request is ready for review |
+| Adopted | The pull request is merged |
+| Given up | The pull request is closed, and the branch deleted |
+
+Each version somebody saves is a commit. What is only typed is there too, and
+gives way to what is typed next. The files are written as
+[the export](/overview/files) writes them, and only the ones that change.
+
+It is agreed to on the dashboard, by whoever the documents say. What is merged is
+that very commit or nothing, and it is in force once the site has been built with
+it: until then the draft says that it is on its way. Where the repository wants
+more first, such as checks that pass or a review of its own, the draft waits, says
+so, and is tried again. An officer can take it back until it is merged.
+
+A draft that only adds to what was adopted on the dashboard stays there, and is in
+force at once. One that does both goes to the repository whole.
+
+### What it goes by
+
+The repository's documents have to work by themselves. A draft may have one of them
+go by something that was only ever adopted on the dashboard: a step of a procedure
+there that asks a rule that is only here. Nothing is sent then. The draft says what
+it is that would have to be there as well, by name, and an officer can have it put
+there, or whoever writes the draft can change it so that it is not needed. It is as
+little as will do: the rule, whatever that rule goes by, and the chapter, with nothing
+else that is in it.
+
+## From the other side
+
+The repository is still the organization's to change as it likes.
+
+- **Somebody commits to the branch.** That comes into the draft, which has to be
+  agreed to with it. Their commit stays.
+- **Somebody merges it there.** It is in force with the next deployment, and the
+  draft is that version's.
+- **Somebody closes it there.** The draft is open again, for the group to work on,
+  and is proposed again once they have changed it.
+- **The documents change meanwhile.** The draft is brought up to date as with any
+  other version, and where both changed the same thing, whoever writes it settles
+  that.
+
+## What others can see
+
+A pull request can be read by anybody who can read the repository. A draft on the
+dashboard can only be read by the organization. So the page of a draft that goes
+there says so, and nobody's name goes with it: not who wrote it, nor who agreed.
+Nothing that was adopted on the dashboard goes with it unasked.
+
+## A parent's moment
+
+Where a garden's `parents.json` says [which moment](/overview/following#which-moment)
+of its land trust's documents it goes by, *Go by These Now* proposes the new one
+the same way, and merges it.
+
+## Setting it up
+
+1. Make a GitHub App under the organization's own account: *Settings*, *Developer
+   settings*, *GitHub Apps*, *New GitHub App*. Any name and homepage will do. Turn
+   its webhook off; it needs none.
+2. Under *Repository permissions*, give it **Contents** and **Pull requests**, both
+   *Read and write*, and nothing else.
+3. Make a private key at the foot of its page, which downloads a file.
+4. *Install App*, on only the repository the documents are in.
+5. Give the deployment `FG_PROCEDURE_GITHUB_APP_ID`, its *App ID*, and
+   `FG_PROCEDURE_GITHUB_APP_KEY`, what the file says, as a secret; and deploy.
+
+On Vercel the repository is known. Anywhere else it is the one the documents'
+`.manifest` names as their source, or what `FG_PROCEDURE_GITHUB_REPOSITORY` says.
+A build has to know which commit it is of, from git or from Vercel.
+
+Where the branch is protected, the app needs what anybody would: checks to pass,
+and reviews if it asks for them. To have adopting on the dashboard be enough, let
+the app past the required review, and leave the checks.
+
+A preview proposes nothing. Take the two settings away, and the repository's
+documents are only read again.

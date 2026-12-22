@@ -1,6 +1,6 @@
 import { authorityIn } from './authority.ts'
 import type { Evaluator } from './evaluate.ts'
-import { holderOf } from './inherit.ts'
+import { isFixed } from './repository.ts'
 import type { ChoicePolicy, FactValue, Handbook, Id } from './model.ts'
 import { standardsIn } from './standards.ts'
 
@@ -61,7 +61,7 @@ export interface Disagreement {
 const ownChoice = (handbook: Handbook, filled: Map<string, { id: Id }>, standard: string): ChoicePolicy | undefined => {
   const found = filled.get(standard)
   const policy = found && handbook.policies[found.id]
-  return policy?.kind === 'choice' && !holderOf(handbook, { kind: 'policies', id: policy.id }) ? policy : undefined
+  return policy?.kind === 'choice' && !isFixed(handbook, { kind: 'policies', id: policy.id }) ? policy : undefined
 }
 
 /** Whether the group has noted it already, as an inconsistency about both. */

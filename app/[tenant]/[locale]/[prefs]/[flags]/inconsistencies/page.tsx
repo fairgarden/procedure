@@ -2,9 +2,11 @@ import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { settleInconsistency, startReviewing } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { checklistNow } from '@fairgarden/procedure/lib/checklist-page'
+import { isFixed } from '@fairgarden/procedure/lib/handbook/repository'
 import { href } from '@fairgarden/procedure/lib/href'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { DisagreementList, InconsistencyDetails } from '@fairgarden/procedure/lib/ui/Inconsistencies'
+import { RepositoryNote } from '@fairgarden/procedure/lib/ui/InRepository'
 import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
 import { Note, Page, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
 import { readerOf, type PageProps } from '@fairgarden/procedure/lib/viewer'
@@ -43,6 +45,8 @@ export default async function InconsistenciesPage({ params }: PageProps) {
                 <Locale.InconsistencySeeDraft />
               </Link>
             </Note>
+          ) : isFixed(handbook, { kind: 'inconsistencies', id: inconsistency.id }) ? (
+            <RepositoryNote handbook={handbook} />
           ) : standing.drafts ? (
             <OneButton action={settleInconsistency.bind(null, place, null, inconsistency.id)} intent="start">
               <Locale.InconsistencyStart />

@@ -64,13 +64,23 @@ export const fetchBundle = async (tenant: string, digest: string): Promise<Uint8
 const opened = new Map<string, Promise<Evaluator>>()
 const MOST_OPEN = 50
 
-export const evaluatorFor = (tenant: string, digest: string): Promise<Evaluator> => {
+export const evaluatorFor = (tenant: string, digest: string): Promise<Evaluator> =>
   // By tenant too: whether a site has a bundle is asked of it, and not of what another left open.
-  const key = `${tenant} ${digest}`
+  openOnce(`${tenant} ${digest}`, () => fetchBundle(tenant, digest))
+
+/** One that a site was built with, and that it never adopted: an organization's that it follows. */
+export const builtEvaluator = (digest: string): Promise<Evaluator> =>
+  openOnce(`built ${digest}`, async () => {
+    const built = builtBundle(digest)
+    if (!built || sha256(built) !== digest) throw new BundleUnavailableError(digest)
+    return built
+  })
+
+const openOnce = (key: string, fetched: () => Promise<Uint8Array>): Promise<Evaluator> => {
   const known = opened.get(key)
   if (known) return known
   if (opened.size >= MOST_OPEN) opened.delete(opened.keys().next().value!)
-  const opening = fetchBundle(tenant, digest)
+  const opening = fetched()
     .then(openBundle)
     .catch((error: unknown) => {
       // Asked for again next time: storage may be back.
@@ -89,9 +99,9 @@ export interface AdoptedBundle {
   adoptedAt: Date
 }
 
-/** Every compiled policy that has been in force, the latest first. */
-export const adoptedBundles = async (tenant: string): Promise<AdoptedBundle[]> =>
-  (await db())
+/** Every compiled policy that has been in force, the latest first; or the latest there is of one revision, or of any. */
+export const adoptedBundles = async (tenant: string, { revision, limit }: { revision?: string; limit?: number } = {}): Promise<AdoptedBundle[]> => {
+  const found = (await db())
     .select({
       version: adoptions.number,
       digest: bundles.digest,
@@ -100,5 +110,7 @@ export const adoptedBundles = async (tenant: string): Promise<AdoptedBundle[]> =
     })
     .from(adoptions)
     .innerJoin(bundles, and(eq(bundles.tenant, adoptions.tenant), eq(bundles.digest, adoptions.bundle)))
-    .where(eq(adoptions.tenant, tenant))
+    .where(and(eq(adoptions.tenant, tenant), revision === undefined ? undefined : eq(bundles.revision, revision)))
     .orderBy(desc(adoptions.number))
+  return limit === undefined ? found : found.limit(limit)
+}

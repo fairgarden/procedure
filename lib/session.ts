@@ -1,6 +1,7 @@
 import { EncryptJWT, jwtDecrypt, type JWTPayload } from 'jose'
 import { cookies } from 'next/headers'
 import { getConfig } from './config.ts'
+import { isMember } from './people.ts'
 import type { Site } from './site.ts'
 
 /**
@@ -68,10 +69,24 @@ const cookieOptions = (site: Site) => ({
   path: cookiePath(site),
 })
 
-/** The session on this site, if there is one: one made on another is none. */
-export const currentSession = async (site: Site): Promise<Session | undefined> => {
+/**
+ * Who signed in on this site, whether or not they are a member: for telling
+ * them so, and signing them out. A session made on another site is none.
+ */
+export const signedIn = async (site: Site): Promise<Session | undefined> => {
   const session = await open<Session>((await cookies()).get(SESSION_COOKIE)?.value)
   return session?.tenant === site.tenant ? session : undefined
+}
+
+/**
+ * The session on this site of somebody who may use it, which is a member.
+ * Everything here goes by this one, and so is closed to anybody else: anyone
+ * at all can have an account with the id service. It is asked each time, so
+ * one who is no longer a member as they sign in again is out everywhere.
+ */
+export const currentSession = async (site: Site): Promise<Session | undefined> => {
+  const session = await signedIn(site)
+  return session && (await isMember(site.tenant, session.sub)) ? session : undefined
 }
 
 export const startSession = async (site: Site, session: Omit<Session, 'tenant'>) => {

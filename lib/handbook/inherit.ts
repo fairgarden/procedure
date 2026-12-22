@@ -1,3 +1,4 @@
+import { withoutBindings } from './bindings.ts'
 import { digestOf } from './files.ts'
 import { decides, Handbook, idFrom, policiesIn, type Article, type Chapter, type Id, type Origin, type Part, type Policy, type Procedure } from './model.ts'
 
@@ -42,7 +43,7 @@ export const readSent = (text: string): Sent => {
   }
   if (!given || typeof given !== 'object' || given.kind !== 'Handbook' || !given.spec || typeof given.spec !== 'object') throw new UnreadableError()
   // From a release before there were any of these.
-  const read = Handbook.safeParse({ positions: {}, origins: {}, ...given.spec })
+  const read = Handbook.safeParse({ positions: {}, affiliations: {}, affiliates: {}, origins: {}, ...given.spec })
   if (!read.success) throw new UnreadableError(read.error)
   const version = given.metadata?.version
   const name = read.data.organization.name
@@ -109,7 +110,9 @@ export const takeOver = (handbook: Handbook, { name, version, handbook: theirs }
   const from = originId(handbook, name)
   handbook.origins[from] = { id: from, name, kind: 'previous', ...(version ? { version } : {}) }
   const blank = handbook.bylaws.articles.length === 0
-  const { bylaws, pnp, policies, procedures, positions, committees, organization } = structuredClone(theirs)
+  // Nothing of theirs is put in what the repository has, which is changed there.
+  const ours = (kind: 'articles' | 'chapters', id: Id) => !Object.hasOwn(handbook.repository?.holds ?? {}, `${kind}/${id}`)
+  const { bylaws, pnp, policies, procedures, positions, committees, affiliations, affiliates, organization } = structuredClone(theirs)
   if (!handbook.organization.name) handbook.organization = organization
   if (blank) handbook.bylaws.changes = bylaws.changes
 
@@ -120,20 +123,22 @@ export const takeOver = (handbook: Handbook, { name, version, handbook: theirs }
   }
   add(handbook.committees, committees)
   add(handbook.positions, positions)
+  add(handbook.affiliations, affiliations)
+  add(handbook.affiliates, affiliates)
   const freshPolicies = add(handbook.policies, policies, { from })
   const freshProcedures = add(handbook.procedures, procedures, { from })
 
   for (const article of bylaws.articles) {
     const sections = article.sections.filter(({ policy }) => !policy || freshPolicies.has(policy))
     if (sections.length === 0 && article.sections.length > 0) continue
-    const there = handbook.bylaws.articles.find(({ title, from: theirs }) => title === article.title && (!theirs || theirs === from))
+    const there = handbook.bylaws.articles.find(({ id, title, from: theirs }) => title === article.title && (!theirs || theirs === from) && ours('articles', id))
     if (there) there.sections.push(...sections.filter(({ id }) => !there.sections.some((section) => section.id === id)))
     else handbook.bylaws.articles.push({ ...article, id: idFrom(article.id, handbook.bylaws.articles.map(({ id }) => id)), sections, from })
   }
   for (const chapter of pnp.chapters) {
     const own = { procedures: chapter.procedures.filter((id) => freshProcedures.has(id)), policies: chapter.policies.filter((id) => freshPolicies.has(id)) }
     if (own.procedures.length + own.policies.length === 0) continue
-    const there = handbook.pnp.chapters.find(({ title }) => title === chapter.title)
+    const there = handbook.pnp.chapters.find(({ id, title }) => title === chapter.title && ours('chapters', id))
     if (there) {
       there.procedures.push(...own.procedures)
       there.policies.push(...own.policies)
@@ -158,7 +163,9 @@ const release = (handbook: Handbook, { holds = {} }: Origin): void => {
  * and its parent's are two. Who runs the parent, and how its documents
  * change, are its own business and stay there.
  */
-export const follow = (handbook: Handbook, { name, version, handbook: theirs }: Sent): void => {
+export const follow = (handbook: Handbook, { name, version, handbook: all }: Sent): void => {
+  // Whom a parent binds, and on what terms, is said of its affiliates, which are not known here.
+  const theirs = withoutBindings(all, () => false)
   const from = originId(handbook, name)
   const before = handbook.origins[from]
   const names = new Map<Id, Id>()

@@ -11,6 +11,7 @@ const titleOf = (at: string, sides: readonly Handbook[]): string => {
     folder === 'policies' ? handbook.policies[id]?.title : undefined,
     folder === 'procedures' ? handbook.procedures[id]?.title : undefined,
     folder === 'committees' ? handbook.committees[id]?.name : undefined,
+    folder === 'affiliations' || folder === 'affiliates' ? handbook[folder][id]?.name : undefined,
     folder === 'positions' ? handbook.positions[id]?.title : undefined,
   ])
   const where = inside.map((part) => part.replaceAll('-', ' '))

@@ -1,5 +1,6 @@
 import type { Basic } from '../basics.ts'
 import { LEADING_BASIC } from './board.ts'
+import { DIRECTORS_BASIC } from './directors.ts'
 import { CHANGING_THE_BYLAWS_BASIC, ENDING_OR_DIVIDING_BASIC, RULES_OF_ORDER_BASIC } from './documents.ts'
 import { COMMITTEES_BASIC, GRIEVANCES_BASIC } from './groups.ts'
 import { CONFLICTS_BASIC, DECIDING_BASIC, FROM_ELSEWHERE_BASIC, MEETINGS_BASIC } from './meetings.ts'
@@ -24,6 +25,7 @@ export const BASICS: readonly Basic[] = [
   FROM_ELSEWHERE_BASIC,
   CONFLICTS_BASIC,
   LEADING_BASIC,
+  DIRECTORS_BASIC,
   COMMITTEES_BASIC,
   GRIEVANCES_BASIC,
   RULES_OF_ORDER_BASIC,

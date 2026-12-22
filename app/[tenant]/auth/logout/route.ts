@@ -1,5 +1,5 @@
 import { signOutUrl } from '@fairgarden/procedure/lib/auth'
-import { currentSession, endSession } from '@fairgarden/procedure/lib/session'
+import { endSession, signedIn } from '@fairgarden/procedure/lib/session'
 import { resolveSite } from '@fairgarden/procedure/lib/site'
 
 type Params = { params: Promise<{ tenant: string }> }
@@ -14,7 +14,7 @@ export const POST = async (request: Request, { params }: Params) => {
   if (origin && origin !== new URL(site.url).origin) {
     return new Response('Sign out from this service.', { status: 403 })
   }
-  const session = await currentSession(site)
+  const session = await signedIn(site)
   await endSession(site)
   return Response.redirect(await signOutUrl(site, session?.idToken), 303)
 }

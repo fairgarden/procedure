@@ -4,7 +4,10 @@ import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[fla
 import { inForce } from '@fairgarden/procedure/lib/drafts'
 import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import { Link } from '@fairgarden/procedure/lib/link'
+import { followedBy } from '@fairgarden/procedure/lib/parents'
 import { BylawsDocument, Contents } from '@fairgarden/procedure/lib/ui/Documents'
+import { FollowedDocuments } from '@fairgarden/procedure/lib/ui/Followed'
+import { wholeBadge } from '@fairgarden/procedure/lib/ui/InRepository'
 import { Note, Page, Stack } from '@fairgarden/procedure/lib/ui/Page'
 import { readerOf, type PageProps } from '@fairgarden/procedure/lib/viewer'
 
@@ -15,18 +18,21 @@ export async function generateMetadata(): Promise<Metadata> {
 /** The bylaws in force. */
 export default async function BylawsPage({ params }: PageProps) {
   const { site } = await readerOf(params, '/bylaws')
-  const { adoption, handbook } = await inForce(site.tenant)
+  const [{ adoption, handbook }, followed] = await Promise.all([inForce(site.tenant), followedBy(site)])
+  const theirs = <FollowedDocuments followed={followed} document="bylaws" />
   if (!adoption || handbook.bylaws.articles.length === 0) {
     return (
       <Page title={<Locale.Bylaws />}>
         <Note>
           <Locale.BylawsEmpty />
         </Note>
+        {theirs}
       </Page>
     )
   }
   return (
     <Page
+      eyebrow={wholeBadge(handbook)}
       title={<Locale.Bylaws />}
       lede={<Locale.InForceSince number={adoption.number} date={localTo(handbook.organization, adoption.adoptedAt)} />}
     >
@@ -38,6 +44,7 @@ export default async function BylawsPage({ params }: PageProps) {
           <Locale.AskAgentButton />
         </Button>
       </Stack>
+      {theirs}
       <Contents handbook={handbook} document="bylaws" />
       <BylawsDocument handbook={handbook} hrefOf={(kind, id) => `/${kind}/${id}`} />
     </Page>

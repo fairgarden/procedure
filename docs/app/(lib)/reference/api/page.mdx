@@ -3,7 +3,8 @@
 Kubernetes-style resources at `/api/v1alpha1`, for what is in force. The
 OpenAPI document is at `/api/openapi/v3`.
 
-Send `FG_PROCEDURE_API_TOKEN` as a bearer token, or be signed in. An error is a
+Send `FG_PROCEDURE_API_TOKEN` as a bearer token, or be signed in as a member. An
+organization that follows this one signs for itself, and may read `/handbooks/current`. An error is a
 `Status`, with a `code` and a `reason`.
 
 | | |
@@ -13,9 +14,13 @@ Send `FG_PROCEDURE_API_TOKEN` as a bearer token, or be signed in. An error is a
 | `GET /positions`, `/positions/{name}` | Each position there is to hold: what it does and what it sits on. Never who holds it |
 | `GET /committees`, `/committees/{name}` | Each committee: what it handles, the positions on it, and the chapters it looks after |
 | `GET /handbooks/{version}` | The documents whole, for another organization to [take over or follow](/overview/inheriting); `current` is the version now |
+| `GET /handbooks/current?asOf={moment}` | The documents that were in force at a moment, as `2026-12-21T00:00:00Z` |
 | `GET /revisions`, `/revisions/{name}` | Every compiled policy that has been in force; `current` is the one now |
 | `GET /revisions/{name}/bundle` | The OPA bundle itself |
 | `POST /policyreviews` | [Ask a policy](/overview/compiled#asking) |
+| `POST /signatures` | An affiliate [signing a policy that binds it](/overview/binding#between-two-sites), from its own service |
+| `POST /policydeliveries` | A service asking which version is in force, or an organization this one follows [saying it has another](/overview/following) |
+| `POST /policybundles` | One of this organization's own services that was told, [fetching its part of the policy](/overview/delivering) |
 | `POST /keyrotations` | Replace the keys it signs in with, with `FG_OPERATOR_TOKEN` |
 
 Drafts are not in the API: nothing should act on a rule nobody has adopted.

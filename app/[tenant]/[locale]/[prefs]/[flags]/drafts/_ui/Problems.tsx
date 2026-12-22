@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { LocaleDrafts as Words } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import type { Problem, Subject } from '@fairgarden/procedure/lib/handbook/structure'
@@ -24,6 +25,8 @@ function Said({ problem: { code, what = '', disagrees } }: { problem: Problem })
       return <Words.ProblemPolicyPlacedTwice />
     case 'policy-unused':
       return <Words.ProblemPolicyUnused />
+    case 'value-missing':
+      return <Words.ProblemValueMissing what={what} />
     case 'fact-unlabelled':
       return <Words.ProblemFactUnlabelled />
     case 'fact-without-choices':
@@ -58,6 +61,8 @@ function Said({ problem: { code, what = '', disagrees } }: { problem: Problem })
       return <Words.ProblemExamplesSkipRequirement what={what} />
     case 'inherited-changed':
       return <Words.ProblemInheritedChanged what={what} />
+    case 'repository-changed':
+      return <Words.ProblemRepositoryChanged what={what} />
     case 'belongs-in-bylaws':
       return <Words.ProblemBelongsInBylaws />
     case 'belongs-in-pnp':
@@ -134,8 +139,30 @@ function Said({ problem: { code, what = '', disagrees } }: { problem: Problem })
       return <Words.ProblemBudgetSpenderUnknown what={what} />
     case 'committee-without-head':
       return <Words.ProblemCommitteeWithoutHead />
+    case 'more-appointed-than-directors':
+      return <Words.ProblemMoreAppointedThanDirectors what={what} />
     case 'committee-head-unknown':
       return <Words.ProblemCommitteeHeadUnknown what={what} />
+    case 'binding-unknown-who':
+      return <Words.ProblemBindingUnknownWho what={what} />
+    case 'binding-unknown-policy':
+      return <Words.ProblemBindingUnknownPolicy what={what} />
+    case 'binding-to-nothing':
+      return <Words.ProblemBindingToNothing />
+    case 'binding-signed-by-many':
+      return <Words.ProblemBindingSignedByMany />
+    case 'binding-term-misfit':
+      return <Words.ProblemBindingTermMisfit what={what} />
+    case 'binding-terms-differ':
+      return <Words.ProblemBindingTermsDiffer what={what} />
+    case 'affiliate-unnamed':
+      return <Words.ProblemAffiliateUnnamed />
+    case 'affiliate-unknown-affiliation':
+      return <Words.ProblemAffiliateUnknownAffiliation what={what} />
+    case 'affiliate-same-address':
+      return <Words.ProblemAffiliateSameAddress what={what} />
+    case 'affiliate-is-nothing':
+      return <Words.ProblemAffiliateIsNothing />
     case 'chapter-untitled':
       return <Words.ProblemChapterUntitled />
     case 'chapter-unknown-owner':
@@ -179,10 +206,16 @@ const subjectOf = (about: Subject, handbook: Handbook, draft: string): { title: 
       return { title: handbook.positions[about.id]?.title, href: `${at}/structure` }
     case 'committee':
       return { title: handbook.committees[about.id]?.name, href: `${at}/structure` }
+    case 'affiliation':
+      return { title: handbook.affiliations[about.id]?.name, href: `${at}/affiliates` }
+    case 'affiliate':
+      return { title: handbook.affiliates[about.id]?.name, href: `${at}/affiliates` }
     case 'bylaws':
       return { title: undefined, href: `${at}/bylaws` }
     case 'inconsistencies':
       return { title: undefined, href: `${at}/inconsistencies` }
+    case 'repository':
+      return { title: undefined, href: at }
   }
 }
 
@@ -191,6 +224,7 @@ function Untitled({ about }: { about: Subject }) {
   if (about.kind === 'organization') return <Words.EditOutline />
   if (about.kind === 'bylaws') return <Words.WriteBylaws />
   if (about.kind === 'inconsistencies') return <Words.DraftInconsistencies />
+  if (about.kind === 'repository') return <Locale.InRepository />
   return about.id
 }
 

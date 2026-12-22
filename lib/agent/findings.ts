@@ -1,7 +1,7 @@
 import type { Report } from '../handbook/checks.ts'
 import { placedIn, policyInEnglish } from '../handbook/english.ts'
 import { canonical } from '../handbook/files.ts'
-import { holderOf } from '../handbook/inherit.ts'
+import { isFixed } from '../handbook/repository.ts'
 import { decides, type Handbook } from '../handbook/model.ts'
 import { PROBLEMS, type Problem, type Subject } from '../handbook/structure.ts'
 import { partPath } from './parts.ts'
@@ -51,6 +51,7 @@ const ERRORS: Record<ErrorCode, (what: string) => string> = {
   'spending-rule-kind': () => 'A policy with "spendingOf" is a choice, whose outcomes are roles.',
   'carries-out-unknown': (what) => `"carriesOut" names ${what}, which is no policy here with a schedule term of that id.`,
   'inherited-changed': (what) => `"${what}" is the parent organization's, and is not as it came. Leave it out of what you give back.`,
+  'repository-changed': (what) => `"${what}" is kept in the repository this site is built from, and is not as it is there. Leave it out of what you give back.`,
   'procedure-untitled': () => 'It has no "title".',
   'procedure-unplaced': () => 'It is in no chapter. Put its id in the "procedures" of one.',
   'procedure-placed-twice': () => 'It is in more than one chapter. Leave it in one.',
@@ -59,7 +60,17 @@ const ERRORS: Record<ErrorCode, (what: string) => string> = {
   'step-unknown-policy': (what) => `Step ${what} turns on a policy that does not exist.`,
   'step-unknown-goto': (what) => `Step ${what} goes to a step that does not exist.`,
   'position-untitled': () => 'It has no "title".',
+  'more-appointed-than-directors': (what) => `Another organization appoints as many directors as there can be, which is ${what}, or more. Appoint fewer, have more, or say that it appoints all of them.`,
   'committee-head-unknown': (what) => `Its "head" or "secretary" (${what}) is no position sitting on it, or both are the same one.`,
+  'affiliate-unnamed': () => 'It has no "name".',
+  'affiliate-unknown-affiliation': (what) => `It has an affiliation there is none of: ${what}. Each is the id of a file in affiliations/.`,
+  'affiliate-same-address': (what) => `has the same address as ${what}: each affiliate has a service of its own, or none`,
+  'binding-unknown-who': (what) => `Its "binds" is for "${what}", which is no file in affiliates/ or affiliations/.`,
+  'binding-unknown-policy': (what) => `Its "binds" has in "to" what the documents do not: ${what}.`,
+  'binding-to-nothing': () => 'Its "binds" has nothing in "to".',
+  'binding-signed-by-many': () => 'It takes signatures, and binds each that is one kind of affiliate. Each signs for itself: bind each by a policy of its own.',
+  'binding-term-misfit': (what) => `It settles something as another type than the policies it binds them to ask it, or as none of their choices: ${what}. Give the term the type of the fact with its id.`,
+  'binding-terms-differ': (what) => `Another policy binds the same ones to the same thing, and settles this differently: ${what}.`,
   'position-unknown-body': () => 'It sits on a body that does not exist. "board" and "executive" are there only where the organization has one, and a committee is "committee:{id}".',
   'chapter-untitled': () => 'It has no "title".',
   'chapter-unknown-owner': () => 'Its "owner" is not the id of a committee.',
@@ -84,6 +95,10 @@ const fileOf = (about: Subject): string => {
       return partPath('positions', about.id)
     case 'committee':
       return partPath('committees', about.id)
+    case 'affiliation':
+      return partPath('affiliations', about.id)
+    case 'affiliate':
+      return partPath('affiliates', about.id)
     case 'organization':
       return 'organization.json'
     case 'bylaws':
@@ -92,6 +107,8 @@ const fileOf = (about: Subject): string => {
       return 'The parent organization'
     case 'inconsistencies':
       return 'inconsistencies.json'
+    case 'repository':
+      return 'The repository'
   }
 }
 
@@ -129,14 +146,14 @@ export const onlyText = (after: Handbook, before?: Handbook): OnlyText[] => {
   const same = (a: unknown, b: unknown) => canonical(a ?? null) === canonical(b ?? null)
   return [
     ...after.bylaws.articles.flatMap((article) =>
-      holderOf(after, { kind: 'articles', id: article.id })
+      isFixed(after, { kind: 'articles', id: article.id })
         ? []
         : article.sections
             .filter((section) => section.text && !section.policy && !same(section, had(article.id, section.id)))
             .map(({ title, id }): OnlyText => ({ of: 'section', file: partPath('articles', article.id), title: title || id }))
     ),
     ...Object.values(after.policies)
-      .filter((policy) => policy.kind === 'statement' && policy.text && !policy.terms?.length && !holderOf(after, { kind: 'policies', id: policy.id }) && !same(policy, before?.policies[policy.id]))
+      .filter((policy) => policy.kind === 'statement' && policy.text && !policy.terms?.length && !isFixed(after, { kind: 'policies', id: policy.id }) && !same(policy, before?.policies[policy.id]))
       .map(({ title, id }): OnlyText => ({ of: 'policy', file: partPath('policies', id), title: title || id })),
   ]
 }

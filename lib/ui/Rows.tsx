@@ -26,7 +26,8 @@ export function Row({
   level = 3,
   children,
 }: {
-  href: string
+  /** Left out where there is nothing more to open. */
+  href?: string
   title: ReactNode
   meta?: ReactNode
   level?: 2 | 3
@@ -35,7 +36,7 @@ export function Row({
   return (
     <IndexRow>
       <IndexRowTitle render={level === 2 ? <h2 /> : <h3 />}>
-        <IndexRowTitleLink render={<Link href={href} />}>{title}</IndexRowTitleLink>
+        {href === undefined ? title : <IndexRowTitleLink render={<Link href={href} />}>{title}</IndexRowTitleLink>}
       </IndexRowTitle>
       {children ? <IndexRowDek>{children}</IndexRowDek> : null}
       {meta ? <IndexRowMeta>{meta}</IndexRowMeta> : null}

@@ -1,13 +1,17 @@
 import { boardName, hasBoard } from '@fairgarden/procedure/lib/handbook/bodies'
-import { scheduleInEnglish, shareName } from '@fairgarden/procedure/lib/handbook/english'
+import { votersOf } from '@fairgarden/procedure/lib/handbook/calling'
+import { capitalize, scheduleInEnglish, shareName } from '@fairgarden/procedure/lib/handbook/english'
 import type { ReactNode } from 'react'
 import type from '@fairgarden/design/utils/type.module.css'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import type { BylawsChanges, Handbook, Id, Part, Policy } from '@fairgarden/procedure/lib/handbook/model'
-import { homesOf, type Home } from '@fairgarden/procedure/lib/handbook/placement'
+import { chapterOf, homesOf, type Home } from '@fairgarden/procedure/lib/handbook/placement'
+import { hasOwnAdditions, inRepository } from '@fairgarden/procedure/lib/handbook/repository'
 import { scheduleOf } from '@fairgarden/procedure/lib/handbook/routines'
 import { Link } from '@fairgarden/procedure/lib/link'
+import { Affiliates, hasAffiliates } from './Affiliates'
 import { Handles } from './Handles'
+import { RepositoryBadge } from './InRepository'
 import { PolicyText, Prose } from './PolicyText'
 import { Positions } from './Positions'
 import styles from './documents.module.css'
@@ -43,6 +47,22 @@ export function Reference({ home }: { home: Home | undefined }) {
     <Locale.SectionNumber article={part} number={number} />
   ) : (
     <Locale.PolicyNumber chapter={part} number={number} />
+  )
+}
+
+/** "Procedure 2.1". */
+export function ProcedureReference({ handbook, id }: { handbook: Handbook; id: Id }) {
+  const [chapter, number] = chapterOf(handbook, id)?.number ?? []
+  return chapter && number ? <Locale.ProcedureNumber chapter={chapter} number={number} /> : null
+}
+
+/** That an article or a chapter is the repository's, among ones that were adopted here: where all of them are, or none, there is nothing to tell apart. */
+function Kept({ handbook, kind, id }: { handbook: Handbook; kind: 'articles' | 'chapters'; id: Id }) {
+  if (!inRepository(handbook, { kind, id }) || !hasOwnAdditions(handbook)) return null
+  return (
+    <p className={styles.owner}>
+      <RepositoryBadge handbook={handbook} />
+    </p>
   )
 }
 
@@ -90,6 +110,11 @@ export function ChangesInWords({ changes }: { changes: BylawsChanges }) {
           <Locale.BylawsChangeUnannounced share={shareName(changes.withoutNotice.numerator, changes.withoutNotice.denominator)} />{' '}
         </>
       ) : null}
+      {changes.consent ? (
+        <>
+          <Locale.BylawsChangeConsent by={capitalize(changes.consent)} />{' '}
+        </>
+      ) : null}
     </>
   )
 }
@@ -108,6 +133,7 @@ export function BylawsDocument({ handbook, hrefOf }: DocumentProps) {
             {article.title}
           </h2>
           <From handbook={handbook} id={article.from} />
+          {hrefOf ? <Kept handbook={handbook} kind="articles" id={article.id} /> : null}
           {article.sections.map((section, s) => {
             const policy = section.policy ? handbook.policies[section.policy] : undefined
             return (
@@ -242,6 +268,14 @@ export function ProceduresDocument({ handbook, hrefOf }: DocumentProps) {
           ))}
         </section>
       ) : null}
+      {hasAffiliates(handbook) ? (
+        <section id="affiliates" className={styles.part}>
+          <h2 className={type.typeH2}>
+            <Locale.Affiliates />
+          </h2>
+          <Affiliates handbook={handbook} />
+        </section>
+      ) : null}
       {chapters.map((chapter, c) => {
         const looksAfter = (chapter.owner && handbook.committees[chapter.owner]?.name) || (hasBoard(handbook.organization) ? boardName(handbook.organization) : handbook.organization.executive)
         return (
@@ -253,9 +287,11 @@ export function ProceduresDocument({ handbook, hrefOf }: DocumentProps) {
               {chapter.title}
             </h2>
             <From handbook={handbook} id={chapter.from} />
+            {hrefOf ? <Kept handbook={handbook} kind="chapters" id={chapter.id} /> : null}
             {/* A parent's chapter is looked after there. */}
             <p hidden={Boolean(chapter.from) && handbook.origins[chapter.from!]?.kind === 'parent'} className={`${type.typeSmall} ${styles.owner}`}>
-              {looksAfter ? <Locale.LookedAfterBy committee={looksAfter} /> : <Locale.NobodyLooksAfter />}
+              {chapter.adoptedBy === 'membership' ? <Locale.AdoptedByVoters voters={votersOf(handbook.organization).many} /> : null}{' '}
+              {chapter.adoptedBy === 'membership' && !chapter.owner ? null : looksAfter ? <Locale.LookedAfterBy committee={looksAfter} /> : <Locale.NobodyLooksAfter />}
             </p>
             <Prose>{chapter.intro}</Prose>
             <Parts parts={chapter.parts ?? []} chapter={chapter.id} depth={0} handbook={handbook} hrefOf={hrefOf} />
@@ -295,6 +331,12 @@ export function ProceduresDocument({ handbook, hrefOf }: DocumentProps) {
         </h2>
         <p className={styles.prose}>
           <Locale.PnpChangeApprovals count={changes.approvals} /> <Locale.PnpUnderBylaws />
+          {changes.affiliatesWithin ? (
+            <>
+              {' '}
+              <Locale.PnpAffiliatesWithin days={changes.affiliatesWithin} />
+            </>
+          ) : null}
         </p>
       </section>
     </div>
@@ -321,12 +363,12 @@ function Parts({ parts, chapter, depth, handbook, hrefOf }: { parts: readonly Pa
   })
 }
 
-/** Every article, or every chapter and what is in it, to go to. */
-export function Contents({ handbook, document }: { handbook: Handbook; document: 'bylaws' | 'procedures' }) {
+/** Every article, or every chapter and what is in it, to go to. Where a page has more than one, `titledBy` is the title of what it is of. */
+export function Contents({ handbook, document, titledBy }: { handbook: Handbook; document: 'bylaws' | 'procedures'; titledBy?: string }) {
   if ((document === 'bylaws' ? handbook.bylaws.articles : handbook.pnp.chapters).length === 0) return null
   return (
-    <nav className={styles.contents}>
-      <h2 className={type.typeFieldLabel}>
+    <nav className={styles.contents} aria-labelledby={`contents-${document}${titledBy ? ` ${titledBy}` : ''}`}>
+      <h2 id={`contents-${document}`} className={type.typeFieldLabel}>
         <Locale.Contents />
       </h2>
       <ol>

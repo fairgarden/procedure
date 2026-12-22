@@ -1,4 +1,4 @@
-import { holderOf } from './inherit.ts'
+import { isFixed } from './repository.ts'
 import { idFrom, policiesIn, type Handbook, type Id } from './model.ts'
 import { standardsIn } from './standards.ts'
 import { problemsIn } from './structure.ts'
@@ -41,7 +41,7 @@ export const moveKey = (article: Id, section: Id): string => `move:${article}/${
 /** What is set in a section, as a position or a procedure set by its words: it would have to move too. */
 const setIn = (handbook: Handbook, article: Id, section: Id): boolean => {
   const at = `bylaws/${article}/${section}`
-  return [...Object.values(handbook.procedures), ...Object.values(handbook.positions), ...Object.values(handbook.committees)].some((thing) => 'setIn' in thing && thing.setIn === at)
+  return [...Object.values(handbook.procedures), ...Object.values(handbook.positions), ...Object.values(handbook.committees), ...Object.values(handbook.affiliations)].some((thing) => 'setIn' in thing && thing.setIn === at)
 }
 
 /** Each section of the bylaws that would be easier to keep in the P&P, in the bylaws' order, but what was put aside. */
@@ -56,7 +56,7 @@ export const suggestionsIn = (handbook: Handbook, putAside: ReadonlySet<string> 
           const policies = policiesIn(section)
           const key = moveKey(article.id, section.id)
           if (policies.length === 0 || putAside.has(key) || setIn(handbook, article.id, section.id)) return []
-          if (!policies.every((id) => advice.has(id) && !holderOf(handbook, { kind: 'policies', id }))) return []
+          if (!policies.every((id) => advice.has(id) && !isFixed(handbook, { kind: 'policies', id }))) return []
           return [{ key, article: article.id, section: section.id, title: section.title || article.title, number: [a + 1, s + 1], policies, amount: policies.some((id) => holdsSum(handbook, id)) }]
         })
   )

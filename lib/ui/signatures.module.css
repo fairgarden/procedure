@@ -1,0 +1,166 @@
+/* Both sides' signatures, beside each other where there is room, as at the foot of an agreement. */
+.sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--size-px-6);
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-4);
+  min-inline-size: 0;
+}
+
+.side p,
+.side h3 {
+  margin: 0;
+}
+
+/* What was signed, over the line it is signed on. */
+.signed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--size-px-4);
+  min-block-size: 3.5rem;
+  padding-block-end: var(--size-px-2);
+  border-block-end: var(--border-size-1) solid var(--role-hairline);
+}
+
+.name {
+  font-family: 'Great Vibes', cursive;
+  font-size: 2rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.seal {
+  flex: none;
+  inline-size: 6.5rem;
+  block-size: 6.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.seal text {
+  fill: currentColor;
+  stroke: none;
+  font-size: 9.5px;
+  letter-spacing: 0.4px;
+}
+
+.seal path {
+  stroke: none;
+}
+
+.star {
+  fill: currentColor;
+}
+
+/* One piece of what is signed, under its own name. */
+.piece {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-3);
+}
+
+.piece h3,
+.piece p {
+  margin: 0;
+}
+
+.piece h3 {
+  font-weight: 600;
+}
+
+/* What each site says of a signature, under it. */
+.proof {
+  display: flex;
+  gap: var(--size-px-2);
+}
+
+.unknown {
+  color: var(--role-danger, currentColor);
+}
+
+/* What is signed, set out as a document: here to read, and to print. */
+.document {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-7);
+}
+
+.attached h2 {
+  margin: 0;
+}
+
+.attached {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-5);
+  padding-block-start: var(--size-px-7);
+  border-block-start: var(--border-size-1) solid var(--role-hairline);
+}
+
+/* Black on white, whatever the page is: a phone's camera has to tell the two apart. */
+.code {
+  inline-size: min(100%, 17rem);
+  block-size: auto;
+  background: #fff;
+  color: #000;
+}
+
+/* A line to sign on, with what goes on it under it. */
+.side .line {
+  margin-block-start: 2.25rem;
+  padding-block-start: var(--size-px-1);
+  border-block-start: var(--border-size-1) solid currentColor;
+  font-size: 0.8125em;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-px-3);
+}
+
+@media print {
+  .controls {
+    display: none;
+  }
+
+  .document {
+    display: block;
+  }
+
+  .document > * + * {
+    margin-block-start: 18pt;
+  }
+
+  .piece {
+    display: block;
+  }
+
+  .piece > * + * {
+    margin-block-start: 6pt;
+  }
+
+  .piece h3 {
+    break-after: avoid;
+  }
+
+  /* Both signatures, whole, on one page. */
+  .sides {
+    break-inside: avoid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .attached {
+    break-before: page;
+    border: 0;
+    padding: 0;
+  }
+}

@@ -6,7 +6,9 @@ import { VOTES_CAST, VOTES_FOR } from '../library/facts.ts'
 import { MAKING_A_RULE_OF_ORDER, rulesOfOrder } from '../library/order.ts'
 import { all, atLeast, count, holds, share, yesNo } from '../library/helpers.ts'
 import { oneOf } from '../library/terms.ts'
-import { phrase, SHARES, enough, factIn, options, permission, shareTest, type Part, type ShareName } from './write.ts'
+import { agreementAsked, agreementIn, organizationIn, whichOrganization } from './directors.ts'
+import { agreedBy } from '../amending.ts'
+import { capitalize, phrase, SHARES, enough, factIn, options, permission, shareTest, type Part, type ShareName } from './write.ts'
 
 /**
  * The basics about the documents themselves, and the group's own future:
@@ -74,17 +76,20 @@ export const CHANGING_THE_BYLAWS_BASIC: Basic = {
       value: 'no',
     },
     { id: 'in-writing', more: true, kind: 'choice', label: 'Is a change handed in writing to the leadership, and reviewed by it, before it goes to the members?', options: options({ yes: 'Yes', no: 'No' }), value: 'no' },
+    ...agreementAsked('Does another organization have to agree to a change as well?'),
   ],
   build(answers) {
     const notice = answers.number('notice')
     const votes = answers.choice('votes') as ShareName
     const quorum = answers.choice('quorum')
+    const consent = agreementIn(answers)
     const without = notice > 0 && answers.choice('without-notice') === 'most'
     const changes: BylawsChanges = {
       noticeDays: notice,
       votes: { ...VOTE_SHARES[votes], ...(answers.choice('of') === 'present' ? { of: 'present' as const } : {}) },
       ...(without ? { withoutNotice: { numerator: 1, denominator: 2 } } : {}),
       ...(quorum === 'third' ? { quorum: { numerator: 1, denominator: 3 } } : quorum === 'half' ? { quorum: { numerator: 1, denominator: 2 } } : quorum === 'two-thirds' ? { quorum: { numerator: 2, denominator: 3 } } : {}),
+      ...(consent ? { consent } : {}),
     }
     const policy = changingTheBylaws(changes)
     // Proposed in writing, and looked at first: the group's own beside the numbers, which the bylaws keep.
@@ -194,6 +199,7 @@ export const RULES_OF_ORDER_BASIC: Basic = {
   ],
 }
 
+const DIVIDES = { question: 'by', is: ['place', 'interest'] }
 const INTEREST_MEMBERS = count('interest-members', 'the number of active members who share the interest')
 
 export const ENDING_OR_DIVIDING_BASIC: Basic = {
@@ -209,15 +215,17 @@ export const ENDING_OR_DIVIDING_BASIC: Basic = {
       options: options({
         place: ['By place: members who live or meet near each other', 'Usual for a garden, a tool library, a tenants’ association.'],
         interest: ['By interest: members who share a purpose within the group’s', 'Usual for a group that does several different things.'],
+        whole: ['It does not: it stays one group', 'Nothing is said about dividing.'],
       }),
       value: 'place',
     },
-    { id: 'total', more: true, kind: 'number', label: 'How many active members does the group have before the members are asked?', min: 10, max: 500, value: 50 },
+    { id: 'total', more: true, kind: 'number', label: 'How many active members does the group have before the members are asked?', when: DIVIDES, min: 10, max: 500, value: 50 },
     {
       id: 'part',
       more: true,
       kind: 'number',
       label: 'How many of them have to share a place, or an interest, to form a group of their own?',
+      when: DIVIDES,
       note: 'Enough to run a group of their own, and to leave enough behind to run the rest.',
       min: 5,
       max: 500,
@@ -228,6 +236,7 @@ export const ENDING_OR_DIVIDING_BASIC: Basic = {
       more: true,
       kind: 'choice',
       label: 'How often are the members asked?',
+      when: DIVIDES,
       options: options({ yearly: 'Once a year', 'every-two-years': 'Every two years' }),
       value: 'yearly',
     },
@@ -239,9 +248,11 @@ export const ENDING_OR_DIVIDING_BASIC: Basic = {
       options: options({
         nonprofit: 'To another non-profit with a purpose like its own, chosen by the members',
         'members-decide': 'Where the members decide, as the law allows, and never to the members themselves',
+        named: ['To an organization you name', 'Such as the one it supports, or is a part of.'],
       }),
       value: 'nonprofit',
     },
+    whichOrganization('assets-to', { question: 'assets', is: ['named'] }, 'Which organization is it left to?'),
     {
       id: 'end-votes',
       more: true,
@@ -250,8 +261,12 @@ export const ENDING_OR_DIVIDING_BASIC: Basic = {
       options: options({ 'two-thirds': SHARES['two-thirds'].label, 'three-quarters': SHARES['three-quarters'].label }, 'two-thirds'),
       value: 'two-thirds',
     },
+    ...agreementAsked('Does another organization have to agree before the group ends?'),
   ],
   build(answers) {
+    const divides = answers.choice('by') !== 'whole'
+    const heir = answers.choice('assets') === 'named' ? organizationIn(answers, 'assets-to') : undefined
+    const consent = agreementIn(answers)
     const byPlace = answers.choice('by') === 'place'
     const total = answers.number('total')
     const part = answers.number('part')
@@ -304,9 +319,10 @@ export const ENDING_OR_DIVIDING_BASIC: Basic = {
         notes:
           'Its debts are paid first. What is left goes {assets}.\n\nHow a group may end, and where what it owns must go, is often set by law, especially for a registered non-profit. Check what applies where you are.',
         terms: [
-          oneOf('assets', 'Where what the group owns goes', answers.choice('assets') as 'nonprofit' | 'members-decide', {
+          oneOf<string>('assets', 'Where what the group owns goes', answers.choice('assets'), {
             nonprofit: 'to another non-profit with a purpose like its own, chosen by the members',
             'members-decide': 'where the members decide, as the law allows, and never to the members themselves',
+            ...(heir ? { named: `to ${heir}, as long as it is a non-profit then, and otherwise to another with a purpose like its own, chosen by the members` } : {}),
           }),
         ],
         subject: 'The members',
@@ -326,17 +342,31 @@ export const ENDING_OR_DIVIDING_BASIC: Basic = {
           yes: [{ id: 'just-enough', title: `${enough(endVotes, cast)} of ${cast} vote for it`, facts: { 'votes-for': enough(endVotes, cast) } }],
           no: [{ id: 'not-enough', title: `${enough(endVotes, cast) - 1} of ${cast} vote for it`, facts: { 'votes-for': enough(endVotes, cast) - 1 } }],
         },
+        ...(consent
+          ? [
+              {
+                requirement: { id: 'consent', condition: all(holds('other-organization-agreed')), reason: `${capitalize(consent)} has to agree to it as well, in writing.` },
+                facts: [yesNo('other-organization-agreed', agreedBy(consent), `${consent} has not agreed to it in writing`)],
+                met: { 'other-organization-agreed': true },
+                no: [{ id: 'not-agreed-to', title: `Everyone is for it, and ${consent} has not agreed`, facts: { 'other-organization-agreed': false } }],
+              },
+            ]
+          : []),
       ],
       { id: 'nobody-left', title: 'Nobody is left to run it, and everyone agrees' }
     )
     return {
       article: 'Dividing or ending the group',
       sections: [
-        { id: 'dividing-into-local-groups', title: 'Dividing into local groups', policy: 'dividing-into-local-groups' },
-        { id: 'forming-a-local-group', title: 'Forming a local group', policy: 'forming-a-local-group' },
+        ...(divides
+          ? [
+              { id: 'dividing-into-local-groups', title: 'Dividing into local groups', policy: 'dividing-into-local-groups' },
+              { id: 'forming-a-local-group', title: 'Forming a local group', policy: 'forming-a-local-group' },
+            ]
+          : []),
         { id: 'ending-the-group', title: 'Ending the group', policy: 'ending-the-group' },
       ],
-      policies: [dividing({ by: byPlace ? 'place' : 'interest', often: answers.choice('often') as 'yearly' | 'every-two-years', total }), forming, ending],
+      policies: [...(divides ? [dividing({ by: byPlace ? 'place' : 'interest', often: answers.choice('often') as 'yearly' | 'every-two-years', total }), forming] : []), ending],
     }
   },
   policies: ['dividing-into-local-groups', 'forming-a-local-group', 'ending-the-group'],

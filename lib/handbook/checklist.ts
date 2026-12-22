@@ -1,15 +1,21 @@
 import { aboutOf, isFor, starterIsFor } from './about.ts'
 import { inTheirWords } from './bodies.ts'
 import { addArticle, addChapter, addProcedure } from '../forms/outline.ts'
-import { BASICS, buildBasic, standingIn, without, type Basic, type Standing } from './basics.ts'
+import { BASICS, boardOf, buildBasic, builtHere, notAsked, standingIn, usualAnswers, without, type Basic, type Standing } from './basics.ts'
+import { BOARD_SPECIAL } from './basics/meetings.ts'
 import { BLANKS } from './blanks.ts'
 import { canonical } from './files.ts'
 import { holderOf } from './inherit.ts'
-import { idFrom, policiesIn, type About, type Handbook, type Id, type Origin, type Policy, type Procedure, type Section } from './model.ts'
+import { isFixed } from './repository.ts'
+import { idFrom, policiesHeld, policiesIn, type About, type Handbook, type Id, type Origin, type Policy, type Procedure, type Readers, type Section } from './model.ts'
+import { withArticle } from './calling.ts'
+import { saidOfSenders, USUAL_SENDER, type Sender } from './library/delegates.ts'
+import { everywhere } from './naming.ts'
 import { homesOf, inOrder, type Place } from './placement.ts'
-import { answeredAs, saidFor, type Answers, type Question } from './questions.ts'
+import { answeredAs, forThem, saidFor, saidNow, type Answers, type Question } from './questions.ts'
 import { readBack } from './readback.ts'
-import { buildStarter, isAdded, saidAs, STARTERS, writtenByStarter, type Starter } from './starters.ts'
+import { buildStarter, isAdded, readersWritten, saidAs, STARTERS, writtenByStarter, type Starter } from './starters.ts'
+import { STANDARDS } from './standards.ts'
 import type { Candidate } from './suggest.ts'
 
 /**
@@ -44,8 +50,10 @@ export interface Item {
   for?: readonly About[]
   /** Only for one that said what it does: the list everybody had before it was asked stays as long as it was. */
   known?: true
-  /** Not for one its board alone runs. */
+  /** Not for one its board alone runs, nor for a federation. */
   members?: true
+  /** Only for one with a board, whether it is all there is or its members elect it. */
+  board?: true
 }
 
 /** A few questions, and what is done with the answers to them. */
@@ -69,7 +77,7 @@ export const formFor = (example: Starter): Form | undefined =>
  */
 const asAsked = (handbook: Handbook, { questions: usual, saidAs, build }: Form): Question[] => {
   const questions = fitting(handbook, usual)
-  const said = saidFor(handbook, saidAs)
+  const said = saidNow(handbook, saidAs, usual)
   if (said) return answeredAs(questions, said)
   const { numbers, units, choices, several } = readBack(handbook, questions, build)
   return questions.map((question): Question => {
@@ -80,12 +88,26 @@ const asAsked = (handbook: Handbook, { questions: usual, saidAs, build }: Form):
   })
 }
 
+/** Every question that asks which other organization it is, and what its answer is kept under. */
+const THEIRS = BASICS.flatMap(({ id, questions }) => questions.flatMap((question) => (question.kind === 'text' && question.theirs ? [{ basic: id, question: question.id }] : [])))
+
+/** The other organization that has a say in this one, as it was named before; or its parent, where it has one. */
+const theirNameIn = (handbook: Handbook): string => {
+  for (const { basic, question } of THEIRS) {
+    const said = saidFor(handbook, basic)?.[question]
+    if (typeof said === 'string' && said) return said
+  }
+  const parents = Object.values(handbook.origins)
+  return parents.length === 1 ? parents[0].name : ''
+}
+
 /** With the usual answers of a group like this one: its own name where that is asked for, and nothing about growing for one that says it grows nothing. */
 const fitting = (handbook: Handbook, questions: readonly Question[]): Question[] => {
   const about = aboutOf(handbook)
   const { name } = handbook.organization
-  return questions.map((question): Question => {
+  return forThem(handbook, questions).map((question): Question => {
     if (question.kind === 'text' && question.named) return name ? { ...question, value: name } : question
+    if (question.kind === 'text' && question.theirs) return { ...question, value: theirNameIn(handbook) }
     if (!about || about.includes('grows') || !('elsewhere' in question) || question.elsewhere === undefined) return question
     return { ...question, value: question.elsewhere } as Question
   })
@@ -133,7 +155,7 @@ const PROCEDURES: readonly ({ starter: Id } & Pick<Item, 'id' | 'title' | 'asks'
   { id: 'animals-going-home', title: 'Finding an animal a home', asks: 'What is seen to before an animal goes home with somebody?', starter: 'adopting-out-an-animal', prompts: ['Who can take one home?', 'What is done first?', 'What if it does not work out?'], for: ['animals'], known: true },
   { id: 'animals-staying', title: 'Looking after an animal for a while', asks: 'Who can have one at home until it has a home of its own?', starter: 'fostering-an-animal', prompts: ['How many at once?', 'Who pays for what?'], for: ['animals'], known: true },
   { id: 'what-comes-round-again', title: 'What comes round again', asks: 'What has to be done every week, month or year, and who sees that it is?', starter: 'what-comes-round', prompts: ['What has to be filed, renewed, cleaned or checked?', 'How often is each?', 'Who sees that it is done?'], known: true },
-  { id: 'signing-contracts', title: 'Signing a contract', asks: 'Who can sign the group up to something, for how much and how long?', starter: 'signing-a-contract', prompts: ['Who can sign alone, and up to how much?', 'Who reads it first?'], known: true },
+  { id: 'signing-contracts', title: 'Signing a contract', asks: 'Who can sign the group up to something, for how much and how long?', starter: 'signing-a-contract', prompts: ['Who can sign alone, and up to how much?', 'Who reads it first?', 'How may it be sent to the other side?'], known: true },
   { id: 'speaking-up', title: 'Reporting something serious', asks: 'Who is told when money is missing, or the law is being broken?', starter: 'something-serious', prompts: ['Who do they tell?', 'And if it is about that person?'], known: true },
   { id: 'peoples-details', title: 'What we know about people', asks: 'Who sees it, and what happens if it gets out?', starter: 'what-we-know-about-people', prompts: ['When may it be passed on?', 'Who is told if it gets out?'], known: true },
   { id: 'looking-over-policies', title: 'Looking over our policies', asks: 'How often is each one read again, and by whom?', starter: 'looking-over-our-policies', prompts: ['How often?', 'Who sees that it happens?'], known: true },
@@ -151,6 +173,7 @@ const DEFAULT: readonly Item[] = [
       form: formOf(basic),
       starters: STARTERS.filter(({ bylaws }) => bylaws?.sections.some(({ policy }) => policy !== undefined && basic.policies.includes(policy))),
       prompts: basic.prompts,
+      ...(basic.id === 'directors' ? { board: true as const } : {}),
     })
   ),
   ...PROCEDURES.map(({ starter: example, ...item }): Item => {
@@ -162,30 +185,55 @@ const DEFAULT: readonly Item[] = [
 ]
 
 /** What a few of the items are, where nobody but the board votes: the same questions, asked of its directors. */
-const OF_A_BOARD: Readonly<Record<Id, Partial<Pick<Item, 'title' | 'asks'>>>> = {
-  'who-belongs': { title: 'Who serves on the board', asks: 'Who can be a director, and who says yes?' },
+const OF_A_BOARD: Readonly<Record<Id, Partial<Pick<Item, 'title' | 'asks' | 'why'>>>> = {
+  'who-belongs': { title: 'Who serves on the board', asks: 'Who can be a director, and who says yes?', why: 'Without it, a seat goes to whoever a director happens to know, and nobody can say why it was them.' },
   'good-standing': { title: 'Which directors may vote' },
   'membership-ends': { title: 'When a director leaves', asks: 'How does someone stop being a director, and how can the others end it?' },
+  'ending-or-dividing': { title: 'Ending the organization', asks: 'What happens if it comes to an end?', why: 'One that never decided this ends with nobody knowing where its money, and everything else it has, should go.' },
   leading: { title: 'The executive committee', asks: 'Who looks after things between the board meetings, and what may it decide?' },
 }
+
+/** The same, in a federation, where some of it is about the organizations in it. */
+const ofAFederation = ({ one }: Sender): Readonly<Record<Id, Partial<Pick<Item, 'title' | 'asks'>>>> => ({
+  'who-belongs': { title: 'Who belongs, and whom they send', asks: `How does ${withArticle(one)} join, and how many delegates does it send?` },
+  'membership-ends': { title: `When ${withArticle(one)} leaves`, asks: `How does ${withArticle(one)} stop belonging, and how can the delegates end it?` },
+})
 
 /** What a question starts from, where the documents say already: what they call whoever votes. */
 const asSaid = ({ organization }: Pick<Handbook, 'organization'>, item: Item): Item => {
   const said: Record<Id, Question['value']> = {
-    ...(item.id === 'who-belongs' ? { votes: organization.boardRun ? 'board' : 'members', called: organization.boardRun ? '' : (organization.member?.many ?? '') } : {}),
+    ...(item.id === 'who-belongs'
+      ? {
+          votes: organization.boardRun ? 'board' : organization.sends ? 'delegates' : 'members',
+          called: organization.boardRun || organization.sends ? '' : (organization.member?.many ?? ''),
+          organizations: organization.sends && organization.sends.many !== USUAL_SENDER.many ? organization.sends.many : '',
+        }
+      : {}),
+    // A delegate comes to vote: what an organization does all year is its own.
+    ...(item.id === 'good-standing' && organization.sends ? { hours: 0 } : {}),
     ...(item.id === 'good-standing' && organization.boardRun ? { dues: 'no' } : {}),
+    ...(item.id === 'meetings' && organization.boardRun ? { special: BOARD_SPECIAL } : {}),
   }
   if (item.form && item.id === 'leading' && organization.boardRun) {
     // Its board is who meets already.
     const questions = item.form.questions.map((question) => (question.kind === 'choice' && question.id === 'leads' ? { ...question, options: question.options.filter(({ value }) => value === 'executive'), value: 'executive' } : question))
     return { ...item, form: { ...item.form, questions } }
   }
-  if (!item.form || Object.keys(said).length === 0) return item
-  return { ...item, form: { ...item.form, questions: item.form.questions.map((question) => (Object.hasOwn(said, question.id) ? ({ ...question, value: said[question.id] } as Question) : question)) } }
+  if (item.form && item.id === 'ending-or-dividing' && organization.boardRun) {
+    // A board does not divide into local groups.
+    const questions = item.form.questions.map((question) => (question.kind === 'choice' && question.id === 'by' ? { ...question, options: question.options.filter(({ value }) => value === 'whole'), value: 'whole' } : question))
+    return { ...item, form: { ...item.form, questions } }
+  }
+  const elsewhere = notAsked(organization, item.id)
+  if (item.form && elsewhere.length > 0) return { ...item, form: { ...item.form, questions: item.form.questions.filter(({ id }) => !elsewhere.includes(id)) } }
+  const sent = saidOfSenders(item.id, organization.sends)
+  if (!item.form || (Object.keys(said).length === 0 && !sent)) return item
+  const questions = item.form.questions.map((question) => (Object.hasOwn(said, question.id) ? ({ ...question, value: said[question.id] } as Question) : question))
+  return { ...item, form: { ...item.form, questions: sent ? everywhere(questions, sent) : questions } }
 }
 
-/** Everything there is to settle: what its parent asks, and then what any group might. */
-export const everyItemOf = (handbook: Handbook): Item[] => {
+/** Everything there is to settle, as it is kept: enough to tell what is settled, and not yet in the group's words. */
+const itemsOf = (handbook: Handbook): Item[] => {
   const { organization, origins } = handbook
   const asked = Object.values(origins).flatMap((origin) =>
     (origin.asks ?? []).map(
@@ -203,10 +251,19 @@ export const everyItemOf = (handbook: Handbook): Item[] => {
     )
   )
   const about = aboutOf(handbook)
-  const called = (item: Item): Item => ({ ...item, ...(organization.boardRun ? OF_A_BOARD[item.id] : {}), ...(about && !about.includes('children') ? WITHOUT_CHILDREN[item.id] : {}) })
-  const items = [...asked, ...DEFAULT.map((item) => asSaid(handbook, called(item)))]
-  return items.map(({ form, starters, ...item }) => ({ ...inTheirWords({ organization }, item), ...(form ? { form } : {}), starters: starters.map((each) => named({ organization }, each)) }))
+  const called = (item: Item): Item => ({ ...item, ...(organization.boardRun ? OF_A_BOARD[item.id] : {}), ...(organization.sends ? ofAFederation(organization.sends)[item.id] : {}), ...(about && !about.includes('children') ? WITHOUT_CHILDREN[item.id] : {}) })
+  return [...asked, ...DEFAULT.map((item) => asSaid(handbook, called(item)))]
 }
+
+/** An item in the group's own words. Saying a whole list of them takes a while: only what somebody is shown is. */
+const inWords = ({ organization }: Pick<Handbook, 'organization'>, { form, starters, ...item }: Item): Item => ({
+  ...inTheirWords({ organization }, item),
+  ...(form ? { form } : {}),
+  starters: starters.map((each) => named({ organization }, each)),
+})
+
+/** Everything there is to settle: what its parent asks, and then what any group might. */
+export const everyItemOf = (handbook: Handbook): Item[] => itemsOf(handbook).map((item) => inWords(handbook, item))
 
 /** An example, in this group's own words: but its questions, which `questionsIn` says as they are asked. Said twice, a "voting member" would be a voting voting member. */
 export const named = (handbook: Pick<Handbook, 'organization'> & Partial<Pick<Handbook, 'answers'>>, { questions, fill, ...example }: Starter): Starter => ({
@@ -223,11 +280,13 @@ const WITHOUT_CHILDREN: Readonly<Record<Id, Partial<Pick<Item, 'title' | 'asks'>
 
 /** Whether an item is for a group like this one: what its parent asks always is. */
 const isTheirs = (handbook: Handbook, item: Item): boolean =>
-  item.from !== undefined || (isFor(handbook, item) && !(item.known && !aboutOf(handbook)) && !(item.members && handbook.organization.boardRun))
+  item.from !== undefined || (isFor(handbook, item) && !(item.known && !aboutOf(handbook)) && !(item.members && (handbook.organization.boardRun || handbook.organization.sends)) && !(item.board && !boardOf(handbook.organization)))
 
 /** What is on an organization's list: what is for a group like it, and anything else it has settled. */
 export const checklistOf = (handbook: Handbook): Item[] => {
-  const theirs = everyItemOf(handbook).filter((item) => isTheirs(handbook, item) || standingOfItem(handbook, item) === 'settled')
+  const theirs = itemsOf(handbook)
+    .filter((item) => isTheirs(handbook, item) || standingOfItem(handbook, item) === 'settled')
+    .map((item) => inWords(handbook, item))
   if (!aboutOf(handbook)) return theirs
   // What a group like this one is there to do leads its procedures: what every group has can wait.
   const particular = (item: Item) => item.place === 'pnp' && !item.from && item.for !== undefined
@@ -238,14 +297,17 @@ export const checklistOf = (handbook: Handbook): Item[] => {
 }
 
 /** What is not, and other groups write down: to be found, and taken up, by one that turns out to need it. */
-export const othersOf = (handbook: Handbook): Item[] => everyItemOf(handbook).filter((item) => !isTheirs(handbook, item) && standingOfItem(handbook, item) !== 'settled')
+export const othersOf = (handbook: Handbook): Item[] =>
+  itemsOf(handbook)
+    .filter((item) => !isTheirs(handbook, item) && standingOfItem(handbook, item) !== 'settled')
+    .map((item) => inWords(handbook, item))
 
 /** Where the questions are that a policy or a procedure was written from, under `drafts/…`: changing an answer is easier than changing it. */
 export const askedFor = (handbook: Handbook, kind: 'policies' | 'procedures', id: Id): string | undefined => {
   const answered = (form?: Form) => form !== undefined && saidFor(handbook, form.saidAs) !== undefined
   // Its own, or a group's it wrote over in its place (see `takenOver`).
   const has = (example: Starter) => (example[kind].some((thing) => thing.id === id) || (kind === 'policies' && writtenByStarter(handbook, example).includes(id))) && !example.bylaws?.sections.some(({ policy }) => policy === id)
-  const item = everyItemOf(handbook).find(
+  const item = itemsOf(handbook).find(
     ({ form, basic, starters }) => answered(form) && (kind === 'policies' && basic ? [...basic.policies, ...(basic.more ?? [])].includes(id) : !basic && starters.some(has))
   )
   if (item) return `checklist/${item.id}`
@@ -253,16 +315,92 @@ export const askedFor = (handbook: Handbook, kind: 'policies' | 'procedures', id
   return example && `starters/${example.id}`
 }
 
-export const itemIn = (handbook: Handbook, id: Id): Item | undefined => everyItemOf(handbook).find((item) => item.id === id)
+export const itemIn = (handbook: Handbook, id: Id): Item | undefined => {
+  const item = itemsOf(handbook).find((one) => one.id === id)
+  return item && inWords(handbook, item)
+}
+
+/** Everything settled in some documents, by the ids of the items: to ask of many at once. */
+export const settledIn = (handbook: Handbook): Set<Id> =>
+  new Set(itemsOf(handbook).flatMap((item) => (standingOfItem(handbook, item) === 'settled' ? [item.id] : [])))
+
+/**
+ * The standards that settle an item, where they are not just those its own
+ * questions or its example write. A group that wrote its documents long before
+ * it had a checklist has its own names for all of this, and what a rule fills
+ * is what says which it is.
+ */
+const SETTLED_BY: Readonly<Record<Id, readonly string[]>> = {
+  'name-and-purpose': ['procedure/mission'],
+  'who-belongs': ['membership/joining', 'membership/trial-membership'],
+  'membership-ends': ['membership/expulsion', 'membership/leaving', 'membership/discipline'],
+  electing: ['meetings/elections', 'meetings/nominations'],
+  meetings: ['meetings/regular-meetings', 'meetings/annual-meeting'],
+  'from-elsewhere': ['meetings/remote-participation'],
+  'conflicts-of-interest': ['procedure/conflicts-of-interest', 'meetings/conflicts-at-a-meeting'],
+  leading: ['membership/board', 'meetings/executive-committee', 'meetings/executive-meetings', 'meetings/board-quorum'],
+  directors: ['membership/directorship', 'membership/board-makeup'],
+  committees: ['procedure/committee-creation', 'procedure/committees', 'procedure/additional-committees', 'procedure/committee-makeup'],
+  grievances: ['membership/due-process', 'membership/grievances', 'membership/grievance-timing', 'membership/grievance-presiding', 'procedure/disputes'],
+  'adopting-a-budget': ['finances/budget', 'finances/budget-preparation'],
+  'paying-somebody-back': ['finances/reimbursement'],
+  'handling-a-complaint': ['membership/due-process', 'membership/grievance-timing', 'membership/grievance-presiding'],
+  'when-someone-is-hurt': ['operations/children', 'operations/incident-reports'],
+  'keeping-records': ['documents/records'],
+}
+
+const nameOf = (short: string) => short.replace('/', '.fairgarden.org/policies/')
+
+const standardsFor = (item: Item): Set<string> => {
+  if (item.from) return new Set()
+  if (Object.hasOwn(SETTLED_BY, item.id)) return new Set(SETTLED_BY[item.id].map(nameOf))
+  const usual = item.basic ? item.basic.policies : item.starters.flatMap(({ policies }) => policies.map(({ id }) => id))
+  return new Set(STANDARDS.flatMap((standard) => (standard.usual && usual.includes(standard.usual) ? [standard.name] : [])))
+}
+
+/** Those the bylaws ask about: a rule for joining does not say what is done when somebody asks to. */
+const OF_THE_BYLAWS = new Set(DEFAULT.filter(({ place }) => place === 'bylaws').flatMap((item) => [...standardsFor(item)]))
+
+/** What there is that fills one of its standards, under whatever name: sections of the bylaws, procedures that go by such a rule, and the rule itself where the P&P holds it. */
+const fillingFor = (handbook: Handbook, item: Item): { sections: Set<Section>; procedures: Set<Id>; policies: Set<Id> } => {
+  const standards = standardsFor(item)
+  const usual = new Set(STANDARDS.flatMap((standard) => (standard.usual && standards.has(standard.name) ? [standard.usual] : [])))
+  const fills = (id: Id) => {
+    if (!Object.hasOwn(handbook.policies, id)) return false
+    const { standard } = handbook.policies[id]
+    return standard ? standards.has(standard) : usual.has(id)
+  }
+  const held = handbook.pnp.chapters.flatMap(policiesHeld)
+  const inPnp = [...new Set(held)].filter(fills).flatMap((id) => (handbook.policies[id].covers ? [] : [handbook.policies[id]]))
+  if (item.place === 'bylaws') {
+    const sections = handbook.bylaws.articles.flatMap((article) => article.sections.filter((section) => !section.covers && policiesIn(section).some(fills)))
+    // Some have in their P&P what most have in their bylaws, such as their rules of order.
+    return { sections: new Set(sections), procedures: new Set(), policies: new Set(sections.length > 0 ? [] : inPnp.map(({ id }) => id)) }
+  }
+  const procedures = Object.values(handbook.procedures).filter((procedure) => !procedure.covers && procedure.steps.length > 0 && goesBy(procedure).some(fills))
+  const alone = inPnp.filter(({ standard }) => !(standard && OF_THE_BYLAWS.has(standard)))
+  return { sections: new Set(), procedures: new Set(procedures.map(({ id }) => id)), policies: new Set(alone.map(({ id }) => id)) }
+}
 
 /** Whether it has been settled, by whichever way. */
 export const standingOfItem = (handbook: Handbook, item: Item): Standing => {
+  const written = standingAsWritten(handbook, item)
+  if (written === 'settled' || written === 'started') return written
+  const { sections, procedures, policies } = fillingFor(handbook, item)
+  return sections.size + procedures.size + policies.size > 0 ? 'settled' : written
+}
+
+/** Those of some rules that the group has put in the P&P instead of its bylaws. */
+const movedOf = ({ pnp }: Handbook, rules: readonly Id[] = []): Id[] => (rules.length > 0 ? pnp.chapters.flatMap(({ policies }) => policies.filter((id) => rules.includes(id))) : [])
+
+/** By its own questions or example, or by what was said to settle it. */
+const standingAsWritten = (handbook: Handbook, item: Item): Standing => {
   const written = item.basic ? standingIn(handbook, item.basic) : 'open'
   if (written === 'settled') return 'settled'
   const sections = handbook.bylaws.articles.flatMap((article) => article.sections).filter(({ covers }) => covers === item.id)
   const procedures = Object.values(handbook.procedures).filter(({ covers }) => covers === item.id)
   if (sections.some(({ text, policy }) => text || policy) || procedures.some(({ steps }) => steps.length > 0)) return 'settled'
-  if (Object.values(handbook.policies).some(({ covers }) => covers === item.id)) return 'settled'
+  if (Object.values(handbook.policies).some(({ covers }) => covers === item.id) || movedOf(handbook, item.basic?.policies).length > 0) return 'settled'
   // An example settles a procedure by being there; a rule in the bylaws is the basic's to judge.
   const there = (example: Starter) =>
     item.place === 'pnp' && example.procedures.length > 0
@@ -274,30 +412,45 @@ export const standingOfItem = (handbook: Handbook, item: Item): Standing => {
 }
 
 interface Written {
-  sections: { section: Section; holder?: Origin }[]
-  procedures: { procedure: Procedure; holder?: Origin }[]
+  sections: ({ section: Section } & Whose)[]
+  procedures: ({ procedure: Procedure } & Whose)[]
   /** Those in no section, which are in the P&P. */
-  policies: { policy: Policy; holder?: Origin }[]
+  policies: ({ policy: Policy } & Whose)[]
 }
 
-/** What settles it, and whose that is where it is a parent's. */
+/** The parent's it is, where it is one's; and whether it is not to be changed here, for that or because the repository has it. */
+export interface Whose {
+  holder?: Origin
+  fixed: boolean
+}
+
+export const whoseIs = (handbook: Handbook, thing: { kind: 'articles' | 'policies' | 'procedures'; id: Id }): Whose => ({ holder: holderOf(handbook, thing), fixed: isFixed(handbook, thing) })
+
+/** Who will be able to read what settles it, once that is adopted: as most answer its questions, and by its examples. */
+export const readersOfItem = (handbook: Handbook, { basic, starters }: Item): Set<Readers> =>
+  readersWritten([...(basic ? builtHere(handbook, basic, usualAnswers(basic.questions)).policies : []), ...starters.flatMap(({ policies }) => policies)])
+
+/** What settles it, and whose that is. */
 export const writtenFor = (handbook: Handbook, item: Item): Written => {
   const rules = new Set([...(item.basic?.policies ?? []), ...(item.basic?.more ?? []), ...item.starters.flatMap(({ bylaws }) => bylaws?.sections.flatMap(({ policy }) => policy ?? []) ?? [])])
   const examples = new Set(item.place === 'pnp' ? item.starters.flatMap(({ procedures }) => procedures.map(({ id }) => id)) : [])
+  // Only where nothing else settles it: beside its own answers, a rule like it is another matter.
+  const filling = standingAsWritten(handbook, item) === 'settled' ? undefined : fillingFor(handbook, item)
   const sections = handbook.bylaws.articles.flatMap(({ id, sections }) =>
     sections
       // What another item's answers wrote is shown there.
-      .filter(({ covers, policy }) => covers === item.id || (!covers && item.place === 'bylaws' && policy !== undefined && rules.has(policy)))
-      .map((section) => ({ section, holder: holderOf(handbook, { kind: 'articles', id }) }))
+      .filter((section) => section.covers === item.id || (!section.covers && item.place === 'bylaws' && section.policy !== undefined && rules.has(section.policy)) || filling?.sections.has(section))
+      .map((section) => ({ section, ...whoseIs(handbook, { kind: 'articles', id }) }))
   )
+  const moved = new Set(movedOf(handbook, [...(item.basic?.policies ?? []), ...(item.basic?.more ?? [])]))
   return {
     sections,
     procedures: inOrder(handbook, 'procedures')
-      .filter(({ id, covers }) => covers === item.id || examples.has(id))
-      .map((procedure) => ({ procedure, holder: holderOf(handbook, { kind: 'procedures', id: procedure.id }) })),
+      .filter(({ id, covers }) => covers === item.id || examples.has(id) || filling?.procedures.has(id))
+      .map((procedure) => ({ procedure, ...whoseIs(handbook, { kind: 'procedures', id: procedure.id }) })),
     policies: inOrder(handbook, 'policies')
-      .filter(({ id, covers }) => covers === item.id && !sections.some(({ section }) => policiesIn(section).includes(id)))
-      .map((policy) => ({ policy, holder: holderOf(handbook, { kind: 'policies', id: policy.id }) })),
+      .filter(({ id, covers }) => (covers === item.id || moved.has(id) || filling?.policies.has(id)) && !sections.some(({ section }) => policiesIn(section).includes(id)))
+      .map((policy) => ({ policy, ...whoseIs(handbook, { kind: 'policies', id: policy.id }) })),
   }
 }
 
@@ -361,7 +514,7 @@ export const retitled = (title: string, after: Handbook, base: Handbook): string
  */
 
 const chapterOfOurs = (handbook: Handbook, title: string) =>
-  handbook.pnp.chapters.find((chapter) => chapter.title === title && !holderOf(handbook, { kind: 'chapters', id: chapter.id })) ?? addChapter(handbook, title)
+  handbook.pnp.chapters.find((chapter) => chapter.title === title && !isFixed(handbook, { kind: 'chapters', id: chapter.id })) ?? addChapter(handbook, title)
 
 /** Somewhere empty to write it: a section of the bylaws, or a procedure, whose id this answers. */
 export const writeItem = (handbook: Handbook, item: Item): Id | undefined => {
@@ -385,14 +538,14 @@ export const couldSettle = (handbook: Handbook, { place }: Item): { value: strin
   place === 'pnp'
     ? [
         ...inOrder(handbook, 'procedures')
-          .filter(({ id, covers, steps }) => !covers && steps.length > 0 && !holderOf(handbook, { kind: 'procedures', id }))
+          .filter(({ id, covers, steps }) => !covers && steps.length > 0 && !isFixed(handbook, { kind: 'procedures', id }))
           .map(({ id, title }) => ({ value: `procedures/${id}`, title })),
         ...policiesOfPnp(handbook)
-          .filter(({ id, covers }) => !covers && !holderOf(handbook, { kind: 'policies', id }))
+          .filter(({ id, covers }) => !covers && !isFixed(handbook, { kind: 'policies', id }))
           .map(({ id, title }) => ({ value: `policies/${id}`, title })),
       ]
     : handbook.bylaws.articles
-        .filter(({ id }) => !holderOf(handbook, { kind: 'articles', id }))
+        .filter(({ id }) => !isFixed(handbook, { kind: 'articles', id }))
         .flatMap((article) =>
           article.sections
             .filter(({ covers, text, policy }) => !covers && (text || policy))
@@ -451,16 +604,16 @@ export const candidatesIn = (handbook: Handbook): Candidate[] => {
 /**
  * What a group has already, to change rather than to write again: whatever of
  * the checklist it has settled, and each policy and procedure of its own. Not
- * a parent's, which is nobody's to change here.
+ * a parent's, nor the repository's, which are nobody's to change here.
  */
 export const oursIn = (handbook: Handbook): Candidate[] => [
   ...checklistOf(handbook).flatMap((item) => {
     const { sections, procedures, policies } = standingOfItem(handbook, item) === 'settled' ? writtenFor(handbook, item) : { sections: [], procedures: [], policies: [] }
-    return [...sections, ...procedures, ...policies].some(({ holder }) => !holder) ? [{ start: `item:${item.id}`, title: item.title, about: item.asks, to: `checklist/${item.id}` }] : []
+    return [...sections, ...procedures, ...policies].some(({ fixed }) => !fixed) ? [{ start: `item:${item.id}`, title: item.title, about: item.asks, to: `checklist/${item.id}` }] : []
   }),
   ...(['policies', 'procedures'] as const).flatMap((kind) =>
     inOrder(handbook, kind)
-      .filter(({ id }) => !holderOf(handbook, { kind, id }))
+      .filter(({ id }) => !isFixed(handbook, { kind, id }))
       .map(({ id, title, purpose }) => ({ start: `${kind}:${id}`, title: title || id, about: purpose ?? '', to: askedFor(handbook, kind, id) ?? `${kind}/${id}` }))
   ),
 ]

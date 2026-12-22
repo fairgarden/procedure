@@ -22,6 +22,9 @@ export const GET = () =>
       resource('handbooks', 'handbook', 'Handbook', ['get']),
       resource('revisions', 'revision', 'Revision', ['get', 'list']),
       resource('policyreviews', 'policyreview', 'PolicyReview', ['create']),
+      resource('policybundles', 'policybundle', 'PolicyBundle', ['create']),
+      { ...resource('policydeliveries', 'policydelivery', 'PolicyDelivery', ['create']), group: 'policy.fairgarden.org' },
+      resource('signatures', 'signature', 'Signature', ['create']),
       resource('keyrotations', 'keyrotation', 'KeyRotation', ['create']),
     ],
   })

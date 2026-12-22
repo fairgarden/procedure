@@ -441,6 +441,39 @@ export interface Messages {
    */
   ChangedSoFar: Message<Record<never, never>>
   /**
+   * Of what a draft adds or changes, how much is for anyone who comes by. The rest is not.
+   *
+   * ```ftl
+   * opens-title = Who can read this
+   * ```
+   */
+  OpensTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * opens-count = { $count ->
+   *     [one] Anyone can read one of the policies in this draft once it is adopted. Only people in your organization can read the rest.
+   *    *[other] Anyone can read { $count } of the policies in this draft once it is adopted. Only people in your organization can read the rest.
+   * }
+   * ```
+   */
+  OpensCount: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * opens-which = See which
+   * ```
+   */
+  OpensWhich: Message<Record<never, never>>
+  /**
+   * Before their titles.
+   *
+   * ```ftl
+   * closes = Anyone can read these now, and only people in your organization can once this is adopted:
+   * ```
+   */
+  Closes: Message<Record<never, never>>
+  /**
    * ```ftl
    * changed-nothing = Nothing yet: it all says what it did.
    * ```
@@ -648,6 +681,18 @@ export interface Messages {
   BringInNote: Message<Record<never, never>>
   /**
    * ```ftl
+   * edit-affiliates = Affiliated organizations
+   * ```
+   */
+  EditAffiliates: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * edit-affiliates-note = Groups that go by your documents, such as the gardens of a land trust.
+   * ```
+   */
+  EditAffiliatesNote: Message<Record<never, never>>
+  /**
+   * ```ftl
    * edit-local = What you ask of local groups
    * ```
    */
@@ -834,6 +879,111 @@ export interface Messages {
   HeldArticles: Message<{
     name: string | number | NumberValue | Date | DateValue
   }>
+  /**
+   * Over the editors of the bylaws, of the P&P's chapters, and of the positions and committees.
+   *
+   * ```ftl
+   * repository-articles = The articles kept in the repository come first, and are changed there. Yours go after them.
+   * ```
+   */
+  RepositoryArticles: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * repository-chapters = The chapters kept in the repository come first, and are changed there. Yours go after them.
+   * ```
+   */
+  RepositoryChapters: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * repository-structure = These are kept in the repository, and are changed there: { $titles }.
+   * ```
+   */
+  RepositoryStructure: Message<{
+    titles: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * Over a draft that changes something of the repository's: it is written there as it is written here.
+   *
+   * ```ftl
+   * public-draft = This changes something public, so anybody can read this draft too, as you write it.
+   * ```
+   */
+  PublicDraft: Message<Record<never, never>>
+  /**
+   * The same, where only some people can read what it changes.
+   *
+   * ```ftl
+   * protected-draft = This changes something protected. Whoever can see the files this site is built from can read this draft too, as you write it.
+   * ```
+   */
+  ProtectedDraft: Message<Record<never, never>>
+  /**
+   * Over a draft that cannot go to the repository by itself. Before a list of what it goes by, each by its name.
+   *
+   * ```ftl
+   * needs-title = This goes by something that is kept only here
+   * ```
+   */
+  NeedsTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * needs-note = What this changes is kept with the files this site is built from, and has to work there by itself. It goes by what is listed here, which was adopted on this site and is not there. Nothing more of this draft is sent until that is.
+   * ```
+   */
+  NeedsNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * needs-public = Anybody can read what is there.
+   * ```
+   */
+  NeedsPublic: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * needs-protected = Whoever can see those files could read it from then on.
+   * ```
+   */
+  NeedsProtected: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * needs-or-else = Or change this draft, so that it does not go by them.
+   * ```
+   */
+  NeedsOrElse: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * needs-officer = An officer can have them put there too.
+   * ```
+   */
+  NeedsOfficer: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * needs-more = { $count ->
+   *     [one] and one more
+   *    *[other] and { $count } more
+   *   }
+   * ```
+   */
+  NeedsMore: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * needs-send = Put Them There Too
+   * ```
+   */
+  NeedsSend: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * for-keepers-note = Where this is in the repository.
+   * ```
+   */
+  ForKeepersNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * repository-local = What you ask of your local groups is kept in the repository, and is changed there.
+   * ```
+   */
+  RepositoryLocal: Message<Record<never, never>>
   /**
    * ```ftl
    * no-procedures-yet = No procedures yet. What is one thing your group does again and again?
@@ -1189,6 +1339,14 @@ export interface Messages {
    */
   TakeBack: Message<Record<never, never>>
   /**
+   * For one that everybody agreed to, before it is in force: an officer's to do.
+   *
+   * ```ftl
+   * take-it-back = Take It Back
+   * ```
+   */
+  TakeItBack: Message<Record<never, never>>
+  /**
    * ```ftl
    * give-up = Give Up This Draft
    * ```
@@ -1313,6 +1471,58 @@ export interface Messages {
    * ```
    */
   NeedVoteEarly: Message<Record<never, never>>
+  /**
+   * What everyone who votes adopted, such as a budget, or is to adopt.
+   *
+   * ```ftl
+   * need-members = Everyone who votes adopts this, at a meeting
+   * ```
+   */
+  NeedMembers: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * need-members-ahead = The meeting is still to come.
+   * ```
+   */
+  NeedMembersAhead: Message<Record<never, never>>
+  /**
+   * Before the titles of the rules, each a link.
+   *
+   * ```ftl
+   * need-members-by = It goes by:
+   * ```
+   */
+  NeedMembersBy: Message<Record<never, never>>
+  /**
+   * Shown once enough voted for it, where a rule also asks something else.
+   *
+   * ```ftl
+   * need-members-also = That also asks something the count does not show, for whoever was there to know.
+   * ```
+   */
+  NeedMembersAlso: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * need-consent = { $by } agrees to it, in writing
+   * ```
+   */
+  NeedConsent: Message<{
+    by: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * need-consent-on = On { DATETIME($date, dateStyle: "long", timeZone: "UTC") }
+   * ```
+   */
+  NeedConsentOn: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * ```ftl
+   * need-consent-none = Written down with the vote, once it has
+   * ```
+   */
+  NeedConsentNone: Message<Record<never, never>>
   /**
    * ```ftl
    * need-objections = { $names } asked for changes
@@ -1441,6 +1651,20 @@ export interface Messages {
    * ```
    */
   VoteMinutes: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * vote-agreed-on = The day { $by } agreed to it, in writing
+   * ```
+   */
+  VoteAgreedOn: Message<{
+    by: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * vote-agreed-on-note = Left empty until it has.
+   * ```
+   */
+  VoteAgreedOnNote: Message<Record<never, never>>
   /**
    * ```ftl
    * save-vote = Save the Vote
@@ -2864,6 +3088,24 @@ export interface Messages {
   SaveExample: Message<Record<never, never>>
   /**
    * ```ftl
+   * readers-title = Who can read it
+   * ```
+   */
+  ReadersTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * readers-label = Once it is adopted, who can read it?
+   * ```
+   */
+  ReadersLabel: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * readers-note = People read the terms of membership before they join: how to become a member, and what that gives them and asks of them. The privacy policy says what is kept about somebody, and who gets it.
+   * ```
+   */
+  ReadersNote: Message<Record<never, never>>
+  /**
+   * ```ftl
    * placed-in-bylaws = This is in your bylaws. Changing it takes a vote at a meeting.
    * ```
    */
@@ -3080,6 +3322,18 @@ export interface Messages {
   UnannouncedShare: Message<Record<never, never>>
   /**
    * ```ftl
+   * changes-consent = Another organization that has to agree as well
+   * ```
+   */
+  ChangesConsent: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * changes-consent-note = Such as the one yours supports, or is a part of. Left empty, nobody else has to.
+   * ```
+   */
+  ChangesConsentNote: Message<Record<never, never>>
+  /**
+   * ```ftl
    * local = What you ask of local groups
    * ```
    */
@@ -3160,6 +3414,283 @@ export interface Messages {
    * ```
    */
   LocalAdd: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * affiliates = Affiliated organizations
+   * ```
+   */
+  Affiliates: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * affiliates-lede = The groups that go by your documents as well as their own, and what makes each of them one.
+   * ```
+   */
+  AffiliatesLede: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * affiliations = What a group can be to you
+   * ```
+   */
+  Affiliations: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * affiliations-note = Such as a member, or a licensee. Your documents say what makes a group one.
+   * ```
+   */
+  AffiliationsNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * affiliation-name = What is one called?
+   * ```
+   */
+  AffiliationName: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * affiliation-set-in = Where do your documents say what makes one?
+   * ```
+   */
+  AffiliationSetIn: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * affiliation-set-in-unsaid = Not said
+   * ```
+   */
+  AffiliationSetInUnsaid: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * new-affiliation = Another one
+   * ```
+   */
+  NewAffiliation: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * new-affiliation-example = Licensee
+   * ```
+   */
+  NewAffiliationExample: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * add-affiliation = Add It
+   * ```
+   */
+  AddAffiliation: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * who-is-affiliated = Who they are
+   * ```
+   */
+  WhoIsAffiliated: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * who-is-affiliated-note = Adopted like everything else here, so a group is one from the day a version says it is.
+   * ```
+   */
+  WhoIsAffiliatedNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * affiliate-name = Its name, in full
+   * ```
+   */
+  AffiliateName: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * affiliate-is = What is it to you?
+   * ```
+   */
+  AffiliateIs: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * affiliate-url = The address of its own bylaws and procedures
+   * ```
+   */
+  AffiliateUrl: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * affiliate-url-note = If it has a site like this one. It is told there what you adopt, and may read your documents, as nobody else may who is not a member here.
+   * ```
+   */
+  AffiliateUrlNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * new-affiliate = Another organization
+   * ```
+   */
+  NewAffiliate: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * new-affiliate-example = Maple Street Garden
+   * ```
+   */
+  NewAffiliateExample: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * add-affiliate = Add an Organization
+   * ```
+   */
+  AddAffiliate: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * pnp-affiliates-within = Days they have to go by a change to your documents
+   * ```
+   */
+  PnpAffiliatesWithin: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * pnp-affiliates-within-note = Each of them looks over what changed first, beside its own documents, and is told the date.
+   * ```
+   */
+  PnpAffiliatesWithinNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * bindings = Who is bound to what
+   * ```
+   */
+  Bindings: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * bindings-note = An agreement stays as it was adopted, whoever signs it. Each organization bound by it has a policy of its own here, with what was settled for them.
+   * ```
+   */
+  BindingsNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * binding-who = Who is bound?
+   * ```
+   */
+  BindingWho: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * binding-who-title = Who
+   * ```
+   */
+  BindingWhoTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * binding-to-what = To what?
+   * ```
+   */
+  BindingToWhat: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * binding-signed = Signatures
+   * ```
+   */
+  BindingSigned: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * binding-signed-yes = It takes both sides to sign
+   * ```
+   */
+  BindingSignedYes: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * binding-signed-note = As an agreement does. Adopting this authorizes it, and it takes effect once both have signed.
+   * ```
+   */
+  BindingSignedNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * start-binding = Write It
+   * ```
+   */
+  StartBinding: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * binding-to = What they keep to
+   * ```
+   */
+  BindingTo: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * binding-more = Bind them to something else too
+   * ```
+   */
+  BindingMore: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * binding-more-document = A part of the documents
+   * ```
+   */
+  BindingMoreDocument: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * binding-more-policy = One policy by itself
+   * ```
+   */
+  BindingMorePolicy: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * binding-add = Add It
+   * ```
+   */
+  BindingAdd: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * binding-terms = Settled for them
+   * ```
+   */
+  BindingTerms: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * binding-terms-note = What those policies ask that is the same for them every time. It is not asked again, and nobody can answer it another way.
+   * ```
+   */
+  BindingTermsNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * binding-clear = Ask It Each Time
+   * ```
+   */
+  BindingClear: Message<Record<never, never>>
+  /**
+   * $title is the policy that asks these things.
+   *
+   * ```ftl
+   * binding-settle-more = Settle what “{ $title }” asks
+   * ```
+   */
+  BindingSettleMore: Message<{
+    /**
+     * is the policy that asks these things.
+     */
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * binding-settle = Settle These
+   * ```
+   */
+  BindingSettle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * binding-words = In words
+   * ```
+   */
+  BindingWords: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * binding-words-note = The first sentence and the list follow what is above. Add whatever else was agreed.
+   * ```
+   */
+  BindingWordsNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * binding-why-title = Why, and anything else
+   * ```
+   */
+  BindingWhyTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * binding-signed-next = Once this is adopted, it is signed on its own page.
+   * ```
+   */
+  BindingSignedNext: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * binding-signed-already = This has been signed. What you change takes effect once both sides have signed the change.
+   * ```
+   */
+  BindingSignedAlready: Message<Record<never, never>>
   /**
    * ```ftl
    * outline = Chapters
@@ -3282,6 +3813,24 @@ export interface Messages {
   PositionOn: Message<Record<never, never>>
   /**
    * ```ftl
+   * position-signs = Signing
+   * ```
+   */
+  PositionSigns: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * position-signs-yes = Signs for the group what it has agreed to
+   * ```
+   */
+  PositionSignsYes: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * position-signs-note = Such as an agreement with another organization. The president does, while nobody is said to.
+   * ```
+   */
+  PositionSignsNote: Message<Record<never, never>>
+  /**
+   * ```ftl
    * new-position = New position
    * ```
    */
@@ -3366,10 +3915,18 @@ export interface Messages {
   ChapterIntro: Message<Record<never, never>>
   /**
    * ```ftl
-   * chapter-owner = Looked after by
+   * chapter-owner = Changes are approved by
    * ```
    */
   ChapterOwner: Message<Record<never, never>>
+  /**
+   * In a list with the committees: whoever has a vote, at a meeting.
+   *
+   * ```ftl
+   * chapter-owner-everyone = Everyone who votes, at a meeting
+   * ```
+   */
+  ChapterOwnerEveryone: Message<Record<never, never>>
   /**
    * ```ftl
    * chapter-empty = Nothing in it yet.
@@ -3664,6 +4221,14 @@ export interface Messages {
   ProblemPolicyPlacedTwice: Message<Record<never, never>>
   /**
    * ```ftl
+   * problem-value-missing = It says { $what } where a value was meant to go, and has none called that.
+   * ```
+   */
+  ProblemValueMissing: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
    * problem-policy-unused = No step of a procedure uses it.
    * ```
    */
@@ -3782,6 +4347,14 @@ export interface Messages {
    * ```
    */
   ProblemInheritedChanged: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-repository-changed = “{ $what }” is kept in the repository, and has been changed here. Bring this draft up to date to put it back.
+   * ```
+   */
+  ProblemRepositoryChanged: Message<{
     what: string | number | NumberValue | Date | DateValue
   }>
   /**
@@ -4199,12 +4772,92 @@ export interface Messages {
   ProblemCommitteeWithoutHead: Message<Record<never, never>>
   /**
    * ```ftl
+   * problem-more-appointed-than-directors = Another organization appoints as many directors as there can be, or more: there are { $what } at most. Change either number, or say that it appoints all of them.
+   * ```
+   */
+  ProblemMoreAppointedThanDirectors: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
    * problem-committee-head-unknown = Its head or its secretary, { $what }, is no position on it. The two are different positions, each sitting on the committee.
    * ```
    */
   ProblemCommitteeHeadUnknown: Message<{
     what: string | number | NumberValue | Date | DateValue
   }>
+  /**
+   * ```ftl
+   * problem-binding-unknown-who = It binds somebody your documents no longer have: { $what }.
+   * ```
+   */
+  ProblemBindingUnknownWho: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-binding-unknown-policy = It binds them to something your documents no longer have: { $what }.
+   * ```
+   */
+  ProblemBindingUnknownPolicy: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-binding-to-nothing = It binds them to nothing.
+   * ```
+   */
+  ProblemBindingToNothing: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * problem-binding-signed-by-many = It binds each one of a kind, and takes signatures. Each signs for itself, so bind each by a policy of its own.
+   * ```
+   */
+  ProblemBindingSignedByMany: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * problem-binding-term-misfit = What it settles is not an answer to what the policy asks: { $what }.
+   * ```
+   */
+  ProblemBindingTermMisfit: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-binding-terms-differ = Another policy settles this for them another way: { $what }.
+   * ```
+   */
+  ProblemBindingTermsDiffer: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-affiliate-unnamed = It needs a name.
+   * ```
+   */
+  ProblemAffiliateUnnamed: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * problem-affiliate-unknown-affiliation = It is down as something your documents no longer have: { $what }.
+   * ```
+   */
+  ProblemAffiliateUnknownAffiliation: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-affiliate-same-address = It has the same address as { $what }, which is then told, and signs, for both. Give each its own.
+   * ```
+   */
+  ProblemAffiliateSameAddress: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-affiliate-is-nothing = Nothing says what it is to you, such as a member or a licensee.
+   * ```
+   */
+  ProblemAffiliateIsNothing: Message<Record<never, never>>
   /**
    * ```ftl
    * problem-chapter-untitled = It needs a title.

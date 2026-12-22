@@ -6,6 +6,7 @@ import { isOpen } from '@fairgarden/procedure/lib/handbook/checklist'
 import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import { signInHref, type Place } from '@fairgarden/procedure/lib/href'
 import { Link } from '@fairgarden/procedure/lib/link'
+import { followedBy } from '@fairgarden/procedure/lib/parents'
 import { Checklist } from '@fairgarden/procedure/lib/ui/Checklist'
 import { DisagreementList, InconsistencyList } from '@fairgarden/procedure/lib/ui/Inconsistencies'
 import { KeepAll, SuggestionList } from '@fairgarden/procedure/lib/ui/Suggestions'
@@ -15,7 +16,9 @@ import { UpkeepList } from '@fairgarden/procedure/lib/ui/Upkeep'
 import { worthLookingOver } from '@fairgarden/procedure/lib/upkeep'
 import { DraftState } from '@fairgarden/procedure/lib/ui/DraftState'
 import { Note, Page, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
+import { ToSign, WaitingNotice } from '@fairgarden/procedure/lib/ui/Waiting'
 import { Row, Rows } from '@fairgarden/procedure/lib/ui/Rows'
+import { MembersOnly } from '@fairgarden/procedure/lib/ui/MembersOnly'
 import { viewerOf, type PageProps } from '@fairgarden/procedure/lib/viewer'
 import { Locale } from './_locales'
 
@@ -29,11 +32,11 @@ const ERRORS: Record<string, ReactNode> = {
 /** As many as are in view of a list of things to look over; the rest are a press away. */
 const FEW = 3
 
-/** What is in force and what is on its way; or, for someone not signed in, the way in. */
+/** What is in force and what is on its way; or, for someone not signed in, the way in; or, for someone who is no member, how to be one. */
 export default async function Home({ params, searchParams }: PageProps & { searchParams: Promise<{ error?: string }> }) {
   const { tenant, locale } = await params
   const place: Place = { tenant, locale }
-  const { site, standing } = await viewerOf(tenant)
+  const { site, session, standing, outsider } = await viewerOf(tenant)
   const { error } = await searchParams
   const failed = error ? (
     <Alert status="warning" statusLabel={<Locale.StatusWarning />} title={<Locale.ErrorTitle />}>
@@ -41,7 +44,15 @@ export default async function Home({ params, searchParams }: PageProps & { searc
     </Alert>
   ) : null
 
-  if (!standing) {
+  if (outsider) {
+    return (
+      <MembersOnly site={site} place={place} who={outsider.email ?? outsider.name}>
+        {failed}
+      </MembersOnly>
+    )
+  }
+
+  if (!session || !standing) {
     return (
       <Page title={<Locale.Welcome />} lede={<Locale.WelcomeLede />}>
         {failed}
@@ -55,6 +66,7 @@ export default async function Home({ params, searchParams }: PageProps & { searc
   }
 
   const { adoption, handbook, drafts, listed, inconsistencies, disagreements, suggestions, writing, about } = await checklistNow(site.tenant, standing)
+  const followed = await followedBy(site)
   const due = adoption && standing.drafts ? await worthLookingOver(site.tenant, handbook) : []
   const { organization, bylaws, procedures, policies } = handbook
 
@@ -153,6 +165,8 @@ export default async function Home({ params, searchParams }: PageProps & { searc
       lede={!adoption ? writing ? <Locale.OverviewLedeWriting /> : <Locale.OverviewLedeNew /> : organization.name ? <Locale.OverviewLede organization={organization.name} /> : <Locale.OverviewLedeUnnamed />}
     >
       {failed}
+      {standing.drafts ? followed.organizations.map((parent) => <WaitingNotice key={parent.id} parent={parent} organization={organization} now={new Date()} />) : null}
+      <ToSign handbook={handbook} followed={followed} session={session} standing={standing} place={place} />
       {start}
       {left ? checklist : null}
       {due.length > 0 ? (
@@ -188,6 +202,15 @@ export default async function Home({ params, searchParams }: PageProps & { searc
               }
             />
             <Row level={3} href="/bylaws" title={<Locale.Bylaws />} meta={<Locale.CountArticles count={bylaws.articles.length} />} />
+            {followed.organizations.map(({ id, name, handbook: theirs }) => (
+              <Row
+                key={id}
+                level={3}
+                href={`/parents/${id}/${theirs.pnp.chapters.length > 0 ? 'procedures' : 'bylaws'}`}
+                title={theirs.pnp.chapters.length > 0 ? <Locale.PoliciesAndProceduresOf organization={name} /> : <Locale.BylawsOf organization={name} />}
+                meta={<Locale.AppliesHere />}
+              />
+            ))}
             <Row
               level={3}
               href="/inconsistencies"

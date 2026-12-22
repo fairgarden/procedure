@@ -28,8 +28,8 @@ export const CHANGES: Record<ChangeKind, ReactNode> = {
 
 const titleOf = (path: string, sides: readonly Handbook[]): string => {
   const id = path.slice(path.indexOf('/') + 1).replace(/\.json$/, '')
-  for (const { policies, procedures, committees, positions, origins } of sides) {
-    const title = path.startsWith('policies/') ? policies[id]?.title : path.startsWith('procedures/') ? procedures[id]?.title : path.startsWith('positions/') ? positions[id]?.title : path.startsWith('origins/') ? origins[id]?.name : committees[id]?.name
+  for (const { policies, procedures, committees, positions, affiliations, affiliates, origins } of sides) {
+    const title = path.startsWith('affiliations/') ? affiliations[id]?.name : path.startsWith('affiliates/') ? affiliates[id]?.name : path.startsWith('policies/') ? policies[id]?.title : path.startsWith('procedures/') ? procedures[id]?.title : path.startsWith('positions/') ? positions[id]?.title : path.startsWith('origins/') ? origins[id]?.name : committees[id]?.name
     if (title) return title
   }
   return id

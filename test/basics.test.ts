@@ -239,6 +239,9 @@ describe('the basics', () => {
       const fresh = buildAll(second)
       // A name left empty keeps the one there was.
       again.organization.name = fresh.organization.name
+      // So does how many directors there can be, for a board that decides alone again one day.
+      const [kept, asked] = [again.answers?.directors, fresh.answers?.directors]
+      for (const id of ['fewest', 'most']) if (kept && asked && !(id in asked)) delete kept[id]
       expect(again).toEqual(fresh)
     }
   })
@@ -284,8 +287,15 @@ const randomAnswer = (question: Question, random: () => number): unknown => {
   }
 }
 
-const randomAnswers = (random: () => number): Record<string, Given> =>
-  Object.fromEntries(BASICS.map((basic) => [basic.id, Object.fromEntries(basic.questions.map((question) => [question.id, randomAnswer(question, random)]))]))
+const randomAnswers = (random: () => number): Record<string, Given> => {
+  const given = Object.fromEntries(BASICS.map((basic) => [basic.id, Object.fromEntries(basic.questions.map((question) => [question.id, randomAnswer(question, random)]))]))
+  // Nobody appoints more directors than there are: that is refused, and a draft says so.
+  const atLeast = (basic: string, question: string, least: number) => (given[basic][question] = String(Math.max(least, Number(given[basic][question]))))
+  atLeast('leading', 'directors', 3)
+  atLeast('directors', 'most', 3)
+  for (const basic of ['leading', 'who-belongs']) given[basic]['appointed-seats'] = '2'
+  return given
+}
 
 const SETS = 200
 const BATCH = 20

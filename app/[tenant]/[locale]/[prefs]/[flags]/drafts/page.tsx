@@ -1,19 +1,15 @@
 import type { Metadata } from 'next'
 import { Button } from '@fairgarden/design/actions/button'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
-import { canPromote, draftsOf, inForce } from '@fairgarden/procedure/lib/drafts'
-import { knownIn, type KnownGroups } from '@fairgarden/procedure/lib/groups'
+import { canPromote, draftCount, draftsOf, inForce, OVER } from '@fairgarden/procedure/lib/drafts'
 import { blankCandidates, candidatesIn, oursIn } from '@fairgarden/procedure/lib/handbook/checklist'
-import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
-import type { Organization } from '@fairgarden/procedure/lib/handbook/model'
 import { Link } from '@fairgarden/procedure/lib/link'
-import { namesOf, adHocGroupsOf } from '@fairgarden/procedure/lib/people'
-import type { Draft } from '@fairgarden/procedure/lib/schema'
+import { pagesIn, pagingOf } from '@fairgarden/procedure/lib/paging'
+import { DraftRows, saidOf } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/DraftRows'
 import { StartDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/StartDraft'
-import { DraftState } from '@fairgarden/procedure/lib/ui/DraftState'
 import { GroupName, groupsIn } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Groups'
 import { Note, Page, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
-import { Row, Rows } from '@fairgarden/procedure/lib/ui/Rows'
+import { Pages } from '@fairgarden/procedure/lib/ui/Pages'
 import { readerOf, type PageProps } from '@fairgarden/procedure/lib/viewer'
 import { LocaleDrafts } from './_locales'
 import { startDraft } from './actions'
@@ -22,54 +18,33 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: await LocaleDrafts.Drafts.text() }
 }
 
-function DraftRows({ drafts, names, known, organization }: { drafts: Draft[]; names: Map<string, string>; known: KnownGroups; organization: Organization }) {
-  return (
-    <Rows>
-      {drafts.map((draft) => (
-        <Row
-          key={draft.id}
-          href={`/drafts/${draft.id}`}
-          title={draft.title}
-          meta={
-            <>
-              <DraftState state={draft.state} /> <LocaleDrafts.ByAuthor name={names.get(draft.author) ?? draft.author} /> ·{' '}
-              {draft.groups.map((group) => (
-                <span key={group}>
-                  <GroupName group={group} known={known} /> ·{' '}
-                </span>
-              ))}
-              <LocaleDrafts.Updated date={localTo(organization, draft.updatedAt)} />
-            </>
-          }
-        >
-          {draft.summary}
-        </Row>
-      ))}
-    </Rows>
-  )
-}
+const A_PAGE = 25
+/** Of what is finished: the rest have a page of their own. */
+const LATEST = 5
 
-/** Every draft, and the way to start one. */
-export default async function DraftsPage({ params }: PageProps) {
+/** Every draft underway, and the way to start one. */
+export default async function DraftsPage({ params, searchParams }: PageProps & { searchParams: Promise<{ page?: string }> }) {
   const { site, place, standing } = await readerOf(params, '/drafts')
-  const [underway, finished, { adoption, handbook }, adHoc] = await Promise.all([
-    draftsOf(site.tenant),
-    draftsOf(site.tenant, ['adopted', 'closed']),
+  const underwayCount = await draftCount(site.tenant)
+  const paging = pagingOf(await searchParams, A_PAGE, underwayCount)
+  const [underway, finished, finishedCount, { adoption, handbook }] = await Promise.all([
+    draftsOf(site.tenant, undefined, paging),
+    draftsOf(site.tenant, OVER, { limit: LATEST }),
+    draftCount(site.tenant, OVER),
     inForce(site.tenant),
-    adHocGroupsOf(site.tenant),
   ])
-  const names = await namesOf(site.tenant, [...underway, ...finished].map(({ author }) => author), await Locale.Unnamed.text())
-  const known = knownIn(handbook, adHoc)
+  const { names, known } = await saidOf(site.tenant, handbook, [...underway, ...finished])
 
   return (
     <Page title={<LocaleDrafts.Drafts />} lede={<LocaleDrafts.DraftsLede />}>
       {underway.length > 0 ? (
-        <DraftRows drafts={underway} names={names} known={known} organization={handbook.organization} />
+        <DraftRows drafts={underway} names={names} known={known} organization={handbook.organization} level={2} />
       ) : (
         <Note>
           {finished.length > 0 ? <Locale.NoDrafts /> : <LocaleDrafts.NoDrafts />}
         </Note>
       )}
+      <Pages path="/drafts" page={paging.page} count={pagesIn(underwayCount, paging)} />
       {canPromote() ? (
         <Stack row>
           <Button render={<Link href="/drafts/promote" />} nativeButton={false}>
@@ -78,7 +53,7 @@ export default async function DraftsPage({ params }: PageProps) {
         </Stack>
       ) : null}
       {/* Before there is anything, this is the quick way in: the form under it is for one thing at a time. */}
-      {!adoption && underway.length === 0 && standing.drafts ? (
+      {!adoption && underwayCount === 0 && standing.drafts ? (
         <Section title={<Locale.FirstTitle />}>
           <p>
             <Locale.FirstAbout />
@@ -110,7 +85,14 @@ export default async function DraftsPage({ params }: PageProps) {
       </Section>
       {finished.length > 0 ? (
         <Section title={<LocaleDrafts.DraftsFinished />}>
-          <DraftRows drafts={finished} names={names} known={known} organization={handbook.organization} />
+          <DraftRows drafts={finished} names={names} known={known} organization={handbook.organization} level={3} />
+          {finishedCount > finished.length ? (
+            <Stack row>
+              <Button render={<Link href="/drafts/finished" />} nativeButton={false}>
+                <LocaleDrafts.DraftsFinishedAll count={finishedCount} />
+              </Button>
+            </Stack>
+          ) : null}
         </Section>
       ) : null}
     </Page>

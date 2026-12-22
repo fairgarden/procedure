@@ -25,10 +25,16 @@ const ERRORS: Record<NonNullable<ActionState['error']>, ReactNode> = {
   needs_not_met: <Locale.ErrorNeedsNotMet />,
   session_ended: <Locale.ErrorSessionEnded />,
   incomplete: <Locale.ErrorIncomplete />,
+  address: <Locale.ErrorAddress />,
   numbers: <Locale.ErrorNumbers />,
   unreadable: <Locale.ErrorUnreadable />,
   unfit: <Locale.ErrorUnfit />,
   held: <Locale.ErrorHeld />,
+  in_repository: <Locale.ErrorInRepository />,
+  on_its_way: <Locale.ErrorOnItsWay />,
+  unanswered: <Locale.ErrorUnanswered />,
+  unknown_key: <Locale.ErrorUnknownKey />,
+  signs_there: <Locale.ErrorSignsThere />,
   unknown: <Locale.ErrorUnknown />,
 }
 
