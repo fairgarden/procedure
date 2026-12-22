@@ -7,13 +7,14 @@
 #   organization's own documents say first, then those of each it follows.
 package org.fairgarden.authorities.policies.steps
 
+import data.org.fairgarden.authorities.documents
 import data.org.fairgarden.authorities.policies.organizations
 import rego.v1
 
 # Every step of every procedure each organization's documents have: its namespace, the step's id, and who does it.
 known contains [namespace, id, step] if {
-	some namespace, procedure
-	steps := data.handbook[namespace].procedures[procedure].step_responsibilities
+	some namespace, procedures in documents.steps
+	some steps in procedures
 	some id, step in steps
 }
 
