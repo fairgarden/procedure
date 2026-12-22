@@ -56,8 +56,16 @@ interface Entry {
   clauseOf?: Record<string, string[]>
 }
 
-/** A memory far larger than any handbook needs, and no larger, whatever it is asked. */
-const MEMORY = { initial: 5, maximum: 1024 }
+/**
+ * The memory a handbook starts with, and may grow to: far larger than any
+ * needs, and no larger, whatever it is asked. Everything its rules have to say
+ * is written there before the first answer, which takes at most as many pages,
+ * of 64 KB, as their WebAssembly has, beside those it works in.
+ */
+const memoryFor = (wasm: Uint8Array) => {
+  const initial = 5 + Math.ceil(wasm.byteLength / 65_536)
+  return { initial, maximum: Math.max(1024, 2 * initial) }
+}
 /** No choice is longer than an id; no string longer than this can be a fact anyone can use. */
 const MAX_STRING = 200
 /** When the bundle does not say which facts a policy reads. */
@@ -179,7 +187,7 @@ export const openBundle = async (archive: Uint8Array): Promise<Evaluator> => {
   let policy: Awaited<ReturnType<typeof loadPolicy>>
   try {
     bundle = await readBundle(archive, { allowUnsigned: true })
-    policy = await loadPolicy(bundle.wasm, MEMORY, BUILTINS)
+    policy = await loadPolicy(bundle.wasm, memoryFor(bundle.wasm), BUILTINS)
     policy.setData(isRecord(bundle.data) ? bundle.data : {})
   } catch (error) {
     throw new EvaluationError(`The compiled handbook would not open: ${error instanceof Error ? error.message : String(error)}`, { cause: error })
