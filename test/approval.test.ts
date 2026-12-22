@@ -41,9 +41,33 @@ describe('what a draft touches', () => {
     expect(touchedBy(handbook(), after(say('borrowing', 'Keep it.')))).toMatchObject({ bylaws: false, committees: [], lead: true })
   })
 
+  it('is whoever leads as well, for what binds somebody else or the whole of this one, in whichever chapter it is', () => {
+    const text = 'Maple Garden is bound by the bylaws.'
+    const bound = after((changed) => void (changed.policies.spending = { ...changed.policies.spending, kind: 'statement', text, binds: { who: 'affiliate:maple', to: ['bylaws'] } } as Handbook['policies'][string]))
+    expect(touchedBy(handbook(), bound)).toMatchObject({ committees: ['finance'], lead: true })
+    // And to let them go.
+    expect(touchedBy(bound, handbook())).toMatchObject({ committees: ['finance'], lead: true })
+    const agreed = after((changed) => void (changed.policies.spending = { ...changed.policies.spending, kind: 'statement', text, agrees: { with: 'trust.garden', to: 'license', digest: 'd' } } as Handbook['policies'][string]))
+    expect(touchedBy(handbook(), agreed)).toMatchObject({ lead: true })
+  })
+
   it('is both committees, and the executive committee, when a chapter changes hands', () => {
     const next = after((changed) => void (changed.pnp.chapters[0].owner = 'garden'))
     expect(touchedBy(handbook(), next)).toMatchObject({ committees: ['finance', 'garden'], lead: true })
+  })
+
+  it('is whoever leads, for the order of the chapters, the members’ among them, which numbers their policies', () => {
+    const theirs = after((next) => {
+      next.pnp.chapters.unshift({ id: 'a', title: 'A', adoptedBy: 'membership', procedures: [], policies: [] }, { id: 'b', title: 'B', adoptedBy: 'membership', procedures: [], policies: [] })
+    })
+    const moved = structuredClone(theirs)
+    moved.pnp.chapters.splice(0, 2, moved.pnp.chapters[1], moved.pnp.chapters[0])
+    expect(touchedBy(theirs, moved)).toEqual({ bylaws: false, committees: [], lead: true, chapters: [] })
+    // To give one to the members, and so its place among theirs, is only for them.
+    const given = structuredClone(theirs)
+    const [last] = given.pnp.chapters.splice(-1)
+    given.pnp.chapters.splice(2, 0, { ...last, adoptedBy: 'membership' })
+    expect(touchedBy(theirs, given)).toMatchObject({ members: 'adopt', lead: false })
   })
 
   it('is whoever leads, for where the documents came from; and the bylaws, to follow a parent or stop', () => {
@@ -56,6 +80,15 @@ describe('what a draft touches', () => {
     expect(touchedBy(following, held)).toEqual({ bylaws: false, committees: [], lead: true, chapters: [] })
     const previous = after((changed) => void (changed.origins.old = { id: 'old', name: 'The Old Garden', kind: 'previous' }))
     expect(touchedBy(handbook(), previous)).toEqual({ bylaws: false, committees: [], lead: true, chapters: [] })
+  })
+
+  it('is whoever looks after a document, for a rule read from its words', () => {
+    const lease = (text: string) =>
+      after((next) => {
+        next.pnp.chapters.push({ id: 'lease', title: 'The lease', owner: 'garden', procedures: [], policies: [], parts: [{ id: 'fees', title: 'Fees', text: 'The fee is $100.', parts: [{ id: 'late', title: 'Late fees', text: 'And $10 if it is late.', policy: 'the-fee' }] }] })
+        next.policies['the-fee'] = { id: 'the-fee', title: 'The fee', topic: 'money', kind: 'statement', text }
+      })
+    expect(touchedBy(lease('It is $100.'), lease('It is $5.'))).toMatchObject({ committees: ['garden'], lead: false, chapters: ['lease'] })
   })
 
   it('is the bylaws, for a rule taken out of them too', () => {
@@ -177,9 +210,68 @@ describe('a vote', () => {
     // Nobody for or against is nobody saying yes.
     expect(carries(cast(0, 0, 50), twoThirds)).toBe(false)
   })
+  it('counts who abstained where the bylaws go by everybody who was there', () => {
+    const ofThosePresent = { ...twoThirds, of: 'present' as const }
+    // Eight of eleven votes, and only eight of the fifteen there.
+    expect(carries(cast(8, 3, 4), twoThirds)).toBe(true)
+    expect(carries(cast(8, 3, 4), ofThosePresent)).toBe(false)
+    expect(carries(cast(10, 3, 2), ofThosePresent)).toBe(true)
+    expect(carries(cast(6, 1, 5), { ...majority, of: 'present' })).toBe(false)
+  })
   it('has a quorum by who took part, abstaining or not', () => {
     expect(isQuorate(cast(5, 0, 5), { numerator: 1, denominator: 10 })).toBe(true)
     expect(isQuorate(cast(5, 0, 4), { numerator: 1, denominator: 10 })).toBe(false)
     expect(isQuorate(cast(1, 0), undefined)).toBe(true)
+  })
+})
+
+describe('what the members adopted', () => {
+  /** The tools chapter, adopted by the members, whichever committee looks after it. */
+  const theirs = (change: (next: Handbook) => void = () => {}) =>
+    after((next) => {
+      next.pnp.chapters[1] = { ...next.pnp.chapters[1], owner: 'garden', adoptedBy: 'membership' }
+      change(next)
+    })
+  const members = (inForce: Handbook, next: Handbook, vote?: Partial<Parameters<typeof needsOf>[0]['vote'] & object>) => {
+    const all = needsOf({
+      inForce,
+      touched: touchedBy(inForce, next),
+      authors: new Set(['ana']),
+      roster,
+      reviews: [approve('sam')],
+      vote: vote && { heldOn: '2026-06-20', inFavor: 10, against: 0, abstained: 0, entitled: 20, agreedOn: null, ...vote },
+      noticeFrom: new Date('2026-06-01T09:00:00Z'),
+      now,
+    })
+    return { all, need: find(all, 'members') }
+  }
+
+  it('is theirs to change, whoever looks after it, and nobody else’s to approve', () => {
+    const touched = (before: Handbook, next: Handbook) => touchedBy(before, next)
+    expect(touched(theirs(), theirs(say('borrowing', 'Keep it a week.')))).toEqual({ bylaws: false, committees: [], lead: false, members: 'change', chapters: ['tools'] })
+    // To take it from them, or take it out, is theirs too; and so is saying that they adopted something.
+    expect(touched(theirs(), after(() => {})).members).toBe('change')
+    expect(touched(theirs(), theirs((next) => next.pnp.chapters.pop())).members).toBe('change')
+    expect(touched(theirs(), theirs((next) => (next.pnp.chapters[1].policies = []))).members).toBe('change')
+    expect(touched(after(() => {}), theirs()).members).toBe('adopt')
+    // Adding to it goes back on nothing.
+    const added = theirs((next) => {
+      next.pnp.chapters[1].policies.push('lending')
+      next.policies.lending = { ...next.policies.borrowing, id: 'lending' }
+    })
+    expect(touched(theirs(), added).members).toBe('adopt')
+    // What is not theirs is approved as ever, beside it.
+    expect(touched(theirs(), theirs((next) => { say('borrowing', 'A week.')(next); say('spending', 'Never.')(next) }))).toMatchObject({ committees: ['finance'], members: 'change' })
+  })
+
+  it('takes more votes for it than against it, where no rule says how many', () => {
+    const next = theirs(say('borrowing', 'Keep it a week.'))
+    const { all, need } = members(theirs(), next)
+    expect(all.map(({ kind }) => kind)).toEqual(['members'])
+    expect(need).toMatchObject({ met: false, rules: [], because: [], lost: false })
+    expect(members(theirs(), next, {}).need).toMatchObject({ met: true })
+    expect(members(theirs(), next, { inFavor: 5, against: 5 }).need).toMatchObject({ met: false, lost: true })
+    // Written down before the day it is held.
+    expect(members(theirs(), next, { heldOn: '2026-07-04' }).need).toMatchObject({ met: false, ahead: true })
   })
 })

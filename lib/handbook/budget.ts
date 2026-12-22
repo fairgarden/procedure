@@ -151,7 +151,7 @@ export const budgetPolicy = (handbook: Pick<Handbook, 'policies'>): ChoicePolicy
     topic: 'money',
     kind: 'choice',
     purpose: 'So that whoever is asked to approve something can see at once whether the budget has room for it.',
-    notes: 'This is put together from the lines of the budget the members adopted, and the one before it until the new one’s year begins.',
+    notes: 'This is put together from the lines of the budget as it was adopted, and the one before it until the new one’s year begins.',
     lead: 'An expense is',
     outcomes: STATUS,
     facts: [

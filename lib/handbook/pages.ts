@@ -293,7 +293,7 @@ export const sectionWords = (handbook: Handbook, section: Section, options: Word
 const changesHere = (handbook: Handbook): string => inTheirWords(handbook, changesInWords(handbook.bylaws.changes))
 
 /** What it takes to change the bylaws, in the words the app prints it in. */
-export const changesInWords = ({ noticeDays, votes, quorum, withoutNotice }: BylawsChanges): string => {
+export const changesInWords = ({ noticeDays, votes, quorum, withoutNotice, consent }: BylawsChanges): string => {
   const majority = !votes.atLeast && votes.numerator * 2 === votes.denominator && votes.of !== 'present'
   const share = shareName(votes.numerator, votes.denominator)
   return [
@@ -301,6 +301,7 @@ export const changesInWords = ({ noticeDays, votes, quorum, withoutNotice }: Byl
     majority ? 'It is adopted when more votes are for it than against.' : `It is adopted when ${votes.atLeast ? 'at least' : 'more than'} ${share} of ${votes.of === 'present' ? 'the members present, abstaining or not,' : 'the votes cast'} are for it.`,
     quorum && `The vote counts when at least ${shareName(quorum.numerator, quorum.denominator)} of those entitled to vote take part.`,
     withoutNotice && noticeDays > 0 && `Without that notice, it is adopted when more than ${shareName(withoutNotice.numerator, withoutNotice.denominator)} of all those entitled to vote are for it.`,
+    consent && `${capitalize(consent)} has to agree to it as well, in writing.`,
     'Someone who abstains takes part, and is neither for nor against.',
   ]
     .filter(Boolean)

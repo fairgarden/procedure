@@ -2,6 +2,7 @@ import type { Layer } from '@fairgarden/policy'
 import type { Sources } from '@fairgarden/policy/build'
 import { folderOf, ownedIn, rootsOf } from './handbook/folder.ts'
 import { namespaceOf, type Handbook } from './handbook/model.ts'
+import { PAGE } from './handbook/pages.ts'
 
 /**
  * The documents in force, as part of the policy that every service runs: what
@@ -20,7 +21,8 @@ const namespaceIn = (rego: string): string | undefined => {
   return found?.[1] ?? found?.[2]
 }
 
-const isTests = (file: string) => file.endsWith('_test.rego')
+/** What a policy is built of, out of the documents' folder: their Rego, and the pages it is read from. */
+const isPolicy = (file: string) => (file.endsWith('.rego') && !file.endsWith('_test.rego')) || file === PAGE || file.endsWith(`/${PAGE}`)
 
 /** Where an organization's documents are among what a policy is built of, whichever layer has them. */
 const folderIn = (sources: Sources, namespace: string): string | undefined => {
@@ -48,6 +50,7 @@ export const withDocuments = ({ sources, layers }: Building, handbook: Handbook,
   const next = new Map(sources)
   let folder = folderIn(sources, namespace)
   let within = layers
+  let there = new Map<string, string>()
   if (folder === undefined) {
     const named = `${parent ? 'parents' : layers.at(-1)!.path}/${namespace.replace(/[^a-z0-9-]+/g, '-')}`
     const taken = (at: string) => [...sources.keys(), ...layers.map(({ path }) => `${path}/`)].some((file) => file.startsWith(`${at}/`))
@@ -56,10 +59,11 @@ export const withDocuments = ({ sources, layers }: Building, handbook: Handbook,
     if (parent) within = [...layers.slice(0, -1), { path: folder, role: 'parent' }, layers.at(-1)!]
   } else {
     const at = `${folder}/`
-    const there = new Map([...sources].flatMap(([file, text]) => (file.startsWith(at) ? [[file.slice(at.length), text] as const] : [])))
+    there = new Map([...sources].flatMap(([file, text]) => (file.startsWith(at) ? [[file.slice(at.length), text] as const] : [])))
     for (const file of ownedIn(there)) next.delete(`${at}${file}`)
   }
-  for (const [file, text] of folderOf(handbook)) if (file.endsWith('.rego') && !isTests(file)) next.set(`${folder}/${file}`, text)
+  // Laid out as they are there, so that what says the same is the same.
+  for (const [file, text] of folderOf(handbook, { existing: there })) if (isPolicy(file)) next.set(`${folder}/${file}`, text)
   return { sources: next, layers: within }
 }
 

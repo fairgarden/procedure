@@ -99,9 +99,9 @@ export interface AdoptedBundle {
   adoptedAt: Date
 }
 
-/** Every compiled policy that has been in force, the latest first. */
-export const adoptedBundles = async (tenant: string): Promise<AdoptedBundle[]> =>
-  (await db())
+/** Every compiled policy that has been in force, the latest first; or the latest there is of one revision, or of any. */
+export const adoptedBundles = async (tenant: string, { revision, limit }: { revision?: string; limit?: number } = {}): Promise<AdoptedBundle[]> => {
+  const found = (await db())
     .select({
       version: adoptions.number,
       digest: bundles.digest,
@@ -110,5 +110,7 @@ export const adoptedBundles = async (tenant: string): Promise<AdoptedBundle[]> =
     })
     .from(adoptions)
     .innerJoin(bundles, and(eq(bundles.tenant, adoptions.tenant), eq(bundles.digest, adoptions.bundle)))
-    .where(eq(adoptions.tenant, tenant))
+    .where(and(eq(adoptions.tenant, tenant), revision === undefined ? undefined : eq(bundles.revision, revision)))
     .orderBy(desc(adoptions.number))
+  return limit === undefined ? found : found.limit(limit)
+}

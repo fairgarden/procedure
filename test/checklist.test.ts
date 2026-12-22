@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { readLocal } from '../lib/forms/outline.ts'
 import { buildBasic, setUnneeded, usualAnswers } from '../lib/handbook/basics.ts'
-import { candidatesIn, checklistOf, copyTheirs, couldSettle, draftedItems, isOpen, itemIn, retitled, settleWith, standingOfItem, titleFor, writeItem, writtenFor } from '../lib/handbook/checklist.ts'
+import { candidatesIn, checklistOf, copyTheirs, couldSettle, draftedItems, everyItemOf, isOpen, itemIn, retitled, settledIn, settleWith, standingOfItem, titleFor, writeItem, writtenFor } from '../lib/handbook/checklist.ts'
 import { follow } from '../lib/handbook/inherit.ts'
 import { emptyHandbook, Handbook, type PermissionPolicy } from '../lib/handbook/model.ts'
 import { setLeads } from '../lib/handbook/bodies.ts'
@@ -37,6 +37,19 @@ const parent = () => {
 }
 
 describe('the checklist', () => {
+  test('says of many documents at once what is settled in each, and an item alone as it is said in the list, whatever a group calls whoever votes', () => {
+    for (const member of [undefined, 'keyholder', 'member household', 'member']) {
+      const handbook = blank()
+      if (member) handbook.organization.member = { one: member, many: `${member}s` }
+      settle(handbook, 'meetings')
+      addStarter(handbook, 'tools')
+      const all = everyItemOf(handbook)
+      expect([...settledIn(handbook)]).toEqual(all.filter((item) => standingOfItem(handbook, item) === 'settled').map(({ id }) => id))
+      expect(settledIn(handbook).has('meetings')).toBe(true)
+      for (const item of all) expect(itemIn(handbook, item.id)).toEqual(item)
+    }
+  })
+
   test('starts open, the bylaws before the procedures, with no id twice', () => {
     const handbook = blank()
     const items = checklistOf(handbook)

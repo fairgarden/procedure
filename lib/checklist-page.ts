@@ -1,6 +1,6 @@
 import { baseHandbook, draftHandbook, draftsOf, inForce, type InForce } from '@fairgarden/procedure/lib/drafts'
 import { aboutOf } from '@fairgarden/procedure/lib/handbook/about'
-import { checklistOf, othersOf, isOpen, itemIn, standingOfItem, type Item } from '@fairgarden/procedure/lib/handbook/checklist'
+import { checklistOf, othersOf, isOpen, settledIn, standingOfItem, type Item } from '@fairgarden/procedure/lib/handbook/checklist'
 import type { Standing } from '@fairgarden/procedure/lib/handbook/basics'
 import { evaluatorFor } from '@fairgarden/procedure/lib/bundles'
 import { inconsistenciesOf, settledSince } from '@fairgarden/procedure/lib/handbook/inconsistencies'
@@ -41,13 +41,14 @@ const becauseIn = (handbook: Handbook, id: string): { because?: string } => {
  * what is in force, `adopted`, what the draft settles and that does not is
  * still being drafted.
  */
-export const listedIn = (handbook: Handbook, draft: string, adopted?: Handbook): Listed[] =>
-  checklistOf(handbook).map((item) => {
+export const listedIn = (handbook: Handbook, draft: string, adopted?: Handbook): Listed[] => {
+  const before = adopted && settledIn(adopted)
+  return checklistOf(handbook).map((item) => {
     const standing = standingOfItem(handbook, item)
-    const before = adopted && itemIn(adopted, item.id)
-    const drafting = adopted !== undefined && standing === 'settled' && (!before || standingOfItem(adopted, before) !== 'settled')
+    const drafting = before !== undefined && standing === 'settled' && !before.has(item.id)
     return { item, standing: drafting ? 'drafting' : standing, href: `/drafts/${draft}/checklist/${item.id}`, ...(standing === 'unneeded' ? becauseIn(handbook, item.id) : {}) }
   })
+}
 
 /** What is not on the list, to be found by a group that turns out to need it: opened under `at`. */
 export const othersIn = (handbook: Handbook, at: string): Listed[] => othersOf(handbook).map((item) => ({ item, standing: 'open', href: `${at}/${item.id}` }))
@@ -126,16 +127,17 @@ export const checklistNow = async (tenant: string, person: Person): Promise<Chec
   }
   const open = checklistOf(now.handbook).map((item) => ({ item, standing: standingOfItem(now.handbook, item) }))
   const noted = inconsistenciesOf(now.handbook)
-  const underway = open.some(({ standing }) => isOpen(standing)) || noted.length > 0
-    ? await Promise.all(drafts.slice(0, READ).map(async (draft) => ({ draft, handbook: await draftHandbook(draft) })))
-    : []
+  const underway =
+    open.some(({ standing }) => isOpen(standing)) || noted.length > 0
+      ? await Promise.all(
+          drafts.slice(0, READ).map(async (draft) => {
+            const handbook = await draftHandbook(draft)
+            return { draft, handbook, done: settledIn(handbook) }
+          })
+        )
+      : []
   const listed = open.map(({ item, standing }): Listed => {
-    const there = isOpen(standing)
-      ? underway.find(({ handbook }) => {
-          const same = itemIn(handbook, item.id)
-          return same !== undefined && standingOfItem(handbook, same) === 'settled'
-        })
-      : undefined
+    const there = isOpen(standing) ? underway.find(({ done }) => done.has(item.id)) : undefined
     if (!there) return { item, standing, href: `/drafts/new/${item.id}`, ...(standing === 'unneeded' ? becauseIn(now.handbook, item.id) : {}) }
     const { id, title } = there.draft
     return { item, standing: 'drafting', draft: title, href: worksOn(person, there.draft) ? `/drafts/${id}/checklist/${item.id}` : `/drafts/${id}` }

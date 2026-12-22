@@ -1,4 +1,5 @@
-import { and, eq, isNull, lte, ne, or } from 'drizzle-orm'
+import { capped } from './capped.ts'
+import { and, eq, isNotNull, isNull, lte, ne, or } from 'drizzle-orm'
 import { askForPolicy, askingToken, atMost, claimedIssuer, DOCUMENTS_TOKEN_TYPE, takeDelivery, TooLargeError } from '@fairgarden/policy/delivery'
 import { builtDocuments, organizationOf, type BuiltBundle, type FollowedDocuments, type OrganizationDocuments } from './built.ts'
 import { keepBundle } from './bundles.ts'
@@ -106,10 +107,12 @@ const keep = async ({ tenant }: Site, { name, url }: Parent, what: Partial<Omit<
   const nothing: Omit<Row, 'tenant' | 'parent' | 'url'> = {
     ...{ version: null, adoptedAt: null, documents: null, bundle: null, digest: null, asOf: null, takenAt: null, takenBy: null },
     ...{ latestVersion: null, latestAdoptedAt: null, latestDocuments: null, latestBundle: null, latestDigest: null, waitingSince: null },
+    ...{ leftAt: null, triedAt: null },
   }
   const database = await db()
   const [row] = await database.select({ url: parentDocuments.url }).from(parentDocuments).where(and(eq(parentDocuments.tenant, tenant), eq(parentDocuments.parent, name)))
-  const set = { ...(row && row.url !== url ? nothing : {}), url, ...what }
+  // Gone by from now on, whether or not it had been left.
+  const set = { ...(row && row.url !== url ? nothing : {}), url, ...what, ...(what.takenAt ? { leftAt: null } : {}) }
   const kept = await database
     .insert(parentDocuments)
     .values({ tenant, parent: name, ...set })
@@ -190,7 +193,7 @@ export const documentsAt = (site: Site, parent: Pick<Parent, 'url'>, asOf: strin
   const asked = readDocuments(site, parent, new Date(asOf)).then(({ handbook }) => handbook)
   past.set(key, asked)
   asked.catch(() => past.delete(key))
-  for (const oldest of past.keys()) if (past.size > MOST_PAST) past.delete(oldest)
+  capped(past, MOST_PAST)
   return asked
 }
 
@@ -251,6 +254,23 @@ export const awaitsMoment = async (site: Site): Promise<boolean> => {
   return false
 }
 
+/** Anybody at all can have a site see to this, so a parent that does not answer, or not yet, is asked by one at a time and no more often than this. */
+const ASKED_AT_MOST_MS = 60_000
+
+const mayAsk = async ({ tenant }: Site, { name, url }: Parent): Promise<boolean> => {
+  const triedAt = new Date()
+  const claimed = await (await db())
+    .insert(parentDocuments)
+    .values({ tenant, parent: name, url, triedAt })
+    .onConflictDoUpdate({
+      target: [parentDocuments.tenant, parentDocuments.parent],
+      set: { triedAt },
+      setWhere: or(isNull(parentDocuments.triedAt), lte(parentDocuments.triedAt, new Date(triedAt.getTime() - ASKED_AT_MOST_MS))),
+    })
+    .returning({ parent: parentDocuments.parent })
+  return claimed.length > 0
+}
+
 /**
  * Fetch what the repository says to go by, where it is not here yet: the
  * documents as they were at the moment it says. Until they have come, the copy
@@ -261,10 +281,10 @@ export const bringMoments = async (site: Site): Promise<void> => {
     const { asOf } = parent
     if (!asOf) continue
     const row = await rowOf(site, parent)
-    if (isAtMoment(row, parent)) continue
+    if (isAtMoment(row, parent) || !(await mayAsk(site, parent))) continue
     try {
       const came = await fetchDocuments(site, parent, asOf)
-      await keep(site, parent, { ...came, asOf, takenAt: new Date(), takenBy: BY_REPOSITORY, ...(row?.latestDigest === came.digest ? { waitingSince: null } : {}) })
+      await keep(site, parent, { ...came, asOf, takenAt: new Date(), takenBy: BY_REPOSITORY, triedAt: null, ...(row?.latestDigest === came.digest ? { waitingSince: null } : {}) })
       await tellParent(site, parent)
     } catch (error) {
       console.error(`[procedure] the documents of ${parent.name} as of ${asOf.toISOString()} could not be had for ${site.tenant}`, error)
@@ -361,15 +381,45 @@ export const followedBy = async (site: Site): Promise<Followed> => {
   return { organizations }
 }
 
-/** Those that are not simply the repository's copy, so that no service was deployed with them. */
+/** Every one there has been of a site's parents' documents, each with the parent it is of where that is followed still, and these are what is gone by. */
+const allOf = async (site: Site): Promise<{ row: Row; goneBy: boolean }[]> => {
+  const parents = await parentsOf(site)
+  const rows = await (await db()).select().from(parentDocuments).where(eq(parentDocuments.tenant, site.tenant))
+  return rows.map((row) => {
+    const parent = parents.find(({ name, url }) => name === row.parent && url === row.url)
+    return { row, goneBy: parent !== undefined && isGoneBy(row, parent) }
+  })
+}
+
+/**
+ * Those that are not simply the repository's copy, so that no service was
+ * deployed with them; and since when they are all of them, which is also when
+ * one was last left.
+ */
 export const broughtHere = async (site: Site): Promise<{ handbooks: Handbook[]; takenAt: Date } | undefined> => {
-  const found: { handbook: Handbook; takenAt: Date }[] = []
-  for (const parent of await parentsOf(site)) {
-    const row = await rowOf(site, parent)
-    if (isGoneBy(row, parent)) found.push({ handbook: row.documents, takenAt: row.takenAt })
+  const all = await allOf(site)
+  const moments = all.flatMap(({ row, goneBy }) => (goneBy ? row.takenAt : row.leftAt) ?? [])
+  if (moments.length === 0) return undefined
+  // In the order they are followed, the nearest first.
+  const order = (await parentsOf(site)).map(({ name }) => name)
+  const goneBy = all.filter((one) => one.goneBy).sort((one, other) => order.indexOf(one.row.parent) - order.indexOf(other.row.parent))
+  return { handbooks: goneBy.map(({ row }) => row.documents!), takenAt: new Date(Math.max(...moments.map((moment) => moment.getTime()))) }
+}
+
+/**
+ * Note since when a parent has not been gone by, once it is not followed any
+ * more: what is in effect is then newer than when it was, and a service that
+ * has its rules still lets go of them. And that one is again.
+ */
+export const noteLeaving = async (site: Site): Promise<void> => {
+  for (const { row, goneBy } of await allOf(site)) {
+    if (!row.takenAt || goneBy === (row.leftAt === null)) continue
+    const now = new Date()
+    await (await db())
+      .update(parentDocuments)
+      .set(goneBy ? { leftAt: null, takenAt: now } : { leftAt: now })
+      .where(and(eq(parentDocuments.tenant, site.tenant), eq(parentDocuments.parent, row.parent), eq(parentDocuments.url, row.url), goneBy ? isNotNull(parentDocuments.leftAt) : isNull(parentDocuments.leftAt)))
   }
-  if (found.length === 0) return undefined
-  return { handbooks: found.map(({ handbook }) => handbook), takenAt: new Date(Math.max(...found.map(({ takenAt }) => takenAt.getTime()))) }
 }
 
 /** How often a process asks each parent, in case it could not say so itself. */
@@ -384,6 +434,7 @@ export const askParents = async (site: Site): Promise<void> => {
       const last = asked.get(key)
       if (last !== undefined && Date.now() - last < ASK_AGAIN_MS) return
       asked.set(key, Date.now())
+      capped(asked, 1000)
       // It has come already, so an hour from now, for a process that lasts so long.
       if (last === undefined && (await rowOf(site, parent))?.latestDocuments) return
       await askForPolicy({ issuer: parent.url, audience: site.url }).catch((error: unknown) => console.warn(`[procedure] ${parent.name} could not be asked for its documents:`, error instanceof Error ? error.message : error))

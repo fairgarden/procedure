@@ -2,12 +2,15 @@ import type { Basic } from '../basics.ts'
 import type { ChoicePolicy, PermissionPolicy, StatementPolicy } from '../model.ts'
 import { MEMBERS_PRESENT, VOTES_AGAINST, VOTES_CAST, VOTES_FOR, VOTING_MEMBERS } from '../library/facts.ts'
 import { all, answer, fails, holds, moreThanFact, share } from '../library/helpers.ts'
-import { DECIDING_AT_A_MEETING, DECIDING_WITH_FEWER, DECIDING_WITH_THE_COMMITTEE, WEEKDAYS, whenTheMembersMeet, type MeetingDay } from '../library/meeting.ts'
+import { DECIDING_AT_A_BOARD_MEETING, DECIDING_AT_A_MEETING, DECIDING_WITH_FEWER, DECIDING_WITH_THE_COMMITTEE, WEEKDAYS, whenTheMembersMeet, type MeetingDay } from '../library/meeting.ts'
 import { TAKING_PART_IN_A_DECISION } from '../library/officers.ts'
 import { CHANGING_A_DECISION } from '../library/order.ts'
 import { either, oneOf } from '../library/terms.ts'
 import { capitalize, days, enough, factIn, options, permission, phrase, shareTest, type Part, type ShareName } from './write.ts'
 import { wholeFor } from '../numbers.ts'
+
+/** Of a board that decides alone, more have to ask for a special meeting than of many members: 10% of nine directors is one of them. */
+export const BOARD_SPECIAL = 20
 
 /**
  * The basics about meeting: when the members meet, what it takes to decide
@@ -230,12 +233,15 @@ export const DECIDING_BASIC: Basic = {
       value: 'more',
     },
   ],
-  build(answers) {
+  kinds: [{}, { boardRun: true }],
+  build(answers, organization = {}) {
     const rule = answers.choice('rule')
     const more = answers.choice('going-back') === 'more'
     const policy =
       rule === 'majority'
-        ? DECIDING_AT_A_MEETING
+        ? organization.boardRun
+          ? DECIDING_AT_A_BOARD_MEETING
+          : DECIDING_AT_A_MEETING
         : rule === 'committee'
           ? DECIDING_WITH_THE_COMMITTEE
           : rule === 'own'
@@ -338,9 +344,10 @@ export const FROM_ELSEWHERE_BASIC: Basic = {
           online: `The members can meet by video or phone, ${hear}.`,
           joining: `The members can meet by video or phone, and someone who cannot come to a meeting in person can join it that way, ${hear}. Whoever joins that way is there, and votes.`,
         }),
+        // A board is called by its name where the committee is, in a group that has it instead.
         oneOf('bodies', 'Whether the board and the committees can', answers.choice('bodies') as 'in-person' | 'online', {
-          'in-person': 'The board, the executive committee and the committees meet in person.',
-          online: `The board, the executive committee and the committees can meet by video or phone, ${hear}.`,
+          'in-person': 'The executive committee, the committees and any other body meet in person.',
+          online: `The executive committee, the committees and any other body can meet by video or phone, ${hear}.`,
         }),
         oneOf('absent', 'Whether a member can vote without being at the meeting', answers.choice('absent') as 'no' | 'ballot', {
           no: 'A member has to be at the meeting to vote.',

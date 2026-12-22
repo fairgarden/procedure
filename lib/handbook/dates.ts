@@ -9,3 +9,6 @@ export const dayOf = ({ timeZone = 'UTC' }: Pick<Organization, 'timeZone'>, valu
   const part = (type: string) => parts.find((candidate) => candidate.type === type)!.value
   return `${part('year')}-${part('month')}-${part('day')}`
 }
+
+/** The same day last year, there: the longest ago that something can be so of what is before the members now. */
+export const aYearAgo = (organization: Pick<Organization, 'timeZone'>, now = new Date()): string => dayOf(organization, new Date(now.getTime() - 366 * 24 * 60 * 60 * 1000))

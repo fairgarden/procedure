@@ -1,5 +1,5 @@
 import { concerning } from './affiliates.ts'
-import { bindingsOn, isBinding, lastSigned, policiesHeldTo, type BindingPolicy } from './bindings.ts'
+import { bindingsIn, bindingsOn, isBinding, lastSigned, policiesHeldTo, type BindingPolicy } from './bindings.ts'
 import { policyText } from './english.ts'
 import { digestOf, sha256Of } from './files.ts'
 import { partsOf, policiesIn, type Affiliate, type Handbook, type Id, type Part, type Policy, type Procedure, type Section, type Signing, type StatementPolicy } from './model.ts'
@@ -180,6 +180,28 @@ export const toSign = (handbook: Documents, binding: BindingPolicy): ToSign | un
   // One that somebody signed, and that changed before the other side did, is signed by neither.
   const { us, them } = latest && latest !== since && latest.digest === digest ? latest : {}
   return { digest, ...(since ? { since } : {}), signed: { ...(us ? { us } : {}), ...(them ? { them } : {}) } }
+}
+
+const SIDES = ['us', 'them'] as const satisfies readonly Side[]
+const same = (one: unknown, other: unknown) => digestOf(one ?? null) === digestOf(other ?? null)
+
+/**
+ * The documents in force with what some others sign, or take out, and nothing
+ * else of theirs: `mine`, begun from `base`. Each only where nobody has signed
+ * that policy since, and it still says what was signed: a signature is never
+ * put to other words.
+ */
+export const signedOnto = (base: Handbook, mine: Handbook, current: Handbook): Handbook => {
+  const signed = bindingsIn(mine).flatMap(({ id, binds: { signings } }) => {
+    const [was, is] = [base, current].map(({ policies }) => (Object.hasOwn(policies, id) ? policies[id] : undefined))
+    if (!signings || !was || !is || !isBinding(was) || !isBinding(is) || !is.binds.signings) return []
+    const before = was.binds.signings ?? []
+    if (same(signings, before) || !same(is.binds.signings, before)) return []
+    const last = signings.at(-1)
+    const puts = last !== undefined && SIDES.some((side) => last[side] && !before.some((signing) => signing.digest === last.digest && same(signing[side], last[side])))
+    return puts && last.digest !== agreedDigest(current, is) ? [] : [[id, { ...is, binds: { ...is.binds, signings } }] as const]
+  })
+  return signed.length === 0 ? current : { ...current, policies: { ...current.policies, ...Object.fromEntries(signed) } }
 }
 
 /** Whether there is something for one side to sign. */

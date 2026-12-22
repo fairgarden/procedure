@@ -79,6 +79,20 @@ describe('looking a policy over', () => {
     // Another site's is nobody else's to know of.
     expect(await on.upkeep.goneFrom('oak.example', 'policies', RULE)).toBeUndefined()
   }, 60_000)
+
+  it('knows one that came back, and forgets versions that were wiped', async () => {
+    const { number } = await adopt('Contracts once more', (handbook) => answer(handbook, { alone: '900' }))
+    expect(await on.upkeep.goneFrom(TENANT, 'policies', RULE)).toBeUndefined()
+    expect((await on.upkeep.upkeepOf(TENANT, 'policies', RULE)).changes.map(({ title }) => title)).toEqual(['Contracts once more', 'Larger contracts', 'Contracts'])
+    // Somebody starts the site over: the same numbers, and other versions.
+    const { db } = await import('@fairgarden/procedure/lib/db')
+    const { adoptions } = await import('@fairgarden/procedure/lib/schema')
+    await (await db()).delete(adoptions)
+    expect(await on.upkeep.upkeepOf(TENANT, 'policies', RULE)).toEqual({ changes: [], looked: undefined })
+    for (let n = 1; n <= number; n += 1) await adopt(`Name ${n}`, (handbook) => (handbook.organization.name = `Elm Court ${n}`))
+    expect(await on.upkeep.upkeepOf(TENANT, 'policies', RULE)).toEqual({ changes: [], looked: undefined })
+    expect(await on.upkeep.goneFrom(TENANT, 'policies', RULE)).toBeUndefined()
+  }, 60_000)
 })
 
 describe('what a group says it does', () => {

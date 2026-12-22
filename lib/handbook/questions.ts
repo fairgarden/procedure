@@ -24,10 +24,14 @@ interface Asked {
   note?: string
   /** Only asked when another, a choice, is answered one of these ways. What it writes makes no use of it otherwise. */
   when?: { question: Id; is: readonly string[] }
+  /** Nor when another, a choice that is itself asked, is answered one of these ways, which leaves nothing to ask. */
+  unless?: { question: Id; is: readonly string[] }
   /** Answered well enough for most groups as it is, so it is out of the way until somebody wants it. */
   more?: true
   /** Asked since the group last answered the rest: it has the usual answer, which nobody here has given yet. */
   fresh?: true
+  /** Of no use to most: one that answered the rest before it was asked is not told that it is new, unless it is a part of another organization. See `forThem`. */
+  quiet?: true
 }
 
 /**
@@ -53,7 +57,21 @@ export type Question =
       units?: { options: readonly Option[]; value: string }
     })
   /** One that is `needed` has no usual answer: there is nothing to write without it. */
-  | (Asked & { kind: 'text'; lines?: number; optional?: boolean; needed?: true; /** It is the group's own name that is asked for. */ named?: true; example?: string; value: string; elsewhere?: string })
+  | (Asked & {
+      kind: 'text'
+      lines?: number
+      optional?: boolean
+      needed?: true
+      /** It is the group's own name that is asked for. */
+      named?: true
+      /** It is that of the organization this one is a part of, or supports: said once, it is there for each question that asks for it. */
+      theirs?: true
+      /** How long an answer can be, where it goes in something shorter than most. */
+      most?: number
+      example?: string
+      value: string
+      elsewhere?: string
+    })
   /** A short list of things with the same few parts: officers, each with a title and what they do. */
   | (Asked & {
       kind: 'rows'
@@ -116,8 +134,8 @@ export const readAnswers = (questions: readonly Question[], given: (id: Id) => u
       return Math.min(question.max, Math.max(question.min, numberIn(question, given(id)) ?? question.value))
     },
     text(id) {
-      const { optional, value, lines } = of(id, 'text')
-      return line(given(id), lines ? 4000 : 200) || (optional ? '' : value)
+      const { optional, value, lines, most = lines ? 4000 : 200 } = of(id, 'text')
+      return line(given(id), most) || (optional ? '' : value)
     },
     rows(id) {
       const { columns, most } = of(id, 'rows')
@@ -154,9 +172,22 @@ export const unreadable = (questions: readonly Question[], given: (id: Id) => un
     return number !== undefined && number >= question.min && number <= question.max ? [] : [question]
   })
 
-/** The ones there is nothing to write without, and that were left empty. */
+/** Whether a question is asked, of somebody who has answered the others so: one that hangs on another's answer is only where that one is asked as well. */
+export const isAsked = (questions: readonly Question[], { when, unless }: Pick<Question, 'when' | 'unless'>, answered: (question: Question) => unknown): boolean => {
+  const answers = ({ question, is }: NonNullable<Question['when']>): boolean => {
+    const other = questions.find(({ id }) => id === question)
+    if (!other) return false
+    const said = answered(other)
+    return typeof said === 'string' && is.includes(said) && isAsked(questions, other, answered)
+  }
+  return (!when || answers(when)) && !(unless && answers(unless))
+}
+
+/** The ones there is nothing to write without, and that were asked and left empty. */
 export const unanswered = (questions: readonly Question[], answers: Answers): Id[] =>
-  questions.flatMap((question) => (question.kind === 'text' && question.needed && !answers.text(question.id) ? [question.id] : []))
+  questions.flatMap((question) =>
+    question.kind === 'text' && question.needed && !answers.text(question.id) && isAsked(questions, question, (other) => (other.kind === 'choice' ? answers.choice(other.id) : undefined)) ? [question.id] : []
+  )
 
 /** Every question as it is already answered. */
 export const usualAnswers = (questions: readonly Question[]): Answers =>
@@ -193,18 +224,37 @@ export const remember = (handbook: Handbook, id: Id, questions: readonly Questio
 export const saidFor = ({ answers }: Pick<Handbook, 'answers'>, id: Id): Said | undefined => (answers && Object.hasOwn(answers, id) ? answers[id] : undefined)
 
 /**
+ * The same, by the name the documents have now, where what was written from it
+ * was given another by hand. A longer one that the organization is registered
+ * by is said there still, whatever it is called for short.
+ */
+export const saidNow = (handbook: Pick<Handbook, 'answers' | 'organization' | 'policies'>, id: Id, questions: readonly Question[]): Said | undefined => {
+  const said = saidFor(handbook, id)
+  const { name } = handbook.organization
+  const named = questions.find((question) => question.kind === 'text' && question.named)
+  const was = said && named && Object.hasOwn(said, named.id) ? said[named.id] : undefined
+  if (!said || !named || typeof was !== 'string' || !was || !Object.hasOwn(handbook.policies, id)) return said
+  const rule = handbook.policies[id]
+  const term = rule.terms?.find((each) => each.id === named.id)
+  // As the rule has it, which ends no name with a full stop; or, where it was written without a term for it, the longer of the two that it has.
+  const words = JSON.stringify(rule)
+  const [longest = name] = [was, name].filter((each) => each && words.includes(JSON.stringify(each).slice(1, -1))).sort((one, other) => other.length - one.length)
+  const says = term?.type === 'text' && words.includes(`{${named.id}}`) ? term.value : longest
+  return says && says !== was.replace(/\.$/, '') ? { ...said, [named.id]: says } : said
+}
+
+/** The questions, with those about another organization brought up like any other where the group has one: a parent. */
+export const forThem = ({ origins }: Pick<Handbook, 'origins'>, questions: readonly Question[]): readonly Question[] =>
+  Object.keys(origins).length === 0 ? questions : questions.map((question) => (question.quiet ? { ...question, quiet: undefined } : question))
+
+/**
  * Those asked since the group last answered: none of theirs is kept, and it is
  * asked with what they did answer, rather than hanging on an answer they did
  * not give.
  */
 export const freshIn = (questions: readonly Question[], said: Said | undefined): Question[] =>
   said
-    ? questions.filter(({ id, when }) => {
-        if (Object.hasOwn(said, id)) return false
-        if (!when) return true
-        const answered = Object.hasOwn(said, when.question) ? said[when.question] : questions.find((question) => question.id === when.question)?.value
-        return typeof answered === 'string' && when.is.includes(answered)
-      })
+    ? questions.filter((question) => !question.quiet && !Object.hasOwn(said, question.id) && isAsked(questions, question, ({ id, value }) => (Object.hasOwn(said, id) ? said[id] : value)))
     : []
 
 /** The questions, answered already as `said` has them: the rest, and any answer there no longer is, the usual way, and marked as new. */

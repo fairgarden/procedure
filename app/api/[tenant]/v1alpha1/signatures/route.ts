@@ -14,10 +14,8 @@ export const POST = async (request: Request, { params }: { params: Promise<{ ten
     (await params).tenant,
     (site, affiliate) =>
       takeSignature(site, affiliate, request, () =>
-        after(async () => {
-          await deliver(site)
-          await tendPulls(site)
-        })
+        // Side by side: an affiliate that does not answer is no reason for the repository to wait.
+        after(() => Promise.all([deliver(site), tendPulls(site)]))
       ),
     affiliateAsking
   )

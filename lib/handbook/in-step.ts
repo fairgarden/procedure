@@ -30,7 +30,7 @@ export const stepOf = (handbook: Pick<Handbook, 'bylaws' | 'policies'>): Step =>
 /** What the template writes from some numbers, in this group's words. */
 const written = (handbook: Handbook, changes: BylawsChanges): PermissionPolicy => inTheirWords(handbook, changingTheBylaws(changes))
 
-const NUMBERED = new Set(['notice', 'votes', 'quorum'])
+const NUMBERED = new Set(['notice', 'votes', 'quorum', 'consent'])
 const WORDS = ['title', 'purpose', 'notes', 'subject', 'action'] as const
 const FACT_WORDS = ['label', 'negative', 'help', 'unit'] as const
 

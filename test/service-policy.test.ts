@@ -37,7 +37,7 @@ const documents = (...policies: PermissionPolicy[]) => {
   }
   return handbook
 }
-const kept = (at: string, ...policies: PermissionPolicy[]): [string, string][] => [...folderOf(documents(...policies))].flatMap(([file, text]) => (file.endsWith('.rego') ? [[`${at}/${file}`, text]] : []))
+const kept = (at: string, ...policies: PermissionPolicy[]): [string, string][] => [...folderOf(documents(...policies))].flatMap(([file, text]) => (file.endsWith('.rego') || file.endsWith('page.md') ? [[`${at}/${file}`, text]] : []))
 
 const others: [string, string][] = [
   ['apps/id/policies/id.rego', 'package fairgarden.id\n'],
@@ -62,6 +62,19 @@ describe('the documents in force in what a service was deployed with', () => {
     const { sources: now, layers } = withDocuments({ sources: was, layers: LAYERS }, documents(quiet))
     expect(layers).toEqual(LAYERS)
     expect(new Map([...now].sort())).toEqual(new Map([...was].sort()))
+  })
+
+  it('have the pages they are read from, laid out as they were', () => {
+    const was = new Map([...others, ...kept('policies/garden', quiet)].filter(([file]) => !file.endsWith('_test.rego')))
+    const page = [...was.keys()].find((file) => file.endsWith('quiet-hours/page.md'))!
+    const byHand = was.get(page)!.replace('play music ', 'play\nmusic ')
+    expect(byHand).not.toBe(was.get(page))
+    const { sources: now } = withDocuments({ sources: new Map([...was, [page, byHand]]), layers: LAYERS }, documents(quiet))
+    expect(now.get(page)).toBe(byHand)
+    // What is said of them to nobody else stays where they are kept.
+    expect([...now.keys()].filter((file) => file.endsWith('comments.md'))).toEqual([])
+    const renamed = withDocuments({ sources: now, layers: LAYERS }, documents({ ...quiet, title: 'Peace' })).sources
+    expect(renamed.get(page)).toMatch(/^# .*Peace$/m)
   })
 
   it('go in a folder of their own where the repository has none, which nothing else is in', () => {

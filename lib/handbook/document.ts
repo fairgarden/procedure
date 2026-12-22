@@ -1,6 +1,7 @@
 import { affiliatesIn, affiliationsOf } from './affiliates.ts'
 import { boardName, executiveName, hasBoard } from './bodies.ts'
-import { notesInEnglish, policyText, shareName } from './english.ts'
+import { votersOf } from './calling.ts'
+import { capitalize, notesInEnglish, policyText, shareName } from './english.ts'
 import { policiesIn, type Handbook, type Id, type Part, type Policy } from './model.ts'
 import { homesOf, type Home } from './placement.ts'
 import { paragraphs, procedureText } from './text.ts'
@@ -24,8 +25,9 @@ const wordsOf = (handbook: Handbook, policy: Policy) =>
 
 export const bylawsText = (handbook: Handbook): string => {
   const { articles, changes } = handbook.bylaws
-  const { noticeDays, votes, quorum, withoutNotice } = changes
+  const { noticeDays, votes, quorum, withoutNotice, consent } = changes
   const share = ({ numerator, denominator }: { numerator: number; denominator: number }) => shareName(numerator, denominator)
+  const who = votersOf(handbook.organization).many
   return paragraphs(
     ...articles.map((article, a) =>
       paragraphs(
@@ -39,10 +41,11 @@ export const bylawsText = (handbook: Handbook): string => {
     ),
     `ARTICLE ${articles.length + 1}. How these bylaws change`,
     [
-      noticeDays > 0 ? `Members are told of a change at least ${noticeDays} days before they vote on it.` : 'No notice of a change has to be given.',
-      `It takes ${votes.atLeast ? 'at least' : 'more than'} ${share(votes)} of ${votes.of === 'present' ? 'the members present, abstaining or not' : 'the votes cast'}.`,
+      noticeDays > 0 ? `${capitalize(who)} are told of a change at least ${noticeDays} days before they vote on it.` : 'No notice of a change has to be given.',
+      `It takes ${votes.atLeast ? 'at least' : 'more than'} ${share(votes)} of ${votes.of === 'present' ? `the ${who} present, abstaining or not` : 'the votes cast'}.`,
       quorum && `At least ${share(quorum)} of everyone entitled to vote has to take part.`,
       withoutNotice && noticeDays > 0 && `With more than ${share(withoutNotice)} of everyone entitled to vote in favor, it takes no notice.`,
+      consent && `${capitalize(consent)} has to agree to it as well, in writing.`,
     ]
       .filter(Boolean)
       .join(' ')
@@ -67,6 +70,7 @@ export const proceduresText = (handbook: Handbook): string => {
     ...pnp.chapters.map((chapter, c) =>
       paragraphs(
         `CHAPTER ${c + 1}. ${chapter.title}`,
+        chapter.adoptedBy === 'membership' && `Adopted by the ${votersOf(organization).many}, who vote on every change to it.`,
         `Looked after by the ${(chapter.owner && committees[chapter.owner]?.name) || lead}.`,
         chapter.intro,
         // A document, as it is written: each part's heading and words, and the policies read from them.

@@ -27,7 +27,7 @@ import {
 import { putExample, readExample, readPolicy } from '@fairgarden/procedure/lib/forms/policy'
 import { agreedDigest } from '@fairgarden/procedure/lib/handbook/agreed'
 import { agreementSentence, agreementTitle, agreementTo, bindingsOnUs, isBinding } from '@fairgarden/procedure/lib/handbook/bindings'
-import { dayOf } from '@fairgarden/procedure/lib/handbook/dates'
+import { aYearAgo, dayOf } from '@fairgarden/procedure/lib/handbook/dates'
 import { pathOf } from '@fairgarden/procedure/lib/handbook/files'
 import { bylawsAsRule, ruleAsBylaws } from '@fairgarden/procedure/lib/handbook/in-step'
 import { keysToKeep, takeUpdate, updatesIn } from '@fairgarden/procedure/lib/handbook/updates'
@@ -38,7 +38,7 @@ import { lookOver } from '@fairgarden/procedure/lib/upkeep'
 import type { KeptKind } from '@fairgarden/procedure/lib/handbook/upkeep'
 import { standingOf } from '@fairgarden/procedure/lib/people'
 import { updatesNow, updatingOf } from '@fairgarden/procedure/lib/updates-page'
-import { ABOUT, Day, decides, emptyHandbook, Id, idFrom, isRefusal, namespaceOf, type Handbook } from '@fairgarden/procedure/lib/handbook/model'
+import { ABOUT, Day, decides, emptyHandbook, Id, idFrom, isRefusal, namespaceOf, READERS, type Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import { chapterOf, homesOf } from '@fairgarden/procedure/lib/handbook/placement'
 import { alsoTakes, alsoWhen } from '@fairgarden/procedure/lib/handbook/additions'
 import { agree, setTerms, takeOut, turn, unreadIn } from '@fairgarden/procedure/lib/handbook/adjust'
@@ -53,6 +53,7 @@ import { FIRST_QUESTIONS, writeFirst } from '@fairgarden/procedure/lib/handbook/
 import { readAnswers, unanswered, unreadable, wholeOnly, type Answers, type Question } from '@fairgarden/procedure/lib/handbook/questions'
 import { tryOut } from '@fairgarden/procedure/lib/handbook/trial'
 import { follow, makeOwn, readPasted, readSent, stopFollowing, takeOver, UnreadableError } from '@fairgarden/procedure/lib/handbook/inherit'
+import { namesSomebody, setReaders } from '@fairgarden/procedure/lib/handbook/readers'
 import { amongFixed, besideFixed, onlyThere, isFixed } from '@fairgarden/procedure/lib/handbook/repository'
 import { addStarter, STARTERS } from '@fairgarden/procedure/lib/handbook/starters'
 import { isGroupRef } from '@fairgarden/procedure/lib/groups'
@@ -324,6 +325,9 @@ export async function saveScope(place: Place, draft: string, seen: string, _stat
   })
 }
 
+/** A day, as a date field sends one. */
+const isDay = (sent: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(sent) && !Number.isNaN(Date.parse(sent))
+
 export async function saveVote(place: Place, draft: string, _state: ActionState, form: FormData): Promise<ActionState> {
   return act(place, async ({ tenant, sub }) => {
     const fields = fieldsOf(form)
@@ -334,8 +338,7 @@ export async function saveVote(place: Place, draft: string, _state: ActionState,
     }
     const [inFavor, against, abstained, entitled] = ['inFavor', 'against', 'abstained', 'entitled'].map(count)
     if (
-      !/^\d{4}-\d{2}-\d{2}$/.test(heldOn) ||
-      Number.isNaN(Date.parse(heldOn)) ||
+      !isDay(heldOn) ||
       inFavor === undefined ||
       against === undefined ||
       abstained === undefined ||
@@ -345,8 +348,11 @@ export async function saveVote(place: Place, draft: string, _state: ActionState,
     ) {
       throw new IncompleteError()
     }
+    const agreedOn = optional(fields.agreedOn) ?? null
+    // What was agreed to longer ago than that was something else.
+    if (agreedOn && (!isDay(agreedOn) || agreedOn < aYearAgo((await drafts.inForce(tenant)).handbook.organization))) throw new IncompleteError()
     const minutes = optional(fields.minutes)?.slice(0, 500) ?? null
-    await drafts.recordVote(tenant, draft, sub, { heldOn, inFavor, against, abstained, entitled, minutes, seen: text(fields.seen) })
+    await drafts.recordVote(tenant, draft, sub, { heldOn, inFavor, against, abstained, entitled, minutes, agreedOn, seen: text(fields.seen) })
   })
 }
 
@@ -432,6 +438,27 @@ export async function savePolicy(place: Place, draft: string, id: string, named:
     )
     if (intent.verb === 'delete') return { to: `/drafts/${draft}` }
     return intent.verb === 'add' ? { added: addedTo(intent.path) } : undefined
+  })
+}
+
+/** Who can read a policy once it is adopted. */
+export async function saveReaders(place: Place, draft: string, id: string, _state: ActionState, form: FormData): Promise<ActionState> {
+  return act(place, async ({ tenant, sub }) => {
+    const readers = READERS.find((each) => each === form.get('readers'))
+    if (!readers) throw new IncompleteError()
+    await drafts.editDraft(
+      tenant,
+      draft,
+      sub,
+      (handbook) => {
+        const policy = own(handbook.policies, id)
+        refuseHeld(handbook, 'policies', id)
+        // What names somebody is never for everybody, whatever is asked.
+        if (namesSomebody(policy)) throw new DraftError('not_found')
+        setReaders(handbook, id, readers)
+      },
+      seenIn(form, pathOf('policies', id))
+    )
   })
 }
 

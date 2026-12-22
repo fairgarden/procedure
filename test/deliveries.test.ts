@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { and, eq, inArray, like, notInArray } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPolicy, readBundle } from '@fairgarden/policy'
 import { buildBundle } from '@fairgarden/policy/build'
@@ -195,12 +196,47 @@ describe('telling the services what is in force', () => {
     await on.deliveries.deliver(site)
     expect(asked).toHaveLength(3)
     const { db } = await import('@fairgarden/procedure/lib/db')
-    const { policyDeliveries } = await import('@fairgarden/procedure/lib/schema')
+    const { adoptions, policyDeliveries } = await import('@fairgarden/procedure/lib/schema')
+    // Nor once whoever was telling it has long stopped: it was told of this very version, however little came of it.
+    await (await db()).update(adoptions).set({ adoptedAt: new Date(Date.now() - 3_600_000) }).where(eq(adoptions.number, number))
+    await (await db()).update(policyDeliveries).set({ triedAt: new Date(Date.now() - 200_000) })
+    await on.deliveries.deliver(site)
+    expect(asked).toHaveLength(3)
     await (await db()).update(policyDeliveries).set({ nextAt: new Date(Date.now() - 1) })
     await on.deliveries.deliver(site)
     expect(await standing()).toMatchObject([{ state: 'has', version: number, problem: null }])
     expect(await says()).toContain('package handbook["oak-street-gardens"].policies["borrowing-tools"]')
     expect(await says()).not.toContain('package handbook["oak-street-garden"].')
+  }, 60_000)
+
+  it('lets go of what a parent said once it is followed no more, and has it back where it is again', async () => {
+    const [{ emptyHandbook }, { db }, { parentDocuments, policyDeliveries }] = await Promise.all([import('@fairgarden/procedure/lib/handbook/model'), import('@fairgarden/procedure/lib/db'), import('@fairgarden/procedure/lib/schema')])
+    const city = emptyHandbook('City Gardens')
+    city.policies['city-rule'] = { ...structuredClone(borrowing), id: 'city-rule', title: 'The city rule' }
+    on.outline.addChapter(city, 'City').policies.push('city-rule')
+    const now = new Date()
+    const theirs = { version: 1, adoptedAt: now, documents: city, digest: 'x' }
+    vi.stubEnv('FG_PROCEDURE_PARENT_CITY_URL', 'https://city.example')
+    await (await db()).insert(parentDocuments).values({ tenant: TENANT, parent: 'city', url: 'https://city.example', ...theirs, takenAt: now, takenBy: 'ana', latestVersion: 1, latestAdoptedAt: now, latestDocuments: city, latestDigest: 'x' })
+    const told = async () => {
+      await (await db()).update(policyDeliveries).set({ nextAt: null, triedAt: new Date(Date.now() - 200_000) })
+      await on.deliveries.deliver(site)
+      expect((await standing())[0].state).toBe('has')
+      return (await says()).includes('city-rule')
+    }
+    expect(await told()).toBe(true)
+    vi.stubEnv('FG_PROCEDURE_PARENT_CITY_URL', '')
+    expect(await told()).toBe(false)
+    // As left then, however often it is looked at.
+    const [{ leftAt }] = await (await db()).select().from(parentDocuments)
+    await on.deliveries.deliver(site)
+    expect((await (await db()).select().from(parentDocuments))[0].leftAt).toEqual(leftAt)
+    // The version somebody had looked over is still the one gone by.
+    vi.stubEnv('FG_PROCEDURE_PARENT_CITY_URL', 'https://city.example')
+    expect(await told()).toBe(true)
+    vi.stubEnv('FG_PROCEDURE_PARENT_CITY_URL', '')
+    expect(await told()).toBe(false)
+    await (await db()).delete(parentDocuments)
   }, 60_000)
 
   it('builds the policy for nobody but a service it has told', async () => {
@@ -210,4 +246,47 @@ describe('telling the services what is in force', () => {
     const asking = (headers: Record<string, string>) => new Request(`${site.url}/api/v1alpha1/policybundles`, { method: 'POST', body: form, headers })
     for (const headers of [{}, { authorization: 'Bearer nothing' }]) expect((await on.deliveries.serveBundle(at(asking(headers as Record<string, string>), TENANT), SEGMENT)).status).toBe(401)
   })
+
+  it('tells hundreds of affiliates a few at a time, and nobody once they all have it', async () => {
+    await adopt('Members', (handbook) => {
+      handbook.affiliations = { member: { id: 'member', name: 'Member Garden' } } as Handbook['affiliations']
+      handbook.affiliates = Object.fromEntries(Array.from({ length: 200 }, (_, n) => [`g${n}`, { id: `g${n}`, name: `Garden ${n}`, affiliations: ['member'], url: `https://g${n}.example/procedure` }])) as Handbook['affiliates']
+    })
+    const [known, told] = [globalThis.fetch, new Map<string, number>()]
+    let [open, most] = [0, 0]
+    vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
+      const { hostname } = new URL(input instanceof Request ? input.url : input)
+      if (!/^g\d+\.example$/.test(hostname)) return known(input, init)
+      told.set(hostname, (told.get(hostname) ?? 0) + 1)
+      most = Math.max(most, (open += 1))
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      open -= 1
+      const { request } = JSON.parse(String(init?.body ?? (await (input as Request).text())))
+      return Response.json({ apiVersion: 'policy.fairgarden.org/v1alpha1', kind: 'PolicyDelivery', response: { uid: request.uid, accepted: true, version: request.version } })
+    })
+    try {
+      await on.deliveries.deliver(site)
+      expect([told.size, new Set(told.values())]).toEqual([200, new Set([1])])
+      expect(most).toBeLessThanOrEqual(50)
+      expect((await standing()).filter(({ state }) => state !== 'has')).toEqual([])
+      told.clear()
+      // Now nothing is read of each by itself either.
+      const query = vi.spyOn((await import('pg')).default.Client.prototype, 'query')
+      await on.deliveries.deliver(site)
+      expect(told.size).toBe(0)
+      expect(query.mock.calls.length).toBeLessThan(20)
+      query.mockRestore()
+      // Whoever did not answer the last time keeps nobody waiting: they are gone to after the rest.
+      const [{ db }, { policyDeliveries }] = await Promise.all([import('@fairgarden/procedure/lib/db'), import('@fairgarden/procedure/lib/schema')])
+      const silent = Array.from({ length: 60 }, (_, n) => `g${n}`)
+      await (await db()).update(policyDeliveries).set({ triedAt: new Date(Date.now() - 100_000) }).where(inArray(policyDeliveries.service, silent.map((id) => `affiliate/${id}`)))
+      await (await db()).update(policyDeliveries).set({ triedAt: new Date(Date.now() - 200_000) }).where(and(like(policyDeliveries.service, 'affiliate/%'), notInArray(policyDeliveries.service, silent.map((id) => `affiliate/${id}`))))
+      await adopt('Hours', (handbook) => void (handbook.organization.name = 'Oak Street'))
+      await on.deliveries.deliver(site)
+      expect(told.size).toBe(200)
+      expect([...told.keys()].slice(0, 140).filter((host) => silent.includes(host.split('.')[0]))).toEqual([])
+    } finally {
+      vi.stubGlobal('fetch', known)
+    }
+  }, 60_000)
 })

@@ -11,7 +11,7 @@ import { readBinding, startBinding } from '@fairgarden/procedure/lib/forms/bindi
 import { fieldsOf, intentOf } from '@fairgarden/procedure/lib/forms/fields'
 import { readPolicy } from '@fairgarden/procedure/lib/forms/policy'
 import { asToldTo } from '@fairgarden/procedure/lib/handbook/affiliates'
-import { agreedChanges, agreedDigest, agreedPieces, toSign, waitsFor } from '@fairgarden/procedure/lib/handbook/agreed'
+import { agreedChanges, agreedDigest, agreedPieces, signedOnto, toSign, waitsFor } from '@fairgarden/procedure/lib/handbook/agreed'
 import { bindingsOn, bindingsTo, inEffect, isBinding, policiesBoundBy, settledFor, signatoriesOf, signedAsIn, type BindingPolicy } from '@fairgarden/procedure/lib/handbook/bindings'
 import { check } from '@fairgarden/procedure/lib/handbook/checks'
 import { FIRST_QUESTIONS, writeFirst } from '@fairgarden/procedure/lib/handbook/first'
@@ -318,6 +318,37 @@ describe('signing it', () => {
     // Nobody has signed for somebody else.
     ;(draft.policies[id] as BindingPolicy).binds.who = 'affiliate:carver'
     expect((signedAsIn(draft, inForce).policies[id] as BindingPolicy).binds.signings).toEqual([])
+  })
+
+  it('goes onto whatever is in force by the time it gets there, as long as that says what was signed and nobody has signed since', () => {
+    const base = trust()
+    const { id } = bind(base, 'affiliate:serenity', 'pnp/financial-controls')
+    const mine = structuredClone(base)
+    sign(mine, id, 'us')
+    const signings = (handbook: Handbook) => (handbook.policies[id] as BindingPolicy).binds.signings
+
+    const elsewhere = structuredClone(base)
+    elsewhere.organization.name = base.organization.name
+    elsewhere.policies.sheds = { ...structuredClone(spending), id: 'sheds', title: 'The sheds' }
+    expect(signings(signedOnto(base, mine, elsewhere))).toEqual(signings(mine))
+    expect(signedOnto(base, mine, elsewhere).policies.sheds).toEqual(elsewhere.policies.sheds)
+
+    const changed = structuredClone(base)
+    changed.policies['spending-alone'].title = 'Spending without asking'
+    expect(signings(signedOnto(base, mine, changed))).toEqual([])
+    const theirs = structuredClone(base)
+    sign(theirs, id, 'them')
+    expect(signings(signedOnto(base, mine, theirs))).toEqual(signings(theirs))
+    const gone = structuredClone(base)
+    delete gone.policies[id]
+    expect(signedOnto(base, mine, gone)).toBe(gone)
+
+    // One written down by mistake is taken out of whatever it says now; and is no signature of it.
+    const without = structuredClone(mine)
+    ;(without.policies[id] as BindingPolicy).binds.signings = []
+    const since = structuredClone(mine)
+    since.policies['spending-alone'].title = 'Spending without asking'
+    expect(signings(signedOnto(mine, without, since))).toEqual([])
   })
 
   it('is for a position that signs, or the president, or any officer', () => {

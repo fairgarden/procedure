@@ -26,6 +26,16 @@ describe('getConfig', () => {
     }),
   }
 
+  it('is at its own domain, whatever port or scheme a request says it came to', async () => {
+    process.env.FG_PROCEDURE_SECRET = 'session'
+    Object.assign(process.env, MONOLITH)
+    // The same for whoever asks, as what is signed says it: nobody else's word for it.
+    expect(await site('host~acme.org', { host: 'acme.org:1234', 'x-forwarded-proto': 'http' })).toMatchObject({ base: 'https://acme.org' })
+    process.env.FG_PROCEDURE_URL = 'http://garden.lan:8080'
+    expect(await site('host~acme.org', { host: 'acme.org:1234', 'x-forwarded-proto': 'https' })).toMatchObject({ base: 'http://acme.org:8080' })
+    expect(await site('host~acme.localhost', { host: 'acme.localhost:3000', 'x-forwarded-proto': 'http' })).toMatchObject({ base: 'http://acme.localhost:3000' })
+  })
+
   it('works out signing in with the id service mounted beside it, for one tenant', async () => {
     process.env.FG_TENANT = 'example.com'
     process.env.FG_ID_URL = 'https://example.com'

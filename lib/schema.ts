@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm'
 import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 import type { Reply } from './agent/reply.ts'
 import type { BuiltBundle } from './built.ts'
@@ -51,7 +52,7 @@ export const people = pgTable(
     createdAt: created(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [primaryKey({ columns: [table.tenant, table.sub] }), index('procedure_people_email').on(table.tenant, table.email)]
+  (table) => [primaryKey({ columns: [table.tenant, table.sub] }), index('procedure_people_email').on(table.tenant, table.email), index('procedure_people_assigned').on(table.tenant).where(sql`${table.roles} <> '[]'::jsonb`)]
 )
 
 /** Groups that are in no document: a task force until it is done, a working group for as long as something needs looking after. Who is in one is another service's to say. */
@@ -369,6 +370,11 @@ export const parentDocuments = pgTable(
     latestDigest: text('latest_digest'),
     /** When it first adopted something that is not gone by here. */
     waitingSince: timestamp('waiting_since', { withTimezone: true }),
+
+    /** Since when it has not been gone by, where it was once: that changed what is in effect here as much as going by it did. */
+    leftAt: timestamp('left_at', { withTimezone: true }),
+    /** When the documents of a moment were last asked for. */
+    triedAt: timestamp('tried_at', { withTimezone: true }),
   },
   (table) => [primaryKey({ columns: [table.tenant, table.parent] })]
 )
@@ -430,6 +436,8 @@ export const votes = pgTable(
     entitled: integer('entitled').notNull(),
     /** Where the minutes are. */
     minutes: text('minutes'),
+    /** The day another organization agreed to it, where the bylaws say that a change takes that too. */
+    agreedOn: date('agreed_on', { mode: 'string' }),
     recordedBy: text('recorded_by').notNull(),
     createdAt: created(),
   },

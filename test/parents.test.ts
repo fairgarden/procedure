@@ -294,7 +294,10 @@ describe('the documents of an organization that another follows', () => {
     }
     const early = await moment(first.adoptedAt)
     expect(await early.parents.awaitsMoment(sites[GARDEN])).toBe(true)
-    await early.parents.bringMoments(sites[GARDEN])
+    // Anybody can have a site see to it: the parent is asked once for all of them.
+    asked = []
+    await Promise.all(Array.from({ length: 5 }, () => early.parents.bringMoments(sites[GARDEN])))
+    expect(asked.filter((url) => url.includes('/handbooks/'))).toHaveLength(1)
     expect(await early.parents.awaitsMoment(sites[GARDEN])).toBe(false)
     const [trust] = await early.organizations()
     expect(policiesOf(trust)).toEqual(['water'])

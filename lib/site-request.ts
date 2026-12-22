@@ -1,6 +1,7 @@
 import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { after } from 'next/server'
+import { capped } from './capped.ts'
 import { askOurselves, deliver, needsCompiling } from './deliveries.ts'
 import { askParents } from './parents.ts'
 import { tendPulls } from './pulls.ts'
@@ -26,6 +27,7 @@ export const siteOf = async (segment: unknown): Promise<Site> => {
   const brought = await bringRepository(tenant)
   if (Date.now() - (looked.get(tenant) ?? 0) >= LOOK_AGAIN_MS) {
     looked.set(tenant, Date.now())
+    capped(looked, 1000)
     after(async () => {
       try {
         await Promise.all([(await needsCompiling(site, brought)) ? askOurselves(site) : deliver(site), askParents(site)])

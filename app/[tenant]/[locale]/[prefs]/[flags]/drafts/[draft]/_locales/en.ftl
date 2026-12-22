@@ -82,6 +82,15 @@ next-changed = Everything is kept as you go. Send it for review when it says wha
 change-it = Change “{ $title }”
 change-also = You have this about it too
 changed-so-far = Changed so far
+# Of what a draft adds or changes, how much is for anyone who comes by. The rest is not.
+opens-title = Who can read this
+opens-count = { $count ->
+    [one] Anyone can read one of the policies in this draft once it is adopted. Only people in your organization can read the rest.
+   *[other] Anyone can read { $count } of the policies in this draft once it is adopted. Only people in your organization can read the rest.
+}
+opens-which = See which
+# Before their titles.
+closes = Anyone can read these now, and only people in your organization can once this is adopted:
 changed-nothing = Nothing yet: it all says what it did.
 changed-more = { $count ->
     [one] And one more.
@@ -269,6 +278,16 @@ need-vote-result = { $for } for, { $against } against, { $abstained } abstained,
 need-vote-lost = It did not get enough votes.
 need-vote-inquorate = Too few took part.
 need-vote-early = It was held before everyone had their notice.
+# What everyone who votes adopted, such as a budget, or is to adopt.
+need-members = Everyone who votes adopts this, at a meeting
+need-members-ahead = The meeting is still to come.
+# Before the titles of the rules, each a link.
+need-members-by = It goes by:
+# Shown once enough voted for it, where a rule also asks something else.
+need-members-also = That also asks something the count does not show, for whoever was there to know.
+need-consent = { $by } agrees to it, in writing
+need-consent-on = On { DATETIME($date, dateStyle: "long", timeZone: "UTC") }
+need-consent-none = Written down with the vote, once it has
 need-objections = { $names } asked for changes
 met = Done
 not-met = Not yet
@@ -289,6 +308,8 @@ vote-against = Against
 vote-abstained = Abstained
 vote-entitled = Entitled to vote
 vote-minutes = Where the minutes are
+vote-agreed-on = The day { $by } agreed to it, in writing
+vote-agreed-on-note = Left empty until it has.
 save-vote = Save the Vote
 adopt = Adopt It
 scope = Does it still say what was announced?
@@ -544,6 +565,12 @@ example-because = Which of these stand in the way?
 example-because-note = Optional. The example then also checks that it is refused for the right reason.
 save-example = Save the Example
 
+## Who can read a policy once it is adopted
+
+readers-title = Who can read it
+readers-label = Once it is adopted, who can read it?
+readers-note = People read the terms of membership before they join: how to become a member, and what that gives them and asks of them. The privacy policy says what is kept about somebody, and who gets it.
+
 ## Where a policy belongs
 placed-in-bylaws = This is in your bylaws. Changing it takes a vote at a meeting.
 placed-in-pnp = This is in your policies and procedures.
@@ -582,6 +609,8 @@ quorum-share = Of those entitled to vote
 unannounced = Can it be done without that notice?
 unannounced-yes = Yes, with the votes of more than
 unannounced-share = Of everyone entitled to vote
+changes-consent = Another organization that has to agree as well
+changes-consent-note = Such as the one yours supports, or is a part of. Left empty, nobody else has to.
 
 ## What an organization asks of the groups that follow it
 local = What you ask of local groups
@@ -688,7 +717,9 @@ time-zone = Time zone
 chapters = Chapters
 chapter-title = Title
 chapter-intro = Introduction
-chapter-owner = Looked after by
+chapter-owner = Changes are approved by
+# In a list with the committees: whoever has a vote, at a meeting.
+chapter-owner-everyone = Everyone who votes, at a meeting
 chapter-empty = Nothing in it yet.
 move-to = Chapter
 add-chapter = Add a Chapter
@@ -742,6 +773,7 @@ problem-policy-unfinished-sentence = Its sentence is not finished.
 problem-policy-empty = It does not say anything yet.
 problem-policy-unplaced = It is in no chapter, and in no article of the bylaws.
 problem-policy-placed-twice = It is in more than one place.
+problem-value-missing = It says { $what } where a value was meant to go, and has none called that.
 problem-policy-unused = No step of a procedure uses it.
 problem-fact-unlabelled = One of its questions has no words yet.
 problem-fact-without-choices = “{ $what }” needs at least two things to choose from.
@@ -829,6 +861,7 @@ problem-position-untitled = It needs a title.
 problem-position-unknown-body = It sits on a board or a committee that is gone.
 problem-position-on-nothing = It sits on nothing, so whoever holds it can do nothing here.
 problem-committee-without-head = Nobody heads it. Its head chairs its meetings and keeps its minutes: name a position on it for that.
+problem-more-appointed-than-directors = Another organization appoints as many directors as there can be, or more: there are { $what } at most. Change either number, or say that it appoints all of them.
 problem-committee-head-unknown = Its head or its secretary, { $what }, is no position on it. The two are different positions, each sitting on the committee.
 problem-binding-unknown-who = It binds somebody your documents no longer have: { $what }.
 problem-binding-unknown-policy = It binds them to something your documents no longer have: { $what }.
@@ -838,6 +871,7 @@ problem-binding-term-misfit = What it settles is not an answer to what the polic
 problem-binding-terms-differ = Another policy settles this for them another way: { $what }.
 problem-affiliate-unnamed = It needs a name.
 problem-affiliate-unknown-affiliation = It is down as something your documents no longer have: { $what }.
+problem-affiliate-same-address = It has the same address as { $what }, which is then told, and signs, for both. Give each its own.
 problem-affiliate-is-nothing = Nothing says what it is to you, such as a member or a licensee.
 problem-chapter-untitled = It needs a title.
 problem-chapter-unknown-owner = The committee that looks after it is gone.

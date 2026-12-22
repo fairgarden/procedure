@@ -60,6 +60,7 @@ interface BylawsChanges {
   votes: { numerator: number; denominator: number; atLeast: boolean; of?: 'present' } // of the votes cast, or with of "present", of the members who took part, abstaining or not. More than it, or at least it.
   quorum?: { numerator: number; denominator: number } // of those entitled to vote
   withoutNotice?: { numerator: number; denominator: number } // more than this share of everyone, and no notice is needed
+  consent?: string // another organization that has to agree in writing as well, by its name
   setIn?: SetIn // the section that says so, where the bylaws have one: then the app prints no article of its own for it
 }
 // Where in the documents something is set: the heading whose words set it, as "bylaws/officers/president"
@@ -154,6 +155,11 @@ interface Described {
   // It binds each group that follows these documents too, as a land trust's rule on its gardens' budgets binds
   // each garden, which can add to it and never take from it. Left out, it is this group's alone.
   bindsFollowers?: true
+  // Who can read it once it is adopted, where that is not the usual: 'members' is only the group's own people;
+  // 'terms' is anyone, in its terms of membership; 'privacy' is anyone, in its privacy policy. Left out, a policy with a
+  // "standard" under membership.fairgarden.org is in the terms, the ones on personal information and the membership
+  // list in the privacy policy, and every other is for the group's own people. Leave it as it is unless I ask.
+  readers?: 'members' | 'terms' | 'privacy'
   // Where its words leave something for another to set, as "the Board may establish": the policies that set it.
   // One nobody has set yet can be a permission with "always", in the chapter of whoever is to set it.
   setBy?: Id[]
@@ -321,7 +327,7 @@ interface Affiliate {
   url?: string // where its own documents are kept online, "https://…". Leave it as it is, and never guess one.
 }
 
-// organization.json. Leave leads, board, officersApart, executive, member and boardRun as they are: every text that
+// organization.json. Leave leads, board, officersApart, executive, member, sends and boardRun as they are: every text that
 // names them would have to change too, and "Positions and groups" in the app does that.
 interface Organization {
   name: string
@@ -331,6 +337,7 @@ interface Organization {
   officersApart?: true
   executive?: string
   member?: { one: string; many: string } // what whoever votes is called, if not "member": "resident", "residents". Every text then says so
+  sends?: { one: string; many: string } // a federation: what the organizations that belong to it are called, "club", "clubs". Each sends delegates, and every text says "delegate" where another's says "member"
   boardRun?: true // its board alone votes: every text says "director" and "board meeting" where another's says "member" and "members’ meeting"
   timeZone?: string // "America/New_York". Ask where they are, if there is none yet.
 }

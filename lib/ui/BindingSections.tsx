@@ -31,7 +31,8 @@ type Reader = Required<Pick<Viewer, 'session' | 'standing'>>
 async function Whose({ handbook, tenant }: { handbook: Handbook; tenant: string }) {
   const titles = signatoriesOf(handbook).map(({ title }) => title)
   const positions = new Intl.ListFormat('en', { type: 'disjunction' }).format(titles)
-  return <Note>{titles.length === 0 ? <Locale.SignWhoseOfficer /> : (await anybodySigns(tenant, handbook)) ? <Locale.SignWhose positions={positions} /> : <Locale.SignNobody positions={positions} />}</Note>
+  if (await anybodySigns(tenant, handbook)) return <Note>{titles.length === 0 ? <Locale.SignWhoseOfficer /> : <Locale.SignWhose positions={positions} />}</Note>
+  return <Note>{titles.length === 0 ? <Locale.SignNobodyOfficer /> : <Locale.SignNobody positions={positions} />}</Note>
 }
 
 /** Which ways it may go to somebody who signs on paper, where the documents say. */

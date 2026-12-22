@@ -62,7 +62,7 @@ const aboutThem = (handbook: Handbook, { today, inForce }: Told, draft?: DraftTo
   const fixed = fixedHere(handbook)
   const { organization, origins } = handbook
   const { bylaws, pnp } = inForce ? current : handbook
-  const { noticeDays, votes, quorum } = bylaws.changes
+  const { noticeDays, votes, quorum, consent } = bylaws.changes
   const links = linksIn(policiesOf(handbook))
   const going = [...links].flatMap(([id, { answeredBy }]) => Object.entries(answeredBy).map(([fact, policy]) => `- ${id} asks ${fact}, which ${policy} answers`))
   return lines(
@@ -72,7 +72,7 @@ const aboutThem = (handbook: Handbook, { today, inForce }: Told, draft?: DraftTo
     inForce ? `In force: version ${inForce.number}, since ${inForce.on}.` : 'In force: nothing yet. The group is writing its first documents.',
     draft && `The draft: "${draft.title}". ${draft.inReview ? 'It is in review.' : 'It is being written.'}${draft.effectiveOn ? ` It takes effect on ${draft.effectiveOn}.` : ''}`,
     draft?.summary && `Why there is one: ${draft.summary}`,
-    `To change the bylaws takes ${noticeDays > 0 ? `${noticeDays} days' notice and ` : ''}${votes.atLeast ? 'at least' : 'more than'} ${shareName(votes.numerator, votes.denominator)} of ${votes.of === 'present' ? 'the members present, abstaining or not' : 'the votes cast'}${quorum ? `, with ${shareName(quorum.numerator, quorum.denominator)} of those entitled to vote taking part` : ''}.`,
+    `To change the bylaws takes ${noticeDays > 0 ? `${noticeDays} days' notice and ` : ''}${votes.atLeast ? 'at least' : 'more than'} ${shareName(votes.numerator, votes.denominator)} of ${votes.of === 'present' ? 'the members present, abstaining or not' : 'the votes cast'}${quorum ? `, with ${shareName(quorum.numerator, quorum.denominator)} of those entitled to vote taking part` : ''}${consent ? `, and ${consent} agreeing to it in writing` : ''}.`,
     `To change the P&P takes ${pnp.changes.approvals === 1 ? 'one approval' : `${pnp.changes.approvals} approvals`} from whoever looks after each part it touches.`,
     ...Object.values(origins).map(({ name, kind, holds }) =>
       kind === 'parent'

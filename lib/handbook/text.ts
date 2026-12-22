@@ -2,8 +2,9 @@ import { affiliationsOf } from './affiliates.ts'
 import { boundIn, boundTitle, signatureLine } from './bindings.ts'
 import { headingTitles } from './headings.ts'
 import { boardName, executiveName, hasBoard, hasExecutive } from './bodies.ts'
+import { votersOf } from './calling.ts'
 import { notesInEnglish, policyText, shareName } from './english.ts'
-import { policiesIn, type Binds, type Handbook, type Part, type Signature } from './model.ts'
+import { policiesIn, type Binds, type Handbook, type Part, type Readers, type Signature } from './model.ts'
 import { INCONSISTENCIES } from './files.ts'
 
 /**
@@ -48,6 +49,13 @@ const signed = ({ signings }: Binds) => {
   return ['\nIn effect once both sides have signed.', ...(signings.length > 0 ? signings : [{ us: undefined, them: undefined }]).map(({ us, them }, index) => `${index === 0 ? 'Signed' : 'What changed, signed'} by this organization: ${by(us)}; by them: ${by(them)}`)].join('\n')
 }
 
+/** Who can read a policy, where somebody has said. */
+const CAN_READ: Record<Readers, string> = {
+  members: 'Only people in this organization can read this.',
+  terms: 'Anyone can read this, in the terms of membership.',
+  privacy: 'Anyone can read this, in the privacy policy.',
+}
+
 /** Undefined where there is no such file. */
 export const textOf = (handbook: Handbook, path: string): string | undefined => {
   const [folder, file = ''] = path.split('/')
@@ -55,8 +63,8 @@ export const textOf = (handbook: Handbook, path: string): string | undefined => 
   const { organization, bylaws, pnp, policies, committees } = handbook
   if (path === 'organization.json') return [organization.name, organization.currency, organization.timeZone, hasBoard(organization) && `Board: ${boardName(organization)}`, hasExecutive(organization) && hasBoard(organization) && 'An executive committee that acts for the board', organization.executive && `Executive committee: ${organization.executive}`].filter(Boolean).join('\n')
   if (path === 'bylaws/changes.json') {
-    const { noticeDays, votes, quorum, withoutNotice } = bylaws.changes
-    return `Notice: ${noticeDays} days\nVotes: ${votes.atLeast ? 'at least' : 'more than'} ${fraction(votes)}${votes.of === 'present' ? ' of the members present' : ''}\nQuorum: ${quorum ? fraction(quorum) : 'none'}${withoutNotice ? `\nWithout notice: more than ${fraction(withoutNotice)} of everyone entitled to vote` : ''}`
+    const { noticeDays, votes, quorum, withoutNotice, consent } = bylaws.changes
+    return `Notice: ${noticeDays} days\nVotes: ${votes.atLeast ? 'at least' : 'more than'} ${fraction(votes)}${votes.of === 'present' ? ' of the members present' : ''}\nQuorum: ${quorum ? fraction(quorum) : 'none'}${withoutNotice ? `\nWithout notice: more than ${fraction(withoutNotice)} of everyone entitled to vote` : ''}${consent ? `\nAgreed to as well by: ${consent}` : ''}`
   }
   if (path === 'checklist.json') {
     const { unneeded = [], because = {}, local = [] } = handbook.checklist ?? {}
@@ -97,6 +105,7 @@ export const textOf = (handbook: Handbook, path: string): string | undefined => 
       ...pnp.chapters.map((chapter, c) =>
         [
           `Chapter ${c + 1}: ${chapter.title}`,
+          chapter.adoptedBy === 'membership' && `Adopted by: the ${votersOf(organization).many}`,
           `Looked after by: ${chapter.owner ? (committees[chapter.owner]?.name ?? chapter.owner) : (hasBoard(organization) ? `the ${boardName(organization)}` : `the ${executiveName(organization)}`)}`,
           chapter.intro,
           ...(chapter.parts ?? []).map(function partText(part: Part): string {
@@ -142,7 +151,8 @@ export const textOf = (handbook: Handbook, path: string): string | undefined => 
         policy.kind === 'statement' && policy.binds && `Binds: ${boundIn(handbook, policy.binds.who)?.name ?? policy.binds.who}\nTo: ${policy.binds.to.map((to) => boundTitle(handbook, to)).join('; ')}${signed(policy.binds)}`,
         policyText(policy, organization),
         notesInEnglish(policy, organization),
-        policy.purpose
+        policy.purpose,
+        policy.readers && CAN_READ[policy.readers]
       )
     )
   }

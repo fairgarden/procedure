@@ -106,8 +106,10 @@ export const standingOf = async (tenant: string, sub: string, executor?: Executo
 export const worksOn = ({ sub, officer, groups }: Standing, draft: Pick<Draft, 'author' | 'groups'>): boolean =>
   officer || draft.author === sub || groups.some((group) => draft.groups.includes(group))
 
-export const everyone = async (tenant: string): Promise<Person[]> =>
-  (await db()).select().from(people).where(eq(people.tenant, tenant)).orderBy(people.name, people.email)
+/** Everybody who holds a position or sits on something, of all who have signed in: a few, however many members there are. */
+const assigned = (tenant: string) => and(eq(people.tenant, tenant), sql`${people.roles} <> '[]'::jsonb`)
+
+export const everyoneAssigned = async (tenant: string): Promise<Person[]> => (await db()).select().from(people).where(assigned(tenant))
 
 /** Who is on what, for working out whose approval counts. */
 export const rosterOf = async (tenant: string, executor?: Executor): Promise<Roster> => {
@@ -115,7 +117,7 @@ export const rosterOf = async (tenant: string, executor?: Executor): Promise<Ros
   const { handbook, adHoc } = await structureOf(tenant, database)
   const [officers, lead] = [new Set<string>(), new Set<string>()]
   const byCommittee = new Map<Id, Set<string>>()
-  for (const person of await database.select().from(people).where(eq(people.tenant, tenant))) {
+  for (const person of await database.select().from(people).where(assigned(tenant))) {
     for (const group of bodiesOf(handbook, adHoc, person)) {
       if (group === OFFICERS) officers.add(person.sub)
       if (group === EXECUTIVE || group === BOARD) lead.add(person.sub)

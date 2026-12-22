@@ -102,6 +102,18 @@ export const DECIDING_AT_A_MEETING: PermissionPolicy = {
   ],
 }
 
+/** The same rule, said of as many as a board that decides alone has. */
+export const DECIDING_AT_A_BOARD_MEETING: PermissionPolicy = {
+  ...DECIDING_AT_A_MEETING,
+  notes: 'With 8 members, 5 have to be there. Someone who abstains is there, and has not voted either way: two votes to one, with two abstaining, passes.',
+  examples: [
+    yes('five-come-three-to-two', 'Five of 8 members come, and it is three votes to two', { 'voting-members': 8, 'members-present': 5, 'votes-for': 3, 'votes-against': 2 }),
+    yes('most-abstain', 'Six come, and it is two votes to one, with three abstaining', { 'voting-members': 8, 'members-present': 6, 'votes-for': 2, 'votes-against': 1 }),
+    no('four-come', 'Exactly half come, and all four vote for it', 'quorum', { 'voting-members': 8, 'members-present': 4, 'votes-for': 4, 'votes-against': 0 }),
+    no('six-come-tie', 'Six come, and it is a tie', 'majority', { 'voting-members': 8, 'members-present': 6, 'votes-for': 3, 'votes-against': 3 }),
+  ],
+}
+
 /**
  * The same rule for a group whose meetings are smaller than half of it: fewer
  * can decide, and more of them have to agree. It keeps the same name, as it

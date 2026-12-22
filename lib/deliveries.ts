@@ -7,7 +7,7 @@ import { env } from './config.ts'
 import { db } from './db.ts'
 import { inForce, latestAdoption, type Adoption } from './documents.ts'
 import { opaPath } from './handbook/opa.ts'
-import { awaitsMoment, bringMoments, broughtHere, takeFromParent } from './parents.ts'
+import { awaitsMoment, bringMoments, broughtHere, noteLeaving, takeFromParent } from './parents.ts'
 import { speaksForSite } from './propose.ts'
 import { bringRepository } from './repository.ts'
 import { policyDeliveries } from './schema.ts'
@@ -94,7 +94,7 @@ const claim = async (tenant: string, { key, url }: { key: string; url: string },
         ? // It asks for itself, so it is there: whatever went wrong before is no reason to wait.
           or(isNull(policyDeliveries.triedAt), lte(policyDeliveries.triedAt, new Date(now.getTime() - ASKED_AGAIN_MS)))
         : moved
-          ? // Told somewhere else until now, or of another version: how that went says nothing of this.
+          ? // Told somewhere else until now, or of what was in force before: how that went says nothing of this.
             or(isNull(policyDeliveries.nextAt), lte(policyDeliveries.nextAt, now), lte(policyDeliveries.triedAt, new Date(now.getTime() - LEASE_MS)))
           : or(isNull(policyDeliveries.nextAt), lte(policyDeliveries.nextAt, now)),
     })
@@ -102,7 +102,7 @@ const claim = async (tenant: string, { key, url }: { key: string; url: string },
   return claimed.length > 0
 }
 
-const rowOf = async (tenant: string, service: string): Promise<Row | undefined> => {
+const rowNow = async (tenant: string, service: string): Promise<Row | undefined> => {
   const [row] = await (
     await db()
   )
@@ -129,10 +129,10 @@ const tell = async (site: Site, service: Service, asked: boolean): Promise<void>
   for (;;) {
     const now = await inEffect(site, service)
     if (!now) return
-    const row = await rowOf(tenant, key)
+    const row = await rowNow(tenant, key)
     // It asks because it has not got it, whatever it said before: its database may be another one now.
     if (!asked && !isBehind(row, service, now, by)) return
-    if (tried === 0 && !(await claim(tenant, { key, url: service.url }, { again: asked, moved: row !== undefined && (row.url !== service.url || (row.version ?? 0) !== now.number) }))) return
+    if (tried === 0 && !(await claim(tenant, { key, url: service.url }, { again: asked, moved: row !== undefined && (row.url !== service.url || !row.triedAt || now.adoptedAt > row.triedAt) }))) return
     try {
       const said = await announcePolicy({
         issuer: site.url,
@@ -182,14 +182,41 @@ const tell = async (site: Site, service: Service, asked: boolean): Promise<void>
   }
 }
 
-/** Tell every service that has not got what is in force. One that cannot be told keeps nobody else waiting. */
+/** Each comes right back for what it is told of, so an organization with hundreds of affiliates tells no more of them than this together. */
+const MOST_AT_ONCE = 50
+
+/** What every service was last told, and what is in force for it now. */
+const standingOf = async (site: Site) => {
+  const rows = new Map((await (await db()).select().from(policyDeliveries).where(eq(policyDeliveries.tenant, site.tenant))).map((row) => [row.service, row]))
+  const [forServices, forAffiliates] = [await inEffect(site, { follows: false }), await inEffect(site, { follows: true })]
+  return { rowOf: (service: Service) => rows.get(keyOf(service)), nowFor: ({ follows }: Service) => (follows ? forAffiliates : forServices) }
+}
+
+/** Tell every service that has not got what is in force. One that cannot be told keeps hardly anybody else waiting. */
 export const deliver = async (site: Site, askedBy?: string): Promise<void> => {
   // A preview shares its database with the site, and is not it: see `repository.ts`.
   if (!speaksForSite()) return
+  await noteLeaving(site)
+  const services = await servicesOf(site)
+  if (services.length === 0) return
+  const by = await deployment()
+  // Nearly always every one of them has it: they are read at once, and only those that have not are gone to.
+  const { rowOf, nowFor } = await standingOf(site)
+  const behind = services.filter((service) => {
+    const now = nowFor(service)
+    return askedBy === service.url || (now !== undefined && isBehind(rowOf(service), service, now, by))
+  })
+  // Whoever asked is there, and waiting; this site's own services wait for nobody else's; and an affiliate that did not answer is gone to after any that might.
+  const first = ({ url, follows }: Service) => (url === askedBy ? 0 : follows ? 2 : 1)
+  const tried = (service: Service) => rowOf(service)?.triedAt?.getTime() ?? 0
+  behind.sort((one, other) => first(one) - first(other) || tried(one) - tried(other))
+  const next = behind.values()
   await Promise.all(
-    (await servicesOf(site)).map((service) =>
-      tell(site, service, askedBy === service.url).catch((error: unknown) => console.error(`[procedure] telling ${service.name} of the policy failed`, error))
-    )
+    Array.from({ length: Math.min(MOST_AT_ONCE, behind.length) }, async () => {
+      for (const service of next) {
+        await tell(site, service, askedBy === service.url).catch((error: unknown) => console.error(`[procedure] telling ${service.name} of the policy failed`, error))
+      }
+    })
   )
 }
 
@@ -296,12 +323,11 @@ export interface Delivered extends Service {
 export const deliveredTo = async (site: Site): Promise<Delivered[]> => {
   const services = await servicesOf(site)
   if (services.length === 0) return []
-  const rows = await (await db()).select().from(policyDeliveries).where(eq(policyDeliveries.tenant, site.tenant))
-  const [forServices, forAffiliates] = [await inEffect(site, { follows: false }), await inEffect(site, { follows: true })]
+  const { rowOf, nowFor } = await standingOf(site)
   return services.flatMap((service): Delivered[] => {
-    const now = service.follows ? forAffiliates : forServices
+    const now = nowFor(service)
     if (!now) return []
-    const row = rows.find((one) => one.service === keyOf(service))
+    const row = rowOf(service)
     const has = row?.version === now.number && same(row.adoptedAt, now.adoptedAt)
     return [
       {

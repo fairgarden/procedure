@@ -5,7 +5,7 @@ import { Button } from '@fairgarden/design/actions/button'
 import { Badge } from '@fairgarden/design/feedback/badge'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
 import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
-import type { Question } from '@fairgarden/procedure/lib/handbook/questions'
+import { isAsked, type Question } from '@fairgarden/procedure/lib/handbook/questions'
 import { EditorForm, IntentButton, SaveButton } from '@fairgarden/procedure/lib/ui/EditorForm'
 import { ChecksField, RadioField, SelectField, TextField } from '@fairgarden/procedure/lib/ui/fields'
 import { Folded } from '@fairgarden/procedure/lib/ui/Folds'
@@ -109,6 +109,7 @@ function Answer({ question, currency, onPick }: { question: Question; currency: 
           note={note}
           optional={question.optional}
           required={question.needed}
+          most={question.most}
           lines={question.lines}
           example={question.example}
           defaultValue={question.value}
@@ -140,11 +141,7 @@ export function BasicForm({
   children?: ReactNode
 }) {
   const [picked, setPicked] = useState<Record<string, string>>({})
-  const answer = (id: string) => {
-    const question = questions.find((candidate) => candidate.id === id)
-    return picked[id] ?? (question?.kind === 'choice' ? question.value : undefined)
-  }
-  const asked = questions.filter(({ when }) => !when || when.is.includes(answer(when.question) ?? ''))
+  const asked = questions.filter((question) => isAsked(questions, question, ({ id, kind, value }) => picked[id] ?? (kind === 'choice' ? value : undefined)))
   const standard = (some: readonly Question[]) => some.some((question) => question.kind === 'choice' && question.options.some((option) => option.standard))
   const show = (question: Question) => (
     <Answer key={question.id} question={question} currency={currency} onPick={(value) => setPicked((before) => ({ ...before, [question.id]: value }))} />

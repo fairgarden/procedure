@@ -81,9 +81,10 @@ export interface VoteValues {
   abstained: number
   entitled: number
   minutes: string | null
+  agreedOn?: string | null
 }
 
-export function VoteForm({ action, seen, vote }: { action: EditorAction; seen: string; vote: VoteValues | null }) {
+export function VoteForm({ action, seen, vote, consent }: { action: EditorAction; seen: string; vote: VoteValues | null; /** Another organization that has to agree as well, and the earliest it can have. */ consent?: { by: string; since: string } }) {
   return (
     <EditorForm action={action} seen={seen}>
       <TextField name="heldOn" type="date" label={<LocaleDrafts.VoteDate />} chars={12} defaultValue={vote?.heldOn} />
@@ -94,6 +95,7 @@ export function VoteForm({ action, seen, vote }: { action: EditorAction; seen: s
         <TextField name="entitled" numeric chars={6} label={<LocaleDrafts.VoteEntitled />} defaultValue={vote?.entitled} />
       </div>
       <TextField name="minutes" label={<LocaleDrafts.VoteMinutes />} optional defaultValue={vote?.minutes ?? undefined} />
+      {consent ? <TextField name="agreedOn" type="date" since={consent.since} label={<LocaleDrafts.VoteAgreedOn by={consent.by} />} note={<LocaleDrafts.VoteAgreedOnNote />} optional chars={12} defaultValue={vote?.agreedOn ?? undefined} /> : null}
       <SaveButton>
         <LocaleDrafts.SaveVote />
       </SaveButton>

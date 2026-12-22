@@ -13,14 +13,38 @@ import { adoptions, commits, objects } from './schema.ts'
 export type Commit = typeof commits.$inferSelect
 export type Adoption = typeof adoptions.$inferSelect
 
+/**
+ * The documents as they were last read, as JSON, by what is in them: every
+ * page needs the ones in force, and the same digests are always the same
+ * documents. Kept as text, so each reader has a copy of their own to change.
+ */
+const read = new Map<string, string>()
+const MOST_READ = 40
+
 export const readTree = async (executor: Executor, tenant: string, tree: Tree): Promise<Handbook> => {
+  const key = `${tenant} ${digestOf(tree)}`
+  const known = read.get(key)
+  const handbook = known === undefined ? await fetchTree(executor, tenant, tree) : (JSON.parse(known) as Handbook)
+  // The one read last goes last: what goes first is what nobody has asked for the longest.
+  read.delete(key)
+  read.set(key, known ?? JSON.stringify(handbook))
+  if (read.size > MOST_READ) read.delete(read.keys().next().value!)
+  if (handbook.repository) {
+    if (canPropose()) handbook.repository.changeable = true
+    const built = await builtDocuments()
+    if (built && organizationOf(built, tenant)?.public) handbook.repository.public = true
+  }
+  return handbook
+}
+
+const fetchTree = async (executor: Executor, tenant: string, tree: Tree): Promise<Handbook> => {
   const hashes = [...new Set(Object.values(tree))]
   const rows = await executor
     .select()
     .from(objects)
     .where(and(eq(objects.tenant, tenant), inArray(objects.hash, hashes)))
   const contents = new Map(rows.map(({ hash, content }) => [hash, content]))
-  const handbook = handbookOf(
+  return handbookOf(
     Object.fromEntries(
       Object.entries(tree).map(([path, hash]) => {
         if (!contents.has(hash)) throw new Error(`${path} (${hash}) is missing from ${tenant}'s documents`)
@@ -28,12 +52,6 @@ export const readTree = async (executor: Executor, tenant: string, tree: Tree): 
       })
     )
   )
-  if (handbook.repository) {
-    if (canPropose()) handbook.repository.changeable = true
-    const built = await builtDocuments()
-    if (built && organizationOf(built, tenant)?.public) handbook.repository.public = true
-  }
-  return handbook
 }
 
 export const findCommit = async (executor: Executor, tenant: string, id: string | null): Promise<Commit | undefined> => {

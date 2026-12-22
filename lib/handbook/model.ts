@@ -1,3 +1,4 @@
+import { LONGEST_NAME } from './limits.ts'
 import { z } from 'zod'
 
 /**
@@ -347,6 +348,13 @@ export const SetIn = z
   .regex(/^(bylaws\/[a-z][a-z0-9-]*\/[a-z][a-z0-9-]*|pnp\/[a-z][a-z0-9-]*(\/[a-z][a-z0-9-]*)*)$/)
 export type SetIn = z.infer<typeof SetIn>
 
+/**
+ * Who can read a policy once it is adopted: only the organization's own
+ * people; or anyone, in its terms of membership, or in its privacy policy.
+ */
+export const READERS = ['members', 'terms', 'privacy'] as const
+export type Readers = (typeof READERS)[number]
+
 const described = {
   id: Id,
   title: line(),
@@ -371,6 +379,8 @@ const described = {
    * A clause of a standard agreement always binds the one it is with.
    */
   bindsFollowers: z.literal(true).optional(),
+  /** Who can read it, where that is not what the standard it fills makes it: see `readers.ts`. */
+  readers: z.enum(READERS).optional(),
   /** Where its words leave something for another to set, as "the Board may establish": the policies that set it, or that are kept for it until it is. */
   setBy: z.array(Id).max(20).optional(),
   /**
@@ -743,6 +753,11 @@ export const partsOf = (chapter: Pick<Chapter, 'parts'>): Array<{ part: Part; ab
   return all
 }
 
+/** Every policy a chapter holds: those in it, and where it is a document, those read from its words. */
+export const policiesHeld = (chapter: Pick<Chapter, 'policy' | 'also' | 'parts' | 'policies'>): Id[] => [
+  ...new Set([...chapter.policies, ...policiesIn(chapter), ...partsOf(chapter).flatMap(({ part }) => policiesIn(part))]),
+]
+
 export const Article = z.object({
   id: Id,
   title: line(),
@@ -770,6 +785,8 @@ export const BylawsChanges = z.object({
   quorum: z.object({ numerator: z.number().int().min(1), denominator: z.number().int().min(1) }).optional(),
   /** More than this share of everyone entitled to vote, and no notice is needed. Never, when left out. */
   withoutNotice: z.object({ numerator: z.number().int().min(1), denominator: z.number().int().min(1) }).optional(),
+  /** Another organization that has to agree as well, in writing, by its name: the one this one supports, or is a part of. */
+  consent: line(LONGEST_NAME).optional(),
   /** The section of the bylaws that sets these, where they have one: there is then no article written from them. */
   setIn: SetIn.optional(),
 })
@@ -873,6 +890,9 @@ export const isServiceUrl = (url: string): boolean => {
   return protocol === 'https:' || (protocol === 'http:' && (hostname === 'localhost' || hostname.endsWith('.localhost')))
 }
 
+/** The same address, however somebody writes it: `Maple.Example:443/procedure/`. What is signed for it names it as this does. */
+export const asServiceUrl = (url: string): string => new URL(url).href.replace(/\/+$/, '')
+
 /**
  * An organization affiliated with this one, which goes by its documents: a
  * garden of a land trust's. Who they are is adopted like the rest, so nobody is
@@ -885,7 +905,7 @@ export const Affiliate = z.object({
   /** What it is to this one: each an affiliation's id. */
   affiliations: z.array(Id).max(20),
   /** Its own procedure service, where it has one: it is told there of what is adopted here. */
-  url: z.string().max(400).refine(isServiceUrl, 'It is not a whole https address').optional(),
+  url: z.string().max(400).refine(isServiceUrl, 'It is not a whole https address').overwrite((url) => (isServiceUrl(url) ? asServiceUrl(url) : url)).optional(),
 })
 export type Affiliate = z.infer<typeof Affiliate>
 
@@ -927,6 +947,8 @@ export const Organization = z.object({
   executive: line().optional(),
   /** What it calls whoever belongs to it and votes, if it is not "member": "resident", "residents". See `calling.ts`. */
   member: z.object({ one: line(40).min(1), many: line(40).min(1) }).optional(),
+  /** What it calls the organizations that belong to it, in a federation: each sends delegates, who are who meets and votes. See `library/delegates.ts`. */
+  sends: z.object({ one: line(40).min(1), many: line(40).min(1) }).optional(),
   /** Its board alone decides: nobody else belongs to it with a vote, and its directors are who meets and votes. */
   boardRun: z.literal(true).optional(),
   /**

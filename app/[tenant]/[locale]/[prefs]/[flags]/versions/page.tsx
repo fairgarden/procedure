@@ -5,12 +5,14 @@ import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[fla
 import { LocaleVersions } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/versions/_locales'
 import { AffiliatesOf, InUse } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/versions/_ui/InUse'
 import { deliveredTo } from '@fairgarden/procedure/lib/deliveries'
-import { adoptionsOf, inForce } from '@fairgarden/procedure/lib/drafts'
+import { adoptionCount, adoptionsOf, inForce } from '@fairgarden/procedure/lib/drafts'
 import type { ChangeKind } from '@fairgarden/procedure/lib/handbook/files'
 import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
+import { pagesIn, pagingOf } from '@fairgarden/procedure/lib/paging'
 import { namesOf } from '@fairgarden/procedure/lib/people'
 import { BY_REPOSITORY } from '@fairgarden/procedure/lib/repository'
 import { Note, Page } from '@fairgarden/procedure/lib/ui/Page'
+import { Pages } from '@fairgarden/procedure/lib/ui/Pages'
 import { Row, Rows } from '@fairgarden/procedure/lib/ui/Rows'
 import { readerOf, type PageProps } from '@fairgarden/procedure/lib/viewer'
 
@@ -33,10 +35,14 @@ function Counts({ added, changed, removed }: Record<ChangeKind, number>) {
   ))
 }
 
+const A_PAGE = 25
+
 /** Every version that has been in force, the latest first, and how much each one changed. */
-export default async function VersionsPage({ params }: PageProps) {
+export default async function VersionsPage({ params, searchParams }: PageProps & { searchParams: Promise<{ page?: string }> }) {
   const { site } = await readerOf(params, '/versions')
-  const [versions, { adoption, handbook }] = await Promise.all([adoptionsOf(site.tenant), inForce(site.tenant)])
+  const count = await adoptionCount(site.tenant)
+  const paging = pagingOf(await searchParams, A_PAGE, count)
+  const [versions, { adoption, handbook }] = await Promise.all([adoptionsOf(site.tenant, paging), inForce(site.tenant)])
   const services = await deliveredTo(site)
   const { organization } = handbook
   const names = await namesOf(site.tenant, versions.map(({ adoptedBy }) => adoptedBy).filter((by) => by !== BY_REPOSITORY), await Locale.Unnamed.text())
@@ -44,7 +50,7 @@ export default async function VersionsPage({ params }: PageProps) {
     <Page title={<Locale.Versions />} lede={<LocaleVersions.VersionsLede />}>
       {versions.length > 0 ? (
         <Rows>
-          {versions.map(({ number, title, adoptedAt, adoptedBy, changed }, index) => (
+          {versions.map(({ number, title, adoptedAt, adoptedBy, changed }) => (
             <Row
               key={number}
               level={2}
@@ -56,7 +62,7 @@ export default async function VersionsPage({ params }: PageProps) {
               }
               meta={
                 <>
-                  {index === 0 ? (
+                  {number === adoption?.number ? (
                     <Badge status="success">
                       <LocaleVersions.InForceNow />
                     </Badge>
@@ -69,7 +75,7 @@ export default async function VersionsPage({ params }: PageProps) {
                 </>
               }
             >
-              {index === versions.length - 1 ? <LocaleVersions.VersionFirst /> : <Counts {...changed} />}
+              {number === 1 ? <LocaleVersions.VersionFirst /> : <Counts {...changed} />}
             </Row>
           ))}
         </Rows>
@@ -78,6 +84,7 @@ export default async function VersionsPage({ params }: PageProps) {
           <LocaleVersions.NoVersions />
         </Note>
       )}
+      <Pages path="/versions" page={paging.page} count={pagesIn(count, paging)} />
       {adoption ? (
         <>
           <InUse services={services.filter(({ follows }) => !follows)} version={adoption.number} />

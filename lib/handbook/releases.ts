@@ -78,7 +78,7 @@ const remembered = (template: object, release: () => string): string => {
   return made
 }
 
-export const releaseOfBasic = (basic: Basic): string => remembered(basic, () => over(basic.questions, (answers) => basic.build(answers)))
+export const releaseOfBasic = (basic: Basic): string => remembered(basic, () => over(basic.questions, (answers) => (basic.kinds ? basic.kinds.map((kind) => basic.build(answers, kind)) : basic.build(answers))))
 
 export const releaseOfStarter = (starter: Starter): string =>
   remembered(starter, () => {

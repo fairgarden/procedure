@@ -1,6 +1,6 @@
 import type { IncomingHttpHeaders } from 'node:http'
 import { decodeTenant } from '@fairgarden/indicators'
-import { env, getConfig, ID_PACKAGE, isLocal, mountedApps, publicUrl, trimSlash } from './config.ts'
+import { env, getConfig, ID_PACKAGE, isLocal, mountedApps, originAt, publicUrl, trimSlash } from './config.ts'
 import { indicators } from './indicators.ts'
 
 /**
@@ -92,8 +92,8 @@ export const resolveSite = (segment: unknown, headers: Headers): Site | undefine
   // On a tenant's own domain the rewrite copied the host into the segment;
   // when they disagree the build put one tenant on every host.
   const single = !decoded.inPath && (configured !== undefined || !host || hostnameOf(host) !== decoded.host)
-  if (decoded.inPath && !host) return undefined
-  const base = single ? publicUrl() : `${scheme}://${host}`
+  if (decoded.inPath && !(host && URL.canParse(`http://${host}`))) return undefined
+  const base = single ? publicUrl() : originAt(host!, scheme)
   const partial = { tenant: decoded.host, inPath: decoded.inPath, base, single }
   const url = appUrl(partial, getConfig().mount)
   const issuer = idIssuer(partial)

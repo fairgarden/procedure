@@ -71,6 +71,13 @@
       "when": 1797920344365,
       "tag": "0009_needs_and_builds",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797926794627,
+      "tag": "0010_limits_and_consent",
+      "breakpoints": true
     }
   ]
 }

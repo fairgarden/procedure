@@ -441,6 +441,39 @@ export interface Messages {
    */
   ChangedSoFar: Message<Record<never, never>>
   /**
+   * Of what a draft adds or changes, how much is for anyone who comes by. The rest is not.
+   *
+   * ```ftl
+   * opens-title = Who can read this
+   * ```
+   */
+  OpensTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * opens-count = { $count ->
+   *     [one] Anyone can read one of the policies in this draft once it is adopted. Only people in your organization can read the rest.
+   *    *[other] Anyone can read { $count } of the policies in this draft once it is adopted. Only people in your organization can read the rest.
+   * }
+   * ```
+   */
+  OpensCount: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * opens-which = See which
+   * ```
+   */
+  OpensWhich: Message<Record<never, never>>
+  /**
+   * Before their titles.
+   *
+   * ```ftl
+   * closes = Anyone can read these now, and only people in your organization can once this is adopted:
+   * ```
+   */
+  Closes: Message<Record<never, never>>
+  /**
    * ```ftl
    * changed-nothing = Nothing yet: it all says what it did.
    * ```
@@ -1439,6 +1472,58 @@ export interface Messages {
    */
   NeedVoteEarly: Message<Record<never, never>>
   /**
+   * What everyone who votes adopted, such as a budget, or is to adopt.
+   *
+   * ```ftl
+   * need-members = Everyone who votes adopts this, at a meeting
+   * ```
+   */
+  NeedMembers: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * need-members-ahead = The meeting is still to come.
+   * ```
+   */
+  NeedMembersAhead: Message<Record<never, never>>
+  /**
+   * Before the titles of the rules, each a link.
+   *
+   * ```ftl
+   * need-members-by = It goes by:
+   * ```
+   */
+  NeedMembersBy: Message<Record<never, never>>
+  /**
+   * Shown once enough voted for it, where a rule also asks something else.
+   *
+   * ```ftl
+   * need-members-also = That also asks something the count does not show, for whoever was there to know.
+   * ```
+   */
+  NeedMembersAlso: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * need-consent = { $by } agrees to it, in writing
+   * ```
+   */
+  NeedConsent: Message<{
+    by: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * need-consent-on = On { DATETIME($date, dateStyle: "long", timeZone: "UTC") }
+   * ```
+   */
+  NeedConsentOn: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * ```ftl
+   * need-consent-none = Written down with the vote, once it has
+   * ```
+   */
+  NeedConsentNone: Message<Record<never, never>>
+  /**
    * ```ftl
    * need-objections = { $names } asked for changes
    * ```
@@ -1566,6 +1651,20 @@ export interface Messages {
    * ```
    */
   VoteMinutes: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * vote-agreed-on = The day { $by } agreed to it, in writing
+   * ```
+   */
+  VoteAgreedOn: Message<{
+    by: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * vote-agreed-on-note = Left empty until it has.
+   * ```
+   */
+  VoteAgreedOnNote: Message<Record<never, never>>
   /**
    * ```ftl
    * save-vote = Save the Vote
@@ -2989,6 +3088,24 @@ export interface Messages {
   SaveExample: Message<Record<never, never>>
   /**
    * ```ftl
+   * readers-title = Who can read it
+   * ```
+   */
+  ReadersTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * readers-label = Once it is adopted, who can read it?
+   * ```
+   */
+  ReadersLabel: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * readers-note = People read the terms of membership before they join: how to become a member, and what that gives them and asks of them. The privacy policy says what is kept about somebody, and who gets it.
+   * ```
+   */
+  ReadersNote: Message<Record<never, never>>
+  /**
+   * ```ftl
    * placed-in-bylaws = This is in your bylaws. Changing it takes a vote at a meeting.
    * ```
    */
@@ -3203,6 +3320,18 @@ export interface Messages {
    * ```
    */
   UnannouncedShare: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * changes-consent = Another organization that has to agree as well
+   * ```
+   */
+  ChangesConsent: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * changes-consent-note = Such as the one yours supports, or is a part of. Left empty, nobody else has to.
+   * ```
+   */
+  ChangesConsentNote: Message<Record<never, never>>
   /**
    * ```ftl
    * local = What you ask of local groups
@@ -3786,10 +3915,18 @@ export interface Messages {
   ChapterIntro: Message<Record<never, never>>
   /**
    * ```ftl
-   * chapter-owner = Looked after by
+   * chapter-owner = Changes are approved by
    * ```
    */
   ChapterOwner: Message<Record<never, never>>
+  /**
+   * In a list with the committees: whoever has a vote, at a meeting.
+   *
+   * ```ftl
+   * chapter-owner-everyone = Everyone who votes, at a meeting
+   * ```
+   */
+  ChapterOwnerEveryone: Message<Record<never, never>>
   /**
    * ```ftl
    * chapter-empty = Nothing in it yet.
@@ -4082,6 +4219,14 @@ export interface Messages {
    * ```
    */
   ProblemPolicyPlacedTwice: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * problem-value-missing = It says { $what } where a value was meant to go, and has none called that.
+   * ```
+   */
+  ProblemValueMissing: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
   /**
    * ```ftl
    * problem-policy-unused = No step of a procedure uses it.
@@ -4627,6 +4772,14 @@ export interface Messages {
   ProblemCommitteeWithoutHead: Message<Record<never, never>>
   /**
    * ```ftl
+   * problem-more-appointed-than-directors = Another organization appoints as many directors as there can be, or more: there are { $what } at most. Change either number, or say that it appoints all of them.
+   * ```
+   */
+  ProblemMoreAppointedThanDirectors: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
    * problem-committee-head-unknown = Its head or its secretary, { $what }, is no position on it. The two are different positions, each sitting on the committee.
    * ```
    */
@@ -4689,6 +4842,14 @@ export interface Messages {
    * ```
    */
   ProblemAffiliateUnknownAffiliation: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-affiliate-same-address = It has the same address as { $what }, which is then told, and signs, for both. Give each its own.
+   * ```
+   */
+  ProblemAffiliateSameAddress: Message<{
     what: string | number | NumberValue | Date | DateValue
   }>
   /**

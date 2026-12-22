@@ -3,6 +3,7 @@
 import { Link as TextLink } from '@fairgarden/design/actions/link'
 import type from '@fairgarden/design/utils/type.module.css'
 import { useText } from '@fairgarden/localization/locale'
+import { LONGEST_NAME } from '@fairgarden/procedure/lib/handbook/limits'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
@@ -160,6 +161,7 @@ export function BylawsEditor({
             />
             <ShareField name="changes.withoutNotice" label={<LocaleDrafts.UnannouncedShare />} value={changes.withoutNotice ?? { numerator: 1, denominator: 2 }} />
           </div>
+          <TextField name="changes.consent" most={LONGEST_NAME} label={<LocaleDrafts.ChangesConsent />} note={<LocaleDrafts.ChangesConsentNote />} optional defaultValue={changes.consent} />
         </Part>
       ) : null}
       <SaveButton>

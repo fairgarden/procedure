@@ -2,6 +2,7 @@ import { conditionsOf, factsIn } from './conditions.ts'
 import { createHash } from 'node:crypto'
 import { breakWords } from './breaks.ts'
 import { policiesOf, responsibilitiesOf } from './authority.ts'
+import { namesSomebody, shownBy } from './readers.ts'
 import { agreementNamed, agreementsIn, answeredByProcedure, packageOfStandard, standardNamed, standardPackage, standardsIn } from './standards.ts'
 import { itemText, letterFor, policyText, reasonFor, situationInEnglish, type EnglishOptions } from './english.ts'
 import {
@@ -254,6 +255,7 @@ export const POLICY_ORDER: readonly string[] = [
   'examples',
   'standard',
   'bindsFollowers',
+  'readers',
   'binds',
   'agrees',
   'setBy',
@@ -419,9 +421,9 @@ export const yamlWords = (key: string, text: string, depth: number): string[] =>
  */
 export const WITHHELD_LINE = '#   withheld: true'
 
-/** Whether it is about one other organization, or says who signed it: what was agreed with somebody is not for everybody to read. */
-const namesSomebody = (policy: Policy): boolean =>
-  policy.kind === 'statement' && (policy.agrees !== undefined || (policy.binds !== undefined && (policy.binds.who.startsWith('affiliate:') || policy.binds.signings !== undefined)))
+/** The same for a policy: that it is not for whoever comes by, or which service shows it to them, where the standard it fills does not say. */
+const readersLines = (policy: Policy): string[] =>
+  namesSomebody(policy) || policy.readers === 'members' ? [WITHHELD_LINE] : policy.readers ? [`#   shown_by: ${shownBy(policy.readers)}`] : []
 
 /**
  * The rest of a package's METADATA: links to the words it is read from, and
@@ -438,7 +440,7 @@ const sourceLines = (policy: Policy): string[] => {
     `#   - ref: ${yamlString(comments)}`,
     '#     description: "How it reads them, and why: not binding"',
     '# custom:',
-    ...(namesSomebody(policy) ? [WITHHELD_LINE] : []),
+    ...readersLines(policy),
     '#   policy:',
   ]
   for (const [key, value] of inOrder({ ...(policy as Record<string, unknown>), comments })) {

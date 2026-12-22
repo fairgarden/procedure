@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import { and, desc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, ne, or, sql, getTableColumns } from 'drizzle-orm'
 import { keepBundle } from './bundles.ts'
 import { db, type Executor } from './db.ts'
 import { draftId, findCommit, handbookAt, latestAdoption, readTree, writeCommit, writeFiles, type Adoption, type Commit } from './documents.ts'
 import { needsOf, type Need } from './handbook/approval.ts'
 import { touchedBy, type Touched } from './handbook/changes.ts'
+import { signedOnto } from './handbook/agreed.ts'
 import { bindingsIn, signedAsIn } from './handbook/bindings.ts'
 import { check, type Checked, type Report } from './handbook/checks.ts'
 import { changedFiles, digestOf, filesOf, handbookOf, sameTree, treeOf, type ChangeKind } from './handbook/files.ts'
@@ -69,8 +70,11 @@ export type DraftErrorCode =
   | 'unknown_key'
   | 'signs_there'
 
-/** Every version there has been, the latest first, each with its draft's title and how many things it changed from the one before. */
-export const adoptionsOf = async (tenant: string): Promise<(Adoption & { title: string; changed: Record<ChangeKind, number> })[]> => {
+/** How many versions there have been. */
+export const adoptionCount = async (tenant: string): Promise<number> => (await latestAdoption(await db(), tenant))?.number ?? 0
+
+/** The versions there have been, the latest first, each with its draft's title and how many things it changed from the one before. */
+export const adoptionsOf = async (tenant: string, { limit, offset = 0 }: { limit: number; offset?: number }): Promise<(Adoption & { title: string; changed: Record<ChangeKind, number> })[]> => {
   const rows = await (await db())
     .select({ adoption: adoptions, title: drafts.title, tree: commits.tree })
     .from(adoptions)
@@ -78,7 +82,10 @@ export const adoptionsOf = async (tenant: string): Promise<(Adoption & { title: 
     .innerJoin(commits, and(eq(commits.tenant, adoptions.tenant), eq(commits.id, adoptions.commit)))
     .where(eq(adoptions.tenant, tenant))
     .orderBy(desc(adoptions.number))
-  return rows.map(({ adoption, title, tree }, index) => {
+    // And the one before the last of them, which is what that one changed.
+    .limit(limit + 1)
+    .offset(offset)
+  return rows.slice(0, limit).map(({ adoption, title, tree }, index) => {
     const changed = { added: 0, changed: 0, removed: 0 }
     // By the digests of what is in each: nothing has to be read to know.
     for (const { change } of changedFiles(rows[index + 1]?.tree ?? {}, tree)) changed[change] += 1
@@ -105,13 +112,19 @@ export const createDraft = async (
   return draft
 }
 
-export const draftsOf = async (tenant: string, states: DraftState[] = ['open', 'review', 'approved']): Promise<Draft[]> =>
-  (await db())
-    .select()
-    .from(drafts)
-    // A version that came with a deployment is on the page of versions, and was never anybody's draft.
-    .where(and(eq(drafts.tenant, tenant), inArray(drafts.state, states), or(isNull(drafts.kind), ne(drafts.kind, 'repository'))))
-    .orderBy(desc(drafts.updatedAt))
+export const UNDERWAY: DraftState[] = ['open', 'review', 'approved']
+export const OVER: DraftState[] = ['adopted', 'closed']
+
+// A version that came with a deployment is on the page of versions, and was never anybody's draft.
+const somebodysDrafts = (tenant: string, states: DraftState[]) => and(eq(drafts.tenant, tenant), inArray(drafts.state, states), or(isNull(drafts.kind), ne(drafts.kind, 'repository')))
+
+export const draftsOf = async (tenant: string, states: DraftState[] = UNDERWAY, { limit, offset = 0 }: { limit?: number; offset?: number } = {}): Promise<Draft[]> => {
+  // By their ids too: two changed at once are never on both pages, or on neither.
+  const found = (await db()).select().from(drafts).where(somebodysDrafts(tenant, states)).orderBy(desc(drafts.updatedAt), drafts.id)
+  return limit === undefined ? found : found.limit(limit).offset(offset)
+}
+
+export const draftCount = async (tenant: string, states: DraftState[] = UNDERWAY): Promise<number> => (await db()).$count(drafts, somebodysDrafts(tenant, states))
 
 export const findDraft = async (tenant: string, id: string, executor?: Executor): Promise<Draft | undefined> => {
   const [draft] = await (executor ?? (await db())).select().from(drafts).where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
@@ -136,21 +149,31 @@ export const baseHandbook = async (draft: Pick<Draft, 'tenant' | 'base'>): Promi
 /** The draft's documents as last saved. */
 export const savedHandbook = async (draft: Draft): Promise<Handbook> => handbookAt(await db(), draft.tenant, draft.head)
 
+/** One version of a draft somebody saved: what is in it is read only when it is opened. */
+export type Saved = Omit<Commit, 'tree' | 'bundle'>
+const MOST_SAVED = 200
+
 /** The versions saved in a draft, the latest first, as far back as the version in force it started from. */
-export const historyOf = async (draft: Draft): Promise<Commit[]> => {
+export const historyOf = async ({ tenant, head }: Pick<Draft, 'tenant' | 'head'>): Promise<Saved[]> => {
+  if (!head) return []
   const database = await db()
-  const main = new Set(
-    (await database.select({ commit: adoptions.commit }).from(adoptions).where(eq(adoptions.tenant, draft.tenant))).map(({ commit }) => commit)
-  )
-  const history: Commit[] = []
   // The first parent is always the draft's own; a second is what it caught up with.
-  for (let next = draft.head; next && !main.has(next) && history.length < 200; ) {
-    const commit: Commit | undefined = await findCommit(database, draft.tenant, next)
-    if (!commit) break
-    history.push(commit)
-    next = commit.parents[0] ?? null
-  }
-  return history
+  const mine = sql`(
+    with recursive line as (
+      select c.id, c.parents, 1 as step from ${commits} c where c.tenant = ${tenant} and c.id = ${head}
+        and not exists (select 1 from ${adoptions} a where a.tenant = c.tenant and a.commit = c.id)
+      union all
+      select c.id, c.parents, line.step + 1 from line join ${commits} c on c.tenant = ${tenant} and c.id = line.parents ->> 0
+        where line.step < ${MOST_SAVED} and not exists (select 1 from ${adoptions} a where a.tenant = c.tenant and a.commit = c.id)
+    ) select id, step from line
+  ) as line`
+  const { tree: _tree, bundle: _bundle, ...columns } = getTableColumns(commits)
+  return database
+    .select(columns)
+    .from(commits)
+    .innerJoin(mine, sql`line.id = ${commits.id}`)
+    .where(eq(commits.tenant, tenant))
+    .orderBy(sql`line.step`)
 }
 
 /** Lock a draft, so two edits to it are one after the other, and refuse one that is over. */
@@ -212,6 +235,8 @@ export const editDraft = async <T>(
         working: unchanged ? null : tree,
         editors: unchanged ? [] : [...new Set([...draft.editors, by])],
         ...(title !== draft.title ? { title } : {}),
+        // Signatures and nothing else until now: what is written in it is not to be left behind with them. See `onto`.
+        ...(draft.kind === 'signatures' && !unchanged ? { kind: null } : {}),
         updatedAt: sql`now()`,
       })
       .where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
@@ -372,6 +397,10 @@ const mergeOnto = (current: Handbook, base: Handbook, mine: Handbook, settled?: 
   return current.repository?.changeable ? mergeHandbooks(was, is, current, settled) : mergeHandbooks(asInRepository(was, current), asInRepository(is, current), current, settled)
 }
 
+/** One that is only signatures is nothing else on it either. */
+const onto = ({ kind }: Pick<Draft, 'kind'>, ...[current, base, mine, settled]: Parameters<typeof mergeOnto>): ReturnType<typeof mergeOnto> =>
+  kind === 'signatures' ? { handbook: signedOnto(base, mine, current), conflicts: [] } : mergeOnto(current, base, mine, settled)
+
 const prospectOf = async (executor: Executor, draft: Draft): Promise<Prospect> => {
   const { tenant } = draft
   const latest = await latestAdoption(executor, tenant)
@@ -379,7 +408,7 @@ const prospectOf = async (executor: Executor, draft: Draft): Promise<Prospect> =
   const mine = await handbookAt(executor, tenant, draft.head)
   if ((latest?.commit ?? null) === draft.base) return { draft, latest, current, merged: mine, conflicts: [] }
   const base = await handbookAt(executor, tenant, draft.base)
-  const { handbook, conflicts } = mergeOnto(current, base, mine)
+  const { handbook, conflicts } = onto(draft, current, base, mine)
   return { draft, latest, current, merged: handbook, conflicts }
 }
 
@@ -390,7 +419,7 @@ export const onWhatIsInForce = async (draft: Draft): Promise<{ current: Handbook
   const current = await handbookAt(database, draft.tenant, latest?.commit ?? null)
   const mine = draft.state === 'open' ? await draftHandbook(draft) : await savedHandbook(draft)
   if ((latest?.commit ?? null) === draft.base) return { current, merged: mine, conflicts: [], latest }
-  const { handbook, conflicts } = mergeOnto(current, await baseHandbook(draft), mine)
+  const { handbook, conflicts } = onto(draft, current, await baseHandbook(draft), mine)
   return { current, merged: handbook, conflicts, latest }
 }
 
@@ -604,7 +633,7 @@ export const recordVote = async (
   tenant: string,
   id: string,
   by: string,
-  { seen, ...vote }: Pick<RecordedVote, 'heldOn' | 'inFavor' | 'against' | 'abstained' | 'entitled' | 'minutes'> & { seen: string }
+  { seen, ...vote }: Pick<RecordedVote, 'heldOn' | 'inFavor' | 'against' | 'abstained' | 'entitled' | 'minutes'> & Partial<Pick<RecordedVote, 'agreedOn'>> & { seen: string }
 ): Promise<void> => {
   if (!(await standingOf(tenant, by)).officer) throw new DraftError('not_allowed')
   await (await db()).transaction(async (tx) => {
@@ -647,7 +676,7 @@ export const catchUp = async (tenant: string, id: string, by: string, settled: R
         await handbookAt(tx, tenant, draft.head),
         await handbookAt(tx, tenant, latest.commit),
       ]
-      const { handbook, conflicts } = mergeOnto(theirs, base, mine, settled)
+      const { handbook, conflicts } = onto(draft, theirs, base, mine, settled)
       if (conflicts.length > 0) throw new DraftError('conflicts')
       const merge = await writeCommit(tx, tenant, {
         tree: await writeFiles(tx, tenant, filesOf(handbook)),

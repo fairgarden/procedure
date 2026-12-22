@@ -32,14 +32,12 @@ export class UnknownPolicyError extends Error {
  * to run has nothing to answer, and a version before it is not asked instead.
  */
 export const bundleFor = async (tenant: string, revision?: string): Promise<AdoptedBundle> => {
-  const [adopted, latest] = await Promise.all([adoptedBundles(tenant), revision === undefined ? db().then((database) => latestAdoption(database, tenant)) : undefined])
+  const [[found], latest] = await Promise.all([adoptedBundles(tenant, { revision, limit: 1 }), revision === undefined ? db().then((database) => latestAdoption(database, tenant)) : undefined])
   if (revision === undefined) {
-    // Newest first: the last adoption's own, if it has one.
-    const now = adopted[0]
-    if (!latest || now?.version !== latest.number) throw new UnknownPolicyError('nothing')
-    return now
+    // The last adoption's own, if it has one.
+    if (!latest || found?.version !== latest.number) throw new UnknownPolicyError('nothing')
+    return found
   }
-  const found = adopted.find((bundle) => bundle.revision === revision)
   if (!found) throw new UnknownPolicyError('revision')
   return found
 }

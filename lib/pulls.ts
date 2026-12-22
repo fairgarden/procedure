@@ -1,6 +1,7 @@
 import { and, eq, gte, inArray, isNull, isNotNull, lt, or, sql } from 'drizzle-orm'
 import { builtDocuments, organizationOf, type KeptAt, type OrganizationDocuments } from './built.ts'
 import { db, type Executor } from './db.ts'
+import { capped } from './capped.ts'
 import { findCommit, inForce, latestAdoption, readTree, writeFiles } from './documents.ts'
 import { onWhatIsInForce, type Draft } from './drafts.ts'
 import { gitHub, gitHubApp, GitHubError, type Change, type GitHub } from './github.ts'
@@ -210,7 +211,7 @@ const takeIn = async (site: Site, { given, kept, hub }: Kept, pull: Pull, draft:
     if (!same || digestOf(same.working) !== digestOf(draft.working) || same.head !== draft.head || same.state !== draft.state) return
     await tx
       .update(drafts)
-      .set({ working: tree, base: latest?.commit ?? null, head: draft.head === draft.base ? (latest?.commit ?? null) : draft.head, editors: [...new Set([...draft.editors, BY_REPOSITORY])], state: 'open', reviewAt: null, approvedBy: null, updatedAt: sql`now()` })
+      .set({ working: tree, base: latest?.commit ?? null, head: draft.head === draft.base ? (latest?.commit ?? null) : draft.head, editors: [...new Set([...draft.editors, BY_REPOSITORY])], state: 'open', reviewAt: null, approvedBy: null, updatedAt: sql`now()`, ...(draft.kind === 'signatures' ? { kind: null } : {}) })
       .where(and(eq(drafts.tenant, tenant), eq(drafts.id, draft.id)))
     // Their commit stays, with what comes next after it. What both changed is as it is here, and goes there again.
     await tx.update(pulls).set({ saved: remote, head: remote, documents: tree, madeOf: null, problem: null }).where(where(tenant, draft.id))
@@ -344,13 +345,26 @@ const look = async ({ hub }: Kept, pull: Pull): Promise<'over' | 'moved' | 'same
   return head === pull.head ? 'same' : 'moved'
 }
 
+/** Signatures on their way to what has changed before they got there come to nothing, and it is there to be signed as it is now: one still under way would be waited for. */
+const lapse = async ({ tenant, id, kind }: Draft): Promise<void> => {
+  if (kind !== 'signatures') return
+  await (await db())
+    .update(drafts)
+    .set({ state: 'closed', updatedAt: sql`now()` })
+    .where(and(eq(drafts.tenant, tenant), eq(drafts.id, id), eq(drafts.state, 'approved')))
+}
+
 /** Whether anything was done about it, or looked at: not where there is nothing to do, or another process is at it. */
 const tendDraft = async (site: Site, at: Kept, draft: Draft): Promise<boolean> => {
   const { given, kept, repository } = at
   const known = await pullOf(site.tenant, draft.id)
   const over = draft.state === 'closed' || draft.state === 'adopted'
   if (!known) {
-    if (over || !goesToRepository((await onWhatIsInForce(draft)).merged)) return false
+    if (over) return false
+    if (!goesToRepository((await onWhatIsInForce(draft)).merged)) {
+      await lapse(draft)
+      return false
+    }
   } else if (over && (known.closedAt || known.mergedAt)) return false
 
   return holding({ tenant: site.tenant, draft: draft.id, repository, branch: `${prefix}${draft.id}`, base: kept.commit, digest: given.digest }, async (pull) => {
@@ -359,7 +373,10 @@ const tendDraft = async (site: Site, at: Kept, draft: Draft): Promise<boolean> =
     if (over) return draft.state === 'closed' ? giveUp(at, pull) : undefined
     // Turned down, and nobody has changed it since: it is not asked again by itself.
     if (pull.closedAt && draft.state === 'open' && draft.updatedAt <= pull.updatedAt) return
-    if (!goesToRepository((await onWhatIsInForce(draft)).merged)) return giveUp(at, pull)
+    if (!goesToRepository((await onWhatIsInForce(draft)).merged)) {
+      await giveUp(at, pull)
+      return lapse(draft)
+    }
 
     const sent = await push(site, at, there === 'moved' ? { ...pull, madeOf: null } : pull, draft)
     if (!sent?.number) return
@@ -495,6 +512,7 @@ const tendAll = async (site: Site, at: Kept): Promise<void> => {
     if (!proposed.has(draft.id) && seen.get(name) === as) continue
     await tendDraft(site, at, draft)
     seen.set(name, as)
+    capped(seen, 10_000)
   }
   for (const pull of underway) if (pull.draft.startsWith(PARENT)) await tendMoment(site, at, pull)
   // One whose version came before anybody could say that it was this draft's.

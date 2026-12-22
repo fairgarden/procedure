@@ -310,6 +310,11 @@ refuses, who it says decides, and what it settles still stand in the standard
 it answers: see
 [Following another organization](/overview/compiled#following-another-organization).
 
+Who can [read it](/overview/drafts#who-can-read-it) is written there where somebody has
+said otherwise than its standard does: `readers`, as `"members"`, `"terms"` or
+`"privacy"`. From that, `custom` says `withheld: true` or `shown_by: fairgarden.members`,
+which is what the services that show the policy to anyone go by.
+
 Which standard a policy fills is said once, in its METADATA, and the build
 writes the standard's package from it: see
 [Standard policies](/overview/compiled#standard-policies) and
@@ -348,6 +353,21 @@ comments on those words. Where nothing says where a record is set, a position
 is kept with the section the same item of the checklist wrote, a committee in
 its own folder, and a procedure in a folder of its own, with its steps as its
 words.
+
+## Who votes, and who else agrees
+
+`organization.rego` says who the organization is made of. Left out, everybody
+who belongs is a "member" with a vote:
+
+| | |
+| --- | --- |
+| `member` | What it calls whoever votes: `{one: "resident", many: "residents"}` |
+| `boardRun` | `true` where its directors are the only ones with a vote |
+| `sends` | What it calls the organizations that belong to it, where each sends delegates: `{one: "club", many: "clubs"}` |
+
+What a change to the bylaws takes is in `changes.rego`, beside the section that
+says so. `consent` there names another organization that has to agree in writing
+as well: `consent: "the Harbor Land Trust"`.
 
 ## Terms
 

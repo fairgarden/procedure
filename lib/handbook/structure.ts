@@ -1,10 +1,13 @@
+import { addressOf } from './affiliates.ts'
 import { AMENDING, changesSaidBy, numbersIn, sameChanges } from './amending.ts'
 import { bindingsIn, boundIn, factOfTerm, misfitTerms, policiesAt, policiesBoundBy } from './bindings.ts'
 import { conditionsOf, factsIn } from './conditions.ts'
 import { authorityIn, committeeRoles } from './authority.ts'
 import { budgetsOf, fiscalYearOf, startsFiscalYear } from './budget.ts'
 import { bodyExists } from './bodies.ts'
-import type { Condition, DecidingPolicy, Fact, Handbook, Id, Policy, Procedure } from './model.ts'
+import { placedIn } from './english.ts'
+import { seatsAppointedIn } from './library/directors.ts'
+import type { Affiliate, Condition, DecidingPolicy, Fact, Handbook, Id, Policy, Procedure } from './model.ts'
 import { decides, factOfQuantity, headingsOf, partsOf, policiesIn, yearEnding } from './model.ts'
 import { changedFrom, holderOf } from './inherit.ts'
 import { changedInRepository, inRepository, type KeptThing } from './repository.ts'
@@ -45,6 +48,7 @@ export const PROBLEMS = {
   'policy-unplaced': 'error',
   'policy-placed-twice': 'error',
   'policy-unused': 'advice',
+  'value-missing': 'advice',
   'fact-unlabelled': 'error',
   'fact-without-choices': 'error',
   'fact-unused': 'advice',
@@ -100,11 +104,13 @@ export const PROBLEMS = {
   'position-untitled': 'error',
   'position-unknown-body': 'error',
   'position-on-nothing': 'advice',
+  'more-appointed-than-directors': 'error',
   'committee-without-head': 'advice',
   'committee-head-unknown': 'error',
   'affiliate-unnamed': 'error',
   'affiliate-unknown-affiliation': 'error',
   'affiliate-is-nothing': 'advice',
+  'affiliate-same-address': 'error',
   'binding-unknown-who': 'error',
   'binding-unknown-policy': 'error',
   'binding-to-nothing': 'error',
@@ -232,6 +238,10 @@ const exampleProblems = (policy: DecidingPolicy): Found[] => {
 
 export const policyProblems = (policy: Policy): Problem[] => {
   const found = [...ruleProblems(policy)]
+  // Read as `{notice}`, by everybody.
+  const called = new Set((policy.terms ?? []).map(({ id }) => id))
+  const empty = [...new Set([...placedIn(policy.kind === 'statement' ? policy.text : undefined), ...placedIn(policy.notes)])].filter((id) => !called.has(id))
+  if (empty.length > 0) found.push({ code: 'value-missing', what: empty.map((id) => `{${id}}`).join(', ') })
   if (decides(policy)) {
     const used = new Set(conditionsOf(policy).flatMap(factsIn))
     for (const fact of policy.facts) if (!used.has(fact.id)) found.push({ code: 'fact-unused', what: fact.label })
@@ -338,13 +348,25 @@ export const problemsIn = (handbook: Handbook): Problem[] => {
     if ((committee.head && !head) || (committee.secretary && !secretary)) add(about, [{ code: 'committee-head-unknown', what: [committee.head, committee.secretary].filter(Boolean).join(', ') }])
   }
 
+  // Said in two places in a group its board alone runs, and in one where the members elect it: with nobody left for them to choose, either way.
+  const policyOf = (id: Id) => (Object.hasOwn(handbook.policies, id) ? handbook.policies[id] : undefined)
+  const [appointing, counting, directors] = handbook.organization.boardRun ? ['appointed-directors', 'the-directors', 'most'] : ['acting-between-meetings', 'acting-between-meetings', 'directors']
+  const [appointed, most] = [seatsAppointedIn(policyOf(appointing)), policyOf(counting)?.terms?.find(({ id }) => id === directors)]
+  if (appointed !== undefined && most?.type === 'number' && appointed >= most.value) add({ kind: 'policy', id: appointing }, [{ code: 'more-appointed-than-directors', what: String(most.value) }])
+
   for (const affiliation of Object.values(handbook.affiliations)) if (!affiliation.name) add({ kind: 'affiliation', id: affiliation.id }, [{ code: 'affiliate-unnamed' }])
+  const addresses = new Map<string, Affiliate>()
   for (const affiliate of Object.values(handbook.affiliates)) {
     const about: Subject = { kind: 'affiliate', id: affiliate.id }
     if (!affiliate.name) add(about, [{ code: 'affiliate-unnamed' }])
     const gone = affiliate.affiliations.filter((id) => !Object.hasOwn(handbook.affiliations, id))
     if (gone.length > 0) add(about, [{ code: 'affiliate-unknown-affiliation', what: gone.map((id) => id.replaceAll('-', ' ')).join(', ') }])
     if (affiliate.affiliations.length === 0) add(about, [{ code: 'affiliate-is-nothing' }])
+    // The first of them would be told, and sign, as either.
+    const address = addressOf(affiliate)
+    const first = address === undefined ? undefined : addresses.get(address)
+    if (address !== undefined && !first) addresses.set(address, affiliate)
+    if (first) add(about, [{ code: 'affiliate-same-address', what: first.name || first.id }])
   }
 
   // A binding policy binds somebody there is to something there is, and settles what those policies ask as they ask it.

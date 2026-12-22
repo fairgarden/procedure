@@ -363,6 +363,8 @@ on-its-way-stopped-note = Whoever keeps the site may have something to do first.
 # Folded away: what the repository answered, and a link there.
 for-keepers = For whoever keeps the site
 looked-after-by = Looked after by the { $committee }
+# Of a chapter, such as the budget. $voters is whoever votes at its meetings: members, or directors.
+adopted-by-voters = Adopted by the { $voters }, who vote on every change to it.
 nobody-looks-after = Looked after by the executive committee
 starts-when = Starts when
 # Before how often: "Done every year".
@@ -393,6 +395,7 @@ bylaws-change-present-more-than = It is adopted when more than { $share } of tho
 bylaws-change-present-at-least = It is adopted when at least { $share } of those present, abstaining or not, are for it.
 bylaws-change-quorum = The vote counts when at least { $share } of those entitled to vote take part.
 bylaws-change-unannounced = Without that notice, it is adopted when more than { $share } of all those entitled to vote are for it.
+bylaws-change-consent = { $by } has to agree to it as well, in writing.
 bylaws-change-abstain = Someone who abstains takes part, and is neither for nor against.
 pnp-change-approvals = { $count ->
     [one] A change takes the approval of { $count } person who looks after each part it touches, and did not write it.
@@ -642,6 +645,7 @@ sign-button = Sign for { $organization }
 sign-whose = { $positions } signs for the group.
 sign-nobody = { $positions } signs for the group, and nobody who has signed in here is one yet. Say who is where your members are looked after, and they sign in here.
 sign-whose-officer = An officer signs for the group.
+sign-nobody-officer = An officer signs for the group, and nobody who has signed in here is one yet. Say who is where your members are looked after, and they sign in here.
 paper-title = It was signed on paper
 paper-note = Once you have it, and it says what this does, write down who signed it, that it has their seal, or both.
 paper-name = Who signed it
@@ -678,3 +682,12 @@ try-settled = Settled already for { $name }: { $settled }
 # Variables:
 #   $policies (String) - What each policy that was asked so is called.
 try-as-signed = This has changed since { $name } last signed it. They still go by what was signed on { DATETIME($date, dateStyle: "long") }: { $policies }
+
+## A list that is read a page at a time
+
+# What the row of page numbers under it is called, to somebody who cannot see it.
+more-pages = More pages
+page-previous = Previous
+page-next = Next
+page-number = Page { $number }
+page-of = Page { $number } of { $count }

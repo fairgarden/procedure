@@ -1791,6 +1791,16 @@ export interface Messages {
     committee: string | number | NumberValue | Date | DateValue
   }>
   /**
+   * Of a chapter, such as the budget. $voters is whoever votes at its meetings: members, or directors.
+   *
+   * ```ftl
+   * adopted-by-voters = Adopted by the { $voters }, who vote on every change to it.
+   * ```
+   */
+  AdoptedByVoters: Message<{
+    voters: string | number | NumberValue | Date | DateValue
+  }>
+  /**
    * ```ftl
    * nobody-looks-after = Looked after by the executive committee
    * ```
@@ -1951,6 +1961,14 @@ export interface Messages {
    */
   BylawsChangeUnannounced: Message<{
     share: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * bylaws-change-consent = { $by } has to agree to it as well, in writing.
+   * ```
+   */
+  BylawsChangeConsent: Message<{
+    by: string | number | NumberValue | Date | DateValue
   }>
   /**
    * ```ftl
@@ -3293,6 +3311,12 @@ export interface Messages {
   SignWhoseOfficer: Message<Record<never, never>>
   /**
    * ```ftl
+   * sign-nobody-officer = An officer signs for the group, and nobody who has signed in here is one yet. Say who is where your members are looked after, and they sign in here.
+   * ```
+   */
+  SignNobodyOfficer: Message<Record<never, never>>
+  /**
+   * ```ftl
    * paper-title = It was signed on paper
    * ```
    */
@@ -3492,6 +3516,43 @@ export interface Messages {
      * What each policy that was asked so is called.
      */
     policies: string
+  }>
+  /**
+   * What the row of page numbers under it is called, to somebody who cannot see it.
+   *
+   * ```ftl
+   * more-pages = More pages
+   * ```
+   */
+  MorePages: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * page-previous = Previous
+   * ```
+   */
+  PagePrevious: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * page-next = Next
+   * ```
+   */
+  PageNext: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * page-number = Page { $number }
+   * ```
+   */
+  PageNumber: Message<{
+    number: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * page-of = Page { $number } of { $count }
+   * ```
+   */
+  PageOf: Message<{
+    count: string | number | NumberValue | Date | DateValue
+    number: string | number | NumberValue | Date | DateValue
   }>
 }
 

@@ -1,6 +1,6 @@
 import { bindingsIn } from '../handbook/bindings.ts'
 import { headingTitles } from '../handbook/headings.ts'
-import { idFrom, isServiceUrl, type Affiliate, type Affiliation, type Handbook, type Id } from '../handbook/model.ts'
+import { asServiceUrl, idFrom, isServiceUrl, type Affiliate, type Affiliation, type Handbook, type Id } from '../handbook/model.ts'
 import { isFixed } from '../handbook/repository.ts'
 import { list, number, optional, row, rows, text, type Fields, type FieldValue, type Intent } from './fields.ts'
 import { removePolicy } from './outline.ts'
@@ -14,9 +14,9 @@ export class AddressError extends Error {}
 const addressIn = (value: FieldValue | undefined): string | undefined => {
   const typed = optional(value)
   if (!typed) return undefined
-  const url = (/^[a-z][a-z0-9+.-]*:\/\//i.test(typed) ? typed : `https://${typed}`).replace(/\/+$/, '')
+  const url = /^[a-z][a-z0-9+.-]*:\/\//i.test(typed) ? typed : `https://${typed}`
   if (!isServiceUrl(url)) throw new AddressError(typed)
-  return url
+  return asServiceUrl(url)
 }
 
 /** Changes `handbook`: what an organization can be to this one, those that are, and how long they have to go by a change. */

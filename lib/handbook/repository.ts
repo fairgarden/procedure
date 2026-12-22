@@ -1,6 +1,6 @@
 import { canonical, digestOf } from './files.ts'
 import { holderOf } from './inherit.ts'
-import { idFrom, partsOf, policiesIn, type Article, type Chapter, type Handbook, type Id, type Repository } from './model.ts'
+import { idFrom, policiesHeld, policiesIn, type Article, type Chapter, type Handbook, type Id, type Repository } from './model.ts'
 
 /**
  * Documents an organization keeps in its repository, as the files its site is
@@ -159,7 +159,7 @@ export const withRepository = (current: Handbook, given: FromRepository): Handbo
   // A policy or a procedure is in one place: where the repository has it.
   const theirPolicies = new Set([
     ...theirs.bylaws.articles.flatMap(({ sections }) => sections.flatMap(policiesIn)),
-    ...theirs.pnp.chapters.flatMap((chapter) => [...chapter.policies, ...policiesIn(chapter), ...partsOf(chapter).flatMap(({ part }) => policiesIn(part))]),
+    ...theirs.pnp.chapters.flatMap(policiesHeld),
   ])
   const theirProcedures = new Set(theirs.pnp.chapters.flatMap(({ procedures }) => procedures))
   const without = {

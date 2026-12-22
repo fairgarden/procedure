@@ -128,6 +128,32 @@ export interface Messages {
   DraftsFinished: Message<Record<never, never>>
   /**
    * ```ftl
+   * drafts-finished-all = See All { $count }
+   * ```
+   */
+  DraftsFinishedAll: Message<{
+    count: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * drafts-finished-title = Finished drafts
+   * ```
+   */
+  DraftsFinishedTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * drafts-finished-lede = Every draft that was adopted, or given up.
+   * ```
+   */
+  DraftsFinishedLede: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * drafts-finished-none = No draft is finished yet.
+   * ```
+   */
+  DraftsFinishedNone: Message<Record<never, never>>
+  /**
+   * ```ftl
    * no-drafts = No drafts yet.
    * ```
    */
@@ -626,6 +652,86 @@ export interface Messages {
    * ```
    */
   ItemFollowing: Message<Record<never, never>>
+  /**
+   * Of something such as the budget. $voters is whoever votes at its meetings: members, or directors.
+   *
+   * ```ftl
+   * placed-with-voters = The { $voters } adopt this, so changing it takes their vote at a meeting.
+   * ```
+   */
+  PlacedWithVoters: Message<{
+    voters: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * After that, of a budget with lines given to a committee.
+   *
+   * ```ftl
+   * placed-with-lines = A committee can lay out the lines it was given another way by itself, as long as they come to no more than they did.
+   * ```
+   */
+  PlacedWithLines: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * read-by-anyone = Anyone can read this once it is adopted.
+   * ```
+   */
+  ReadByAnyone: Message<Record<never, never>>
+  /**
+   * After that, which page they read it on.
+   *
+   * ```ftl
+   * read-by-terms = It is part of your terms of membership.
+   * ```
+   */
+  ReadByTerms: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * read-by-privacy = It is part of your privacy policy.
+   * ```
+   */
+  ReadByPrivacy: Message<Record<never, never>>
+  /**
+   * Of one that is on neither of those pages, where the documents are kept in a public place.
+   *
+   * ```ftl
+   * read-by-repository = Anyone can read this, because the files this site is built from are public.
+   * ```
+   */
+  ReadByRepository: Message<Record<never, never>>
+  /**
+   * Over questions, or an example: not all of what they write has to be about that.
+   *
+   * ```ftl
+   * will-be-read-terms = Once it is adopted, anyone can read what this says about membership, in your terms of membership.
+   * ```
+   */
+  WillBeReadTerms: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * will-be-read-privacy = Once it is adopted, anyone can read what this says about people’s details, in your privacy policy.
+   * ```
+   */
+  WillBeReadPrivacy: Message<Record<never, never>>
+  /**
+   * Each choice of who it is, and what was chosen.
+   *
+   * ```ftl
+   * readers-members = Only people in your organization
+   * ```
+   */
+  ReadersMembers: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * readers-terms = Anyone, in your terms of membership
+   * ```
+   */
+  ReadersTerms: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * readers-privacy = Anyone, in your privacy policy
+   * ```
+   */
+  ReadersPrivacy: Message<Record<never, never>>
   /**
    * ```ftl
    * add-starter = Add It to the Draft

@@ -1,5 +1,6 @@
 import { boardName, hasBoard } from '@fairgarden/procedure/lib/handbook/bodies'
-import { scheduleInEnglish, shareName } from '@fairgarden/procedure/lib/handbook/english'
+import { votersOf } from '@fairgarden/procedure/lib/handbook/calling'
+import { capitalize, scheduleInEnglish, shareName } from '@fairgarden/procedure/lib/handbook/english'
 import type { ReactNode } from 'react'
 import type from '@fairgarden/design/utils/type.module.css'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
@@ -107,6 +108,11 @@ export function ChangesInWords({ changes }: { changes: BylawsChanges }) {
       {changes.withoutNotice && noticeDays > 0 ? (
         <>
           <Locale.BylawsChangeUnannounced share={shareName(changes.withoutNotice.numerator, changes.withoutNotice.denominator)} />{' '}
+        </>
+      ) : null}
+      {changes.consent ? (
+        <>
+          <Locale.BylawsChangeConsent by={capitalize(changes.consent)} />{' '}
         </>
       ) : null}
     </>
@@ -284,7 +290,8 @@ export function ProceduresDocument({ handbook, hrefOf }: DocumentProps) {
             {hrefOf ? <Kept handbook={handbook} kind="chapters" id={chapter.id} /> : null}
             {/* A parent's chapter is looked after there. */}
             <p hidden={Boolean(chapter.from) && handbook.origins[chapter.from!]?.kind === 'parent'} className={`${type.typeSmall} ${styles.owner}`}>
-              {looksAfter ? <Locale.LookedAfterBy committee={looksAfter} /> : <Locale.NobodyLooksAfter />}
+              {chapter.adoptedBy === 'membership' ? <Locale.AdoptedByVoters voters={votersOf(handbook.organization).many} /> : null}{' '}
+              {chapter.adoptedBy === 'membership' && !chapter.owner ? null : looksAfter ? <Locale.LookedAfterBy committee={looksAfter} /> : <Locale.NobodyLooksAfter />}
             </p>
             <Prose>{chapter.intro}</Prose>
             <Parts parts={chapter.parts ?? []} chapter={chapter.id} depth={0} handbook={handbook} hrefOf={hrefOf} />
@@ -356,12 +363,12 @@ function Parts({ parts, chapter, depth, handbook, hrefOf }: { parts: readonly Pa
   })
 }
 
-/** Every article, or every chapter and what is in it, to go to. */
-export function Contents({ handbook, document }: { handbook: Handbook; document: 'bylaws' | 'procedures' }) {
+/** Every article, or every chapter and what is in it, to go to. Where a page has more than one, `titledBy` is the title of what it is of. */
+export function Contents({ handbook, document, titledBy }: { handbook: Handbook; document: 'bylaws' | 'procedures'; titledBy?: string }) {
   if ((document === 'bylaws' ? handbook.bylaws.articles : handbook.pnp.chapters).length === 0) return null
   return (
-    <nav className={styles.contents}>
-      <h2 className={type.typeFieldLabel}>
+    <nav className={styles.contents} aria-labelledby={`contents-${document}${titledBy ? ` ${titledBy}` : ''}`}>
+      <h2 id={`contents-${document}`} className={type.typeFieldLabel}>
         <Locale.Contents />
       </h2>
       <ol>

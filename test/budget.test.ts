@@ -7,14 +7,17 @@ import { BUILTINS, readBundle } from '@fairgarden/policy'
 import { linkedRego } from '@fairgarden/policy/build'
 import { loadPolicy } from '@open-policy-agent/opa-wasm'
 import { addCommittee } from '@fairgarden/procedure/lib/forms/outline'
-import { balanceOf, budgetLinesOf, budgetsOf, SPENDING_FROM_THE_BUDGET } from '@fairgarden/procedure/lib/handbook/budget'
+import { balanceOf, budgetLinesOf, budgetsOf, SPENDING_FROM_THE_BUDGET, type BudgetLineTerm } from '@fairgarden/procedure/lib/handbook/budget'
+import { touchedBy } from '@fairgarden/procedure/lib/handbook/changes'
 import { check } from '@fairgarden/procedure/lib/handbook/checks'
 import { checklistOf } from '@fairgarden/procedure/lib/handbook/checklist'
 import { fillIn } from '@fairgarden/procedure/lib/handbook/english'
-import { canonical, filesOf } from '@fairgarden/procedure/lib/handbook/files'
+import { canonical, digestOf, filesOf } from '@fairgarden/procedure/lib/handbook/files'
 import { FIRST_QUESTIONS, writeFirst } from '@fairgarden/procedure/lib/handbook/first'
 import { folderOf, handbookFromFolder } from '@fairgarden/procedure/lib/handbook/folder'
+import { follow } from '@fairgarden/procedure/lib/handbook/inherit'
 import { emptyHandbook, type Handbook, type StatementPolicy } from '@fairgarden/procedure/lib/handbook/model'
+import { regoProblems } from '@fairgarden/procedure/lib/handbook/rego'
 import { problemsIn } from '@fairgarden/procedure/lib/handbook/structure'
 import { tryWith } from '@fairgarden/procedure/lib/handbook/trial'
 import { answering } from './helpers/answering'
@@ -107,6 +110,148 @@ describe('the budget', () => {
     expect(codes(handbook)).toContain('budgets-kept: The budget for 2023–24')
     delete handbook.policies['the-fiscal-year']
     expect(codes(handbook)).toContain('budget-without-fiscal-year')
+  })
+
+  it('goes back to the members when it changes, but for what a committee does with the lines it was given', () => {
+    const [before, after] = [garden(), garden()]
+    const touched = () => touchedBy(before, after)
+    const budget = () => after.policies['the-budget'] as StatementPolicy
+    const line = (id: string, change: Record<string, unknown>) => {
+      after.policies['the-budget'] = { ...budget(), terms: budget().terms!.map((term) => (term.id === id ? ({ ...term, ...change } as typeof term) : term)) }
+    }
+    const add = (id: string, value: number, spentBy: string) => {
+      after.policies['the-budget'] = {
+        ...budget(),
+        text: budget().text.replace('- {the-spring-fair}', `- {the-spring-fair}\n- {${id}}`),
+        terms: [...budget().terms!, { id, label: id, type: 'budget-line', value, flow: 'expense', spentBy }],
+      }
+    }
+    // Less for the fair, and the rest of it for a second one: the committee's to say.
+    line('the-spring-fair', { value: 300 })
+    expect(touched()).toEqual({ bylaws: false, committees: ['events-committee'], lead: false, chapters: ['the-budget'] })
+    add('an-autumn-fair', 100, 'the Events Committee')
+    expect(touched()).toMatchObject({ committees: ['events-committee'], lead: false })
+    expect(touched().members).toBeUndefined()
+    // A cent more than it was given is not.
+    line('an-autumn-fair', { value: 100.01 })
+    expect(touched()).toMatchObject({ committees: [], members: 'change' })
+    line('an-autumn-fair', { value: 100 })
+    // Nor is a line of anybody else's, or giving one away.
+    line('an-autumn-fair', { spentBy: 'the Treasurer' })
+    expect(touched().members).toBe('change')
+    line('an-autumn-fair', { spentBy: 'the Events Committee' })
+    line('tools', { value: 200 })
+    expect(touched()).toMatchObject({ committees: [], members: 'change' })
+    line('tools', { value: 250 })
+    expect(touched().members).toBeUndefined()
+    // Nor anything else that it says.
+    after.policies['the-budget'] = { ...budget(), text: budget().text.replace('up to its amount', 'up to twice its amount') }
+    expect(touched().members).toBe('change')
+  })
+
+  it('goes back to the members where a line is called what a committee’s is', () => {
+    const [before, after] = [garden(), garden()]
+    const budget = after.policies['the-budget'] as StatementPolicy
+    const fair = budget.terms!.find(({ id }) => id === 'the-spring-fair')! as BudgetLineTerm
+    after.policies['the-budget'] = { ...budget, terms: [...budget.terms!, { ...fair, label: 'A new roof', value: 9000, spentBy: 'the Treasurer' }] }
+    expect(touchedBy(before, after)).toMatchObject({ committees: [], members: 'change' })
+    // Nor could it be written as a rule.
+    expect(regoProblems(after.policies['the-budget'])).toContain('More than one term is called the-spring-fair.')
+  })
+
+  it('goes back to the members where nobody touched it, and it says something else', () => {
+    const before = garden()
+    addCommittee(before, 'Tools Committee')
+    const having = (change: (after: Handbook) => void) => {
+      const after = structuredClone(before)
+      change(after)
+      return touchedBy(before, after)
+    }
+    const swapped = having(({ committees }) => {
+      committees['events-committee'].name = 'Tools Committee'
+      committees['tools-committee'].name = 'Events Committee'
+    })
+    expect(swapped).toMatchObject({ members: 'change', lead: true, chapters: ['the-budget'] })
+    // Whoever takes a name that a line has.
+    expect(having((after) => void addCommittee(after, 'Plant Sale Task Force')).members).toBe('change')
+    // And what all of it is worth.
+    expect(having(({ organization }) => void (organization.currency = 'KWD')).members).toBe('change')
+    // One that only has another name now spends nothing until the budget says so, and that is all.
+    expect(having(({ committees }) => void (committees['events-committee'].name = 'Parties Committee'))).toMatchObject({ lead: true })
+    expect(having(({ committees }) => void (committees['events-committee'].name = 'Parties Committee')).members).toBeUndefined()
+    expect(having((after) => void addCommittee(after, 'Parties Committee')).members).toBeUndefined()
+  })
+
+  it('is its parent’s members’ who adopted it there, and not for those who follow them to vote on', () => {
+    const [handbook, parent] = [garden(), garden()]
+    follow(handbook, { name: 'The Trust', version: 1, handbook: parent })
+    const later = structuredClone(handbook)
+    adopt(parent, { income: [] })
+    follow(later, { name: 'The Trust', version: 2, handbook: parent })
+    expect(handbook.pnp.chapters.filter(({ adoptedBy }) => adoptedBy === 'membership')).toHaveLength(2)
+    expect(touchedBy(handbook, later)).toMatchObject({ lead: true, bylaws: false })
+    expect(touchedBy(handbook, later).members).toBeUndefined()
+    // Their own is still theirs, and so is one that is said to be a parent's from now on.
+    const mine = handbook.pnp.chapters.find(({ id }) => id === 'the-budget')!
+    const said = structuredClone(handbook)
+    said.origins['the-trust'].holds!['chapters/the-budget'] = digestOf(mine)
+    const budget = said.policies['the-budget'] as StatementPolicy
+    said.policies['the-budget'] = { ...budget, text: `${budget.text} Or twice that.` }
+    expect(touchedBy(handbook, said).members).toBe('change')
+  })
+
+  it('is adopted anew each year, which goes back on nothing the members decided', () => {
+    const before = garden()
+    const after = garden()
+    adopt(after, { year: '2026', expenses: [{ label: 'The spring fair', amount: '9000', category: 'Events', 'spent-by': 'the Events Committee', reason: 'A bigger fair.' }] })
+    expect(touchedBy(before, after)).toMatchObject({ members: 'adopt', committees: [], lead: false })
+    // But for this year's, changed while it is kept.
+    const kept = after.policies['the-previous-budget'] as StatementPolicy
+    after.policies['the-previous-budget'] = { ...kept, terms: kept.terms!.map((term) => (term.id === 'tools' ? ({ ...term, value: 900 } as typeof term) : term)) }
+    expect(touchedBy(before, after).members).toBe('change')
+  })
+
+  it('is the board’s or the executive committee’s to adopt instead, where the group says so', () => {
+    const handbook = garden()
+    const theirs = structuredClone(handbook)
+    adopt(theirs, { 'adopted-by': 'executive' })
+    const chapter = (of: Handbook) => of.pnp.chapters.find(({ id }) => id === 'the-budget')!
+    expect(chapter(theirs).adoptedBy).toBeUndefined()
+    expect((theirs.policies['the-budget'] as StatementPolicy).text).toMatch(/^The executive committee adopts this budget/)
+    // To take it from the members is theirs to agree to; after that it is not.
+    expect(touchedBy(handbook, theirs).members).toBe('change')
+    const later = structuredClone(theirs)
+    adopt(later, { 'adopted-by': 'executive', income: [] })
+    expect(touchedBy(theirs, later)).toMatchObject({ lead: true })
+    expect(touchedBy(theirs, later).members).toBeUndefined()
+    // Settled on the chapter itself since, it stays so until it is answered another way.
+    delete chapter(handbook).adoptedBy
+    adopt(handbook, { income: [] })
+    expect(chapter(handbook).adoptedBy).toBeUndefined()
+    adopt(theirs)
+    expect(chapter(theirs).adoptedBy).toBe('membership')
+    expect(problemsIn(theirs).filter(({ level }) => level === 'error')).toEqual([])
+  })
+
+  it('is adopted by whoever it says, in whichever chapter the group keeps it', () => {
+    const handbook = garden()
+    adopt(handbook, { 'adopted-by': 'executive' })
+    const holding = () => handbook.pnp.chapters.filter(({ policies }) => policies.includes('the-budget'))
+    holding()[0].title = 'Our money'
+    adopt(handbook)
+    expect(holding()).toMatchObject([{ id: 'the-budget', title: 'Our money', adoptedBy: 'membership' }])
+    expect((handbook.policies['the-budget'] as StatementPolicy).text).toMatch(/^The members adopt this budget/)
+    adopt(handbook, { 'adopted-by': 'executive' })
+    expect(holding()[0]).not.toHaveProperty('adoptedBy')
+    // With other things in it, those stay whose they were, and it has a chapter of its own.
+    const kept: StatementPolicy = { id: 'the-safe', title: 'The safe', topic: 'money', kind: 'statement', text: 'Two people open the safe.' }
+    handbook.policies[kept.id] = kept
+    holding()[0].policies.push(kept.id)
+    adopt(handbook)
+    expect(holding()).toMatchObject([{ adoptedBy: 'membership' }])
+    expect(holding()[0].policies).not.toContain('the-safe')
+    expect(handbook.pnp.chapters.find(({ policies }) => policies.includes('the-safe'))).not.toHaveProperty('adoptedBy')
+    expect(problemsIn(handbook).filter(({ level }) => level === 'error')).toEqual([])
   })
 
   it('gives each line to whoever spends it, and a committee’s to its head to approve, or its own rule', async () => {

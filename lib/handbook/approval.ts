@@ -1,4 +1,5 @@
 import { dayOf } from './dates.ts'
+import { decidedBy, rulesForDeciding, type Decided } from './deciding.ts'
 import type { BylawsChanges, Handbook, Id } from './model.ts'
 import type { Touched } from './changes.ts'
 
@@ -20,6 +21,8 @@ export interface Vote {
   against: number
   abstained: number
   entitled: number
+  /** The day another organization agreed to it, where that is asked. */
+  agreedOn?: string | null
 }
 
 /** Who is on what, now. */
@@ -47,6 +50,10 @@ export type Need =
   | { kind: 'notice'; days: number; from: Date | null; until: Date | null; /** Enough of all the members voted for it that it takes none. */ waived: boolean; met: boolean }
   | { kind: 'effective'; on: string; met: boolean }
   | { kind: 'vote'; rule: BylawsChanges; vote: Vote | null; passed: boolean; quorate: boolean; afterNotice: boolean; met: boolean }
+  /** A vote of the members for what they adopt, but for the bylaws: by their own rules for deciding at a meeting. */
+  | ({ kind: 'members'; vote: Vote | null; /** The meeting is still to come. */ ahead: boolean; met: boolean } & Pick<Decided, 'rules' | 'because' | 'lost' | 'alsoAsk'>)
+  /** Another organization's agreement, in writing, by the name the bylaws have for it. */
+  | { kind: 'consent'; by: string; on: string | null; met: boolean }
 
 const DAY = 86_400_000
 
@@ -59,11 +66,15 @@ const standing = (reviews: Reviewed[]): Map<string, 'approve' | 'changes'> => {
   return latest
 }
 
-/** Whole numbers on both sides: two thirds of 9 is 6, with nothing lost on the way. */
-export const carries = ({ inFavor, against }: Vote, { numerator, denominator, atLeast }: BylawsChanges['votes']): boolean => {
-  const cast = inFavor + against
-  if (cast === 0) return false
-  const [got, asked] = [inFavor * denominator, cast * numerator]
+/**
+ * Whole numbers on both sides: two thirds of 9 is 6, with nothing lost on the
+ * way. Of the votes cast, or where the bylaws say so, of everybody who took
+ * part, so that somebody who abstains counts as much as somebody against.
+ */
+export const carries = ({ inFavor, against, abstained }: Vote, { numerator, denominator, atLeast, of }: BylawsChanges['votes']): boolean => {
+  const counted = inFavor + against + (of === 'present' ? abstained : 0)
+  if (inFavor + against === 0) return false
+  const [got, asked] = [inFavor * denominator, counted * numerator]
   return atLeast ? got >= asked : got > asked
 }
 
@@ -130,6 +141,19 @@ export const needsOf = ({
     const passed = Boolean(vote && (waived || carries(vote, rule.votes)))
     const quorate = Boolean(vote && isQuorate(vote, rule.quorum))
     needs.push({ kind: 'vote', rule, vote: vote ?? null, passed, quorate, afterNotice, met: passed && quorate && afterNotice })
+    // Not one to come: a day that is still ahead is a slip of somebody's pen.
+    if (rule.consent) needs.push({ kind: 'consent', by: rule.consent, on: vote?.agreedOn ?? null, met: Boolean(vote?.agreedOn && vote.agreedOn <= day(now)) })
+  }
+
+  if (touched.members) {
+    const again = touched.members === 'change'
+    const day = (at: Date) => dayOf(inForce.organization, at)
+    const ahead = Boolean(vote && vote.heldOn > day(now))
+    const { passed, rules, because, lost, alsoAsk } = vote
+      ? decidedBy(inForce, vote, { again, told: Boolean(noticeFrom && vote.heldOn > day(noticeFrom)) })
+      : { passed: false, rules: rulesForDeciding(inForce, { again }).map(({ id }) => id), because: [], lost: false, alsoAsk: [] }
+    // One vote is of all that a draft has. Where it changes the bylaws too, and nothing else says what a vote takes, that is said already.
+    if (!touched.bylaws || rules.length > 0) needs.push({ kind: 'members', vote: vote ?? null, ahead, rules, because, lost, alsoAsk, met: passed && !ahead })
   }
 
   // Somebody entitled to approve asked for changes and has not taken it back.

@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useDatabase } from './helpers/database'
 
@@ -54,7 +55,9 @@ describe('sessions', () => {
 
   it('are of use to members alone, for as long as they are one, and each on their own site', async () => {
     const { site, startSession, signedIn, currentSession } = await load()
-    const { rememberSignIn, everyone } = await import('@fairgarden/procedure/lib/people')
+    const { rememberSignIn } = await import('@fairgarden/procedure/lib/people')
+    const [{ db }, { people }] = await Promise.all([import('@fairgarden/procedure/lib/db'), import('@fairgarden/procedure/lib/schema')])
+    const everyone = async (tenant: string) => (await db()).select().from(people).where(eq(people.tenant, tenant))
     const here = site('host~one.test', 'one.test')
     await startSession(here, person)
 

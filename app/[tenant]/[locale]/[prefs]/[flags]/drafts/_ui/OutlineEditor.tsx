@@ -7,6 +7,7 @@ import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs
 import { LocaleDrafts as LocaleDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { boardName, hasBoard } from '@fairgarden/procedure/lib/handbook/bodies'
+import { MEMBERS_ADOPT } from '@fairgarden/procedure/lib/handbook/limits'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import { EditorForm, IntentButton, RowControls, SaveButton } from '@fairgarden/procedure/lib/ui/EditorForm'
 import { SelectField, TextField } from '@fairgarden/procedure/lib/ui/fields'
@@ -33,6 +34,7 @@ export function OutlineEditor({
   seen: string
 }) {
   const executive = useText(LocaleDrafts.GroupExecutive)
+  const everyone = useText(LocaleDraft.ChapterOwnerEveryone)
   const { organization } = handbook
   // Whoever leads, by its own name.
   const nobody = (hasBoard(organization) ? boardName(organization) : organization.executive) ?? executive
@@ -64,8 +66,8 @@ export function OutlineEditor({
                     key={committees.map(({ id }) => id).join()}
                     name={`${name}.owner`}
                     label={<LocaleDraft.ChapterOwner />}
-                    items={[{ value: '', label: nobody }, ...committees.map(({ id, name: called }) => ({ value: id, label: called || id }))]}
-                    defaultValue={chapter.owner ?? ''}
+                    items={[{ value: '', label: nobody }, { value: MEMBERS_ADOPT, label: everyone }, ...committees.map(({ id, name: called }) => ({ value: id, label: called || id }))]}
+                    defaultValue={chapter.adoptedBy === 'membership' ? MEMBERS_ADOPT : (chapter.owner ?? '')}
                   />
                 </div>
                 <TextField name={`${name}.intro`} label={<LocaleDraft.ChapterIntro />} optional lines={3} defaultValue={chapter.intro} />

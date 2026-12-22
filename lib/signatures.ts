@@ -1,6 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm'
 import { trimSlash } from './config.ts'
-import { db } from './db.ts'
+import { db, type Executor } from './db.ts'
 import { draftId, handbookAt, inForce, latestAdoption, writeCommit, writeFiles } from './documents.ts'
 import { DraftError, keepCompiled } from './drafts.ts'
 import { agreedDigest, toSign, type Side } from './handbook/agreed.ts'
@@ -9,9 +9,10 @@ import { check } from './handbook/checks.ts'
 import { dayOf } from './handbook/dates.ts'
 import { canonical, filesOf } from './handbook/files.ts'
 import type { Handbook, Id, Position, Signature, Signing } from './handbook/model.ts'
-import { positionsHeld } from './handbook/positions.ts'
+import { OFFICERS } from './groups.ts'
+import { bodiesOf, positionsHeld } from './handbook/positions.ts'
 import { goesToRepository, onlyThere } from './handbook/repository.ts'
-import { byAffiliate, everyone, standingOf, type Standing } from './people.ts'
+import { byAffiliate, everyoneAssigned, standingOf, type Standing } from './people.ts'
 import { confirmedOf } from './meeting.ts'
 import { isKnown, proofFor, prove, type Claims, type Sent } from './proofs.ts'
 import { adoptions, drafts } from './schema.ts'
@@ -44,11 +45,9 @@ export const signsFor = (handbook: Pick<Handbook, 'positions'>, { officer, posit
   return position ? { position } : signatories.length === 0 && officer ? {} : undefined
 }
 
-/** Whether anybody who has signed in here is one that signs. */
-export const anybodySigns = async (tenant: string, handbook: Pick<Handbook, 'positions'>): Promise<boolean> => {
-  const signatories = signatoriesOf(handbook)
-  return signatories.length === 0 || (await everyone(tenant)).some(({ roles }) => positionsHeld(handbook, roles).some(({ id }) => signatories.some((one) => one.id === id)))
-}
+/** Whether anybody who has signed in here is one that signs: somebody who holds a position that does, or an officer, where none does. */
+export const anybodySigns = async (tenant: string, handbook: Handbook): Promise<boolean> =>
+  (await everyoneAssigned(tenant)).some((person) => signsFor(handbook, { officer: bodiesOf(handbook, [], person).includes(OFFICERS), positions: positionsHeld(handbook, person.roles) }) !== undefined)
 
 interface Change {
   side: Side
@@ -101,17 +100,18 @@ const change = async (tenant: string, ids: readonly Id[], given: (documents: Han
   const signed = await Promise.all([...before].map(async ([id, policy]) => [id, { ...policy, binds: { ...policy.binds, signings: await withSignature(documents, policy, asked, latest.adoptedAt) } }] as const))
   documents.policies = { ...documents.policies, ...Object.fromEntries(signed) }
   const there = goesToRepository(documents)
-  if (there) {
-    // The other side's may be on its way there still: this one would be without it.
-    const underway = await database
+  /** The other side's may be on its way there still: this one would be without it. */
+  const noneUnderway = async (executor: Executor) => {
+    const underway = await executor
       .select({ head: drafts.head })
       .from(drafts)
       .where(and(eq(drafts.tenant, tenant), eq(drafts.kind, 'signatures'), eq(drafts.state, 'approved')))
     for (const { head } of underway) {
-      const { policies } = await handbookAt(database, tenant, head)
+      const { policies } = await handbookAt(executor, tenant, head)
       if ([...before].some(([id, policy]) => canonical(policies[id]) !== canonical(policy))) throw new DraftError('on_its_way')
     }
   }
+  if (there) await noneUnderway(database)
 
   // Outside the transaction: compiling takes a moment, and holds nothing up.
   const checked = await check(documents)
@@ -128,6 +128,8 @@ const change = async (tenant: string, ids: readonly Id[], given: (documents: Han
     // The lock an adoption takes: whichever comes second finds that what is in force has moved.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`procedure:adopt:${tenant}`}, 0))`)
     if ((await latestAdoption(tx, tenant))?.commit !== latest.commit) throw new DraftError('changed_meanwhile')
+    // Or somebody signed for the other side while this was compiled, sitting at the same table.
+    if (there) await noneUnderway(tx)
     const commit = await writeCommit(tx, tenant, { tree: await writeFiles(tx, tenant, filesOf(documents)), parents: [latest.commit], author: by, message: title, bundle })
     const draft = draftId()
     await tx.insert(drafts).values({ tenant, id: draft, title, author: by, kind: 'signatures', head: commit.id, base: latest.commit, state: there ? 'approved' : 'adopted', ...(there ? { approvedBy: by } : {}) })

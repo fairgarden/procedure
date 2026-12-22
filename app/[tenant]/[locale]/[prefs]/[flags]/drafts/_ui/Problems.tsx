@@ -25,6 +25,8 @@ function Said({ problem: { code, what = '', disagrees } }: { problem: Problem })
       return <Words.ProblemPolicyPlacedTwice />
     case 'policy-unused':
       return <Words.ProblemPolicyUnused />
+    case 'value-missing':
+      return <Words.ProblemValueMissing what={what} />
     case 'fact-unlabelled':
       return <Words.ProblemFactUnlabelled />
     case 'fact-without-choices':
@@ -137,6 +139,8 @@ function Said({ problem: { code, what = '', disagrees } }: { problem: Problem })
       return <Words.ProblemBudgetSpenderUnknown what={what} />
     case 'committee-without-head':
       return <Words.ProblemCommitteeWithoutHead />
+    case 'more-appointed-than-directors':
+      return <Words.ProblemMoreAppointedThanDirectors what={what} />
     case 'committee-head-unknown':
       return <Words.ProblemCommitteeHeadUnknown what={what} />
     case 'binding-unknown-who':
@@ -155,6 +159,8 @@ function Said({ problem: { code, what = '', disagrees } }: { problem: Problem })
       return <Words.ProblemAffiliateUnnamed />
     case 'affiliate-unknown-affiliation':
       return <Words.ProblemAffiliateUnknownAffiliation what={what} />
+    case 'affiliate-same-address':
+      return <Words.ProblemAffiliateSameAddress what={what} />
     case 'affiliate-is-nothing':
       return <Words.ProblemAffiliateIsNothing />
     case 'chapter-untitled':

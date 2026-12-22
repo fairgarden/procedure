@@ -3,6 +3,7 @@ import { boardName, hasBoard, hasExecutive, USUAL_BOARD, USUAL_EXECUTIVE, type L
 import { actingBetweenMeetings, type Between } from '../library/between.ts'
 import type { Handbook, Position } from '../model.ts'
 import { saidFor } from '../questions.ts'
+import { appointedAsked, appointedIn } from './directors.ts'
 import { options } from './write.ts'
 
 /** The basic about who acts between the members' meetings: a board, an executive committee, or both. */
@@ -43,6 +44,7 @@ export const LEADING_BASIC: Basic = {
       options: options({ yes: 'Yes, as directors', no: 'No: they come to its meetings, and do not vote there' }, 'yes'),
       value: 'yes',
     },
+    ...appointedAsked(WITH_BOARD, { every: false, more: true }),
     { id: 'executive', kind: 'text', label: 'What is the executive committee called?', when: WITH_EXECUTIVE, example: 'Steering Committee', value: CALLED },
     {
       id: 'seated',
@@ -89,7 +91,8 @@ export const LEADING_BASIC: Basic = {
       meets: answers.choice('meets') as Between['meets'],
       full: answers.choice('limits') === 'full',
     }
-    const acting = actingBetweenMeetings(choices)
+    const appointed = withBoard ? appointedIn(answers) : undefined
+    const acting = actingBetweenMeetings({ ...choices, ...(appointed ? { appointed } : {}) })
     const positions: Position[] = []
     if (withBoard) {
       positions.push({ id: 'director', title: 'Director', duties: `Sits on the ${choices.board}, and decides with the others what is best for the organization.`, chosen: 'elected', on: ['board'] })

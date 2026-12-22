@@ -283,9 +283,10 @@ export const readPolicy = (before: Policy, fields: Fields, intent: Intent): Poli
     // Where it came from, and what it settles, are not on the form, and are not for it to lose.
     ...(before.from ? { from: before.from } : {}),
     ...(before.covers ? { covers: before.covers } : {}),
-    // Nor is what else it says of itself: the standard it fills, whom it binds, who sets what it leaves open, and whose spending it is for.
+    // Nor is what else it says of itself: the standard it fills, whom it binds, who can read it, who sets what it leaves open, and whose spending it is for.
     ...(before.standard ? { standard: before.standard } : {}),
     ...(before.bindsFollowers ? { bindsFollowers: before.bindsFollowers } : {}),
+    ...(before.readers ? { readers: before.readers } : {}),
     ...(before.setBy ? { setBy: before.setBy } : {}),
     ...(before.spendingOf ? { spendingOf: before.spendingOf } : {}),
   }

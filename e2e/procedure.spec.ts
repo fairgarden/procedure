@@ -116,6 +116,18 @@ test('a group has a first draft from one page of questions, and changes a rule w
   await dues.getByRole('radio', { name: 'Yes' }).click()
   await page.getByRole('button', { name: 'Ask the Policy' }).click()
   await expect(page.getByRole('status').getByText('A member in good standing: Yes.')).toBeVisible()
+  // It is part of what people read before they join, which is said over it; and somebody can say otherwise.
+  const anyone = page.getByText('Anyone can read this once it is adopted.', { exact: true })
+  await expect(anyone).toBeVisible()
+  await unfold(page, 'Who can read it')
+  await page.getByRole('radio', { name: 'Only people in your organization' }).click()
+  await press(page, 'Save')
+  await expect(anyone).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Who can read it\s*Only people in your organization$/ })).toBeVisible()
+  await page.goto(at)
+  await expect(page.getByText(/^Anyone can read \d+ of the policies in this draft once it is adopted\./)).toBeVisible()
+  await unfold(page, 'See which')
+  await expect(page.getByRole('link', { name: 'Becoming a member' }).first()).toBeVisible()
   // One that decides nothing has what it settles to say.
   await page.goto(`${at}/policies/monthly-meeting-day`)
   await unfold(page, 'For other programs')
@@ -473,7 +485,7 @@ test('it prints, and is written as files', async ({ browser }) => {
   await expect(page.getByRole('heading', { name: 'Policies and Procedures of Maple Street Garden', level: 1 })).toBeVisible()
   await page.emulateMedia({ media: 'print' })
   await expect(page.getByRole('button', { name: 'Print This' })).toBeHidden()
-  await expect(page.getByRole('navigation', { name: 'Procedures' })).toBeHidden()
+  await expect(page.getByRole('navigation', { name: 'Procedures', exact: true })).toBeHidden()
   await expect(page.getByText('(a)').or(page.getByText("the neighbor's age is at least 16 years")).first()).toBeVisible()
 
   const out = path.join(ROOT, 'e2e/.data/export')

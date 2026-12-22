@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { exportHandbook } from '@fairgarden/procedure/lib/export'
 import { fieldsOf, intentOf } from '@fairgarden/procedure/lib/forms/fields'
 import { AddressError, readAffiliates } from '@fairgarden/procedure/lib/forms/affiliates'
-import { affiliatesIn, affiliationsOf, asToldTo } from '@fairgarden/procedure/lib/handbook/affiliates'
+import { affiliateAt, affiliatesIn, affiliationsOf, asToldTo } from '@fairgarden/procedure/lib/handbook/affiliates'
 import { headingTitles, hrefOfHeading } from '@fairgarden/procedure/lib/handbook/headings'
 import { touchedBy } from '@fairgarden/procedure/lib/handbook/changes'
 import { checklistOf } from '@fairgarden/procedure/lib/handbook/checklist'
@@ -153,6 +153,21 @@ describe('the address of one', () => {
     expect(['https://maple.example', 'https://maple.example/procedure', 'http://localhost:3040', 'http://maple.localhost'].every(isServiceUrl)).toBe(true)
     expect(['http://maple.example', 'https://ana:secret@maple.example', 'https://maple.example?a=b', 'https://maple.example#a', 'ftp://maple.example', 'maple.example'].some(isServiceUrl)).toBe(false)
     expect(Affiliate.safeParse({ id: 'maple', name: 'Maple', affiliations: [], url: 'http://maple.example' }).success).toBe(false)
+  })
+
+  it('is the same however it is typed, and one affiliate’s alone', () => {
+    const handbook = trust()
+    const [id] = Object.keys(handbook.affiliates)
+send(handbook, { 'affiliates.0.id': id, 'affiliates.0.name': 'Serenity Gardens', 'affiliates.0.affiliations': ['member'], 'affiliates.0.url': 'Maple.Example:443/procedure//' })
+    expect(handbook.affiliates[id].url).toBe('https://maple.example/procedure')
+    for (const url of ['https://maple.example/procedure', 'https://MAPLE.example/procedure/']) expect(affiliateAt(handbook, url)?.id).toBe(id)
+    expect(affiliateAt(handbook, 'https://maple.example/Procedure')).toBeUndefined()
+
+    // Written by hand in a file, too.
+    expect(Affiliate.parse({ id, name: 'Serenity', affiliations: [], url: 'https://Maple.example/procedure/' }).url).toBe('https://maple.example/procedure')
+
+    handbook.affiliates.twin = { id: 'twin', name: 'Twin', affiliations: [], url: 'https://maple.example/procedure' }
+    expect(problemsIn(handbook).filter(({ code }) => code === 'affiliate-same-address')).toMatchObject([{ about: { kind: 'affiliate', id: 'twin' }, what: handbook.affiliates[id].name }])
   })
 
   it('is never one inside the network of a deployment that serves many organizations', async () => {

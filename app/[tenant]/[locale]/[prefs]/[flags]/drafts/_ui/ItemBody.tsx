@@ -3,7 +3,7 @@ import { Link as TextLink } from '@fairgarden/design/actions/link'
 import type from '@fairgarden/design/utils/type.module.css'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
 import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
-import { couldSettle, goesBy, isOpen, questionsIn, standingOfItem, whoseIs, writtenFor, type Item, type Whose } from '@fairgarden/procedure/lib/handbook/checklist'
+import { couldSettle, goesBy, isOpen, questionsIn, readersOfItem, standingOfItem, whoseIs, writtenFor, type Item, type Whose } from '@fairgarden/procedure/lib/handbook/checklist'
 import { policiesIn, type Handbook, type Policy } from '@fairgarden/procedure/lib/handbook/model'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { Folded } from '@fairgarden/procedure/lib/ui/Folds'
@@ -11,14 +11,22 @@ import { InNumbers } from '@fairgarden/procedure/lib/ui/InNumbers'
 import { Item as Listed, Items } from '@fairgarden/procedure/lib/ui/Items'
 import { Note, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
 import { LeftOut } from './LeftOut'
+import { ReadBy, WillBeRead } from './ReadBy'
+import { WithVoters } from './WithVoters'
 import { PolicyText, Prose } from '@fairgarden/procedure/lib/ui/PolicyText'
 import { BasicForm, HaveForm, SkipForm } from './BasicForm'
 import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
 
 /** A rule as it reads. */
-function Rule({ handbook, policy }: { handbook: Handbook; policy: Policy }) {
+function Rule({ handbook, policy, held }: { handbook: Handbook; policy: Policy; /** A parent's, which it says itself who can read. */ held: boolean }) {
   return (
     <>
+      {held ? null : (
+        <>
+          <WithVoters handbook={handbook} id={policy.id} />
+          <ReadBy handbook={handbook} id={policy.id} />
+        </>
+      )}
       <PolicyText policy={policy} currency={handbook.organization.currency} />
       <InNumbers policy={policy} />
     </>
@@ -42,7 +50,7 @@ function Settled({ handbook, item, draft }: { handbook: Handbook; item: Item; dr
             <h3 className={type.typeSubhead}>{section.title || policy?.title}</h3>
             {from({ holder, fixed })}
             <Prose>{section.text}</Prose>
-            {policy ? <Rule handbook={handbook} policy={policy} /> : null}
+            {policy ? <Rule handbook={handbook} policy={policy} held={holder !== undefined} /> : null}
           </Stack>
         )
       })}
@@ -50,7 +58,7 @@ function Settled({ handbook, item, draft }: { handbook: Handbook; item: Item; dr
         <Stack tight key={policy.id}>
           <h3 className={type.typeSubhead}>{policy.title}</h3>
           {from({ holder, fixed })}
-          <Rule handbook={handbook} policy={policy} />
+          <Rule handbook={handbook} policy={policy} held={holder !== undefined} />
         </Stack>
       ))}
       {used.map((id) => {
@@ -60,7 +68,7 @@ function Settled({ handbook, item, draft }: { handbook: Handbook; item: Item; dr
           <Stack tight key={id}>
             <h3 className={type.typeSubhead}>{draft && !fixed ? <TextLink render={<Link href={`/drafts/${draft}/policies/${id}`} />}>{policy.title}</TextLink> : policy.title}</h3>
             {from({ holder, fixed })}
-            <Rule handbook={handbook} policy={policy} />
+            <Rule handbook={handbook} policy={policy} held={holder !== undefined} />
           </Stack>
         )
       })}
@@ -189,6 +197,7 @@ export function ItemBody({
 
       {action && isOpen(standing) ? (
         <>
+          <WillBeRead readers={readersOfItem(handbook, item)} />
           {draft && standing === 'started' ? (
             <Section>
               <Note>

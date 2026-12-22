@@ -1,5 +1,5 @@
 import { withoutBindings } from './bindings.ts'
-import type { Affiliate, Handbook, Id } from './model.ts'
+import { asServiceUrl, type Affiliate, type Handbook, type Id } from './model.ts'
 
 /**
  * The organizations affiliated with this one, and what makes them so.
@@ -24,7 +24,10 @@ export const affiliatesIn = ({ affiliates }: Pick<Handbook, 'affiliates'>): Affi
 export const affiliationsOf = ({ affiliations }: Pick<Handbook, 'affiliations'>, affiliate: Pick<Affiliate, 'affiliations'>): string[] =>
   affiliate.affiliations.flatMap((id) => (Object.hasOwn(affiliations, id) ? [affiliations[id].name] : []))
 
-const at = (url: string) => url.replace(/\/+$/, '')
+const at = (url: string) => (URL.canParse(url) ? asServiceUrl(url) : url)
+
+/** Where an affiliate has its service, the way every other address is written; undefined where it has none. */
+export const addressOf = ({ url }: Pick<Affiliate, 'url'>): string | undefined => (url === undefined ? undefined : at(url))
 
 /** Which of the affiliates has its service there. */
 export const affiliateAt = ({ affiliates }: Pick<Handbook, 'affiliates'>, url: string): Affiliate | undefined =>
