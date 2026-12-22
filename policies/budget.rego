@@ -12,6 +12,7 @@
 #   members' own rule on spending says who does.
 package org.fairgarden.finances.policies["budget-spending"]
 
+import data.org.fairgarden.authorities.documents
 import data.org.fairgarden.finances.budgets
 import rego.v1
 
@@ -83,14 +84,14 @@ labels := {"within": "within the budget", "over": "more than is left of the line
 # spends, or its head; or else whoever it is given to.
 delegates contains [0, object.remove(task, ["approves", "budget"])] if {
 	some kind in ["committees", "policies"]
-	some record in data.handbook[budget.namespace][kind]
-	some task in record.responsibilities
+	some record in documents.responsibilities[budget.namespace][kind]
+	some task in record
 	task.approves == input.facts["budget-line"]
 	task.budget == chosen
 }
 
 delegates contains [1, object.remove(task, ["spends", "budget"])] if {
-	some task in data.handbook[budget.namespace].policies[chosen].responsibilities
+	some task in documents.responsibilities[budget.namespace].policies[chosen]
 	task.spends == input.facts["budget-line"]
 }
 

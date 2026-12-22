@@ -10,15 +10,16 @@
 #   then those of each organization it follows.
 package org.fairgarden.authorities.policies.responsibilities
 
+import data.org.fairgarden.authorities.documents
 import data.org.fairgarden.authorities.policies.organizations
 import rego.v1
 
 # Every task each organization's documents make somebody's: its namespace, the task's id, and whose it is.
 known contains [namespace, id, task] if {
-	some namespace, kind, record
-	kind in {"positions", "committees", "policies", "procedures"}
-	responsibilities := data.handbook[namespace][kind][record].responsibilities
-	some id, task in responsibilities
+	some namespace, kinds in documents.responsibilities
+	some records in kinds
+	some tasks in records
+	some id, task in tasks
 }
 
 # Whose the task asked about is, by how near the documents that say so are: the organization's own, then any it follows.

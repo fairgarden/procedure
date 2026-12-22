@@ -4,6 +4,7 @@
 
 - Policies are checked and compiled at the same time, which takes about a third less time ([#10](https://github.com/fairgarden/procedure/pull/10))
 - Documents of any size can be asked. Before, those with more than about 260 KB of words in their policies could not be opened ([#10](https://github.com/fairgarden/procedure/pull/10))
+- A distribution's policy compiles to about half the size with an organization's documents in it, and what looks through all of them, as routines and budgets, answers sooner ([#11](https://github.com/fairgarden/procedure/pull/11))
 
 ## 0.1.0-alpha.3
 

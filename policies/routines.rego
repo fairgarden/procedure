@@ -10,13 +10,14 @@
 #   then those of each it follows.
 package org.fairgarden.operations.policies.routines
 
+import data.org.fairgarden.authorities.documents
 import data.org.fairgarden.authorities.policies.organizations
 import rego.v1
 
 # The routine asked about, wherever the documents set it: how near they are, its namespace and policy, and its schedule.
 known contains [rank, namespace, policy, schedule] if {
 	some namespace, policy
-	schedule := data.handbook[namespace].policies[policy].terms[input.facts.routine]
+	schedule := documents.terms[namespace][policy][input.facts.routine]
 	is_number(schedule.every)
 	schedule.unit in {"day", "week", "month", "year"}
 	rank := organizations.rank[namespace]
@@ -68,15 +69,15 @@ labels := {"out-of-season": "out of season", "overdue": "overdue", "due": "due t
 default responsible := {}
 
 responsible := {"responsible": answer} if {
-	answer := data.handbook[routine[1]].policies[routine[2]].responsibilities[input.facts.routine]
+	answer := documents.responsibilities[routine[1]].policies[routine[2]][input.facts.routine]
 }
 
 # Who asks somebody to do it each time: whoever a procedure that carries it
 # out says, or the head of the committee that sees it done.
 asking contains object.remove(task, ["assigns"]) if {
 	some kind in ["committees", "procedures"]
-	some record in data.handbook[routine[1]][kind]
-	some task in record.responsibilities
+	some record in documents.responsibilities[routine[1]][kind]
+	some task in record
 	task.assigns == input.facts.routine
 }
 
@@ -86,8 +87,7 @@ assigned := {"assigns": sort(asking)[0]} if count(asking) > 0
 
 # The procedures that say how, in the same documents.
 procedures contains procedure if {
-	some procedure
-	carried := data.handbook[routine[1]].procedures[procedure].carries_out
+	some procedure, carried in documents.carries_out[routine[1]]
 	carried.policy == routine[2]
 	carried.term == input.facts.routine
 }

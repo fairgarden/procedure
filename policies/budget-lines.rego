@@ -8,6 +8,7 @@
 #   that is less than nothing.
 package org.fairgarden.finances.budgets
 
+import data.org.fairgarden.authorities.documents
 import data.org.fairgarden.authorities.policies.organizations
 import data.org.fairgarden.finances.policies["fiscal-year"] as fiscal_year
 import rego.v1
@@ -16,12 +17,12 @@ import rego.v1
 # and its lines by id. Two lines for the same amount are two lines.
 kept[policy] := {"namespace": namespace, "starts": year.starts, "ends": year.ends, "lines": lines} if {
 	some namespace in organizations.own
-	some policy, document in data.handbook[namespace].policies
-	some year in document.terms
+	some policy, terms in documents.terms[namespace]
+	some year in terms
 	is_string(year.starts)
 	is_string(year.ends)
 	lines := {id: line |
-		some id, line in document.terms
+		some id, line in terms
 		line.flow in {"income", "expense"}
 		is_number(line.amount)
 	}
