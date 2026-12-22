@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.1.0-alpha.5
+
 ## 0.1.0-alpha.4
 
 - Policies are checked and compiled at the same time, which takes about a third less time ([#10](https://github.com/fairgarden/procedure/pull/10))
