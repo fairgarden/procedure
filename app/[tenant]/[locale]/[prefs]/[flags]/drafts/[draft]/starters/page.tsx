@@ -65,7 +65,7 @@ export default async function StartersPage({ params }: { params: Promise<DraftPa
         }
         action={
           href || added ? undefined : (
-            <OneButton action={action} intent={`add:${starter.id}`}>
+            <OneButton action={action} intent={`add:${starter.id}`} small icon="add">
               {isInstead(handbook, starter) ? <LocaleDraft.UseStarterInstead /> : <LocaleDrafts.AddStarter />}
             </OneButton>
           )

@@ -14,14 +14,16 @@ import styles from '@fairgarden/procedure/lib/ui/editor.module.css'
 
 /** Blank lines after those that are filled in, to add to. */
 const BLANK = 1
-/** And as many as this in a list with nothing in it yet. */
+/** And as many as this in a list with nothing in it yet: without its JavaScript, a form has no button that adds another. */
 const FIRST_BLANK = 3
+/** But one, where each takes a line of fields: three of those are a page of empty boxes before anything is asked. */
+const WIDE = 2
 
 type Rows = Extract<Question, { kind: 'rows' }>
 
 /** A short list of things, with a blank line to add another in. */
 function RowsField({ name, label, who, question: { note, value, columns, most } }: { name: string; label: ReactNode; who?: Who; question: Rows }) {
-  const [blank, setBlank] = useState(value.length > 0 ? BLANK : FIRST_BLANK)
+  const [blank, setBlank] = useState(value.length > 0 || columns.length > WIDE ? BLANK : FIRST_BLANK)
   const rows = [...value, ...Array.from({ length: Math.max(0, Math.min(blank, most - value.length)) }, () => ({}) as Record<string, string>)]
   return (
     <fieldset className={styles.plain}>
@@ -40,7 +42,7 @@ function RowsField({ name, label, who, question: { note, value, columns, most } 
       ))}
       {rows.length < most ? (
         <div>
-          <Button type="button" variant="text" size="sm" onClick={() => setBlank(blank + 1)}>
+          <Button type="button" variant="text" size="sm" icon="add" onClick={() => setBlank(blank + 1)}>
             <LocaleDrafts.AddRow />
           </Button>
         </div>

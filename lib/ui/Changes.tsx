@@ -5,8 +5,9 @@ import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[fla
 import { changesBetween } from '@fairgarden/procedure/lib/handbook/changes'
 import type { ChangeKind } from '@fairgarden/procedure/lib/handbook/files'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
-import { sidesOf } from '@fairgarden/procedure/lib/handbook/text'
+import { sidesOf, wholeOf } from '@fairgarden/procedure/lib/handbook/text'
 import { Note, Section } from './Page'
+import styles from './changes.module.css'
 
 const FILES: Record<string, ReactNode> = {
   'organization.json': <Locale.TheOrganization />,
@@ -56,22 +57,37 @@ export function Changes({
 }) {
   const changes = changesBetween(before, after)
   if (changes.length === 0) return <Note>{nothing}</Note>
-  return changes.map(({ path, change }) => (
-    <Section
-      key={path}
-      title={
-        <>
-          {changedTitle(path, [after, before])} <Badge variant="static">{CHANGES[change]}</Badge>
-        </>
-      }
-    >
-      <TextDiff
-        {...sidesOf(before, after, path)}
-        deletedLabel={<Locale.Deleted />}
-        insertedLabel={<Locale.Inserted />}
-        beforeLabel={beforeLabel}
-        afterLabel={afterLabel}
-      />
-    </Section>
-  ))
+  return changes.map(({ path, change }) => {
+    const whole = wholeOf(before, after, path, change)
+    const title = changedTitle(path, [after, before])
+    return (
+      <Section
+        key={path}
+        title={
+          <>
+            {title} <Badge variant="static">{CHANGES[change]}</Badge>
+          </>
+        }
+      >
+        {whole ? (
+          <Whole text={whole.text} title={typeof title === 'string' ? title : undefined} gone={whole.gone} />
+        ) : (
+          <TextDiff {...sidesOf(before, after, path)} deletedLabel={<Locale.Deleted />} insertedLabel={<Locale.Inserted />} beforeLabel={beforeLabel} afterLabel={afterLabel} />
+        )}
+      </Section>
+    )
+  })
+}
+
+/** All of something that is new, or that is gone: as it reads, under the word that says which, or for a group's first words, under none it needs. Its title is over it already. See `wholeOf`. */
+function Whole({ text, title, gone }: { text: string; title: string | undefined; gone: boolean }) {
+  const paragraphs = text.split('\n\n').filter((paragraph, index) => paragraph.trim() && !(index === 0 && paragraph.trim() === title?.trim()))
+  const Mark = gone ? 'del' : 'ins'
+  return (
+    <Mark className={gone ? `${styles.plain} ${styles.gone}` : styles.plain}>
+      {paragraphs.map((paragraph, index) => (
+        <p key={index}>{paragraph}</p>
+      ))}
+    </Mark>
+  )
 }

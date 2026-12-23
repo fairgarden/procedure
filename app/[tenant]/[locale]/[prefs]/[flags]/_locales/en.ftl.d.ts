@@ -198,6 +198,12 @@ export interface Messages {
    */
   NavChanging: Message<Record<never, never>>
   /**
+   * ```ftl
+   * nav-more = More
+   * ```
+   */
+  NavMore: Message<Record<never, never>>
+  /**
    * In the sidebar, under the name of an organization that this one follows: what it has changed, and nobody here has looked over yet.
    *
    * ```ftl
@@ -560,7 +566,7 @@ export interface Messages {
   UpkeepChange: Message<Record<never, never>>
   /**
    * ```ftl
-   * upkeep-right = It Is Still Right
+   * upkeep-right = Mark as Still Right
    * ```
    */
   UpkeepRight: Message<Record<never, never>>
@@ -1128,7 +1134,7 @@ export interface Messages {
   CopyPrompt: Message<Record<never, never>>
   /**
    * ```ftl
-   * download-prompt = Download It
+   * download-prompt = Download It as a File
    * ```
    */
   DownloadPrompt: Message<Record<never, never>>
@@ -1286,10 +1292,66 @@ export interface Messages {
   StartLede: Message<Record<never, never>>
   /**
    * ```ftl
-   * start-other = Something Else
+   * start-other = Start a Draft About Something Else
    * ```
    */
   StartOther: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * start-examples = Find an Example From Other Groups
+   * ```
+   */
+  StartExamples: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * checklist-see-all = See the Whole Checklist
+   * ```
+   */
+  ChecklistSeeAll: Message<Record<never, never>>
+  /**
+   * Over the overview, for whoever a draft is waiting for.
+   *
+   * ```ftl
+   * waiting-for-you = Waiting for you
+   * ```
+   */
+  WaitingForYou: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * waiting-to-review = Sent for review: it needs your approval
+   * ```
+   */
+  WaitingToReview: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * waiting-to-adopt = Ready: it has everything it takes
+   * ```
+   */
+  WaitingToAdopt: Message<Record<never, never>>
+  /**
+   * { $title } is a draft's.
+   *
+   * ```ftl
+   * waiting-review = Review “{ $title }”
+   * ```
+   */
+  WaitingReview: Message<{
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * waiting-adopt = Look Over “{ $title }” to Adopt It
+   * ```
+   */
+  WaitingAdopt: Message<{
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * not-written-yet = Not written yet
+   * ```
+   */
+  NotWrittenYet: Message<Record<never, never>>
   /**
    * Before anything is in force: the quick way to a first draft, and the way back to it.
    *
@@ -1499,13 +1561,212 @@ export interface Messages {
    */
   ChecklistAboutChange: Message<Record<never, never>>
   /**
+   * The checklist is in milestones: how far along a group is, and what it comes to need then. See lib/handbook/milestones.ts.
+   *
    * ```ftl
-   * checklist-asked = Asked by { $name }
+   * milestone-starting = A small group
    * ```
    */
-  ChecklistAsked: Message<{
+  MilestoneStarting: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * milestone-starting-about = Who you are, who has a say, and how you meet and decide.
+   * ```
+   */
+  MilestoneStartingAbout: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * milestone-sharing = Sharing out the work
+   * ```
+   */
+  MilestoneSharing: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * milestone-sharing-about = Once there are enough of you to split things up: committees, and who sees to meetings, new members and money.
+   * ```
+   */
+  MilestoneSharingAbout: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * milestone-doing = What you are there to do
+   * ```
+   */
+  MilestoneDoing: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * milestone-doing-about = How the things you do get done, and who can take part.
+   * ```
+   */
+  MilestoneDoingAbout: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * milestone-growing = As more people join
+   * ```
+   */
+  MilestoneGrowing: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * milestone-growing-about = Once people you do not know yet ask to join: what they are asked, what each gives, and how an election runs.
+   * ```
+   */
+  MilestoneGrowingAbout: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * milestone-caring = Looking after each other
+   * ```
+   */
+  MilestoneCaring: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * milestone-caring-about = Once not everyone knows everyone: complaints, safety, and what happens when a rule is broken.
+   * ```
+   */
+  MilestoneCaringAbout: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * milestone-outside = Money and people from outside
+   * ```
+   */
+  MilestoneOutside: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * milestone-outside-about = Once you take gifts, sign contracts or pay anybody: who says yes, and what the law asks of you.
+   * ```
+   */
+  MilestoneOutsideAbout: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * milestone-lasting = Built to last
+   * ```
+   */
+  MilestoneLasting: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * milestone-lasting-about = So that it outlasts whoever started it: records, what comes round every year, and how it would end.
+   * ```
+   */
+  MilestoneLastingAbout: Message<Record<never, never>>
+  /**
+   * { $name } is an organization this one is a part of.
+   *
+   * ```ftl
+   * milestone-asked = What { $name } asks
+   * ```
+   */
+  MilestoneAsked: Message<{
     name: string | number | NumberValue | Date | DateValue
   }>
+  /**
+   * ```ftl
+   * milestone-asked-about = What it asks of every group that is a part of it, beside what every group settles.
+   * ```
+   */
+  MilestoneAskedAbout: Message<Record<never, never>>
+  /**
+   * Beside a milestone, where the group is with it.
+   *
+   * ```ftl
+   * milestone-done = Done
+   * ```
+   */
+  MilestoneDone: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * milestone-now = Now
+   * ```
+   */
+  MilestoneNow: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * milestone-later = Later
+   * ```
+   */
+  MilestoneLater: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * milestones-label = Milestones
+   * ```
+   */
+  MilestonesLabel: Message<Record<never, never>>
+  /**
+   * { $number } is which milestone it is, of { $count }.
+   *
+   * ```ftl
+   * milestone-of = Milestone { $number } of { $count }
+   * ```
+   */
+  MilestoneOf: Message<{
+    count: string | number | NumberValue | Date | DateValue
+    number: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * milestone-things = { $count ->
+   *         [one] One thing
+   *        *[other] { $count } things
+   *     }{ $settled ->
+   *         [0] {""}
+   *        *[other] , { $settled } settled
+   *     }{ $drafting ->
+   *         [0] {""}
+   *        *[other] , { $drafting } being drafted
+   *     }
+   * ```
+   */
+  MilestoneThings: Message<{
+    count: number | NumberValue
+    drafting: number | NumberValue
+    settled: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * milestone-all-settled = { $count ->
+   *         [one] Settled
+   *        *[other] All { $count } settled
+   *     }
+   * ```
+   */
+  MilestoneAllSettled: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * Under how much of a milestone is checked off, where some of it is on its way or done without.
+   *
+   * ```ftl
+   * milestone-besides = { $drafting ->
+   *         [0] {""}
+   *        *[other] { $drafting } being drafted
+   *     }{ $unneeded ->
+   *         [0] {""}
+   *        *[other] { $drafting ->
+   *             [0] {""}
+   *            *[other] {", "}
+   *         }{ $unneeded } not needed
+   *     }
+   * ```
+   */
+  MilestoneBesides: Message<{
+    drafting: number | NumberValue
+    unneeded: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * milestone-all-drafted = Everything here is written, and waiting to be adopted.
+   * ```
+   */
+  MilestoneAllDrafted: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * milestone-all-written = Nothing is left to write here. It is checked off once the draft is adopted.
+   * ```
+   */
+  MilestoneAllWritten: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * milestone-checked-off = Checked off
+   * ```
+   */
+  MilestoneCheckedOff: Message<Record<never, never>>
   /**
    * ```ftl
    * checked-off = { $settled } of { $total }{ $drafting ->
@@ -1623,16 +1884,34 @@ export interface Messages {
   }>
   /**
    * ```ftl
-   * bylaws-empty = No bylaws have been adopted yet.
+   * bylaws-empty = No bylaws are in force yet
    * ```
    */
   BylawsEmpty: Message<Record<never, never>>
   /**
    * ```ftl
-   * procedures-empty = No policies or procedures have been adopted yet.
+   * bylaws-empty-about = Bylaws say who belongs, who decides, and how that changes. Once a draft of them is adopted, they are here.
+   * ```
+   */
+  BylawsEmptyAbout: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * empty-see-checklist = See the Checklist
+   * ```
+   */
+  EmptySeeChecklist: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * procedures-empty = No policies or procedures are in force yet
    * ```
    */
   ProceduresEmpty: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * procedures-empty-about = They say how things are done, day to day. Once a draft with some in it is adopted, they are here.
+   * ```
+   */
+  ProceduresEmptyAbout: Message<Record<never, never>>
   /**
    * ```ftl
    * article-number = Article { $number }
@@ -2264,7 +2543,7 @@ export interface Messages {
   SpendingFromItLede: Message<Record<never, never>>
   /**
    * ```ftl
-   * ask = Ask the Policy
+   * ask = See the Answer
    * ```
    */
   Ask: Message<Record<never, never>>
@@ -2312,13 +2591,13 @@ export interface Messages {
   }>
   /**
    * ```ftl
-   * for-programs = For other programs
+   * for-programs = For other apps
    * ```
    */
   ForPrograms: Message<Record<never, never>>
   /**
    * ```ftl
-   * for-programs-lede = What another service is told by this policy, and the name it asks by.
+   * for-programs-lede = What another app is told by this policy, and the name it asks by.
    * ```
    */
   ForProgramsLede: Message<Record<never, never>>
@@ -2348,13 +2627,13 @@ export interface Messages {
   ForAuditorsLede: Message<Record<never, never>>
   /**
    * ```ftl
-   * read-rego = Read the Rego
+   * read-rego = Show the Code
    * ```
    */
   ReadRego: Message<Record<never, never>>
   /**
    * ```ftl
-   * hide-rego = Hide the Rego
+   * hide-rego = Hide the Code
    * ```
    */
   HideRego: Message<Record<never, never>>
@@ -2380,7 +2659,7 @@ export interface Messages {
   }>
   /**
    * ```ftl
-   * download-bundle = Download the Bundle
+   * download-bundle = Download All the Rules as Code
    * ```
    */
   DownloadBundle: Message<Record<never, never>>
@@ -2413,7 +2692,7 @@ export interface Messages {
   VersionFromRepositoryTitle: Message<Record<never, never>>
   /**
    * ```ftl
-   * read-current = Read what is in force
+   * read-current = Read What Is in Force
    * ```
    */
   ReadCurrent: Message<Record<never, never>>
@@ -2797,7 +3076,7 @@ export interface Messages {
    * In a draft, where whoever creates it votes on it.
    *
    * ```ftl
-   * start-task-force = Propose one
+   * start-task-force = Propose a Task Force
    * ```
    */
   StartTaskForce: Message<Record<never, never>>
@@ -2895,6 +3174,26 @@ export interface Messages {
    * ```
    */
   PrintPage: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * print-back-bylaws = Back to the bylaws
+   * ```
+   */
+  PrintBackBylaws: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * print-back-procedures = Back to the policies and procedures
+   * ```
+   */
+  PrintBackProcedures: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * print-back-version = Back to version { $number }
+   * ```
+   */
+  PrintBackVersion: Message<{
+    number: string | number | NumberValue | Date | DateValue
+  }>
   /**
    * ```ftl
    * print-draft = Draft, not in force
@@ -3207,7 +3506,7 @@ export interface Messages {
   SigningBeforeGone: Message<Record<never, never>>
   /**
    * ```ftl
-   * signing-same-words = It reads the same. What changed is how a program applies it.
+   * signing-same-words = It reads the same. What changed is how an app applies it.
    * ```
    */
   SigningSameWords: Message<Record<never, never>>
@@ -3315,7 +3614,7 @@ export interface Messages {
   DownloadPdf: Message<Record<never, never>>
   /**
    * ```ftl
-   * download-data = Download to Check
+   * download-data = Download Proof of the Signatures
    * ```
    */
   DownloadData: Message<Record<never, never>>
@@ -3668,7 +3967,7 @@ export interface Messages {
   SignNobodyOfficer: Message<Record<never, never>>
   /**
    * ```ftl
-   * paper-title = It was signed on paper
+   * paper-title = Write down a paper signature
    * ```
    */
   PaperTitle: Message<Record<never, never>>
@@ -3706,7 +4005,7 @@ export interface Messages {
   }>
   /**
    * ```ftl
-   * paper-button = Write It Down
+   * paper-button = Save This Signature
    * ```
    */
   PaperButton: Message<Record<never, never>>
@@ -3718,13 +4017,13 @@ export interface Messages {
   PaperFile: Message<Record<never, never>>
   /**
    * ```ftl
-   * paper-add = Keep the signed PDF
+   * paper-add = Add the signed PDF
    * ```
    */
   PaperAdd: Message<Record<never, never>>
   /**
    * ```ftl
-   * paper-keep = Keep It
+   * paper-keep = Add It
    * ```
    */
   PaperKeep: Message<Record<never, never>>
@@ -3736,10 +4035,28 @@ export interface Messages {
   PaperCopy: Message<Record<never, never>>
   /**
    * ```ftl
-   * paper-remove = Take This Out
+   * paper-remove = Remove This Signature
    * ```
    */
   PaperRemove: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * paper-remove-ask = Remove this signature?
+   * ```
+   */
+  PaperRemoveAsk: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * paper-remove-about = The record that it was signed is taken out, and the agreement waits to be signed again.
+   * ```
+   */
+  PaperRemoveAbout: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * paper-remove-keep = Keep the Signature
+   * ```
+   */
+  PaperRemoveKeep: Message<Record<never, never>>
   /**
    * ```ftl
    * signed-in-repository = It is kept in the group's files, so signatures are written there.
@@ -3955,6 +4272,14 @@ export interface Messages {
   ProgramHeld: Message<{
     often: string | number | NumberValue | Date | DateValue
   }>
+  /**
+   * The way back from any page of a draft, and from a draft on paper.
+   *
+   * ```ftl
+   * back-to-draft = Back to the draft
+   * ```
+   */
+  BackToDraft: Message<Record<never, never>>
 }
 
 declare const messages: LocaleMessages<Messages>

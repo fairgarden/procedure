@@ -34,23 +34,27 @@ const useNavigation = (updates: number | undefined, parents: readonly ParentLink
     title: useText(Locale.NavInForce),
     items: [
       { title: useText(Locale.NavOverview), href: '/' },
-      { title: useText(Locale.Checklist), href: '/checklist' },
       // The bylaws come first: every policy and procedure is made under them.
       { title: useText(Locale.NavBylaws), href: '/bylaws' },
       { title: useText(Locale.NavPoliciesAndProcedures), href: '/procedures' },
       { title: useText(Locale.NavPrograms), href: '/programs' },
+      // Who there is to do what, as the documents in force have it.
+      { title: useText(Locale.NavStructure), href: '/structure' },
       { title: useText(Locale.NavVersions), href: '/versions' },
-      { title: useText(Locale.AskAgent), href: '/ask' },
     ],
   },
   {
     title: useText(Locale.NavChanging),
     items: [
+      // What is left to write, and where it is being written.
+      { title: useText(Locale.Checklist), href: '/checklist' },
       { title: useText(Locale.NavDrafts), href: '/drafts' },
-      { title: useText(Locale.NavStructure), href: '/structure' },
-      ...(apps ? [{ title: others, href: '/apps' }] : []),
       ...(updates === undefined ? [] : [{ title: improved, href: '/updates', count: updates }]),
     ],
+  },
+  {
+    title: useText(Locale.NavMore),
+    items: [{ title: useText(Locale.AskAgent), href: '/ask' }, ...(apps ? [{ title: others, href: '/apps' }] : [])],
   },
   // Each organization this one follows, by its name: what its members are held to as well, and is changed there.
   ...parents.map(({ id, name, documents, changes }) => ({
@@ -70,6 +74,8 @@ const listedFor = (segments: string[]): string => {
   // What somebody picked off the checklist, before it is in any draft.
   if (first === 'drafts' && second === 'new') return '/checklist'
   if (first === 'policies') return '/procedures'
+  // What is to settle is on the overview, and a page of its own from there.
+  if (first === 'inconsistencies' || first === 'suggestions') return '/'
   if (first === 'parents') return `/parents/${second}/${third === 'policies' ? 'procedures' : third}`
   return first ? `/${first}` : '/'
 }

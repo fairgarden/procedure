@@ -1,3 +1,5 @@
+import { MILESTONES } from '@fairgarden/procedure/lib/handbook/milestones'
+import { milestoneTitle } from '@fairgarden/procedure/lib/ui/Milestones'
 import type { Metadata } from 'next'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import { BackToDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BackToDraft'
@@ -28,6 +30,8 @@ export default async function LocalPage({ params }: { params: Promise<DraftParam
     ...own.map(async ({ value, title }) => ({ value, label: await LocaleDrafts.LocalExampleOurs.text({ title }) })),
     ...STARTERS.map(async ({ id, title }) => ({ value: `starter:${id}`, label: await LocaleDrafts.LocalExampleLibrary.text({ title }) })),
   ])
+  // When a group comes to need each: by itself, with the rest of what is asked, a little after it starts.
+  const milestones = [{ value: '', label: await LocaleDrafts.LocalMilestoneAsked.text() }, ...(await Promise.all(MILESTONES.map(async (id) => ({ value: id, label: await milestoneTitle(id, []) }))))]
   return (
     <Page eyebrow={<BackToDraft draft={draft} />} title={<LocaleDrafts.Local />} lede={<LocaleDrafts.LocalLede />}>
       {isFixed(handbook, 'checklist/local') ? (
@@ -44,7 +48,7 @@ export default async function LocalPage({ params }: { params: Promise<DraftParam
           </Items>
         </>
       ) : (
-        <LocalEditor local={handbook.checklist?.local ?? []} examples={examples} instead={REPLACEABLE.map(({ id, title }) => ({ value: id, label: title }))} action={saveLocal.bind(null, place, draft.id)} seen={digestOf(handbook.checklist?.local ?? [])} />
+        <LocalEditor local={handbook.checklist?.local ?? []} examples={examples} milestones={milestones} instead={REPLACEABLE.map(({ id, title }) => ({ value: id, label: title }))} action={saveLocal.bind(null, place, draft.id)} seen={digestOf(handbook.checklist?.local ?? [])} />
       )}
     </Page>
   )

@@ -9,7 +9,8 @@
 .controls {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--size-px-1);
+  align-items: center;
+  gap: var(--size-px-1) var(--size-px-4);
 }
 
 .save {

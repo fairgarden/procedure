@@ -294,7 +294,7 @@ export interface Messages {
   ExistingAgent: Message<Record<never, never>>
   /**
    * ```ftl
-   * existing-agent-note = It reads them with you, asks about whatever could be read two ways, and makes rules of them: ones that can be tried out, and that other programs can go by. You see all of it before it is in the draft.
+   * existing-agent-note = It reads them with you, asks about whatever could be read two ways, and makes rules of them: ones that can be tried out, and that other apps can go by. You see all of it before it is in the draft.
    * ```
    */
   ExistingAgentNote: Message<Record<never, never>>
@@ -490,6 +490,18 @@ export interface Messages {
    * ```
    */
   ItemSkip: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * item-skip-fold = Our group does without this
+   * ```
+   */
+  ItemSkipFold: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * item-skip-note = It is marked as not needed, and you can take it up again whenever you like.
+   * ```
+   */
+  ItemSkipNote: Message<Record<never, never>>
   /**
    * ```ftl
    * item-skip-why = Why does your group do without it?
@@ -794,6 +806,16 @@ export interface Messages {
    * ```
    */
   QuestionNew: Message<Record<never, never>>
+  /**
+   * Over an item of the checklist that an organization this one is a part of asks for.
+   *
+   * ```ftl
+   * checklist-asked = Asked by { $name }
+   * ```
+   */
+  ChecklistAsked: Message<{
+    name: string | number | NumberValue | Date | DateValue
+  }>
 }
 
 declare const messages: LocaleMessages<Messages>

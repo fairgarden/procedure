@@ -51,7 +51,7 @@ export function CopyButton({
     }
   }
   return (
-    <Button type="button" variant={solid ? 'solid' : undefined} disabled={busy} onClick={press}>
+    <Button type="button" variant={solid ? 'solid' : undefined} icon="content_copy" disabled={busy} onClick={press}>
       {children}
     </Button>
   )

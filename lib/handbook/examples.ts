@@ -332,6 +332,9 @@ const comfortable = (comparison: Comparison, at: number, step: number) => {
   return at > 0 ? Number((at / 2).toFixed(Math.min(decimalsOf(step), 20))) : plus(at, -step * 10, step)
 }
 
+/** Nothing counted here goes below nothing: an age, a cost, a number of days. A value that would is no situation anybody is in, and is not suggested. */
+const real = (value: number) => value >= 0
+
 interface Edge {
   /** The facts it sets: the one compared, and for a share, what it is a share of. */
   values: Array<Record<Id, number>>
@@ -470,13 +473,12 @@ const prepare = (policy: DecidingPolicy): { search: Search; edges: Edge[] } => {
     const to = test.to
     if ('number' in to) {
       const step = stepFor(fact, to.number)
-      const inside = comfortable(test.compare, to.number, step)
+      const inside = Math.max(0, comfortable(test.compare, to.number, step))
       start[fact.id] ??= inside
       add(fact.id, inside)
-      const [failing, holding] = edge(test.compare, to.number, step)
-      add(fact.id, failing)
-      add(fact.id, holding)
-      edges.push({ values: [{ [fact.id]: failing }, { [fact.id]: holding }], requirement, item })
+      const sides = edge(test.compare, to.number, step).filter(real)
+      for (const side of sides) add(fact.id, side)
+      edges.push({ values: sides.map((side) => ({ [fact.id]: side })), requirement, item })
     } else if ('share' in to) {
       const { numerator, denominator, of } = to.share
       const whole = roundFor(denominator)
@@ -487,23 +489,21 @@ const prepare = (policy: DecidingPolicy): { search: Search; edges: Edge[] } => {
       const inside = test.compare === 'at-least' || test.compare === 'more-than' ? Math.max(whole, plus(at, step, step)) : 0
       start[fact.id] ??= inside
       add(fact.id, inside)
-      const [failing, holding] = edge(test.compare, at, step)
-      add(fact.id, failing)
-      add(fact.id, holding)
-      edges.push({ values: [{ [fact.id]: failing, [of]: whole }, { [fact.id]: holding, [of]: whole }], requirement, item })
+      const sides = edge(test.compare, at, step).filter(real)
+      for (const side of sides) add(fact.id, side)
+      edges.push({ values: sides.map((side) => ({ [fact.id]: side, [of]: whole })), requirement, item })
     } else if ('less' in to) {
       // With nothing taken from it yet: the edge is the number itself.
       const { number, fact: taken } = to.less
       start[taken] ??= 0
       add(taken, 0)
       const step = stepFor(fact, number)
-      const inside = comfortable(test.compare, number, step)
+      const inside = Math.max(0, comfortable(test.compare, number, step))
       start[fact.id] ??= inside
       add(fact.id, inside)
-      const [failing, holding] = edge(test.compare, number, step)
-      add(fact.id, failing)
-      add(fact.id, holding)
-      edges.push({ values: [{ [fact.id]: failing, [taken]: 0 }, { [fact.id]: holding, [taken]: 0 }], requirement, item })
+      const sides = edge(test.compare, number, step).filter(real)
+      for (const side of sides) add(fact.id, side)
+      edges.push({ values: sides.map((side) => ({ [fact.id]: side, [taken]: 0 })), requirement, item })
     }
   }
   for (const fact of used) {
@@ -528,7 +528,7 @@ const prepare = (policy: DecidingPolicy): { search: Search; edges: Edge[] } => {
     if (!left || !right) continue
     for (const value of [...(candidates.get(right.id) ?? [])]) {
       const step = stepFor(left, value as number)
-      for (const shifted of [plus(value as number, -step, step), value as number, plus(value as number, step, step)]) add(left.id, shifted)
+      for (const shifted of [plus(value as number, -step, step), value as number, plus(value as number, step, step)]) if (real(shifted)) add(left.id, shifted)
     }
   }
   return { search: { policy, candidates, start, budget: { left: BUDGET } }, edges }

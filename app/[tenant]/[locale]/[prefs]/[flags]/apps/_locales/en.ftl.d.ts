@@ -74,7 +74,7 @@ export interface Messages {
   LookedAfterByOfficers: Message<Record<never, never>>
   /**
    * ```ftl
-   * say-who = Say Who in a Draft
+   * say-who = Choose Who Looks After Our Apps
    * ```
    */
   SayWho: Message<Record<never, never>>
@@ -86,11 +86,11 @@ export interface Messages {
   WhoIsIn: Message<Record<never, never>>
   /**
    * ```ftl
-   * let-title = Let { $app ->
+   * let-title = Let the { $app ->
    *     [members] Members
    *     [id] Accounts
    *    *[other] { $name }
-   * } write drafts for you?
+   * } app write drafts for you?
    * ```
    */
   LetTitle: Message<{
@@ -162,7 +162,7 @@ export interface Messages {
   LetMore: Message<Record<never, never>>
   /**
    * ```ftl
-   * stop-it = Stop It
+   * stop-it = Stop Letting It Write Drafts
    * ```
    */
   StopIt: Message<Record<never, never>>

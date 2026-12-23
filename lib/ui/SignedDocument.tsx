@@ -44,14 +44,14 @@ export function SignedDocument({ signed, which, place }: { signed: SignedOnce; /
       }
     >
       <div className={styles.controls}>
-        <Button variant="solid" render={<a href={file('pdf')} />} nativeButton={false}>
+        <Button variant="solid" icon="download" render={<a href={file('pdf')} />} nativeButton={false}>
           <Locale.DownloadPdf />
         </Button>
         <PrintButton plain>
           <Locale.PrintPage />
         </PrintButton>
         {day && after ? (
-          <Button render={<a href={file('data')} />} nativeButton={false}>
+          <Button variant="text" icon="download" render={<a href={file('data')} />} nativeButton={false}>
             <Locale.DownloadData />
           </Button>
         ) : null}

@@ -29,12 +29,12 @@ export default async function AppsPage({ params }: PageProps) {
             <LocaleApps.AppFor app={app.name} />
           </p>
           <p>{looksAfter ? <LocaleApps.LookedAfterBy who={looksAfter.who} /> : <LocaleApps.LookedAfterByOfficers />}</p>
-          {isTheirs(standing, looksAfter?.authority) ? <Letting app={{ ...app, writes: app.writes.filter((standard) => !keptElsewhere(handbook, standard)) }} place={place} handbook={handbook} grant={grants.get(app.name)} /> : null}
           <Stack row>
-            <Button render={<a href={app.url} />} nativeButton={false}>
+            <Button icon="open_in_new" render={<a href={app.url} />} nativeButton={false}>
               <LocaleApps.OpenApp app={app.name} name={capitalize(app.name)} />
             </Button>
           </Stack>
+          {isTheirs(standing, looksAfter?.authority) ? <Letting app={{ ...app, writes: app.writes.filter((standard) => !keptElsewhere(handbook, standard)) }} place={place} handbook={handbook} grant={grants.get(app.name)} /> : null}
         </Section>
       ))}
       {policy ? (
@@ -45,7 +45,7 @@ export default async function AppsPage({ params }: PageProps) {
         </p>
       ) : standing.drafts ? (
         <Stack row>
-          <Button render={<Link href="/drafts/new/looking-after-our-apps" />} nativeButton={false}>
+          <Button icon="edit" render={<Link href="/drafts/new/looking-after-our-apps" />} nativeButton={false}>
             <LocaleApps.SayWho />
           </Button>
         </Stack>

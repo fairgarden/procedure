@@ -1,6 +1,7 @@
 import { REPLACEABLE } from '../handbook/checklist.ts'
 import { committeesFor } from '../handbook/committees.ts'
 import { YOUR_COMMITTEES } from '../handbook/limits.ts'
+import { isMilestone } from '../handbook/milestones.ts'
 import { Id, idFrom, type Ask, type Handbook } from '../handbook/model.ts'
 import { optional, rearrange, row, rows, text, type Fields, type Intent } from './fields.ts'
 
@@ -29,12 +30,15 @@ export const readLocal = (handbook: Handbook, fields: Fields, { verb, path }: In
     const was = before.find(({ id }) => id === text(ask.id))
     if (!was) return []
     const example = exampleIn(handbook, text(ask.example))
+    // Where the form does not ask, as for one in place of everybody's, it is as it was.
+    const milestone = ask.milestone === undefined ? was.milestone : text(ask.milestone)
     return [
       {
         id: text(ask.id),
         title: text(ask.title),
         asks: optional(ask.asks),
         place: ask.place === 'bylaws' ? 'bylaws' : 'pnp',
+        ...(isMilestone(milestone) ? { milestone } : {}),
         ...example,
         // The form has no field for these: they are for the questions of that template, and of no other.
         ...(was.answers && was.starter === example.starter ? { answers: was.answers } : {}),

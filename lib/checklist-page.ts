@@ -5,6 +5,8 @@ import type { Standing } from '@fairgarden/procedure/lib/handbook/basics'
 import { evaluatorFor } from '@fairgarden/procedure/lib/bundles'
 import { inconsistenciesOf, settledSince } from '@fairgarden/procedure/lib/handbook/inconsistencies'
 import { clashesIn, type Clash } from '@fairgarden/procedure/lib/handbook/meeting-days'
+import { FIRST_ITEMS } from '@fairgarden/procedure/lib/handbook/first'
+import { FIRST_MILESTONE, stagesOf, type Stage } from '@fairgarden/procedure/lib/handbook/milestones'
 import { disagreementsIn, type Disagreement } from '@fairgarden/procedure/lib/handbook/overlaps'
 import { suggestionsIn, type MoveSuggestion } from '@fairgarden/procedure/lib/handbook/suggestions'
 import { asTheyAre, keptIn } from '@fairgarden/procedure/lib/kept'
@@ -63,6 +65,52 @@ export const tally = (listed: readonly Pick<Listed, 'standing'>[]) => ({
   // What a group does without is not left to do.
   total: listed.filter(({ standing }) => standing !== 'unneeded').length,
 })
+
+/** A milestone as a page lists it: what is in it, and where the group is with it. */
+export interface ListedStage {
+  stage: Stage
+  things: Listed[]
+  /** `done` once all of it is adopted or done without; `now` for the one a group is on; `open` for any other. */
+  state: 'done' | 'now' | 'open'
+  /** Which it is, from 1, of all there are on the list. */
+  number: number
+  count: number
+}
+
+/** Nothing of it is left to write or to adopt. */
+const isDone = (things: readonly Pick<Listed, 'standing'>[]) => things.every(({ standing }) => standing === 'settled' || standing === 'unneeded')
+
+/** What is left to write of a list: neither settled, nor being drafted, nor done without. */
+export const leftIn = (things: readonly Listed[]): Listed[] => things.filter(({ standing }) => standing === 'open' || standing === 'started')
+
+/** The milestone a group is on: the first with anything left to write, or written and not adopted yet. */
+export const stageNow = (listed: readonly Listed[]): Stage | undefined =>
+  stagesOf(listed.map(({ item }) => item)).find((stage) => !isDone(listed.filter(({ item }) => item.milestone === stage)))
+
+/**
+ * The milestone a draft is about: the first it writes anything of that has
+ * something left to write, or else the first it writes anything of, or the one
+ * the group is on where it has written nothing of the list. One draft takes on
+ * one milestone at most, so what it offers to go on with is the rest of this
+ * one, and not everything there is.
+ */
+export const stageOfDraft = (listed: readonly Listed[]): Stage | undefined => {
+  const drafted = listed.filter(({ standing }) => standing === 'drafting').map(({ item }) => item)
+  // One page of first questions writes the first milestone, and for a group that knows it already, what kind of non-profit it is, which most come to later. That answer does not make a first draft one about a later milestone.
+  const first = drafted.some(({ milestone }) => milestone === FIRST_MILESTONE)
+  const wrote = stagesOf(drafted.filter(({ id, milestone }) => !(first && milestone !== FIRST_MILESTONE && FIRST_ITEMS.includes(id))))
+  // Where it has gone on past one it finished, it is about the one it is partway through.
+  return wrote.find((stage) => leftIn(listed.filter(({ item }) => item.milestone === stage)).length > 0) ?? wrote[0] ?? stageNow(listed)
+}
+
+/** A list by its milestones, in order; `now` is the one to show as where the group is, where that is not the first that is not done. */
+export const stagesIn = (listed: readonly Listed[], now: Stage | undefined = stageNow(listed)): ListedStage[] => {
+  const stages = stagesOf(listed.map(({ item }) => item))
+  return stages.map((stage, index) => {
+    const things = listed.filter(({ item }) => item.milestone === stage)
+    return { stage, things, state: stage === now ? 'now' : isDone(things) ? 'done' : 'open', number: index + 1, count: stages.length }
+  })
+}
 
 /** Somewhere the documents disagree with themselves, as a page lists it. */
 export interface ListedInconsistency {

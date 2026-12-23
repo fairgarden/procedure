@@ -1,8 +1,14 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import { Button } from '@fairgarden/design/actions/button'
+import { Alert } from '@fairgarden/design/feedback/alert'
+import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
+import { BackToDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BackToDraft'
 import { BasicForm } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BasicForm'
 import { writeStarter } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { editorOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
+import { baseHandbook } from '@fairgarden/procedure/lib/drafts'
+import { canonical } from '@fairgarden/procedure/lib/handbook/files'
 import { inTheirWords } from '@fairgarden/procedure/lib/handbook/bodies'
 import { BLANKS } from '@fairgarden/procedure/lib/handbook/blanks'
 import { formFor, named, questionsIn } from '@fairgarden/procedure/lib/handbook/checklist'
@@ -11,8 +17,9 @@ import { LeftOut } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[fl
 import { readersWritten, STARTERS } from '@fairgarden/procedure/lib/handbook/starters'
 import { whoThereIs } from '@fairgarden/procedure/lib/handbook/who'
 import { Link } from '@fairgarden/procedure/lib/link'
+import { Folded } from '@fairgarden/procedure/lib/ui/Folds'
 import { Item, Items } from '@fairgarden/procedure/lib/ui/Items'
-import { Page, Section } from '@fairgarden/procedure/lib/ui/Page'
+import { Note, Page, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
 import { LocaleDrafts } from '../../../_locales'
 import { LocaleDrafts as LocaleDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 
@@ -35,38 +42,74 @@ export default async function StarterPage({ params }: Props) {
   if (!about) notFound()
   const written = starter ? starter.procedures.filter((procedure) => Object.hasOwn(handbook.procedures, procedure.id)) : []
   const rules = starter ? starter.policies.filter((policy) => Object.hasOwn(handbook.policies, policy.id)) : []
+  // Done here only where this draft wrote it: something it is noted to have written is new, or other than the draft found it. One that was in force already is here to be changed, and whatever an answer leaves out is not missing.
+  const base = await baseHandbook(draft)
+  const done = Object.entries(handbook.written ?? {}).some(([path, note]) => {
+    const before = base.written?.[path]
+    return note.by === `starter:${id}` && (before === undefined || canonical(before) !== canonical(note))
+  })
+  const questions = (
+    <BasicForm
+      // Afresh once it is written: the answers are the ones it has now.
+      key={`${written.length} ${done}`}
+      questions={form ? questionsIn(handbook, form) : blank!.questions}
+      currency={handbook.organization.currency}
+      who={whoThereIs(handbook)}
+      action={writeStarter.bind(null, place, draft.id, id)}
+    />
+  )
+  // What there is of it, to open: under the word that it is done, or over the questions that change it.
+  const writtenDown =
+    written.length + rules.length > 0 ? (
+      <Section title={<LocaleDrafts.ItemWritten />}>
+        <Items>
+          {written.map((procedure) => (
+            <Item key={procedure.id} href={`/drafts/${draft.id}/procedures/${procedure.id}`} title={handbook.procedures[procedure.id].title} />
+          ))}
+          {rules.map((policy) => (
+            <Item key={policy.id} href={`/drafts/${draft.id}/policies/${policy.id}`} title={handbook.policies[policy.id].title} />
+          ))}
+        </Items>
+      </Section>
+    ) : null
   return (
     <Page
-      eyebrow={
-        <Link href={`/drafts/${draft.id}/starters`}>
-          <LocaleDraft.StartersTitle />
-        </Link>
-      }
+      eyebrow={<BackToDraft draft={draft} />}
       title={about.title}
       lede={about.description}
     >
-      {written.length + rules.length > 0 ? (
-        <Section title={<LocaleDrafts.ItemWritten />}>
-          <Items>
-            {written.map((procedure) => (
-              <Item key={procedure.id} href={`/drafts/${draft.id}/procedures/${procedure.id}`} title={handbook.procedures[procedure.id].title} />
-            ))}
-            {rules.map((policy) => (
-              <Item key={policy.id} href={`/drafts/${draft.id}/policies/${policy.id}`} title={handbook.policies[policy.id].title} />
-            ))}
-          </Items>
-        </Section>
-      ) : null}
-      {starter ? <WillBeRead readers={readersWritten(starter.policies)} /> : null}
-      {form ? <LeftOut handbook={handbook} form={form} questions={questionsIn(handbook, form)} /> : null}
-      <BasicForm
-        // Afresh once it is written: the answers are the ones it has now.
-        key={written.length}
-        questions={form ? questionsIn(handbook, form) : blank!.questions}
-        currency={handbook.organization.currency}
-        who={whoThereIs(handbook)}
-        action={writeStarter.bind(null, place, draft.id, id)}
-      />
+      {done ? (
+        <>
+          {/* It is done: where to go from here, before what it wrote and the questions that wrote it. */}
+          <Alert status="success" statusLabel={<Locale.StatusSuccess />} title={<LocaleDraft.StarterDone title={about.title} />}>
+            <Stack row>
+              <Button variant="solid" icon="chevron_left" render={<Link href={`/drafts/${draft.id}`} />} nativeButton={false}>
+                <LocaleDrafts.ItemBack />
+              </Button>
+              <Button icon="search" render={<Link href={`/drafts/${draft.id}/starters`} />} nativeButton={false}>
+                <LocaleDraft.StarterAnother />
+              </Button>
+            </Stack>
+          </Alert>
+          {writtenDown}
+          <Section>
+            <Folded title={<LocaleDrafts.ItemAgain />}>
+              <Note>
+                <LocaleDrafts.ItemAgainNote />
+              </Note>
+              {form ? <LeftOut handbook={handbook} form={form} questions={questionsIn(handbook, form)} /> : null}
+              {questions}
+            </Folded>
+          </Section>
+        </>
+      ) : (
+        <>
+          {writtenDown}
+          {starter ? <WillBeRead readers={readersWritten(starter.policies)} /> : null}
+          {form ? <LeftOut handbook={handbook} form={form} questions={questionsIn(handbook, form)} /> : null}
+          {questions}
+        </>
+      )}
     </Page>
   )
 }

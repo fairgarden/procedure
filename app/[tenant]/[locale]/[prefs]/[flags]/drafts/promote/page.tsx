@@ -33,7 +33,7 @@ export default async function PromotePage({ params }: PageProps) {
                 </>
               }
               action={
-                <OneButton action={promoteDraft.bind(null, place, draft.id)} intent="promote">
+                <OneButton action={promoteDraft.bind(null, place, draft.id)} intent="promote" small>
                   <LocaleDrafts.PromoteButton />
                 </OneButton>
               }

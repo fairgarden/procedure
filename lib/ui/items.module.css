@@ -16,6 +16,11 @@
   border-block-start: var(--border-size-1) solid var(--role-hairline);
 }
 
+/* What comes after a list draws its own line: two together read as an empty row. */
+.items > :last-child {
+  border-block-end: 0;
+}
+
 .checked {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

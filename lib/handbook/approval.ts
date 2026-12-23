@@ -48,6 +48,8 @@ export type Need =
       from: Approving
       needed: number
       given: string[]
+      /** Whose approval counts: those on it but whoever wrote it, or all of them where there is nobody else. */
+      by: string[]
       met: boolean
       /** The committees whose approval it is in place of: they referred it there, and the organization has that decide. */
       insteadOf?: Id[]
@@ -137,7 +139,7 @@ export const needsOf = ({
     const given = counting.filter((person) => said.get(person) === 'approve')
     // Never more than there are to ask, or nothing could be adopted.
     const needed = Math.max(1, Math.min(inForce.pnp.changes.approvals, counting.length))
-    needs.push({ kind: 'approvals', from, needed, given, met: given.length >= needed, alone, ...(insteadOf.length > 0 ? { insteadOf } : {}) })
+    needs.push({ kind: 'approvals', from, needed, given, by: counting, met: given.length >= needed, alone, ...(insteadOf.length > 0 ? { insteadOf } : {}) })
   }
   // Referred to another committee, it is that one's to approve, where the rule in force leaves it to them: and once, however many it answers for.
   // Not where nobody is on that one but whoever wrote it: the first committee is asked then, or a change could be approved by its author for having been referred.

@@ -151,7 +151,7 @@ export function ProcedureEditor({
           })}
         </ol>
         <div>
-          <IntentButton intent="add:steps">
+          <IntentButton icon="add" intent="add:steps">
             <LocaleDrafts.AddStep />
           </IntentButton>
         </div>

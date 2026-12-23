@@ -12,10 +12,10 @@ type Props = PrintProps<{ chapter: string }>
 
 const chapterAt = async ({ params, searchParams }: Props) => {
   const { chapter: id } = await params
-  const { handbook, standing } = await printedAt(params, searchParams, `chapters/${encodeURIComponent(id)}`)
+  const { handbook, standing, back } = await printedAt(params, searchParams, `chapters/${encodeURIComponent(id)}`)
   const index = handbook.pnp.chapters.findIndex((chapter) => chapter.id === id)
   if (index < 0) notFound()
-  return { handbook, standing, chapter: handbook.pnp.chapters[index], number: index + 1 }
+  return { handbook, standing, back, chapter: handbook.pnp.chapters[index], number: index + 1 }
 }
 
 /** What a browser names the PDF it saves. */
@@ -25,11 +25,11 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 /** One chapter of the P&P for paper, as a document of its own: a founding agreement with a line for each of those it names to sign. */
 export default async function PrintChapterPage(props: Props) {
-  const { handbook, standing, chapter, number } = await chapterAt(props)
+  const { handbook, standing, back, chapter, number } = await chapterAt(props)
   const { name } = handbook.organization
   const founders = chapter.policies.flatMap((id) => foundersIn(handbook.policies[id]))
   return (
-    <PrintPage>
+    <PrintPage back={back}>
       <Titled id="title-chapter" title={name ? <Locale.ChapterOf organization={name} chapter={chapter.title} /> : chapter.title} standing={standing}>
         <ChapterDocument handbook={handbook} chapter={chapter} number={number} homes={homesOf(handbook)} alone />
         {founders.length > 0 ? (

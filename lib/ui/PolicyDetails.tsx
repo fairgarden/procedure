@@ -244,7 +244,7 @@ export async function PolicyDetails({
         {bundle ? (
           <Stack row>
             {/* A file rather than a page, so never `Link`, which would fetch it. */}
-            <Button render={<a href={bundle} download />} nativeButton={false}>
+            <Button icon="download" render={<a href={bundle} download />} nativeButton={false}>
               <Locale.DownloadBundle />
             </Button>
           </Stack>

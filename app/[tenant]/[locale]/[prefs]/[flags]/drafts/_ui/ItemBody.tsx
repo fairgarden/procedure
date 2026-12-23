@@ -171,19 +171,19 @@ export function ItemBody({
               </Stack>
             ) : null}
             <Stack row>
-              {next && !toChange ? (
-                <Button variant="solid" render={<Link href={next.href} />} nativeButton={false}>
-                  <LocaleDrafts.ItemFollowing />: {next.title}
+              {draft && !toChange ? (
+                <Button variant={next ? undefined : 'solid'} icon="chevron_left" render={<Link href={at} />} nativeButton={false}>
+                  <LocaleDrafts.ItemBack />
                 </Button>
               ) : null}
-              {draft && !toChange ? (
-                <Button variant={next ? undefined : 'solid'} render={<Link href={at} />} nativeButton={false}>
-                  <LocaleDrafts.ItemBack />
+              {next && !toChange ? (
+                <Button variant="solid" icon="arrow_forward" iconPosition="end" render={<Link href={next.href} />} nativeButton={false}>
+                  <LocaleDrafts.ItemFollowing />: {next.title}
                 </Button>
               ) : null}
             </Stack>
             {action && !draft && changeable ? (
-              <OneButton action={action} intent="open">
+              <OneButton action={action} intent="open" icon={item.makes ? 'add' : 'edit'}>
                 {item.makes ? <LocaleDrafts.ItemAddMore /> : <LocaleDrafts.ItemChange />}
               </OneButton>
             ) : null}
@@ -225,7 +225,7 @@ export function ItemBody({
             </p>
           ) : null}
           {action ? (
-            <OneButton action={action} intent="take">
+            <OneButton action={action} intent="take" icon="restart_alt">
               <LocaleDrafts.ItemTakeUp />
             </OneButton>
           ) : null}
@@ -241,7 +241,7 @@ export function ItemBody({
                 <LocaleDrafts.ItemStartedNote />
               </Note>
               <Stack row>
-                <Button variant="solid" render={<Link href={started ? `${at}/procedures/${started.id}` : `${at}/bylaws`} />} nativeButton={false}>
+                <Button variant="solid" icon="arrow_forward" render={<Link href={started ? `${at}/procedures/${started.id}` : `${at}/bylaws`} />} nativeButton={false}>
                   <LocaleDrafts.ItemGoOn />
                 </Button>
               </Stack>
@@ -268,7 +268,7 @@ export function ItemBody({
                     <LocaleDrafts.ItemExample title={example.title} />
                   </h3>
                   <p>{example.description}</p>
-                  <OneButton action={action} intent={`example:${example.id}`}>
+                  <OneButton action={action} intent={`example:${example.id}`} icon="add">
                     <LocaleDrafts.AddStarter />
                   </OneButton>
                 </Stack>
@@ -298,13 +298,19 @@ export function ItemBody({
                   </div>
                 ) : null}
                 {standing === 'open' ? (
-                  <OneButton action={action} intent="write">
+                  <OneButton action={action} intent="write" icon="edit">
                     <LocaleDrafts.ItemWriteButton />
                   </OneButton>
                 ) : null}
               </Stack>
             </Folded>
-            <SkipForm action={action} />
+            {/* Folded away: a box asking why, right under the questions, read as one more of them. */}
+            <Folded title={<LocaleDrafts.ItemSkipFold />}>
+              <Note>
+                <LocaleDrafts.ItemSkipNote />
+              </Note>
+              <SkipForm action={action} />
+            </Folded>
           </Section>
         </>
       ) : null}

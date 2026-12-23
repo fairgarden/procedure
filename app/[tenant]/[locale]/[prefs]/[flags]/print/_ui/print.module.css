@@ -11,8 +11,12 @@
   gap: var(--size-px-4);
 }
 
-.note {
+.note,
+.back {
   margin: 0;
+}
+
+.note {
   color: var(--role-muted);
 }
 
@@ -44,7 +48,8 @@
     margin-block-start: 18pt;
   }
 
-  .controls {
+  .controls,
+  .back {
     display: none;
   }
 

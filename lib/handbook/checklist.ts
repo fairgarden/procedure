@@ -10,6 +10,7 @@ import { committeesForm, describe, seatedIn } from './committees.ts'
 import { canonical } from './files.ts'
 import { holderOf } from './inherit.ts'
 import { YOUR_COMMITTEES, YOUR_PROGRAMS } from './limits.ts'
+import { askedBy, BYLAWS_MILESTONE, BYLAWS_MILESTONES, isMilestone, type MilestoneId, type Stage } from './milestones.ts'
 import { programsForm, programsIn, suiting } from './programs.ts'
 import { keepingClear, regularMeetingsOf } from './meeting-days.ts'
 import { isFixed } from './repository.ts'
@@ -42,6 +43,8 @@ export interface Item {
   asks: string
   why?: string
   place: Place
+  /** How far along a group comes to need it: see `milestones.ts`. */
+  milestone: Stage
   /** The parent that asks for it. */
   from?: { id: Id; name: string }
   /** The part of the bylaws it is. */
@@ -145,50 +148,50 @@ export const questionsIn = (handbook: Handbook, form: Form): Question[] => {
 const starter = (id: Id): Starter[] => STARTERS.filter((candidate) => candidate.id === id)
 
 /** The procedures nearly every group comes to need, in the order it does. */
-const PROCEDURES: readonly ({ starter: Id } & Pick<Item, 'id' | 'title' | 'asks' | 'why' | 'prompts' | 'for' | 'known' | 'members' | 'kinds' | 'starting'>)[] = [
-  { id: FOUNDING_AGREEMENT, title: 'Your founding agreement', asks: 'What are you starting, and who are its first members?', why: 'Articles of incorporation name the people who start a corporation. Every new group needs that said, whether or not it ever files any: until it is, nobody can tell who may vote on the bylaws.', starter: FOUNDING_AGREEMENT, prompts: ['What is it called, and what is it for?', 'Who starts it, and which of them takes an office?', 'Is it, or will it be, a corporation?'], starting: true },
-  { id: 'holding-a-meeting', title: 'Holding a meeting', asks: 'What happens, from the notice to the minutes?', starter: 'monthly-meeting', prompts: ['Who sends the notice, and when?', 'How is something put on the agenda?', 'How are votes counted, and who writes them down?', 'Who gets the minutes?'] },
-  { id: 'welcoming-a-member', title: 'Welcoming a new member', asks: 'What happens between somebody asking to join and being a member?', starter: 'who-belongs', prompts: ['Who answers somebody who asks?', 'What do they do first?', 'Who decides, and when?', 'What happens on their first day?'] },
-  { id: MEMBERSHIP_APPLICATION, title: 'Your membership application', asks: 'What do you ask somebody who wants to join, and what do they agree to?', why: 'Without one, everybody is asked something else, and nobody is told what is expected of them until they are in.', starter: WRITING_THE_APPLICATION, prompts: ['What do you want to know about them?', 'What do they have to agree to?', 'What about somebody who cannot agree to all of it?'], members: true },
-  { id: 'holding-an-election', title: 'Holding an election', asks: 'How do people stand, and how are the votes counted?', starter: 'officers', prompts: ['How is somebody nominated?', 'Who counts?', 'What happens in a tie?', 'When do they start?'] },
-  { id: 'spending', title: 'Spending money', asks: 'Who says yes to a purchase, and how is it paid?', starter: 'spending-money', prompts: ['Who is asked first?', 'Up to how much can one person say yes?', 'Where does the receipt go?'] },
-  { id: 'adopting-a-budget', title: 'Adopting a budget', asks: 'What does the group expect to take in and spend this year, and who may spend each part?', starter: 'budget', prompts: ['What comes in, and from where?', 'What is spent, on what kinds of thing?', 'Which lines are given to a committee, an officer or a task force to spend?', 'Why each line is there, and why so much'] },
-  { id: 'paying-somebody-back', title: 'Paying somebody back', asks: 'How does somebody who paid for something get their money?', starter: 'paying-members-back', prompts: ['What do they hand in, and by when?', 'Who pays them, and how soon?'] },
-  { id: 'handling-a-complaint', title: 'Handling a complaint', asks: 'What happens when one member is upset with another?', starter: 'complaints', prompts: ['Who do they tell?', 'How soon is it heard?', 'How is each side heard?', 'Who tells them what was decided?'] },
-  { id: 'when-someone-is-hurt', title: 'Children, and when someone is hurt', asks: 'Who does what when something goes wrong?', starter: 'children-and-safety', prompts: ['What is done first?', 'Who is told, and when?', 'What is written down?'], for: ['children', 'space', 'programs', 'help', 'volunteers'] },
-  { id: 'looking-after-the-space', title: 'Looking after the space', asks: 'What has to be done again and again, how often, and who sees that it is?', starter: 'the-space', prompts: ['What has to be done every day, or every week?', 'In which months?', 'Who asks people to do it, and finds someone when they cannot?', 'How does the next person know when it was last done?'], for: ['grows'] },
-  { id: 'keeping-records', title: 'Keeping records', asks: 'What is kept, for how long, and where?', starter: 'records', prompts: ['Who keeps the minutes and the accounts?', 'How long is each kept?', 'Who can see what is about a person?'] },
-  { id: 'starting-a-committee', title: 'Starting a committee', asks: 'How does a piece of the work get people of its own?', starter: 'committees', prompts: ['Who can propose one?', 'How is its head chosen?', 'How does it report?'] },
-  { id: 'sharing-things-out', title: 'Sharing things out', asks: 'Who gets what the group has only so many of, and what keeping one asks?', starter: 'sharing-a-resource', prompts: ['What is shared out: plots, beds, lockers?', 'Who can have one, and in what order?', 'What does keeping one ask, and when does it go back?'], for: ['shares', 'grows'] },
-  { id: 'each-members-share', title: 'Each member’s share', asks: 'What does each member give the group in a year?', starter: 'doing-ones-share', prompts: ['How many hours, and of what?', 'How many meetings?', 'Who keeps count, and reminds people?'], members: true },
-  { id: 'when-rules-are-broken', title: 'When rules are broken', asks: 'What happens when a member breaks a rule, the first time and after?', starter: 'steps-of-discipline', prompts: ['Who gives a warning?', 'When is there a fine, or a suspension?', 'How can a member appeal?'], members: true },
-  { id: 'opening-and-closing', title: 'Opening and closing', asks: 'When is the space open, when does it go quiet, and when is it locked?', starter: 'closing-time', prompts: ['When does music stop?', 'When does everyone leave?', 'Who locks up?'], for: ['space'] },
-  { id: 'taking-on-projects', title: 'Taking on projects', asks: 'How does something new for the space get proposed, paid for and built?', starter: 'projects', prompts: ['What goes in a proposal?', 'Who approves it?', 'Who sees it through?'], for: ['space'] },
+const PROCEDURES: readonly ({ starter: Id; milestone: MilestoneId } & Pick<Item, 'id' | 'title' | 'asks' | 'why' | 'prompts' | 'for' | 'known' | 'members' | 'kinds' | 'starting'>)[] = [
+  { id: FOUNDING_AGREEMENT, milestone: 'starting', title: 'Your founding agreement', asks: 'What are you starting, and who are its first members?', why: 'Articles of incorporation name the people who start a corporation. Every new group needs that said, whether or not it ever files any: until it is, nobody can tell who may vote on the bylaws.', starter: FOUNDING_AGREEMENT, prompts: ['What is it called, and what is it for?', 'Who starts it, and which of them takes an office?', 'Is it, or will it be, a corporation?'], starting: true },
+  { id: 'holding-a-meeting', milestone: 'sharing', title: 'Holding a meeting', asks: 'What happens, from the notice to the minutes?', starter: 'monthly-meeting', prompts: ['Who sends the notice, and when?', 'How is something put on the agenda?', 'How are votes counted, and who writes them down?', 'Who gets the minutes?'] },
+  { id: 'welcoming-a-member', milestone: 'sharing', title: 'Welcoming a new member', asks: 'What happens between somebody asking to join and being a member?', starter: 'who-belongs', prompts: ['Who answers somebody who asks?', 'What do they do first?', 'Who decides, and when?', 'What happens on their first day?'] },
+  { id: MEMBERSHIP_APPLICATION, milestone: 'growing', title: 'Your membership application', asks: 'What do you ask somebody who wants to join, and what do they agree to?', why: 'Without one, everybody is asked something else, and nobody is told what is expected of them until they are in.', starter: WRITING_THE_APPLICATION, prompts: ['What do you want to know about them?', 'What do they have to agree to?', 'What about somebody who cannot agree to all of it?'], members: true },
+  { id: 'holding-an-election', milestone: 'growing', title: 'Holding an election', asks: 'How do people stand, and how are the votes counted?', starter: 'officers', prompts: ['How is somebody nominated?', 'Who counts?', 'What happens in a tie?', 'When do they start?'] },
+  { id: 'spending', milestone: 'sharing', title: 'Spending money', asks: 'Who says yes to a purchase, and how is it paid?', starter: 'spending-money', prompts: ['Who is asked first?', 'Up to how much can one person say yes?', 'Where does the receipt go?'] },
+  { id: 'adopting-a-budget', milestone: 'sharing', title: 'Adopting a budget', asks: 'What does the group expect to take in and spend this year, and who may spend each part?', starter: 'budget', prompts: ['What comes in, and from where?', 'What is spent, on what kinds of thing?', 'Which lines are given to a committee, an officer or a task force to spend?', 'Why each line is there, and why so much'] },
+  { id: 'paying-somebody-back', milestone: 'sharing', title: 'Paying somebody back', asks: 'How does somebody who paid for something get their money?', starter: 'paying-members-back', prompts: ['What do they hand in, and by when?', 'Who pays them, and how soon?'] },
+  { id: 'handling-a-complaint', milestone: 'caring', title: 'Handling a complaint', asks: 'What happens when one member is upset with another?', starter: 'complaints', prompts: ['Who do they tell?', 'How soon is it heard?', 'How is each side heard?', 'Who tells them what was decided?'] },
+  { id: 'when-someone-is-hurt', milestone: 'caring', title: 'Children, and when someone is hurt', asks: 'Who does what when something goes wrong?', starter: 'children-and-safety', prompts: ['What is done first?', 'Who is told, and when?', 'What is written down?'], for: ['children', 'space', 'programs', 'help', 'volunteers'] },
+  { id: 'looking-after-the-space', milestone: 'doing', title: 'Looking after the space', asks: 'What has to be done again and again, how often, and who sees that it is?', starter: 'the-space', prompts: ['What has to be done every day, or every week?', 'In which months?', 'Who asks people to do it, and finds someone when they cannot?', 'How does the next person know when it was last done?'], for: ['grows'] },
+  { id: 'keeping-records', milestone: 'lasting', title: 'Keeping records', asks: 'What is kept, for how long, and where?', starter: 'records', prompts: ['Who keeps the minutes and the accounts?', 'How long is each kept?', 'Who can see what is about a person?'] },
+  { id: 'starting-a-committee', milestone: 'sharing', title: 'Starting a committee', asks: 'How does a piece of the work get people of its own?', starter: 'committees', prompts: ['Who can propose one?', 'How is its head chosen?', 'How does it report?'] },
+  { id: 'sharing-things-out', milestone: 'doing', title: 'Sharing things out', asks: 'Who gets what the group has only so many of, and what keeping one asks?', starter: 'sharing-a-resource', prompts: ['What is shared out: plots, beds, lockers?', 'Who can have one, and in what order?', 'What does keeping one ask, and when does it go back?'], for: ['shares', 'grows'] },
+  { id: 'each-members-share', milestone: 'growing', title: 'Each member’s share', asks: 'What does each member give the group in a year?', starter: 'doing-ones-share', prompts: ['How many hours, and of what?', 'How many meetings?', 'Who keeps count, and reminds people?'], members: true },
+  { id: 'when-rules-are-broken', milestone: 'caring', title: 'When rules are broken', asks: 'What happens when a member breaks a rule, the first time and after?', starter: 'steps-of-discipline', prompts: ['Who gives a warning?', 'When is there a fine, or a suspension?', 'How can a member appeal?'], members: true },
+  { id: 'opening-and-closing', milestone: 'doing', title: 'Opening and closing', asks: 'When is the space open, when does it go quiet, and when is it locked?', starter: 'closing-time', prompts: ['When does music stop?', 'When does everyone leave?', 'Who locks up?'], for: ['space'] },
+  { id: 'taking-on-projects', milestone: 'doing', title: 'Taking on projects', asks: 'How does something new for the space get proposed, paid for and built?', starter: 'projects', prompts: ['What goes in a proposal?', 'Who approves it?', 'Who sees it through?'], for: ['space'] },
   // What a group is asked once it has said what it does.
-  { id: 'who-gets-help', title: 'Who gets help', asks: 'Who is it for, how often, and what are they asked?', starter: 'who-gets-help', prompts: ['Who is it for?', 'What are they asked, and what are they never asked?', 'Who decides when it is not clear?'], for: ['help'], known: true },
-  { id: 'signing-up', title: 'Signing up for something', asks: 'What does it take to be in a class, on a team or at a camp?', starter: 'signing-up', prompts: ['From what age?', 'What is signed, and by whom?', 'What if they cannot pay?'], for: ['programs'], known: true },
-  { id: 'holding-an-event', title: 'Holding an event', asks: 'Who says yes to one, and what has to be ready first?', starter: 'events', prompts: ['Who says yes?', 'How far ahead are people told?', 'Who is in charge on the day?'], for: ['programs'], known: true },
-  { id: 'working-with-children', title: 'Who may work with children', asks: 'What is checked before somebody is trusted with children, or with anybody at risk?', starter: 'working-with-children', prompts: ['What is checked, and how often?', 'May they help before it is done?', 'Who keeps track?'], for: ['children', 'help'], known: true },
-  { id: 'somebody-being-harmed', title: 'When somebody may be being harmed', asks: 'Who is told, and how soon?', starter: 'when-somebody-may-be-harmed', prompts: ['Who in the group is told?', 'When are the authorities told?'], for: ['children', 'help'], known: true },
-  { id: 'welcoming-a-volunteer', title: 'Welcoming a volunteer', asks: 'What happens between somebody offering to help and helping?', starter: 'new-volunteers', prompts: ['Who meets them?', 'What are they shown first?'], for: ['volunteers'], known: true },
-  { id: 'hiring', title: 'Hiring somebody', asks: 'Who agrees to a job, and how is somebody chosen for it?', starter: 'hiring', prompts: ['Who agrees to the job, and its pay?', 'Who may not be hired?'], for: ['staff'], known: true },
-  { id: 'what-the-leader-is-paid', title: 'Paying whoever is in charge', asks: 'Who sets it, and what is it compared with?', starter: 'paying-whoever-runs-it', prompts: ['Who sets it?', 'What is it compared with?'], for: ['staff'], known: true },
-  { id: 'accepting-gifts', title: 'Accepting a gift', asks: 'Who says yes to money, or anything else, and to what comes with it?', starter: 'gifts', prompts: ['Who can say yes?', 'What if it comes with conditions?'], for: ['gifts'], known: true },
-  { id: 'money-for-something', title: 'Gifts meant for one thing', asks: 'How does the group see that it is spent on that?', starter: 'money-given-for-something', prompts: ['Who keeps track?', 'Is whoever gave it told?'], for: ['gifts'], known: true },
-  { id: 'no-side-in-politics', title: 'Within our purposes, and no side in elections', asks: 'Who checks that what is done in our name is what we are for, and takes nobody’s side?', starter: 'purposes-and-politics', prompts: ['Who checks, and when?', 'What about a sign on the fence, or a candidate who asks to speak?', 'What can somebody do in their own name?'], kinds: ['charity', 'under'] },
-  { id: 'giving-out-money', title: 'Giving out grants', asks: 'How does the group choose who has them?', starter: 'giving-out-money', prompts: ['Who chooses?', 'By what?', 'Who may not have one?'], for: ['awards'], known: true },
-  { id: 'raising-money', title: 'Raising money', asks: 'Who says yes to a bake sale, a raffle or an appeal, and who counts the cash?', starter: 'a-fundraiser', prompts: ['Who says yes?', 'Who counts the cash?', 'Does it need a license?'], for: ['gifts'], known: true },
-  { id: 'paying-late', title: 'When somebody pays late', asks: 'What happens when a monthly charge does not come?', starter: 'paying-late', prompts: ['How long is nothing said?', 'Is there a late fee?', 'What if they cannot pay?'], for: ['homes'], known: true },
-  { id: 'changing-a-home', title: 'Changing a home', asks: 'What does somebody need before work starts on their own home?', starter: 'changing-a-home', prompts: ['For which work do they ask?', 'Who agrees?', 'Who can do the work?'], for: ['homes'], known: true },
-  { id: 'renting-out-a-home', title: 'Renting out a home', asks: 'Can somebody rent their home out, and for how long at least?', starter: 'renting-out-a-home', prompts: ['For how long at least?', 'Who is told who moves in?'], for: ['homes'], known: true },
-  { id: 'animals-going-home', title: 'Finding an animal a home', asks: 'What is seen to before an animal goes home with somebody?', starter: 'adopting-out-an-animal', prompts: ['Who can take one home?', 'What is done first?', 'What if it does not work out?'], for: ['animals'], known: true },
-  { id: 'animals-staying', title: 'Looking after an animal for a while', asks: 'Who can have one at home until it has a home of its own?', starter: 'fostering-an-animal', prompts: ['How many at once?', 'Who pays for what?'], for: ['animals'], known: true },
-  { id: 'what-comes-round-again', title: 'What comes round again', asks: 'What has to be done every week, month or year, and who sees that it is?', starter: 'what-comes-round', prompts: ['What has to be filed, renewed, cleaned or checked?', 'How often is each?', 'Who sees that it is done?'], known: true },
-  { id: 'signing-contracts', title: 'Signing a contract', asks: 'Who can sign the group up to something, for how much and how long?', starter: 'signing-a-contract', prompts: ['Who can sign alone, and up to how much?', 'Who reads it first?', 'How may it be sent to the other side?'], known: true },
-  { id: 'looking-after-our-apps', title: 'Who looks after our apps', asks: 'Who can change how people join, sign in, or read these documents?', starter: 'looking-after-our-apps', prompts: ['Who looks after each?', 'Who agrees to a change?'], known: true },
-  { id: 'speaking-up', title: 'Reporting something serious', asks: 'Who is told when money is missing, or the law is being broken?', starter: 'something-serious', prompts: ['Who do they tell?', 'And if it is about that person?'], known: true },
-  { id: 'peoples-details', title: 'What we know about people', asks: 'Who sees it, and what happens if it gets out?', starter: 'what-we-know-about-people', prompts: ['When may it be passed on?', 'Who is told if it gets out?'], known: true },
-  { id: 'looking-over-policies', title: 'Looking over our policies', asks: 'How often is each one read again, and by whom?', starter: 'looking-over-our-policies', prompts: ['How often?', 'Who sees that it happens?'], known: true },
+  { id: 'who-gets-help', milestone: 'doing', title: 'Who gets help', asks: 'Who is it for, how often, and what are they asked?', starter: 'who-gets-help', prompts: ['Who is it for?', 'What are they asked, and what are they never asked?', 'Who decides when it is not clear?'], for: ['help'], known: true },
+  { id: 'signing-up', milestone: 'doing', title: 'Signing up for something', asks: 'What does it take to be in a class, on a team or at a camp?', starter: 'signing-up', prompts: ['From what age?', 'What is signed, and by whom?', 'What if they cannot pay?'], for: ['programs'], known: true },
+  { id: 'holding-an-event', milestone: 'doing', title: 'Holding an event', asks: 'Who says yes to one, and what has to be ready first?', starter: 'events', prompts: ['Who says yes?', 'How far ahead are people told?', 'Who is in charge on the day?'], for: ['programs'], known: true },
+  { id: 'working-with-children', milestone: 'caring', title: 'Who may work with children', asks: 'What is checked before somebody is trusted with children, or with anybody at risk?', starter: 'working-with-children', prompts: ['What is checked, and how often?', 'May they help before it is done?', 'Who keeps track?'], for: ['children', 'help'], known: true },
+  { id: 'somebody-being-harmed', milestone: 'caring', title: 'When somebody may be being harmed', asks: 'Who is told, and how soon?', starter: 'when-somebody-may-be-harmed', prompts: ['Who in the group is told?', 'When are the authorities told?'], for: ['children', 'help'], known: true },
+  { id: 'welcoming-a-volunteer', milestone: 'growing', title: 'Welcoming a volunteer', asks: 'What happens between somebody offering to help and helping?', starter: 'new-volunteers', prompts: ['Who meets them?', 'What are they shown first?'], for: ['volunteers'], known: true },
+  { id: 'hiring', milestone: 'outside', title: 'Hiring somebody', asks: 'Who agrees to a job, and how is somebody chosen for it?', starter: 'hiring', prompts: ['Who agrees to the job, and its pay?', 'Who may not be hired?'], for: ['staff'], known: true },
+  { id: 'what-the-leader-is-paid', milestone: 'outside', title: 'Paying whoever is in charge', asks: 'Who sets it, and what is it compared with?', starter: 'paying-whoever-runs-it', prompts: ['Who sets it?', 'What is it compared with?'], for: ['staff'], known: true },
+  { id: 'accepting-gifts', milestone: 'outside', title: 'Accepting a gift', asks: 'Who says yes to money, or anything else, and to what comes with it?', starter: 'gifts', prompts: ['Who can say yes?', 'What if it comes with conditions?'], for: ['gifts'], known: true },
+  { id: 'money-for-something', milestone: 'outside', title: 'Gifts meant for one thing', asks: 'How does the group see that it is spent on that?', starter: 'money-given-for-something', prompts: ['Who keeps track?', 'Is whoever gave it told?'], for: ['gifts'], known: true },
+  { id: 'no-side-in-politics', milestone: 'outside', title: 'Within our purposes, and no side in elections', asks: 'Who checks that what is done in our name is what we are for, and takes nobody’s side?', starter: 'purposes-and-politics', prompts: ['Who checks, and when?', 'What about a sign on the fence, or a candidate who asks to speak?', 'What can somebody do in their own name?'], kinds: ['charity', 'under'] },
+  { id: 'giving-out-money', milestone: 'doing', title: 'Giving out grants', asks: 'How does the group choose who has them?', starter: 'giving-out-money', prompts: ['Who chooses?', 'By what?', 'Who may not have one?'], for: ['awards'], known: true },
+  { id: 'raising-money', milestone: 'outside', title: 'Raising money', asks: 'Who says yes to a bake sale, a raffle or an appeal, and who counts the cash?', starter: 'a-fundraiser', prompts: ['Who says yes?', 'Who counts the cash?', 'Does it need a license?'], for: ['gifts'], known: true },
+  { id: 'paying-late', milestone: 'doing', title: 'When somebody pays late', asks: 'What happens when a monthly charge does not come?', starter: 'paying-late', prompts: ['How long is nothing said?', 'Is there a late fee?', 'What if they cannot pay?'], for: ['homes'], known: true },
+  { id: 'changing-a-home', milestone: 'doing', title: 'Changing a home', asks: 'What does somebody need before work starts on their own home?', starter: 'changing-a-home', prompts: ['For which work do they ask?', 'Who agrees?', 'Who can do the work?'], for: ['homes'], known: true },
+  { id: 'renting-out-a-home', milestone: 'doing', title: 'Renting out a home', asks: 'Can somebody rent their home out, and for how long at least?', starter: 'renting-out-a-home', prompts: ['For how long at least?', 'Who is told who moves in?'], for: ['homes'], known: true },
+  { id: 'animals-going-home', milestone: 'doing', title: 'Finding an animal a home', asks: 'What is seen to before an animal goes home with somebody?', starter: 'adopting-out-an-animal', prompts: ['Who can take one home?', 'What is done first?', 'What if it does not work out?'], for: ['animals'], known: true },
+  { id: 'animals-staying', milestone: 'doing', title: 'Looking after an animal for a while', asks: 'Who can have one at home until it has a home of its own?', starter: 'fostering-an-animal', prompts: ['How many at once?', 'Who pays for what?'], for: ['animals'], known: true },
+  { id: 'what-comes-round-again', milestone: 'lasting', title: 'What comes round again', asks: 'What has to be done every week, month or year, and who sees that it is?', starter: 'what-comes-round', prompts: ['What has to be filed, renewed, cleaned or checked?', 'How often is each?', 'Who sees that it is done?'], known: true },
+  { id: 'signing-contracts', milestone: 'outside', title: 'Signing a contract', asks: 'Who can sign the group up to something, for how much and how long?', starter: 'signing-a-contract', prompts: ['Who can sign alone, and up to how much?', 'Who reads it first?', 'How may it be sent to the other side?'], known: true },
+  { id: 'looking-after-our-apps', milestone: 'lasting', title: 'Who looks after our apps', asks: 'Who can change how people join, sign in, or read these documents?', starter: 'looking-after-our-apps', prompts: ['Who looks after each?', 'Who agrees to a change?'], known: true },
+  { id: 'speaking-up', milestone: 'caring', title: 'Reporting something serious', asks: 'Who is told when money is missing, or the law is being broken?', starter: 'something-serious', prompts: ['Who do they tell?', 'And if it is about that person?'], known: true },
+  { id: 'peoples-details', milestone: 'lasting', title: 'What we know about people', asks: 'Who sees it, and what happens if it gets out?', starter: 'what-we-know-about-people', prompts: ['When may it be passed on?', 'Who is told if it gets out?'], known: true },
+  { id: 'looking-over-policies', milestone: 'lasting', title: 'Looking over our policies', asks: 'How often is each one read again, and by whom?', starter: 'looking-over-our-policies', prompts: ['How often?', 'Who sees that it happens?'], known: true },
 ]
 
 const COMMITTEES: Item = {
@@ -197,6 +200,7 @@ const COMMITTEES: Item = {
   asks: 'Which parts of the work have a few people of their own, and what does each do?',
   why: 'A few people who care about something get further with it than a meeting of everybody does. Most groups start with two or three. The members adopt the list as a policy, so adding another takes a vote and no change to the bylaws.',
   place: 'pnp',
+  milestone: 'sharing',
   makes: 'committees',
   starters: [],
   prompts: ['Which parts of the work take more than one person?', 'What does each committee do, and what does it leave to others?', 'Who heads it?'],
@@ -208,6 +212,7 @@ const PROGRAMS: Item = {
   asks: 'What do you put on for people, who runs each, and who can come?',
   why: 'A program is what people outside know a group by: the concerts, the workshops, the workdays. Each has a page with what it is, when it is on, who may help and how one is held, and whichever committee runs it can change it without asking anybody else.',
   place: 'pnp',
+  milestone: 'doing',
   makes: 'programs',
   starters: [],
   prompts: ['What do people come to you for?', 'Which committee runs each?', 'Who can lead one, or help at it?'],
@@ -223,6 +228,7 @@ const DEFAULT: readonly Item[] = [
       asks: basic.asks,
       why: basic.why,
       place: 'bylaws',
+      milestone: BYLAWS_MILESTONES[basic.id] ?? BYLAWS_MILESTONE,
       basic,
       form: formOf(basic),
       starters: STARTERS.filter(({ bylaws }) => bylaws?.sections.some(({ policy }) => policy !== undefined && basic.policies.includes(policy))),
@@ -329,11 +335,14 @@ const itemsOf = (handbook: Handbook): Item[] => {
   const asked = Object.values(origins).flatMap((origin) =>
     (origin.asks ?? []).map((ask): Item => {
       const { id, title, asks = '', place, starter: example, procedure, policy } = ask
+      // When the parent says, or when everybody comes to the one it stands in for; and otherwise with the rest of what it asks.
+      const milestone = isMilestone(ask.milestone) ? ask.milestone : (EVERYBODYS.get(id)?.milestone ?? askedBy(origin.id))
       const own: Item = {
         id,
         title,
         asks,
         place,
+        milestone,
         from: { id: origin.id, name: origin.name },
         starters: example ? starter(example) : [],
         ...(example && place === 'pnp' && starter(example)[0]?.questions ? { form: formFor(starter(example)[0]) } : {}),

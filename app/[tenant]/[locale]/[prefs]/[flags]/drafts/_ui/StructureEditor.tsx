@@ -119,7 +119,7 @@ export function StructureEditor({ handbook, action, seen }: { handbook: Handbook
         </ul>
         <div key={`positions-${positions.length}`} className={styles.line}>
           <TextField name="wanted.position" label={<LocaleDraft.NewPosition />} optional example={words.position} />
-          <IntentButton intent="add:positions">
+          <IntentButton icon="add" intent="add:positions">
             <LocaleDraft.AddPosition />
           </IntentButton>
         </div>
@@ -159,7 +159,7 @@ export function StructureEditor({ handbook, action, seen }: { handbook: Handbook
         </ul>
         <div key={`committees-${committees.length}`} className={styles.line}>
           <TextField name="wanted.committee" label={<LocaleDraft.NewCommittee />} optional example={words.committee} />
-          <IntentButton intent="add:committees">
+          <IntentButton icon="add" intent="add:committees">
             <LocaleDraft.AddCommittee />
           </IntentButton>
         </div>

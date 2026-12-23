@@ -76,7 +76,7 @@ export function AdjustForm({
             ) : null}
             {rules.length > 1 ? (
               <div>
-                <IntentButton intent={`out:${id}`} variant="text">
+                <IntentButton icon="close" intent={`out:${id}`} variant="text" destructive>
                   <LocaleDrafts.TakeOut />
                 </IntentButton>
               </div>

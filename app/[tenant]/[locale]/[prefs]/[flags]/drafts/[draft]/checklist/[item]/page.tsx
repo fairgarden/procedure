@@ -1,3 +1,4 @@
+import { LocaleDrafts as LocaleStart } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
@@ -23,7 +24,8 @@ export default async function ItemPage({ params }: Props) {
   const item = itemIn(handbook, id) ?? notFound()
   // Untouched so far of what is in force: they are here to change it, rather than to see it done.
   const toChange = untouched(handbook, await baseHandbook(draft), item)
-  const listed = listedIn(handbook, draft.id)
+  // The rest of its milestone, and no further: a draft takes on one at most.
+  const listed = listedIn(handbook, draft.id).filter((other) => other.item.milestone === item.milestone)
   const index = listed.findIndex((other) => other.item.id === item.id)
   // On from here, and round again to one that was passed over. Not from one they came to change: that is all there was to do.
   const goesOn = draft.base === null || draft.kind === 'checklist'
@@ -33,7 +35,7 @@ export default async function ItemPage({ params }: Props) {
     <Page eyebrow={<BackToDraft draft={draft} />} title={item.title} lede={item.asks}>
       {item.from ? (
         <Note>
-          <Locale.ChecklistAsked name={item.from.name} />
+          <LocaleStart.ChecklistAsked name={item.from.name} />
         </Note>
       ) : null}
       <ItemBody

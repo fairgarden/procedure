@@ -269,7 +269,7 @@ export interface Messages {
    * After the title of a section or a rule.
    *
    * ```ftl
-   * agent-only-text = It is only words, with no rule behind them that a program could go by.
+   * agent-only-text = It is only words, with no rule behind them that an app could go by.
    * ```
    */
   AgentOnlyText: Message<Record<never, never>>
@@ -395,7 +395,7 @@ export interface Messages {
   NextMore: Message<Record<never, never>>
   /**
    * ```ftl
-   * next-done = Everything on the checklist is done. Read it over, and send it for review.
+   * next-done = Everything in this milestone is written. Read it over, and send it for review. What comes after can wait for a draft of its own.
    * ```
    */
   NextDone: Message<Record<never, never>>
@@ -440,6 +440,70 @@ export interface Messages {
    * ```
    */
   ChangedSoFar: Message<Record<never, never>>
+  /**
+   * Under what a draft checks off of the list, where it changes something else as well.
+   *
+   * ```ftl
+   * also-changed = What else it changes
+   * ```
+   */
+  AlsoChanged: Message<Record<never, never>>
+  /**
+   * What a draft has written of the checklist, which is not in force until it is adopted.
+   *
+   * ```ftl
+   * in-this-draft = In this draft
+   * ```
+   */
+  InThisDraft: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * in-this-draft-note = Written, and not in force until it is adopted. Open one to read it, or to change your answers.
+   * ```
+   */
+  InThisDraftNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * add-to-it = Add to it
+   * ```
+   */
+  AddToIt: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * start-it = Where to start
+   * ```
+   */
+  StartIt: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * other-ways = Other ways to add to it
+   * ```
+   */
+  OtherWays: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * use-agent-item = Use an AI agent
+   * ```
+   */
+  UseAgentItem: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * ask-agent-about = Ask an AI Agent About It
+   * ```
+   */
+  AskAgentAbout: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * use-agent-note = Talk it through with an AI agent you already use, and bring back what it writes.
+   * ```
+   */
+  UseAgentNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * for-groups-of-yours = If other groups follow you
+   * ```
+   */
+  ForGroupsOfYours: Message<Record<never, never>>
   /**
    * Of what a draft adds or changes, how much is for anyone who comes by. The rest is not.
    *
@@ -512,7 +576,7 @@ export interface Messages {
   }>
   /**
    * ```ftl
-   * go-on-with = Go On: { $title }
+   * go-on-with = Add “{ $title }”
    * ```
    */
   GoOnWith: Message<{
@@ -528,7 +592,7 @@ export interface Messages {
   }>
   /**
    * ```ftl
-   * read-draft = Read or Print It
+   * read-draft = Read It All
    * ```
    */
   ReadDraft: Message<Record<never, never>>
@@ -542,10 +606,16 @@ export interface Messages {
   }>
   /**
    * ```ftl
-   * something-else = Something That Is Not Here
+   * something-else = Examples from other groups
    * ```
    */
   SomethingElse: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * something-else-note = What others have written down, to start from. Find one by what it is about.
+   * ```
+   */
+  SomethingElseNote: Message<Record<never, never>>
   /**
    * ```ftl
    * so-far = Everything written so far
@@ -575,16 +645,22 @@ export interface Messages {
   ByHand: Message<Record<never, never>>
   /**
    * ```ftl
-   * by-hand-note = The bylaws word for word, chapters, positions and committees, or bringing in what you have.
+   * by-hand-note = A procedure step by step, the bylaws word for word, positions and committees, and chapters.
    * ```
    */
   ByHandNote: Message<Record<never, never>>
   /**
    * ```ftl
-   * checklist-all = See What Each One Asks
+   * checklist-all = The whole checklist
    * ```
    */
   ChecklistAll: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * checklist-all-note = Every milestone, and what each thing on it asks.
+   * ```
+   */
+  ChecklistAllNote: Message<Record<never, never>>
   /**
    * ```ftl
    * for-this-draft = For “{ $title }”
@@ -653,10 +729,18 @@ export interface Messages {
   EditBylawsNote: Message<Record<never, never>>
   /**
    * ```ftl
-   * edit-outline = Chapters
+   * edit-outline = Your organization and its chapters
    * ```
    */
   EditOutline: Message<Record<never, never>>
+  /**
+   * What a problem is about, where it is the organization itself and that has no name yet.
+   *
+   * ```ftl
+   * your-organization = Your organization
+   * ```
+   */
+  YourOrganization: Message<Record<never, never>>
   /**
    * ```ftl
    * edit-outline-note = What your group is called, and how its policies and procedures are laid out.
@@ -1024,7 +1108,7 @@ export interface Messages {
   NewProcedureExample: Message<Record<never, never>>
   /**
    * ```ftl
-   * add-procedure = Write It
+   * add-procedure = Start the Procedure
    * ```
    */
   AddProcedure: Message<Record<never, never>>
@@ -1042,10 +1126,38 @@ export interface Messages {
   FirstChapter: Message<Record<never, never>>
   /**
    * ```ftl
-   * back-to-draft = Back to the draft
+   * back-to-draft-button = Back to the Draft
    * ```
    */
-  BackToDraft: Message<Record<never, never>>
+  BackToDraftButton: Message<Record<never, never>>
+  /**
+   * Before something is deleted from a draft. { $title } is what it is called.
+   *
+   * ```ftl
+   * delete-ask = Delete “{ $title }”?
+   * ```
+   */
+  DeleteAsk: Message<{
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * delete-about = It is taken out of this draft. What is in force stays as it is until the draft is adopted.
+   * ```
+   */
+  DeleteAbout: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * delete-yes = Delete It
+   * ```
+   */
+  DeleteYes: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * delete-keep = Keep It
+   * ```
+   */
+  DeleteKeep: Message<Record<never, never>>
   /**
    * ```ftl
    * delete-procedure = Delete This Procedure
@@ -1324,6 +1436,18 @@ export interface Messages {
   ReviewReady: Message<Record<never, never>>
   /**
    * ```ftl
+   * review-ready-officer = It has everything it takes. You can put it in force now.
+   * ```
+   */
+  ReviewReadyOfficer: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * review-ready-officer-repository = It has everything it takes. You can agree to it now: it is in force once the site has been updated with it.
+   * ```
+   */
+  ReviewReadyOfficerRepository: Message<Record<never, never>>
+  /**
+   * ```ftl
    * ask-for-review = Send It for Review
    * ```
    */
@@ -1342,10 +1466,40 @@ export interface Messages {
   SendChanges: Message<Record<never, never>>
   /**
    * ```ftl
-   * take-back = Keep Working on It
+   * take-back = Take It Out of Review
    * ```
    */
   TakeBack: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * take-back-fold = Take it out of review
+   * ```
+   */
+  TakeBackFold: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * take-back-note = To go on changing it before anybody decides.
+   * ```
+   */
+  TakeBackNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * take-back-about = Nobody can approve or adopt it until it is sent for review again.
+   * ```
+   */
+  TakeBackAbout: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * take-back-ask = Take it out of review?
+   * ```
+   */
+  TakeBackAsk: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * take-back-leave = Leave It in Review
+   * ```
+   */
+  TakeBackLeave: Message<Record<never, never>>
   /**
    * For one that everybody agreed to, before it is in force: an officer's to do.
    *
@@ -1360,6 +1514,28 @@ export interface Messages {
    * ```
    */
   GiveUp: Message<Record<never, never>>
+  /**
+   * { $title } is the draft's.
+   *
+   * ```ftl
+   * give-up-ask = Give up “{ $title }”?
+   * ```
+   */
+  GiveUpAsk: Message<{
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * give-up-about = Nothing in it is adopted, and it cannot be taken up again. What is in force stays as it is.
+   * ```
+   */
+  GiveUpAbout: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * give-up-keep = Keep the Draft
+   * ```
+   */
+  GiveUpKeep: Message<Record<never, never>>
   /**
    * ```ftl
    * needs-nothing = It changes nothing yet.
@@ -1541,25 +1717,19 @@ export interface Messages {
   }>
   /**
    * ```ftl
-   * met = Done
-   * ```
-   */
-  Met: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * not-met = Not yet
-   * ```
-   */
-  NotMet: Message<Record<never, never>>
-  /**
-   * ```ftl
    * your-review = Your review
    * ```
    */
   YourReview: Message<Record<never, never>>
   /**
    * ```ftl
-   * review-again = You approved it. Say something else about it
+   * review-only-comment = Anyone can say what they think. Approving it is for those named above.
+   * ```
+   */
+  ReviewOnlyComment: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * review-again = You approved it. Add a comment
    * ```
    */
   ReviewAgain: Message<Record<never, never>>
@@ -1587,6 +1757,12 @@ export interface Messages {
    * ```
    */
   ReviewBody: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * review-body-note = You can approve without saying anything. To ask for changes, say which.
+   * ```
+   */
+  ReviewBodyNote: Message<Record<never, never>>
   /**
    * ```ftl
    * said-approve = { $name } approved it
@@ -1686,6 +1862,34 @@ export interface Messages {
    */
   Adopt: Message<Record<never, never>>
   /**
+   * { $title } is the draft's.
+   *
+   * ```ftl
+   * adopt-ask = Adopt “{ $title }”?
+   * ```
+   */
+  AdoptAsk: Message<{
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * adopt-about = It is in force for everyone as soon as you do, in place of what it changes.
+   * ```
+   */
+  AdoptAbout: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * adopt-about-repository = It goes to where this site is built from. It is in force for everyone once the site has been updated with it, which is usually a few minutes.
+   * ```
+   */
+  AdoptAboutRepository: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * adopt-not-yet = Not Yet
+   * ```
+   */
+  AdoptNotYet: Message<Record<never, never>>
+  /**
    * ```ftl
    * scope = Does it still say what was announced?
    * ```
@@ -1738,6 +1942,59 @@ export interface Messages {
    * ```
    */
   AdoptedNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * adopted-as = It is in force as version { $number }, since { DATETIME($date, dateStyle: "long") }.
+   * ```
+   */
+  AdoptedAs: Message<{
+    date: Date | number | DateValue
+    number: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * Once a later version is in force.
+   *
+   * ```ftl
+   * adopted-was = It became version { $number }, on { DATETIME($date, dateStyle: "long") }.
+   * ```
+   */
+  AdoptedWas: Message<{
+    date: Date | number | DateValue
+    number: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * adopted-unsigned = { $count ->
+   *         [one] The agreement in it binds nobody until both sides have signed it.
+   *        *[other] The agreements in it bind nobody until both sides have signed them.
+   *     }
+   * ```
+   */
+  AdoptedUnsigned: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * adopted-sign = Sign “{ $title }”
+   * ```
+   */
+  AdoptedSign: Message<{
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * adopted-see-agreement = See “{ $title }”
+   * ```
+   */
+  AdoptedSeeAgreement: Message<{
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * adopted-see = See What It Changed
+   * ```
+   */
+  AdoptedSee: Message<Record<never, never>>
   /**
    * ```ftl
    * closed-title = This draft was given up
@@ -2004,7 +2261,7 @@ export interface Messages {
   KindStatement: Message<Record<never, never>>
   /**
    * ```ftl
-   * write = Write It
+   * write = Write This Rule
    * ```
    */
   Write: Message<Record<never, never>>
@@ -2040,7 +2297,7 @@ export interface Messages {
   GoToEnd: Message<Record<never, never>>
   /**
    * ```ftl
-   * how-it-reads = How it reads
+   * how-it-reads = How it reads, as last saved
    * ```
    */
   HowItReads: Message<Record<never, never>>
@@ -2724,7 +2981,7 @@ export interface Messages {
   Adjust: Message<Record<never, never>>
   /**
    * ```ftl
-   * take-out = Take This Out
+   * take-out = Remove This
    * ```
    */
   TakeOut: Message<Record<never, never>>
@@ -2732,7 +2989,7 @@ export interface Messages {
    * Adding to a rule in a line: one more thing it takes, or one more case.
    *
    * ```ftl
-   * also-title = Something else it takes
+   * also-title = Add a requirement
    * ```
    */
   AlsoTitle: Message<Record<never, never>>
@@ -3216,6 +3473,18 @@ export interface Messages {
   SectionText: Message<Record<never, never>>
   /**
    * ```ftl
+   * section-text-instead = Left empty, the rule’s own words are printed, as “How it reads” shows. What you write here is printed in their place, and is what binds.
+   * ```
+   */
+  SectionTextInstead: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * section-text-binding = These words are what is printed, and what binds. The rule is how an app reads them.
+   * ```
+   */
+  SectionTextBinding: Message<Record<never, never>>
+  /**
+   * ```ftl
    * add-article = Add an Article
    * ```
    */
@@ -3426,7 +3695,7 @@ export interface Messages {
    * Beside a list of what is on everybody's checklist, to pick one of.
    *
    * ```ftl
-   * local-instead = Put yours in place of one everybody has
+   * local-instead = Replace a standard item with your own
    * ```
    */
   LocalInstead: Message<Record<never, never>>
@@ -3444,10 +3713,30 @@ export interface Messages {
   LocalInsteadPick: Message<Record<never, never>>
   /**
    * ```ftl
-   * local-instead-add = Put Ours There
+   * local-instead-add = Replace It
    * ```
    */
   LocalInsteadAdd: Message<Record<never, never>>
+  /**
+   * When a group that follows this one comes to need something it is asked for: the milestone of its checklist it is in.
+   *
+   * ```ftl
+   * local-milestone = When do they need it?
+   * ```
+   */
+  LocalMilestone: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * local-milestone-note = Their checklist is in milestones, from a small group on. This says which one it is in.
+   * ```
+   */
+  LocalMilestoneNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * local-milestone-asked = With the rest of what you ask, once they have started
+   * ```
+   */
+  LocalMilestoneAsked: Message<Record<never, never>>
   /**
    * { $title } is an item of everybody's checklist: "Your committees".
    *
@@ -3676,7 +3965,7 @@ export interface Messages {
   BindingSignedNote: Message<Record<never, never>>
   /**
    * ```ftl
-   * start-binding = Write It
+   * start-binding = Write the Agreement
    * ```
    */
   StartBinding: Message<Record<never, never>>
@@ -3779,7 +4068,7 @@ export interface Messages {
   BindingSignedAlready: Message<Record<never, never>>
   /**
    * ```ftl
-   * outline = Chapters
+   * outline = Your organization and its chapters
    * ```
    */
   Outline: Message<Record<never, never>>
@@ -4063,7 +4352,7 @@ export interface Messages {
   NewChapter: Message<Record<never, never>>
   /**
    * ```ftl
-   * committees-note = A committee does a part of the group's work. It can look after chapters of the policies and procedures besides, which are given to it under Chapters. Each has a head, whom it chooses itself unless the { $voters } elect one.
+   * committees-note = A committee does a part of the group's work. It can look after chapters of the policies and procedures besides, which are given to it under “Your organization and its chapters”. Each has a head, whom it chooses itself unless the { $voters } elect one.
    * ```
    */
   CommitteesNote: Message<{
@@ -4213,7 +4502,7 @@ export interface Messages {
   PnpReferredDecide: Message<Record<never, never>>
   /**
    * ```ftl
-   * starters-title = Something else
+   * starters-title = Examples from other groups
    * ```
    */
   StartersTitle: Message<Record<never, never>>
@@ -4330,14 +4619,30 @@ export interface Messages {
    */
   StarterAdded: Message<Record<never, never>>
   /**
+   * { $title } is what was written from an example.
+   *
    * ```ftl
-   * problem-organization-unnamed = Say what your organization is called, under Chapters.
+   * starter-done = “{ $title }” is in the draft
+   * ```
+   */
+  StarterDone: Message<{
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * starter-another = Find Another Example
+   * ```
+   */
+  StarterAnother: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * problem-organization-unnamed = Say what your group is called, under “Name and purpose”.
    * ```
    */
   ProblemOrganizationUnnamed: Message<Record<never, never>>
   /**
    * ```ftl
-   * problem-organization-without-time-zone = Say which time zone you are in, under Chapters, so an evening meeting is dated the day it was.
+   * problem-organization-without-time-zone = Say which time zone you are in, under “Your organization and its chapters”, so an evening meeting is dated the day it was.
    * ```
    */
   ProblemOrganizationWithoutTimeZone: Message<Record<never, never>>
@@ -4580,6 +4885,12 @@ export interface Messages {
    * ```
    */
   InconsistenciesSettledNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * inconsistencies-all-resolved = All resolved. They come off the list once this draft is adopted.
+   * ```
+   */
+  InconsistenciesAllResolved: Message<Record<never, never>>
   /**
    * ```ftl
    * inconsistencies-waiting = { $count ->

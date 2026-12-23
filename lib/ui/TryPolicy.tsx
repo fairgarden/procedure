@@ -149,9 +149,12 @@ export function TryPolicy({
               </p>
             ) : null}
             {revision ? (
-              <p className={`${type.typeCaption} ${styles.note}`}>
+              <details className={`${type.typeCaption} ${styles.note}`}>
+                <summary>
+                  <Locale.ForAuditors />
+                </summary>
                 <Locale.AnsweredBy revision={revision} />
-              </p>
+              </details>
             ) : null}
           </>
         ) : null}

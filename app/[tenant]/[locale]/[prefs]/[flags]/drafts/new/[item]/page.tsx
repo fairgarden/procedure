@@ -42,7 +42,7 @@ export default async function NewForItemPage({ params }: Props) {
     >
       {item.from ? (
         <Note>
-          <Locale.ChecklistAsked name={item.from.name} />
+          <LocaleDrafts.ChecklistAsked name={item.from.name} />
         </Note>
       ) : null}
       {draft ? (

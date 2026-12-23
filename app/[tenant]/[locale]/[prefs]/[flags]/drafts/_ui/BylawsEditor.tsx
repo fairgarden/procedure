@@ -74,7 +74,8 @@ export function BylawsEditor({
                         <TextField
                           name={`${name}.sections.${at}.text`}
                           label={<LocaleDrafts.SectionText />}
-                          note={section.covers && prompts[section.covers] && !policy ? <LocaleDrafts.SectionPrompts prompts={prompts[section.covers]} /> : undefined}
+                          // Words here are printed, and binding, in place of the rule's own: an empty box under a rule is not bylaws with nothing in them, and one with words in it is no extra.
+                          note={policy ? section.text ? <LocaleDrafts.SectionTextBinding /> : <LocaleDrafts.SectionTextInstead /> : section.covers && prompts[section.covers] ? <LocaleDrafts.SectionPrompts prompts={prompts[section.covers]} /> : undefined}
                           optional={Boolean(policy)}
                           lines={4}
                           defaultValue={section.text}
@@ -85,7 +86,7 @@ export function BylawsEditor({
                   })}
                 </ol>
                 <div>
-                  <IntentButton intent={`add:${name}.sections`}>
+                  <IntentButton icon="add" intent={`add:${name}.sections`}>
                     <LocaleDrafts.AddSection />
                   </IntentButton>
                 </div>
@@ -96,7 +97,7 @@ export function BylawsEditor({
         })}
       </ol>
       <div>
-        <IntentButton intent="add:articles">
+        <IntentButton icon="add" intent="add:articles">
           <LocaleDrafts.AddArticle />
         </IntentButton>
       </div>

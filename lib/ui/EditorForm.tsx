@@ -141,7 +141,7 @@ export function EditorForm({
 }
 
 /** A button that does one thing to a form, and keeps the rest of it as typed. */
-export function IntentButton({ intent, children, ...props }: { intent: string; children: ReactNode } & Pick<ComponentProps<typeof Button>, 'variant' | 'destructive' | 'disabled' | 'size'>) {
+export function IntentButton({ intent, children, ...props }: { intent: string; children: ReactNode } & Pick<ComponentProps<typeof Button>, 'variant' | 'destructive' | 'disabled' | 'size' | 'icon' | 'iconPosition'>) {
   return (
     <Button type="submit" name="intent" value={intent} size="sm" {...props}>
       {children}
@@ -149,32 +149,36 @@ export function IntentButton({ intent, children, ...props }: { intent: string; c
   )
 }
 
-/** Up, down and away, for one row of a list. */
-export function RowControls({ path, index, count }: { path: string; index: number; count: number }) {
+/** Up, down and away, for one row of a list: each with its sign, so that three words in a row do not read as a sentence. */
+export function RowControls({ path, index, count, removable = true }: { path: string; index: number; count: number; /** Whether it can be taken away here, and not only moved. */ removable?: boolean }) {
+  // The only one there is, where it cannot be taken away either: nothing to press, and no gap for it.
+  if (count <= 1 && !removable) return null
   return (
     <div className={styles.controls}>
       {count > 1 ? (
         <>
-          <IntentButton intent={`up:${path}.${index}`} variant="text" disabled={index === 0}>
+          <IntentButton intent={`up:${path}.${index}`} variant="text" icon="arrow_upward" disabled={index === 0}>
             <Locale.MoveUp />
           </IntentButton>
-          <IntentButton intent={`down:${path}.${index}`} variant="text" disabled={index === count - 1}>
+          <IntentButton intent={`down:${path}.${index}`} variant="text" icon="arrow_downward" disabled={index === count - 1}>
             <Locale.MoveDown />
           </IntentButton>
         </>
       ) : null}
-      <IntentButton intent={`remove:${path}.${index}`} variant="text">
-        <Locale.Remove />
-      </IntentButton>
+      {removable ? (
+        <IntentButton intent={`remove:${path}.${index}`} variant="text" icon="close" destructive>
+          <Locale.Remove />
+        </IntentButton>
+      ) : null}
     </div>
   )
 }
 
 /** The button that saves, at the foot of a form. */
-export function SaveButton({ children, intent }: { children: ReactNode; intent?: string }) {
+export function SaveButton({ children, intent, icon }: { children: ReactNode; intent?: string } & Pick<ComponentProps<typeof Button>, 'icon'>) {
   return (
     <div className={styles.save}>
-      <Button type="submit" variant="solid" name={intent ? 'intent' : undefined} value={intent}>
+      <Button type="submit" variant="solid" icon={icon} name={intent ? 'intent' : undefined} value={intent}>
         {children}
       </Button>
     </div>

@@ -63,11 +63,9 @@ export default async function InconsistenciesPage({ params }: PageProps) {
         </Section>
       ) : null}
       {standing.drafts ? (
-        <Stack row>
-          <OneButton action={startReviewing.bind(null, place, await Locale.InconsistenciesDraftTitle.text())} intent="start">
-            <Locale.InconsistenciesFindStart />
-          </OneButton>
-        </Stack>
+        <OneButton action={startReviewing.bind(null, place, await Locale.InconsistenciesDraftTitle.text())} intent="start" icon="search">
+          <Locale.InconsistenciesFindStart />
+        </OneButton>
       ) : null}
     </Page>
   )

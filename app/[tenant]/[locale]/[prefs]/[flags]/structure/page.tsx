@@ -1,3 +1,4 @@
+import { Button } from '@fairgarden/design/actions/button'
 import type { ReactNode } from 'react'
 import type { Metadata } from 'next'
 import type from '@fairgarden/design/utils/type.module.css'
@@ -204,11 +205,11 @@ export default async function StructurePage({ params }: PageProps) {
           <OneGroup key={group.id} group={group} end={ends(group.id) ? finishGroup.bind(null, place, group.id) : undefined} />
         ))}
         {standing.drafts ? (
-          <p>
-            <Link href={`/checklist/${YOUR_COMMITTEES}`}>
+          <Stack row>
+            <Button icon="add" render={<Link href={`/drafts/new/${YOUR_COMMITTEES}`} />} nativeButton={false}>
               <Locale.StartTaskForce />
-            </Link>
-          </p>
+            </Button>
+          </Stack>
         ) : null}
       </Section>
 

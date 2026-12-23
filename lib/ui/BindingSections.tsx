@@ -159,7 +159,15 @@ export async function OurBinding({ handbook, binding, site: { tenant, url }, pla
           </Folded>
         )}
         {left?.signed[side] || signings?.at(-1) === lastSigned(binding) ? (
-          <OneButton action={writeDownSignature.bind(null, place, binding.id, side)} intent="remove:signature" small>
+          <OneButton
+            action={writeDownSignature.bind(null, place, binding.id, side)}
+            intent="remove:signature"
+            small
+            quiet
+            destructive
+            icon="close"
+            confirm={{ title: <Locale.PaperRemoveAsk />, about: <Locale.PaperRemoveAbout />, yes: <Locale.PaperRemove />, no: <Locale.PaperRemoveKeep /> }}
+          >
             <Locale.PaperRemove />
           </OneButton>
         ) : null}

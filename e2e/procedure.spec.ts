@@ -40,6 +40,12 @@ const settled = async (page: Page) => {
   await page.waitForTimeout(100)
   await expect(page.locator('form[aria-busy=true]')).toHaveCount(0)
 }
+/** Press a button that asks first, and say yes: with the same words, unless the question has its own. */
+const confirm = async (page: Page, name: string, yes = name) => {
+  await page.getByRole('button', { name, exact: true }).first().click()
+  await page.getByRole('alertdialog').getByRole('button', { name: yes, exact: true }).click()
+  await settled(page)
+}
 const pick = async (page: Page, label: string, option: string, nth = 0) => {
   await page.getByRole('combobox', { name: label, exact: true }).nth(nth).click()
   await page.getByRole('option', { name: option, exact: true }).click()
@@ -83,13 +89,19 @@ test('a group has a first draft from one page of questions, and changes a rule w
   await page.getByRole('button', { name: 'Write Our First Draft' }).click()
   await expect(page.getByRole('heading', { name: 'Our first bylaws', level: 1, exact: true })).toBeVisible()
   const at = new URL(page.url()).pathname
+  // The first milestone, whole: nothing of it is left to write, and what it wrote is listed.
+  await expect(page.getByText('Milestone 1 of')).toBeVisible()
+  await expect(page.getByText('Everything in this milestone is written.')).toBeVisible()
+  const inThisDraft = page.locator('section').filter({ has: page.getByRole('heading', { name: 'In this draft' }) })
+  await expect(inThisDraft.getByRole('link', { name: 'Name and purpose' })).toBeVisible()
   // Written, and not adopted yet: being drafted, not checked off.
-  await expect(page.getByRole('meter', { name: 'In the bylaws' })).toHaveAttribute('aria-valuetext', '0 of 17, 10 being drafted')
+  await expect(inThisDraft.getByText('Being drafted, not yet adopted:')).toHaveCount(10)
   // Each button is where it can be pressed, whatever is beside it.
-  const buttons = await Promise.all([page.getByRole('button', { name: 'Send It for Review' }), page.getByRole('link', { name: /^Go On: / })].map((button) => button.boundingBox()))
+  const buttons = await Promise.all([page.getByRole('button', { name: 'Send It for Review' }), page.getByRole('link', { name: 'Read It All' })].map((button) => button.boundingBox()))
   expect(buttons[0]!.x + buttons[0]!.width).toBeLessThanOrEqual(buttons[1]!.x)
 
-  // From the list, with the answers that are picked; and then one of them changed.
+  // From the whole list, past its milestone, with the answers that are picked; and then one of them changed.
+  await page.getByRole('link', { name: 'The whole checklist' }).click()
   await page.getByRole('link', { name: 'Spending money' }).click()
   await press(page, 'Write It From These Answers')
   await page.getByRole('link', { name: 'Buying something for the group' }).click()
@@ -110,11 +122,11 @@ test('a group has a first draft from one page of questions, and changes a rule w
   const dues = page.getByRole('group', { name: 'To know: A member in good standing' })
   await expect(dues.getByText("The member has paid this year's dues")).toBeVisible()
   await dues.getByRole('radio', { name: 'No' }).click()
-  await page.getByRole('button', { name: 'Ask the Policy' }).click()
+  await page.getByRole('button', { name: 'See the Answer' }).click()
   await expect(page.getByRole('status').getByText('A member in good standing: No.')).toBeVisible()
   await expect(page.getByRole('status').getByText("This year's dues are not paid yet.")).toBeVisible()
   await dues.getByRole('radio', { name: 'Yes' }).click()
-  await page.getByRole('button', { name: 'Ask the Policy' }).click()
+  await page.getByRole('button', { name: 'See the Answer' }).click()
   await expect(page.getByRole('status').getByText('A member in good standing: Yes.')).toBeVisible()
   // It is part of what people read before they join, which is said over it; and somebody can say otherwise.
   const anyone = page.getByText('Anyone can read this once it is adopted.', { exact: true })
@@ -130,7 +142,7 @@ test('a group has a first draft from one page of questions, and changes a rule w
   await expect(page.getByRole('link', { name: 'Becoming a member' }).first()).toBeVisible()
   // One that decides nothing has what it settles to say.
   await page.goto(`${at}/policies/monthly-meeting-day`)
-  await unfold(page, 'For other programs')
+  await unfold(page, 'For other apps')
   await expect(page.getByText('monthly-meeting-day', { exact: true })).toBeVisible()
   await expect(page.getByText('tuesday', { exact: true })).toBeVisible()
 
@@ -145,12 +157,15 @@ test('a group has a first draft from one page of questions, and changes a rule w
   // What is next is what they were writing, and it is sent in one step.
   await page.goto('/')
   await page.getByRole('link', { name: 'Go On With It' }).click()
+  // What is on nobody's list is in the draft all the same, and listed with the rest of it.
+  await expect(page.locator('section').filter({ has: page.getByRole('heading', { name: 'In this draft' }) }).getByRole('link', { name: 'Asking to use the kitchen' })).toBeVisible()
   await press(page, 'Send It for Review')
   await expect(page.getByRole('heading', { name: 'In review' })).toBeVisible()
   await expect(page.getByText('A vote at a meeting, since it changes the bylaws')).toBeVisible()
-  await press(page, 'Keep Working on It')
+  await unfold(page, 'Take it out of review')
+  await confirm(page, 'Take It Out of Review')
   await unfold(page, 'About this draft')
-  await press(page, 'Give Up This Draft')
+  await confirm(page, 'Give Up This Draft')
   await expect(page.getByText('This draft was given up')).toBeVisible()
 })
 
@@ -178,9 +193,10 @@ test('a charity its board runs has a board’s bylaws, the list a group like it 
   await page.getByRole('checkbox', { name: 'People who are paid' }).click()
   await press(page, 'Save')
   await expect(page.getByRole('link', { name: 'Hiring somebody' })).toBeVisible()
-  // And so do the draft's own page, and what is asked in it: nobody there grows anything.
+  // The draft's own page has its milestone, and no further: what comes later is on the list.
   await page.goto(at)
-  await expect(page.locator('a', { hasText: 'Hiring somebody' }).first()).toBeAttached()
+  await expect(page.getByText('Milestone 1 of')).toBeVisible()
+  await expect(page.locator('a', { hasText: 'Hiring somebody' })).toHaveCount(0)
   await page.goto(`${at}/checklist`)
   await unfold(page, '\\d+ more that other groups write down')
   await page.getByRole('link', { name: 'Sharing things out' }).click()
@@ -196,7 +212,7 @@ test('a charity its board runs has a board’s bylaws, the list a group like it 
   await page.goto(`${at}/checklist/who-gets-help`)
   await press(page, 'Write It From These Answers')
   await page.getByRole('link', { name: 'Who gets help' }).click()
-  await unfold(page, 'Something else it takes')
+  await unfold(page, 'Add a requirement')
   await page.getByLabel('It also has to be true that').fill('They have a bag with them')
   await press(page, 'Add It')
   await expect(page.getByText('they have a bag with them').first()).toBeVisible()
@@ -214,7 +230,7 @@ test('a charity its board runs has a board’s bylaws, the list a group like it 
 
   await page.goto(at)
   await unfold(page, 'About this draft')
-  await press(page, 'Give Up This Draft')
+  await confirm(page, 'Give Up This Draft')
   await expect(page.getByText('This draft was given up')).toBeVisible()
 })
 
@@ -249,7 +265,7 @@ test('a new group names who starts it, and prints that for them to sign', async 
 
   await page.goto(at)
   await unfold(page, 'About this draft')
-  await press(page, 'Give Up This Draft')
+  await confirm(page, 'Give Up This Draft')
   await expect(page.getByText('This draft was given up')).toBeVisible()
 })
 
@@ -270,7 +286,7 @@ test('what an AI agent made of bylaws on paper is looked over, put right, and th
   const at = new URL(page.url()).pathname.replace('/agent/import', '')
   const prompt = await copying(page, 'Copy the Prompt')
   expect(prompt).toContain('# Help me bring our bylaws into an app')
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download It' }).click()])
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download It as a File' }).click()])
   expect(download.suggestedFilename()).toBe('bring-in-our-bylaws.md')
   const base = /"base": "([0-9a-f]+)"/.exec(prompt)![1]
 
@@ -290,7 +306,7 @@ test('what an AI agent made of bylaws on paper is looked over, put right, and th
   await paste(reply({ 'bylaws/articles/votes.json': article }))
   await expect(page.getByRole('heading', { name: 'What your agent would change', level: 1 })).toBeVisible()
   await unfold(page, 'What they are')
-  await expect(page.getByText('Who votes It is only words, with no rule behind them that a program could go by.')).toBeVisible()
+  await expect(page.getByText('Who votes It is only words, with no rule behind them that an app could go by.')).toBeVisible()
   const told = await copying(page, 'Copy What to Tell It')
   expect(told).toContain('the section "Who votes" is only text')
   expect(told).toContain('The organization has no "name".')
@@ -325,11 +341,11 @@ test('what an AI agent made of bylaws on paper is looked over, put right, and th
   await page.goto(at)
   await expect(page.getByRole('heading', { name: 'One inconsistency to resolve' })).toHaveCount(0)
 
-  await unfold(page, 'Everything written so far')
+  // What it brought in is what is in this draft: listed once, with no list to check it against.
   await expect(page.getByRole('link', { name: 'Borrowing a power tool' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Use an AI Agent' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Use an AI agent' })).toBeVisible()
   await unfold(page, 'About this draft')
-  await press(page, 'Give Up This Draft')
+  await confirm(page, 'Give Up This Draft')
   await expect(page.getByText('This draft was given up')).toBeVisible()
 })
 
@@ -338,7 +354,7 @@ let draft = ''
 test('a policy comes out of a procedure, and is not saved until its examples hold', async ({ browser }) => {
   const page = await signIn(browser, ANA)
   await expect(page.getByText('Nothing is written down yet.')).toBeVisible()
-  await page.getByRole('link', { name: 'Something Else' }).click()
+  await page.getByRole('link', { name: 'Start a Draft About Something Else' }).click()
   await page.getByLabel('What is it about?').fill('Borrowing tools')
   // Past what it suggests.
   await page.keyboard.press('Tab')
@@ -350,7 +366,7 @@ test('a policy comes out of a procedure, and is not saved until its examples hol
 
   await unfold(page, 'Write by hand')
   await page.getByLabel('What happens?').fill('Someone borrows a tool')
-  await page.getByRole('button', { name: 'Write It' }).click()
+  await page.getByRole('button', { name: 'Start the Procedure' }).click()
   await expect(page).toHaveURL(/\/procedures\/someone-borrows-a-tool/)
   await press(page, 'Add a Step')
   // On to the row that was added.
@@ -424,7 +440,7 @@ test('it is in force once somebody else approves it, and then it is what the API
   await sam.goto(draft)
   await press(sam, 'Approve')
   await expect(sam.getByText('Sam approved it')).toBeVisible()
-  await press(sam, 'Adopt It')
+  await confirm(sam, 'Adopt It')
   await expect(sam.getByText('This was adopted')).toBeVisible()
 
   const facts = { 'neighbors-age': 17, 'neighbor-has-had-the-training': true }
@@ -442,12 +458,12 @@ test('it is in force once somebody else approves it, and then it is what the API
   await sam.goto('/policies/who-may-borrow-a-power-tool')
   await sam.getByLabel("The neighbor's age").fill('17')
   await sam.getByRole('radio', { name: 'Yes' }).click()
-  await sam.getByRole('button', { name: 'Ask the Policy' }).click()
+  await sam.getByRole('button', { name: 'See the Answer' }).click()
   await expect(sam.getByRole('status').getByText('No.', { exact: true })).toBeVisible()
   await unfold(sam, 'For auditors')
-  await sam.getByRole('button', { name: 'Read the Rego' }).click()
+  await sam.getByRole('button', { name: 'Show the Code' }).click()
   await expect(sam.getByText('package handbook["maple-street-garden"].policies["who-may-borrow-a-power-tool"]')).toBeVisible()
-  const [download] = await Promise.all([sam.waitForEvent('download'), sam.getByRole('link', { name: 'Download the Bundle' }).click()])
+  const [download] = await Promise.all([sam.waitForEvent('download'), sam.getByRole('link', { name: 'Download All the Rules as Code' }).click()])
   expect(download.suggestedFilename()).toMatch(/^policies-[0-9a-f]{12}\.tar\.gz$/)
 })
 
@@ -469,7 +485,7 @@ test('a past version shows what it changed', async ({ browser }) => {
   const sam = await signIn(browser, SAM)
   await sam.goto(at)
   await press(sam, 'Approve')
-  await press(sam, 'Adopt It')
+  await confirm(sam, 'Adopt It')
   await expect(sam.getByText('This was adopted')).toBeVisible()
 
   await sam.goto('/versions')
@@ -489,14 +505,14 @@ test('a policy in force says when it changed, and is looked over or changed from
   await page.goto('/policies/who-may-borrow-a-power-tool')
   await expect(page.getByRole('heading', { name: 'Keeping it up to date' })).toBeVisible()
   await expect(page.getByText(/It was last changed on .*, in version \d+: “.*”/)).toBeVisible()
-  await press(page, 'It Is Still Right')
+  await press(page, 'Mark as Still Right')
   await expect(page.getByText(/Ana looked it over on .*, and said that it is right as it is\./)).toBeVisible()
   await press(page, 'Suggest a Change')
   await expect(page).toHaveURL(/\/drafts\/[0-9a-f]+\/policies\/who-may-borrow-a-power-tool$/)
   await page.goto(new URL(page.url()).pathname.replace(/\/policies\/.*/, ''))
   await expect(page.getByRole('heading', { name: 'Changing “Who may borrow a power tool”', level: 1 })).toBeVisible()
   await unfold(page, 'About this draft')
-  await press(page, 'Give Up This Draft')
+  await confirm(page, 'Give Up This Draft')
 })
 
 test('what is in force is taken to an AI agent, by any member', async ({ browser }) => {
@@ -701,16 +717,23 @@ test('a draft starts from what its title is about, and checks it off', async ({ 
   await expect(page.getByRole('heading', { name: 'What your bylaws say' })).toBeVisible()
   await expect(page.getByText('The officers are elected at the members’ meeting in March, which is the annual meeting.')).toBeVisible()
 
+  // Back on the draft, what it changes of what is in force is a press away, before anything is saved.
+  await page.goto(at)
+  await page.getByRole('link', { name: 'See What It Changes' }).click()
+  await expect(page.getByRole('heading', { name: 'What it changes', level: 1 })).toBeVisible()
+  await expect(page.getByText('The officers are elected at the members’ meeting in March').first()).toBeVisible()
+
   await page.goto(`${at}/checklist`)
-  await expect(page.getByRole('listitem').filter({ hasText: 'Electing officers' }).getByText('Being drafted, not yet adopted:')).toBeAttached()
+  await expect(page.getByRole('listitem').filter({ hasText: 'Electing officers' }).last().getByText('Being drafted, not yet adopted:')).toBeAttached()
   // By the answers that are picked already, and by saying the group does without it.
   await page.getByRole('link', { name: 'Keeping records' }).click()
   await press(page, 'Write It From These Answers')
   await expect(page.getByRole('heading', { name: 'Written down' })).toBeVisible()
   await page.goto(`${at}/checklist/committees`)
+  await unfold(page, 'Our group does without this')
   await page.getByRole('button', { name: 'We Do Not Need This' }).click()
   await expect(page).toHaveURL(new RegExp(`${at}/checklist$`))
-  await expect(page.getByRole('listitem').filter({ hasText: 'Committees' }).getByText('Not needed:')).toBeAttached()
+  await expect(page.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Committees', exact: true }) }).last().getByText('Not needed:')).toBeAttached()
 
   // What it asks of the groups that follow it.
   await page.goto(`${at}/local`)
@@ -728,17 +751,18 @@ test('the checklist leads the overview, and an answer there starts the draft', a
   const page = await signIn(browser, ANA)
   await expect(page.getByRole('heading', { name: 'Checklist' })).toBeVisible()
   // Nothing in the bylaws is in force; what drafts have settled is being drafted.
-  await expect(page.getByRole('meter', { name: 'In the bylaws' })).toHaveAttribute('aria-valuetext', /^0 of 17, \d+ being drafted$/)
+  const milestone = (title: string) => page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
+  await expect(milestone('A small group').getByRole('meter')).toHaveAttribute('aria-valuetext', /^0 of \d+, \d+ being drafted$/)
   // What a draft has settled already is there to go on with, and not to write again.
-  const item = (title: string) => page.getByRole('listitem').filter({ has: page.getByRole('link', { name: title, exact: true }) }).first()
+  const item = (title: string) => page.getByRole('listitem').filter({ has: page.getByRole('link', { name: title, exact: true }) }).last()
   // Named for the item it started from, and then for the next it settled.
   await expect(item('Electing officers')).toContainText('On its way in “Electing officers and keeping records”')
-  // The first few are in view, and the rest are a press away.
+  // The milestone the group is on is open, and those to come are a press away, each under what it is called.
   await expect(page.getByRole('link', { name: 'Committees', exact: true })).toHaveCount(0)
-  // As many as are left to do, apart from what is being drafted.
-  await unfold(page, '\\d+ more')
+  await milestone('Sharing out the work').getByRole('button', { name: /^\d+ things/ }).click()
   await expect(item('Committees')).not.toContainText('On its way')
 
+  await milestone('Looking after each other').getByRole('button', { name: /^\d+ things/ }).click()
   await page.getByRole('link', { name: 'Grievances' }).click()
   await expect(page).toHaveURL(/\/drafts\/new\/grievances$/)
   await expect(page.getByRole('link', { name: 'Checklist' }).first()).toBeVisible()
@@ -747,10 +771,10 @@ test('the checklist leads the overview, and an answer there starts the draft', a
   await expect(page.getByRole('heading', { name: 'What your bylaws say' })).toBeVisible()
   await page.goto('/checklist')
   // Named for what its answers settled: the procedure for a complaint comes with them.
-  await expect(page.getByRole('listitem').filter({ hasText: 'What happens when one member has a complaint' })).toContainText('On its way in “Grievances and handling a complaint”')
+  await expect(page.getByRole('listitem').filter({ hasText: 'What happens when one member has a complaint' }).last()).toContainText('On its way in “Grievances and handling a complaint”')
 
   // A member who is in no group that works on it is sent back from its editor, to read it.
-  const grievances = await page.getByRole('listitem').filter({ hasText: 'What happens when one member has a complaint' }).getByRole('link').first().getAttribute('href')
+  const grievances = await page.getByRole('listitem').filter({ hasText: 'What happens when one member has a complaint' }).last().getByRole('link').first().getAttribute('href')
   const draft = grievances!.replace(/^(\/drafts\/[0-9a-f]+).*$/, '$1')
   const kim = await signIn(browser, 'kim-1@example.com')
   await kim.goto(`${draft}/bylaws`)
@@ -796,14 +820,14 @@ test('a rule in force is found by what somebody types, and a link to it still an
   await expect(ana.getByRole('link', { name: /^Change “/ })).toBeVisible()
 
   await ana.goto(`${at}/policies/who-may-borrow-a-power-tool`)
-  await press(ana, 'Delete This Policy')
+  await confirm(ana, 'Delete This Policy', 'Delete It')
   await ana.goto(at)
   await expect(ana.getByRole('listitem').filter({ hasText: 'Who may borrow a power tool' })).toContainText('Removed')
   await press(ana, 'Send It for Review')
   const sam = await signIn(browser, SAM)
   await sam.goto(at)
   await press(sam, 'Approve')
-  await press(sam, 'Adopt It')
+  await confirm(sam, 'Adopt It')
 
   // Each procedure is a page of its own too, to work from and to keep up to date.
   await sam.goto('/procedures')
@@ -841,14 +865,14 @@ test('an agreement binds another organization once both have signed it, and is k
   await press(ana, 'Save')
   await pick(ana, 'Who is bound?', 'Oak Street Garden')
   await pick(ana, 'To what?', 'Bylaws')
-  await ana.getByRole('button', { name: 'Write It' }).click()
+  await ana.getByRole('button', { name: 'Write the Agreement' }).click()
   await expect(ana).toHaveURL(/\/policies\/oak-street-garden-bylaws$/)
   await ana.goto(at)
   await press(ana, 'Send It for Review')
   const sam = await signIn(browser, SAM)
   await sam.goto(at)
   await press(sam, 'Approve')
-  await press(sam, 'Adopt It')
+  await confirm(sam, 'Adopt It')
   await expect(sam.getByText('This was adopted')).toBeVisible()
 
   const binding = '/policies/oak-street-garden-bylaws'
@@ -857,10 +881,10 @@ test('an agreement binds another organization once both have signed it, and is k
 
   // On paper, both of them: Oak Street has no site, and nobody here has signed in who is the one that signs.
   for (const who of ['Sam Reyes', 'Cleo Marsh']) {
-    await sam.getByRole('button', { name: 'It was signed on paper' }).first().click()
+    await sam.getByRole('button', { name: 'Write down a paper signature' }).first().click()
     await sam.getByLabel('Who signed it').first().fill(who)
     await sam.getByLabel('The day it was signed').first().fill('2026-12-01')
-    await press(sam, 'Write It Down')
+    await press(sam, 'Save This Signature')
     await expect(sam.getByText(who, { exact: true })).toBeVisible()
   }
   await expect(sam.getByText('Both sides have signed it, as of December 1, 2026.')).toBeVisible()
@@ -884,7 +908,7 @@ test('an app writes a draft for whoever looks after it, once they let it, and th
 
   const ana = await signIn(browser, ANA)
   await ana.goto('/apps/members?back=/application-form')
-  await expect(ana.getByRole('heading', { name: 'Let Members write drafts for you?', level: 1 })).toBeVisible()
+  await expect(ana.getByRole('heading', { name: 'Let the Members app write drafts for you?', level: 1 })).toBeVisible()
   await ana.getByRole('button', { name: 'Let It Write Drafts' }).click()
   await expect(ana).toHaveURL(`${MOCK_ID}/members/application-form`)
 
@@ -895,14 +919,14 @@ test('an app writes a draft for whoever looks after it, once they let it, and th
   const sam = await signIn(browser, SAM)
   await sam.goto(draft!.status.url)
   await press(sam, 'Approve')
-  await press(sam, 'Adopt It')
+  await confirm(sam, 'Adopt It')
   await expect(sam.getByText('This was adopted')).toBeVisible()
   await sam.goto('/policies/membership-application')
   await expect(sam.getByRole('listitem').filter({ hasText: 'Why do you want to join?' }).first()).toBeVisible()
 
   // Stopped, it writes nothing more.
   await ana.goto('/apps')
-  await press(ana, 'Stop It')
+  await press(ana, 'Stop Letting It Write Drafts')
   expect(await send(ana, ANA, 'What brings you here?')).toEqual({ refused: 'NotGranted' })
 })
 
@@ -930,7 +954,7 @@ test('a committee starts a program of its own, and refers the writing of it to a
   await sam.getByLabel('The meeting was on').fill(new Date().toLocaleDateString('en-CA'))
   for (const [label, votes] of [['For', '8'], ['Against', '1'], ['Entitled to vote', '10']]) await sam.getByLabel(label, { exact: true }).fill(votes)
   await press(sam, 'Save the Vote')
-  await press(sam, 'Adopt It')
+  await confirm(sam, 'Adopt It')
   await expect(sam.getByText('This was adopted')).toBeVisible()
 
   const eve = await signIn(browser, 'eve-1@example.com')
@@ -970,7 +994,7 @@ test('a committee starts a program of its own, and refers the writing of it to a
   await expect(eve.getByText(/approval from the executive committee/i)).toHaveCount(0)
   await press(eve, 'Approve')
   await ana.goto(draft)
-  await press(ana, 'Adopt It')
+  await confirm(ana, 'Adopt It')
   await expect(ana.getByText('This was adopted')).toBeVisible()
 
   // For every member to read, beside the rest and by itself.
@@ -990,6 +1014,7 @@ test('a committee starts a program of its own, and refers the writing of it to a
   await expect(eve).toHaveURL(/\/drafts\/[0-9a-f]+\/programs\/live-music$/)
   await unfold(eve, 'End it')
   await eve.getByRole('button', { name: 'End Music in the Garden' }).click()
+  await eve.getByRole('alertdialog').getByRole('button', { name: 'End Music in the Garden' }).click()
   await expect(eve).toHaveURL(/\/drafts\/[0-9a-f]+$/)
   await expect(eve.getByRole('listitem').filter({ hasText: 'Holding a concert' })).toBeVisible()
 })

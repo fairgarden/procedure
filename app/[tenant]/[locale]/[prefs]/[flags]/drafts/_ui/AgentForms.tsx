@@ -23,10 +23,10 @@ export function TakeReply({ action, ready }: { action: EditorAction; /** Nothing
   return (
     <EditorForm action={action} quiet>
       <div className={styles.buttons}>
-        <IntentButton intent="in" variant={ready ? 'solid' : undefined} size="md">
+        <IntentButton intent="in" variant={ready ? 'solid' : undefined} size="md" icon="check">
           {ready ? <LocaleDrafts.AgentPutIn /> : <LocaleDrafts.AgentPutInAnyway />}
         </IntentButton>
-        <IntentButton intent="drop" size="md">
+        <IntentButton intent="drop" size="md" variant="text" icon="close" destructive>
           <LocaleDrafts.AgentDrop />
         </IntentButton>
       </div>

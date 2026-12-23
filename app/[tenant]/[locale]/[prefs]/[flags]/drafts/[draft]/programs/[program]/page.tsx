@@ -63,7 +63,13 @@ export default async function DraftProgramPage({ params }: Props) {
           <Note>
             <LocaleDraft.ProgramEndAbout />
           </Note>
-          <OneButton action={action} intent="end" destructive>
+          <OneButton
+            action={action}
+            intent="end"
+            destructive
+            icon="close"
+            confirm={{ title: <LocaleDraft.DeleteAsk title={chapter.title} />, about: <LocaleDraft.DeleteAbout />, yes: <LocaleDraft.ProgramEndButton title={chapter.title} />, no: <LocaleDraft.DeleteKeep /> }}
+          >
             <LocaleDraft.ProgramEndButton title={chapter.title} />
           </OneButton>
         </Fold>

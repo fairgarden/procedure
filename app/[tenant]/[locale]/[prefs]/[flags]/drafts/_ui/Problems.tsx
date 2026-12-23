@@ -201,7 +201,7 @@ function Said({ problem: { code, what = '', disagrees } }: { problem: Problem })
 }
 
 /** What a problem is about, and where in a draft it is put right. */
-const subjectOf = (about: Subject, handbook: Handbook, draft: string): { title: string | undefined; href: string } => {
+const subjectOf = ({ about, code }: Pick<Problem, 'about' | 'code'>, handbook: Handbook, draft: string): { title: string | undefined; href: string } => {
   const at = `/drafts/${draft}`
   switch (about.kind) {
     case 'policy':
@@ -213,7 +213,8 @@ const subjectOf = (about: Subject, handbook: Handbook, draft: string): { title: 
     case 'article':
       return { title: handbook.bylaws.articles.find(({ id }) => id === about.id)?.title, href: `${at}/bylaws` }
     case 'organization':
-      return { title: handbook.organization.name, href: `${at}/outline` }
+      // Its name is asked with what it is for; the rest of what it is, with its chapters.
+      return { title: handbook.organization.name, href: code === 'organization-unnamed' ? `${at}/checklist/name-and-purpose` : `${at}/outline` }
     case 'origin':
       return { title: handbook.origins[about.id]?.name, href: `${at}/inherit` }
     case 'position':
@@ -235,7 +236,7 @@ const subjectOf = (about: Subject, handbook: Handbook, draft: string): { title: 
 
 /** What has no title yet, or never does. */
 function Untitled({ about }: { about: Subject }) {
-  if (about.kind === 'organization') return <Words.EditOutline />
+  if (about.kind === 'organization') return <Words.YourOrganization />
   if (about.kind === 'bylaws') return <Words.WriteBylaws />
   if (about.kind === 'inconsistencies') return <Words.DraftInconsistencies />
   if (about.kind === 'repository') return <Locale.InRepository />
@@ -247,7 +248,7 @@ export function Problems({ problems, handbook, draft, named = false }: { problem
   return (
     <ul className={styles.list}>
       {problems.map((problem, index) => {
-        const subject = draft || named ? subjectOf(problem.about, handbook, draft ?? '') : undefined
+        const subject = draft || named ? subjectOf(problem, handbook, draft ?? '') : undefined
         return (
           <li key={index}>
             {subject ? (

@@ -54,19 +54,19 @@ export function NewProcedure({ action, chapters }: { action: EditorAction; chapt
 export function ReviewForm({ action, seen, mayApprove }: { action: EditorAction; seen: string; mayApprove: boolean }) {
   return (
     <EditorForm action={action} seen={seen} quiet>
-      <TextField name="body" label={<LocaleDrafts.ReviewBody />} lines={3} />
+      <TextField name="body" label={<LocaleDrafts.ReviewBody />} note={mayApprove ? <LocaleDrafts.ReviewBodyNote /> : undefined} lines={3} />
       <div className={styles.buttons}>
         {mayApprove ? (
           <>
-            <IntentButton intent="approve" variant="solid">
+            <IntentButton intent="approve" variant="solid" size="md" icon="check">
               <LocaleDrafts.Approve />
             </IntentButton>
-            <IntentButton intent="changes">
+            <IntentButton intent="changes" size="md" icon="edit">
               <LocaleDrafts.AskForChanges />
             </IntentButton>
           </>
         ) : null}
-        <IntentButton intent="comment">
+        <IntentButton intent="comment" size="md">
           <LocaleDrafts.Comment />
         </IntentButton>
       </div>

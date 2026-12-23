@@ -38,11 +38,9 @@ export default async function UpdatesPage({ params }: PageProps) {
       {standing.drafts ? (
         <>
           {updates.length > 0 && !underway ? (
-            <Stack row>
-              <OneButton action={startUpdating.bind(null, place, await Locale.UpdatesDraftTitle.text())} intent="start" solid>
-                <Locale.UpdatesStart />
-              </OneButton>
-            </Stack>
+            <OneButton action={startUpdating.bind(null, place, await Locale.UpdatesDraftTitle.text())} intent="start" solid icon="arrow_forward">
+              <Locale.UpdatesStart />
+            </OneButton>
           ) : null}
           <UpdateList updates={updates} handbook={handbook} settle={settleUpdate.bind(null, place, null)} />
         </>

@@ -80,13 +80,13 @@ export function BindingEditor({
           <div key={binds.to.length} className={styles.inner}>
             <div className={styles.line}>
               <SelectField name="wanted.document" label={<LocaleDrafts.BindingMoreDocument />} items={documents} />
-              <IntentButton intent="add:to.document">
+              <IntentButton icon="add" intent="add:to.document">
                 <LocaleDrafts.BindingAdd />
               </IntentButton>
             </div>
             <div className={styles.line}>
               <SelectField name="wanted.policy" label={<LocaleDrafts.BindingMorePolicy />} items={policies} />
-              <IntentButton intent="add:to.policy">
+              <IntentButton icon="add" intent="add:to.policy">
                 <LocaleDrafts.BindingAdd />
               </IntentButton>
             </div>
