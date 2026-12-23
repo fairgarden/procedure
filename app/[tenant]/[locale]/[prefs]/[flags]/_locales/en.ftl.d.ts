@@ -2614,6 +2614,14 @@ export interface Messages {
    */
   AnswerUnavailable: Message<Record<never, never>>
   /**
+   * Over the fingerprint of the policy that gave an answer, folded away: the page has a part for auditors besides.
+   *
+   * ```ftl
+   * answered-by-which = Which rules answered
+   * ```
+   */
+  AnsweredByWhich: Message<Record<never, never>>
+  /**
    * ```ftl
    * answered-by = Answered by revision { $revision }
    * ```

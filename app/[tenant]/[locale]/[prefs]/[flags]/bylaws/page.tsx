@@ -45,10 +45,10 @@ export default async function BylawsPage({ params }: PageProps) {
       lede={<Locale.InForceSince number={adoption.number} date={localTo(handbook.organization, adoption.adoptedAt)} />}
     >
       <Stack row>
-        <Button render={<Link href="/print/bylaws" />} nativeButton={false}>
+        <Button icon="print" render={<Link href="/print/bylaws" />} nativeButton={false}>
           <Locale.Print />
         </Button>
-        <Button render={<Link href="/ask" />} nativeButton={false}>
+        <Button icon="smart_toy" render={<Link href="/ask" />} nativeButton={false}>
           <Locale.AskAgentButton />
         </Button>
       </Stack>

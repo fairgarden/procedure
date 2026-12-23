@@ -165,7 +165,7 @@ export async function OurBinding({ handbook, binding, site: { tenant, url }, pla
             small
             quiet
             destructive
-            icon="close"
+            icon="delete"
             confirm={{ title: <Locale.PaperRemoveAsk />, about: <Locale.PaperRemoveAbout />, yes: <Locale.PaperRemove />, no: <Locale.PaperRemoveKeep /> }}
           >
             <Locale.PaperRemove />

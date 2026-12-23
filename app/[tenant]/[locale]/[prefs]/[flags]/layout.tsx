@@ -94,7 +94,8 @@ export default indicators.layout(async ({ children, params, locale, prefs }) => 
             account={
               who
                 ? {
-                    who: who.email ?? who.name,
+                    name: who.name,
+                    email: who.email ?? null,
                     services: idHref(site.issuer, '', locale),
                     account: idHref(site.issuer, '/account', locale),
                     signOut: href('/auth/logout', place),

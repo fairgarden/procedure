@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { useText } from '@fairgarden/localization/locale'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
@@ -99,14 +99,8 @@ function Structure({ handbook }: { handbook: Handbook }) {
     const { added, row } = answer
     if (row && (added === 'positions' || added === 'committees') && !open[added].includes(row)) setOpen({ ...open, [added]: [...open[added], row] })
   }
-  // Something in a row that cannot be sent as it is, such as half a date: the row opens, so that it is seen.
-  const show = (event: FormEvent<HTMLDivElement>) => {
-    const field = event.target as HTMLElement
-    const [list, row] = [field.closest('[data-rows]')?.getAttribute('data-rows'), field.closest('[data-row]')?.getAttribute('data-row')]
-    if (row && (list === 'positions' || list === 'committees') && !open[list].includes(row)) setOpen({ ...open, [list]: [...open[list], row] })
-  }
   return (
-    <div className={styles.whole} onInvalidCapture={show}>
+    <>
       {isFixed(handbook, 'organization') ? null : (
         <Part title={<LocaleDraft.Leads />} note={<LocaleDraft.LeadsNote />}>
           <SelectField saves name="organization.leads" label={<LocaleDraft.LeadsWho />} items={leads} defaultValue={organization.leads ?? 'executive'} />
@@ -120,7 +114,7 @@ function Structure({ handbook }: { handbook: Handbook }) {
       )}
 
       <Part title={<LocaleDraft.Positions />} note={<LocaleDraft.PositionsNote />}>
-        <Folds rows="positions" held={{ open: open.positions, onChange: (ids) => setOpen({ ...open, positions: ids }) }}>
+        <Folds rows="positions" held={{ open: open.positions, onChange: (ids) => setOpen((all) => ({ ...all, positions: ids })) }}>
           {positions.map((position, index) => {
             const sits = bodies.filter(({ value }) => (position.on as readonly string[]).includes(value)).map(({ label }) => label)
             const said = [ways.find(({ value }) => value && value === position.chosen)?.label, sits.join(', ')].filter(Boolean)
@@ -132,7 +126,7 @@ function Structure({ handbook }: { handbook: Handbook }) {
                   <SelectField name={`positions.${index}.chosen`} label={<LocaleDraft.PositionChosen />} items={ways} defaultValue={position.chosen ?? ''} />
                 </div>
                 <TextField name={`positions.${index}.duties`} label={<LocaleDraft.PositionDuties />} optional lines={3} defaultValue={position.duties} />
-                <ChecksField key={bodies.map(({ value }) => value).join()} name={`positions.${index}.on`} label={<LocaleDraft.PositionOn />} items={bodies} defaultValue={position.on} />
+                <ChecksField name={`positions.${index}.on`} label={<LocaleDraft.PositionOn />} items={bodies} defaultValue={position.on} />
                 <Folded title={<LocaleDraft.RowMore />} open={position.signs === true}>
                   <ChecksField
                     name={`positions.${index}.signs`}
@@ -156,7 +150,7 @@ function Structure({ handbook }: { handbook: Handbook }) {
       </Part>
 
       <Part title={<Locale.Committees />} note={<LocaleDraft.CommitteesNote voters={votersOf(organization).many} />}>
-        <Folds rows="committees" held={{ open: open.committees, onChange: (ids) => setOpen({ ...open, committees: ids }) }}>
+        <Folds rows="committees" held={{ open: open.committees, onChange: (ids) => setOpen((all) => ({ ...all, committees: ids })) }}>
           {committees.map((committee, index) => {
             const made = [...kinds, ...sections].find(({ value }) => value === madeByOn(committee))?.label
             const seated = seatedOn(committee, positions)
@@ -211,6 +205,6 @@ function Structure({ handbook }: { handbook: Handbook }) {
       <SaveButton>
         <LocaleDraft.Save />
       </SaveButton>
-    </div>
+    </>
   )
 }

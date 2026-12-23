@@ -1,13 +1,18 @@
 import { notFound } from 'next/navigation'
+import { Link as TextLink } from '@fairgarden/design/actions/link'
 import { Alert } from '@fairgarden/design/feedback/alert'
 import { Button } from '@fairgarden/design/actions/button'
+import { Badge } from '@fairgarden/design/feedback/badge'
+import { RecordHeaderFact } from '@fairgarden/design/page/record-header'
 import type from '@fairgarden/design/utils/type.module.css'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { LocaleVersions } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/versions/_locales'
-import { inForce, versionOf } from '@fairgarden/procedure/lib/drafts'
+import { findDraft, inForce, versionOf } from '@fairgarden/procedure/lib/drafts'
 import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import { href } from '@fairgarden/procedure/lib/href'
 import { Link } from '@fairgarden/procedure/lib/link'
+import { namesOf } from '@fairgarden/procedure/lib/people'
+import { BY_REPOSITORY } from '@fairgarden/procedure/lib/repository'
 import { BylawsDocument, ProceduresDocument } from '@fairgarden/procedure/lib/ui/Documents'
 import { Changes } from '@fairgarden/procedure/lib/ui/Changes'
 import { Fold, Folds } from '@fairgarden/procedure/lib/ui/Folds'
@@ -28,6 +33,9 @@ export default async function VersionPage({ params }: { params: Promise<{ tenant
   // The first has nothing before it to be beside: all of it is new.
   const before = number > 1 ? await versionOf(site.tenant, number - 1) : undefined
   const latest = current.adoption?.number
+  // One that an update of the site brought was adopted by nobody here, and there is no draft of it to go to.
+  const here = adoption.adoptedBy !== BY_REPOSITORY
+  const [names, draft] = here ? await Promise.all([namesOf(site.tenant, [adoption.adoptedBy], await Locale.Unnamed.text()), findDraft(site.tenant, adoption.draft)]) : []
   const whole = (
     <>
       <Section title={<Locale.Bylaws />}>
@@ -46,13 +54,25 @@ export default async function VersionPage({ params }: { params: Promise<{ tenant
         </Link>
       }
       title={<LocaleVersions.Version number={number} />}
-      // What is in force is in force since; what was, from.
-      lede={
+      status={
         latest === number ? (
-          <Locale.InForceSince number={number} date={localTo(handbook.organization, adoption.adoptedAt)} />
-        ) : (
-          <Locale.PrintAsOf number={number} date={localTo(handbook.organization, adoption.adoptedAt)} />
-        )
+          <Badge status="success">
+            <LocaleVersions.InForceNow />
+          </Badge>
+        ) : undefined
+      }
+      facts={
+        <>
+          <RecordHeaderFact label={<LocaleVersions.InForceFrom />}>
+            <LocaleVersions.InForceFromDate date={localTo(handbook.organization, adoption.adoptedAt)} />
+          </RecordHeaderFact>
+          {names ? <RecordHeaderFact label={<LocaleVersions.AdoptedBy />}>{names.get(adoption.adoptedBy) ?? adoption.adoptedBy}</RecordHeaderFact> : null}
+          {draft ? (
+            <RecordHeaderFact label={<LocaleVersions.WrittenAs />}>
+              <TextLink render={<Link href={`/drafts/${draft.id}`} />}>{draft.title}</TextLink>
+            </RecordHeaderFact>
+          ) : null}
+        </>
       }
     >
       {latest === number ? null : (
@@ -65,7 +85,7 @@ export default async function VersionPage({ params }: { params: Promise<{ tenant
         </Alert>
       )}
       <Stack row>
-        <Button icon="description" render={<Link href={`/print/all?version=${number}`} />} nativeButton={false}>
+        <Button icon="print" render={<Link href={`/print/all?version=${number}`} />} nativeButton={false}>
           <Locale.Print />
         </Button>
         {/* A file rather than a page, so never `Link`, which would fetch it. */}

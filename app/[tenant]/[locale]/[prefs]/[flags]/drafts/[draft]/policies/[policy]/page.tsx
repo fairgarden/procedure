@@ -271,7 +271,7 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
           seen={seen}
         />
         <Section plain>
-          <OneButton action={saveBinding.bind(null, place, draft.id, id)} intent="delete" destructive quiet icon="close" confirm={{ title: <LocaleDrafts.DeleteAsk title={policy.title || id} />, about: <LocaleDrafts.DeleteAbout />, yes: <LocaleDrafts.DeleteYes />, no: <LocaleDrafts.DeleteKeep /> }}>
+          <OneButton action={saveBinding.bind(null, place, draft.id, id)} intent="delete" destructive quiet icon="delete" confirm={{ title: <LocaleDrafts.DeleteAsk title={policy.title || id} />, about: <LocaleDrafts.DeleteAbout />, yes: <LocaleDrafts.DeleteYes />, no: <LocaleDrafts.DeleteKeep /> }}>
             <LocaleDrafts.DeletePolicy />
           </OneButton>
         </Section>
@@ -484,7 +484,7 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
       </Folds>
 
       <Section plain>
-        <OneButton action={action} intent="delete" destructive quiet icon="close" confirm={{ title: <LocaleDrafts.DeleteAsk title={policy.title || id} />, about: <LocaleDrafts.DeleteAbout />, yes: <LocaleDrafts.DeleteYes />, no: <LocaleDrafts.DeleteKeep /> }}>
+        <OneButton action={action} intent="delete" destructive quiet icon="delete" confirm={{ title: <LocaleDrafts.DeleteAsk title={policy.title || id} />, about: <LocaleDrafts.DeleteAbout />, yes: <LocaleDrafts.DeleteYes />, no: <LocaleDrafts.DeleteKeep /> }}>
           <LocaleDrafts.DeletePolicy />
         </OneButton>
       </Section>

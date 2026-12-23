@@ -62,7 +62,7 @@ export default async function DraftInconsistenciesPage({ params }: { params: Pro
                 key={inconsistency.id}
                 title={inconsistency.title}
                 action={
-                  <OneButton action={settleInconsistency.bind(null, place, draft.id, inconsistency.id)} intent="reopen" small icon="restart_alt">
+                  <OneButton action={settleInconsistency.bind(null, place, draft.id, inconsistency.id)} intent="reopen" small icon="undo">
                     <LocaleDrafts.InconsistencyReopen />
                   </OneButton>
                 }

@@ -13,6 +13,7 @@ import type { Answer } from '@fairgarden/procedure/lib/handbook/model'
 import type { Asking } from '@fairgarden/procedure/lib/handbook/simulation'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { FactFields, SelectField } from './fields'
+import { Folded } from './Folds'
 import styles from './editor.module.css'
 
 const ROUTED = 'policy:'
@@ -149,12 +150,11 @@ export function TryPolicy({
               </p>
             ) : null}
             {revision ? (
-              <details className={`${type.typeCaption} ${styles.note}`}>
-                <summary>
-                  <Locale.ForAuditors />
-                </summary>
-                <Locale.AnsweredBy revision={revision} />
-              </details>
+              <Folded title={<Locale.AnsweredByWhich />}>
+                <p className={styles.note}>
+                  <Locale.AnsweredBy revision={revision} />
+                </p>
+              </Folded>
             ) : null}
           </>
         ) : null}

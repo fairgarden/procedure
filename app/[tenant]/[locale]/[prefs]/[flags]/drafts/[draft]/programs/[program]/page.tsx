@@ -67,7 +67,7 @@ export default async function DraftProgramPage({ params }: Props) {
             action={action}
             intent="end"
             destructive
-            icon="close"
+            icon="delete"
             confirm={{ title: <LocaleDraft.DeleteAsk title={chapter.title} />, about: <LocaleDraft.DeleteAbout />, yes: <LocaleDraft.ProgramEndButton title={chapter.title} />, no: <LocaleDraft.DeleteKeep /> }}
           >
             <LocaleDraft.ProgramEndButton title={chapter.title} />

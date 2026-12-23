@@ -26,7 +26,7 @@ export default async function ExistingPage({ params }: PageProps) {
             <p>
               <LocaleDrafts.ExistingAgentNote />
             </p>
-            <OneButton action={startFirstWith.bind(null, place, title, 'agent/import')} intent="start" solid>
+            <OneButton icon="smart_toy" action={startFirstWith.bind(null, place, title, 'agent/import')} intent="start" solid>
               <LocaleDrafts.UseAgent />
             </OneButton>
           </Section>

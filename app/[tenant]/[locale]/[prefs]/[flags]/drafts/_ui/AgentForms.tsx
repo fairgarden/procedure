@@ -11,7 +11,7 @@ export function PasteReply({ action }: { action: EditorAction }) {
   return (
     <EditorForm action={action} quiet>
       <TextField name="reply" label={<LocaleDrafts.AgentReply />} note={<LocaleDrafts.AgentReplyNote />} lines={6} required />
-      <SaveButton>
+      <SaveButton icon="difference">
         <LocaleDrafts.AgentLook />
       </SaveButton>
     </EditorForm>
@@ -26,7 +26,7 @@ export function TakeReply({ action, ready }: { action: EditorAction; /** Nothing
         <IntentButton intent="in" variant={ready ? 'solid' : undefined} size="md" icon="check">
           {ready ? <LocaleDrafts.AgentPutIn /> : <LocaleDrafts.AgentPutInAnyway />}
         </IntentButton>
-        <IntentButton intent="drop" size="md" variant="text" icon="close" destructive>
+        <IntentButton intent="drop" size="md" variant="text" icon="delete" destructive>
           <LocaleDrafts.AgentDrop />
         </IntentButton>
       </div>

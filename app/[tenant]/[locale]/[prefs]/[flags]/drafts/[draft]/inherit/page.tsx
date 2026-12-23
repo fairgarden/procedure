@@ -70,7 +70,7 @@ export default async function InheritPage({ params }: { params: Promise<DraftPar
           ))}
           {changes ? (
             <Stack row>
-              <Button render={<Link href={`/drafts/${draft.id}/changes`} />} nativeButton={false}>
+              <Button icon="difference" render={<Link href={`/drafts/${draft.id}/changes`} />} nativeButton={false}>
                 <LocaleDrafts.SeeChanges />
               </Button>
             </Stack>
@@ -89,7 +89,7 @@ export default async function InheritPage({ params }: { params: Promise<DraftPar
           <LocaleDrafts.InheritAgentNote />
         </p>
         <Stack row>
-          <Button render={<Link href={`/drafts/${draft.id}/agent/import`} />} nativeButton={false}>
+          <Button icon="smart_toy" render={<Link href={`/drafts/${draft.id}/agent/import`} />} nativeButton={false}>
             <LocaleDrafts.InheritAgentUse />
           </Button>
         </Stack>

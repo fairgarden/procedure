@@ -82,6 +82,34 @@ export interface Messages {
    */
   InForceNow: Message<Record<never, never>>
   /**
+   * Each over what it is, under the title of a version: since when, by whom, and the draft it was written in.
+   *
+   * ```ftl
+   * in-force-from = In force from
+   * ```
+   */
+  InForceFrom: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * in-force-from-date = { DATETIME($date, dateStyle: "long") }
+   * ```
+   */
+  InForceFromDate: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * ```ftl
+   * adopted-by = Adopted by
+   * ```
+   */
+  AdoptedBy: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * written-as = Its draft
+   * ```
+   */
+  WrittenAs: Message<Record<never, never>>
+  /**
    * Over what a version changed from the one before it.
    *
    * ```ftl

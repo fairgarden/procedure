@@ -105,7 +105,7 @@ export default async function ProcedureEditorPage({ params, searchParams }: Prop
         </Fold>
       </Folds>
       <Section plain>
-        <OneButton action={action} intent="delete" destructive quiet icon="close" confirm={{ title: <LocaleDrafts.DeleteAsk title={procedure.title || id} />, about: <LocaleDrafts.DeleteAbout />, yes: <LocaleDrafts.DeleteYes />, no: <LocaleDrafts.DeleteKeep /> }}>
+        <OneButton action={action} intent="delete" destructive quiet icon="delete" confirm={{ title: <LocaleDrafts.DeleteAsk title={procedure.title || id} />, about: <LocaleDrafts.DeleteAbout />, yes: <LocaleDrafts.DeleteYes />, no: <LocaleDrafts.DeleteKeep /> }}>
           <LocaleDrafts.DeleteProcedure />
         </OneButton>
       </Section>

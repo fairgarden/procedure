@@ -31,7 +31,7 @@ export default async function ProgramPage({ params }: Props) {
   if (index < 0) notFound()
   const chapter = handbook.pnp.chapters[index]
   const print = (
-    <Button render={<Link href={`/print/chapters/${id}`} />} nativeButton={false}>
+    <Button icon="print" render={<Link href={`/print/chapters/${id}`} />} nativeButton={false}>
       <Locale.Print />
     </Button>
   )

@@ -542,6 +542,8 @@ answer-no = No.
 answer-is = The answer is: { $outcome }
 answer-missing = It needs to know more: { $facts }.
 answer-unavailable = The policy cannot be run right now. Try again later.
+# Over the fingerprint of the policy that gave an answer, folded away: the page has a part for auditors besides.
+answered-by-which = Which rules answered
 answered-by = Answered by revision { $revision }
 for-programs = For other apps
 for-programs-lede = What another app is told by this policy, and the name it asks by.

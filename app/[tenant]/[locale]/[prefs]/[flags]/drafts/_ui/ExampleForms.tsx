@@ -61,7 +61,7 @@ export function ExampleForm({
       </SaveButton>
       {example ? (
         <div>
-          <IntentButton intent="remove" variant="text">
+          <IntentButton icon="delete" intent="remove" variant="text">
             <Locale.Remove />
           </IntentButton>
         </div>

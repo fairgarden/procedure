@@ -1,12 +1,4 @@
-.history {
-  display: flex;
-  flex-direction: column;
-  gap: var(--size-px-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.history p {
-  margin: 0;
+/* The count, clear of what is said of it. */
+.tally {
+  margin-block-start: var(--size-px-2);
 }
