@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.1.0-alpha.6
+
 ## 0.1.0-alpha.5
 
 - A rule in a long section can have a page of its own: an item of a list, or a paragraph or more, with the policies read from it. The section keeps its words, whole and in their order, and is adopted, printed and signed as one. Words that say again what a rule elsewhere says link to it, and are linked from it ([#15](https://github.com/fairgarden/procedure/pull/15))
