@@ -119,6 +119,12 @@ function Said({ problem: { code, what = '', disagrees } }: { problem: Problem })
       return <Words.ProblemPositionUnknownBody />
     case 'position-on-nothing':
       return <Words.ProblemPositionOnNothing />
+    case 'question-unplaced':
+      return <Words.ProblemQuestionUnplaced what={what} />
+    case 'question-without-options':
+      return <Words.ProblemQuestionWithoutOptions what={what} />
+    case 'question-after-nothing':
+      return <Words.ProblemQuestionAfterNothing what={what} />
     case 'budget-without-year':
       return <Words.ProblemBudgetWithoutYear />
     case 'budget-off-fiscal-year':
@@ -177,6 +183,14 @@ function Said({ problem: { code, what = '', disagrees } }: { problem: Problem })
       return <Words.ProblemSectionUnknownPolicy what={what} />
     case 'section-also-without-words':
       return <Words.ProblemSectionAlsoWithoutWords what={what} />
+    case 'passage-not-in-words':
+      return <Words.ProblemPassageNotInWords what={what} />
+    case 'passage-unknown-policy':
+      return <Words.ProblemPassageUnknownPolicy what={what} />
+    case 'passage-without-rule':
+      return <Words.ProblemPassageWithoutRule what={what} />
+    case 'passage-named-twice':
+      return <Words.ProblemPassageNamedTwice what={what} />
     case 'inconsistency-twice':
       return <Words.ProblemInconsistencyTwice what={what} />
     case 'inconsistency-unknown-policy':

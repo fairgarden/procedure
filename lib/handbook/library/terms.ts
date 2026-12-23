@@ -10,6 +10,8 @@ import { SHARES, type ShareName } from '../basics/write.ts'
 export const days = (id: Id, label: string, value: number): Term => ({ id, label, type: 'number', value, unit: 'days' })
 export const numberOf = (id: Id, label: string, value: number, unit?: string): Term => ({ id, label, type: 'number', value, ...(unit ? { unit } : {}) })
 export const sum = (id: Id, label: string, value: number): Term => ({ id, label, type: 'money', value })
+/** A time of day, on a 24-hour clock: "18:30", which reads "6:30 pm". */
+export const timeOf = (id: Id, label: string, value: string): Term => ({ id, label, type: 'time', value })
 export const words = (id: Id, label: string, value: string): Term => ({ id, label, type: 'text', value })
 /** A yes or no, and what the policy says either way: nothing, where there is nothing to say. */
 export const either = (id: Id, label: string, value: boolean, yes: string, no = ''): Term => ({ id, label, type: 'yes-no', value, yes, no })

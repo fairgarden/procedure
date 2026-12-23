@@ -1,4 +1,5 @@
 import { capitalize, days, options, orAlways, permission, phrase } from '../basics/write.ts'
+import { LIST_CHAPTER } from '../limits.ts'
 import { idFrom, type ChoicePolicy, type Policy, type StatementPolicy } from '../model.ts'
 import type { Starter } from '../starters.ts'
 import { asked } from './asked.ts'
@@ -717,12 +718,12 @@ const COMMITTEE_LIST: Starter = asked({
   id: 'the-committee-list',
   stage: 'committees',
   title: 'The committees there are',
-  description: 'The standing committees, whose heads sit on the executive committee, and any the members add later, whose heads do not.',
+  description: 'The organization committees, which the bylaws name because the members elect their heads to the executive committee; and the member committees, which the members create by a vote, in a policy they adopt.',
   topic: 'meetings',
-  chapter: 'Committees',
+  chapter: LIST_CHAPTER,
   questions: [
-    { id: 'standing', kind: 'rows', label: 'Which are the standing committees, whose heads sit on the executive committee?', columns: [{ id: 'name', label: 'Committee' }], value: [{ name: 'Membership' }, { name: 'Events' }, { name: 'Operations and Maintenance' }], most: 20 },
-    { id: 'added', kind: 'rows', label: 'Which have the members added, whose heads do not?', columns: [{ id: 'name', label: 'Committee' }], value: [{ name: 'Fundraising' }], most: 20 },
+    { id: 'standing', kind: 'rows', label: 'Which are the organization committees, whose heads sit on the executive committee?', columns: [{ id: 'name', label: 'Committee', who: 'committees' }], value: [{ name: 'Membership' }, { name: 'Events' }, { name: 'Operations and Maintenance' }], most: 20 },
+    { id: 'added', kind: 'rows', label: 'Which are the member committees, created by a vote?', note: 'Their heads have no seat, and each chooses its own.', columns: [{ id: 'name', label: 'Committee', who: 'committees' }], value: [{ name: 'Fundraising' }], most: 20 },
   ],
   fill(answers) {
     const listed = (rows: readonly Readonly<Record<string, string>>[]) => {
@@ -738,19 +739,20 @@ const COMMITTEE_LIST: Starter = asked({
     return {
       procedures: [],
       policies: [
-        statement('the-committees', 'The committees', 'meetings', 'Everyone knows which committees there are, and who answers for each.', 'The standing committees are {committees}. Each has a head, who sits on the executive committee.', { terms: [listOf('committees', 'The standing committees', listed(answers.rows('standing')))] }),
+        statement('the-committees', 'The committees', 'meetings', 'Everyone knows which committees there are, and who answers for each.', 'The organization committees are {committees}. Each has a head, whom the members elect, and who sits on the executive committee.', { terms: [listOf('committees', 'The organization committees', listed(answers.rows('standing')))] }),
         ...(added.length > 0
           ? [
-              statement('committees-the-members-created', 'Committees the members added', 'meetings', 'Everyone knows which committees the members added, and that their heads are not on the executive committee.', 'The members have also added {added}, each by a majority vote. Their heads are not members of the executive committee.', {
-                terms: [listOf('added', 'The committees the members added', added)],
+              statement('committees-the-members-created', LIST_CHAPTER, 'meetings', 'Everyone knows which committees there are, and starting another takes no change to the bylaws.', 'Besides the organization committees, the members have created these, each by a majority vote: {added}. Each chooses its own head, who is not a member of the executive committee.', {
+                terms: [listOf('added', 'The committees the members created', added)],
               }),
             ]
           : []),
       ],
       bylaws: {
         article: 'Committees',
-        sections: [{ id: 'the-committees', title: 'The committees', policy: 'the-committees' }, ...(added.length > 0 ? [{ id: 'committees-the-members-created', title: 'Committees the members added', policy: 'committees-the-members-created' }] : [])],
+        sections: [{ id: 'the-committees', title: 'The committees', policy: 'the-committees' }],
       },
+      adoptedBy: 'membership',
     }
   },
 })
@@ -844,7 +846,7 @@ const GROUNDS: Starter = asked({
   chapter: 'The space',
   questions: [
     { id: 'warnings', kind: 'number', label: 'How many warnings does someone get before what they left is removed?', min: 0, max: 10, value: 3 },
-    { id: 'planting', kind: 'text', label: 'Who agrees to planting in the shared ground?', value: 'the full members' },
+    { id: 'planting', kind: 'text', who: true, label: 'Who agrees to planting in the shared ground?', value: 'the full members' },
     {
       id: 'keeps',
       kind: 'several',
@@ -1545,7 +1547,7 @@ const BOOKS: Starter = asked({
   chapter: 'Money',
   questions: [
     { id: 'signatures', kind: 'number', label: 'How many signatures does a check need?', min: 1, max: 4, value: 2 },
-    { id: 'leave', kind: 'text', label: 'Who gives leave to raise money in the group’s name?', value: 'the executive committee' },
+    { id: 'leave', kind: 'text', who: true, label: 'Who gives leave to raise money in the group’s name?', value: 'the executive committee' },
   ],
   fill(answers) {
     const signatures = answers.number('signatures')
@@ -1639,7 +1641,7 @@ const INCIDENTS: Starter = asked({
   description: 'Anything that goes wrong in the space is written down, with who saw it and what would put it right.',
   topic: 'safety',
   chapter: 'Safety',
-  questions: [{ id: 'to', kind: 'text', label: 'Who receives an incident report?', value: 'the chair' }],
+  questions: [{ id: 'to', kind: 'text', who: true, label: 'Who receives an incident report?', value: 'the chair' }],
   fill(answers) {
     const to = phrase(answers.text('to'))
     return {

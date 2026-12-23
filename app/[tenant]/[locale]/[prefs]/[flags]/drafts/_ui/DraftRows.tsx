@@ -1,4 +1,4 @@
-import { knownIn, type KnownGroups } from '@fairgarden/procedure/lib/groups'
+import { committeeRef, groupName, knownIn, type KnownGroups } from '@fairgarden/procedure/lib/groups'
 import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import type { Handbook, Organization } from '@fairgarden/procedure/lib/handbook/model'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
@@ -33,6 +33,11 @@ export function DraftRows({ drafts, names, known, organization, level }: { draft
               {draft.groups.map((group) => (
                 <span key={group}>
                   <GroupName group={group} known={known} /> ·{' '}
+                </span>
+              ))}
+              {draft.referrals.map(({ to }) => (
+                <span key={to}>
+                  <LocaleDrafts.ReferredTo committee={groupName(committeeRef(to), known) ?? to} /> ·{' '}
                 </span>
               ))}
               <LocaleDrafts.Updated date={localTo(organization, draft.updatedAt)} />

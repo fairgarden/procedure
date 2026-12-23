@@ -33,6 +33,7 @@ function Value({ term, currency }: { term: Term; currency: string }) {
       />
     )
   }
+  if (term.type === 'time') return <TextField name={name} label={term.label} type="time" chars={9} defaultValue={term.value} />
   if (term.type === 'text') return <TextField name={name} label={term.label} defaultValue={term.value} />
   if (term.type === 'number' || term.type === 'money' || term.type === 'budget-line') {
     return <TextField name={name} label={term.label} numeric chars={9} suffix={term.type === 'number' ? term.unit : currency} defaultValue={term.value} />

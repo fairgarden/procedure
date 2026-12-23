@@ -5,7 +5,8 @@ import { capitalize, scheduleInEnglish, shareName, type EnglishOptions } from '.
 import type { Html, Link, PhrasingContent, RootContent } from 'mdast'
 import { commentsFile, layoutOf, MARKDOWN_WIDTH, PARTS, phrasingMarkdown, policyComments, policyWords, readWords, REFERENCE, startsAnew, unwrapMarkdown, wrapLine, wrapLines, wrapMarkdown, type Layouts, type Refer, type WordsOptions } from './markdown.ts'
 import { heading, html, link, list, markdownOf, paragraph, parseMarkdown, rule, strong, text, textOf, words } from './mdast.ts'
-import { partsOf, policiesIn, type Article, type BylawsChanges, type Chapter, type Affiliation, type Committee, type Handbook, type Id, type Part, type Position, type Procedure, type Section } from './model.ts'
+import { ownPoliciesIn, partsOf, policiesIn, type Article, type BylawsChanges, type Chapter, type Affiliation, type Committee, type Handbook, type Id, type Part, type Passage, type Position, type Procedure, type Section } from './model.ts'
+import { isItems, marked, markOf, numberOf, piecesOf, unmarked } from './passages.ts'
 import { homesOf } from './placement.ts'
 import { routinesOf, scheduleOf } from './routines.ts'
 import { COMMENTS_FILE, WORDS_FILE, yamlString } from './rego.ts'
@@ -29,6 +30,10 @@ import { COMMENTS_FILE, WORDS_FILE, yamlString } from './rego.ts'
  * and why, and is not binding: it says so first. The Rego of each policy read
  * from them is beside both, named for the policy (see `folder.ts`). So the
  * pages, in order, are the documents as they are printed: `bylawsMarkdown`.
+ *
+ * A passage of those words that is a rule of its own, as an item of a long
+ * list, is a folder in the heading's: its page has the words, and the heading's
+ * page has a link to it in their place, with its number in the list.
  *
  * A section's words are read back as they are. Where a section has none, and
  * where a policy in a chapter is printed, its policy's words are: written
@@ -89,17 +94,18 @@ export const chaptersInOrder = (handbook: Pick<Handbook, 'organization' | 'commi
 export const policyFolder = (handbook: Handbook, id: Id): string => {
   const home = homesOf(handbook).get(id)
   if (!home) return `${leadFolder(handbook)}/${id}`
-  if (home.place === 'bylaws') return sectionFolder(home.part, home.section!)
+  const passage = home.passage ? [home.passage] : []
+  if (home.place === 'bylaws') return [sectionFolder(home.part, home.section!), ...passage].join('/')
   const chapter = handbook.pnp.chapters.find(({ id: chapterId }) => chapterId === home.part)!
   // In a document, beside the words of the part it is read from.
-  return [chapterFolder(handbook, chapter), ...(home.parts ?? [id])].join('/')
+  return [chapterFolder(handbook, chapter), ...(home.parts ?? [id]), ...passage].join('/')
 }
 
 /** The folder of a heading something is set in, as `setIn` names it: see `model.ts`. Undefined for one there is not. */
 export const setInFolder = (handbook: Pick<Handbook, 'organization' | 'committees' | 'pnp'>, where: string | undefined): string | undefined => {
   if (!where) return undefined
   const [document, first, ...rest] = where.split('/')
-  if (document === 'bylaws') return sectionFolder(first, rest[0])
+  if (document === 'bylaws') return [sectionFolder(first, rest[0]), ...rest.slice(1)].join('/')
   const chapter = handbook.pnp.chapters.find(({ id }) => id === first)
   return chapter && [chapterFolder(handbook, chapter), ...rest].join('/')
 }
@@ -160,7 +166,7 @@ export class PageError extends Error {
 
 type Said = Record<string, string | readonly string[] | undefined>
 
-const said = (kind: string, values: Said): string => {
+const saidOf = (kind: string, values: Said): string => {
   const parts = Object.entries(values)
     .filter((entry): entry is [string, string | readonly string[]] => entry[1] !== undefined)
     .map(([key, value]) => `${key}: ${typeof value === 'string' ? yamlString(value) : `[${value.map(yamlString).join(', ')}]`}`)
@@ -176,6 +182,11 @@ const said = (kind: string, values: Said): string => {
     })
   return [`<!-- ${kind}: {`, ...lines, '} -->'].join('\n')
 }
+
+/** The indent of a passage's lines under its mark is said where it is not the usual one, which is as wide as the mark. */
+const usualIndent = (mark: string) => mark.length + 1
+const indentSaid = (mark: string | undefined, words: string, indent: number): string | undefined =>
+  mark !== undefined && words.includes('\n') && indent !== usualIndent(mark) ? String(indent) : undefined
 
 const COMMENT = /^<!-- ([a-z]+): (\{[\s\S]*\}) -->$/
 
@@ -223,9 +234,9 @@ export const referenceTo = (handbook: Handbook): ((id: Id) => string | undefined
     // In a document, by its title and the heading it prints the words under.
     if (home.heading !== undefined) {
       const document = handbook.pnp.chapters.find((chapter) => chapter.id === home.part)?.title ?? home.part
-      return home.parts?.length ? `${document}, ${home.heading}` : document
+      return [document, ...(home.parts?.length ? [home.heading] : []), ...(home.item ? [`(${home.item})`] : [])].join(', ')
     }
-    return `${home.place === 'bylaws' ? 'Bylaws' : 'P&P'} § ${part}.${item}`
+    return `${home.place === 'bylaws' ? 'Bylaws' : 'P&P'} § ${part}.${item}${home.item ? `(${home.item})` : ''}`
   }
 }
 
@@ -288,6 +299,15 @@ export const sectionWords = (handbook: Handbook, section: Section, options: Word
   const policy = section.policy && Object.hasOwn(handbook.policies, section.policy) ? handbook.policies[section.policy] : undefined
   return policy && policyWords(policy, options)
 }
+
+/**
+ * A heading's words as its own page has them: where a passage of them has a
+ * page, a link to that is in its place, after its mark in the list.
+ */
+const wordsLinked = (text: string, passages: readonly Passage[] | undefined): string =>
+  piecesOf(text, passages)
+    .map(({ text: said, passage }) => (passage ? [markOf(said), phrasingMarkdown(link(`./${passage.id}/${PAGE}`, oneLine(passage.title || passage.id)))].filter(Boolean).join(' ') : said))
+    .join('\n')
 
 /** The same, for whoever votes there. */
 const changesHere = (handbook: Handbook): string => inTheirWords(handbook, changesInWords(handbook.bylaws.changes))
@@ -513,6 +533,37 @@ const referrer = (labels: Labels, file: string, parents: ParentLinks = []): Refe
 const writePages = (handbook: Handbook, placing: Placing, options: WordsOptions, referFor?: (file: string) => Refer | undefined): Map<string, string> => {
   const pages = new Map<string, string>()
   const { layouts } = options
+  const passagesKept = ({ text, passages }: Pick<Section, 'text' | 'passages'>) => piecesOf(text ?? '', passages).flatMap(({ passage }) => (passage ? [passage] : []))
+  const listed = (passages: readonly Passage[]) => (passages.length > 0 ? passages.map(({ id }) => id) : undefined)
+  // The rules a passage is read with, which other words have.
+  const readWithLinks = (page: string, { readWith }: Passage): RootContent[] => {
+    const rules = (readWith ?? []).filter((id) => Object.hasOwn(handbook.policies, id))
+    return rules.length > 0 ? [words('Read with other words, as:'), list(false, rules.map((id) => [policyLink(handbook, placing, page, id)]))] : []
+  }
+  // Each passage of a heading's words: its page, and the comments beside it.
+  const passagePages = (folder: string, title: string, holder: Pick<Section, 'text' | 'passages'>) => {
+    for (const passage of passagesKept(holder)) {
+      const at = `${folder}/${passage.id}`
+      const page = `${at}/${PAGE}`
+      const { mark, words: said, indent } = unmarked(passage.text)
+      const number = numberOf(passage.text)
+      const comments = commentsOn(`${at}/${COMMENTS}`, ownPoliciesIn(passage), () => false)
+      const named = oneLine(passage.title || passage.id)
+      pages.set(
+        page,
+        markdownOf([
+          heading(1, named),
+          html(saidOf('passage', { id: passage.id, policy: passage.policy, also: passage.also, readWith: passage.readWith, indent: indentSaid(mark, said, indent), as: isItems(passage.text) ? 'items' : undefined })),
+          words(layoutOf(said, layouts, MARKDOWN_WIDTH, refer(page))),
+          rule(),
+          ...readWithLinks(page, passage),
+          wrapped(layouts, 0, link(`../${PAGE}`, `${number ? `Item ${number} of` : 'From'} ${title}. The heading here is only to find it by, and is not among the words adopted.`)),
+          ...(comments.length > 0 ? [commentsLink()] : []),
+        ])
+      )
+      if (comments.length > 0) pages.set(`${at}/${COMMENTS}`, commentsFile(named, comments))
+    }
+  }
   const refer = (file: string) => referFor?.(file)
   const at = (file: string): WordsOptions => ({ ...options, refer: refer(file) })
   const { articles } = handbook.bylaws
@@ -580,7 +631,7 @@ const writePages = (handbook: Handbook, placing: Placing, options: WordsOptions,
       file,
       markdownOf([
         heading(1, articleHeading(a, article)),
-        html(said('article', { id: article.id, from: article.from })),
+        html(saidOf('article', { id: article.id, from: article.from })),
         rule(),
         linkList(article.sections.map((section, s) => linkTo(file, `${sectionFolder(article.id, section.id)}/${PAGE}`, sectionHeading(a, s, section)))),
       ])
@@ -589,18 +640,20 @@ const writePages = (handbook: Handbook, placing: Placing, options: WordsOptions,
       const folder = sectionFolder(article.id, section.id)
       const page = `${folder}/${PAGE}`
       const title = sectionHeading(a, s, section)
-      const sectionNodes = sectionWords(handbook, section, at(page))
+      const passages = passagesKept(section)
+      const sectionNodes = sectionWords(handbook, passages.length > 0 ? { ...section, text: wordsLinked(section.text!, passages) } : section, at(page))
       const nodes: RootContent[] = [
         heading(1, title),
-        html(said('section', { id: section.id, covers: section.covers, policy: section.policy, also: section.also })),
+        html(saidOf('section', { id: section.id, covers: section.covers, policy: section.policy, also: section.also, passages: listed(passages) })),
       ]
       if (section.text === undefined && sectionNodes !== undefined) nodes.push(html(POLICY_WORDS))
       if (sectionNodes !== undefined) nodes.push(...sectionNodes)
-      const comments = commentsOn(`${folder}/${COMMENTS}`, policiesIn(section), (id) => section.text === undefined && id === section.policy)
+      const comments = commentsOn(`${folder}/${COMMENTS}`, ownPoliciesIn(section), (id) => section.text === undefined && id === section.policy)
       if (comments.length > 0) {
         nodes.push(rule(), commentsLink(`Comments on Section ${a + 1}.${s + 1}, which are not binding`))
         pages.set(`${folder}/${COMMENTS}`, commentsFile(title, comments))
       }
+      passagePages(folder, title, section)
       pages.set(page, markdownOf(nodes))
     })
   })
@@ -617,39 +670,44 @@ const writePages = (handbook: Handbook, placing: Placing, options: WordsOptions,
     const file = `${folder}/${PAGE}`
     const title = `Chapter ${c + 1}: ${oneLine(chapter.title)}`
     const procedures = chapter.procedures.filter((id) => Object.hasOwn(handbook.procedures, id))
+    const [opening, ending] = [chapter.intro, chapter.closing].map((text) => passagesKept({ text, passages: chapter.passages }))
     const nodes: RootContent[] = [
       heading(1, title),
       // Its policies by id as well: one printed elsewhere first is linked to there.
       html(
-        said('chapter', {
+        saidOf('chapter', {
           id: chapter.id,
           owner: chapter.owner,
           adoptedBy: chapter.adoptedBy,
+          program: chapter.program ? 'yes' : undefined,
           from: chapter.from,
           standard: chapter.standard,
           policy: chapter.policy,
           also: chapter.also,
+          passages: listed([...opening, ...ending]),
           procedures: chapter.procedures.length > 0 ? chapter.procedures : undefined,
           policies: chapter.policies.length > 0 ? chapter.policies : undefined,
         })
       ),
-      ...(chapter.intro !== undefined ? [words(layoutOf(chapter.intro, layouts, MARKDOWN_WIDTH, refer(file)))] : []),
+      ...(chapter.intro !== undefined ? [words(layoutOf(wordsLinked(chapter.intro, opening), layouts, MARKDOWN_WIDTH, refer(file)))] : []),
       // A document: its parts, each a folder, where they come in its words, and then its closing words.
       ...(chapter.parts?.length ? partsList(chapter.parts.map((part) => linkTo(file, `${folder}/${part.id}/${PAGE}`, part.title))) : chapter.closing !== undefined ? [html(PARTS)] : []),
-      ...(chapter.closing !== undefined ? [words(layoutOf(chapter.closing, layouts, MARKDOWN_WIDTH, refer(file)))] : []),
+      ...(chapter.closing !== undefined ? [words(layoutOf(wordsLinked(chapter.closing, ending), layouts, MARKDOWN_WIDTH, refer(file)))] : []),
     ]
     // Below its line, only links: its procedures and policies, and its comments last.
     const below: RootContent[] = []
     if (procedures.length > 0) below.push(heading(2, 'Procedures'), linkList(procedures.map((id, p) => linkTo(file, placing.procedurePage(id)!, `Procedure ${c + 1}.${p + 1}: ${handbook.procedures[id].title || id}`))))
     if (chapter.policies.length > 0) below.push(heading(2, 'Policies'), list(true, chapter.policies.map((id) => [policyLink(handbook, placing, file, id)])))
     // What its own words set, as a policy or a procedure: its comments, beside it.
-    const comments = commentsOn(`${folder}/${COMMENTS}`, policiesIn(chapter), () => false)
+    const comments = commentsOn(`${folder}/${COMMENTS}`, ownPoliciesIn(chapter), () => false)
     if (comments.length > 0) {
       below.push(commentsLink())
       pages.set(`${folder}/${COMMENTS}`, commentsFile(title, comments))
     }
     if (below.length > 0) nodes.push(rule(), ...below)
     pages.set(file, markdownOf(nodes))
+    passagePages(folder, title, { text: chapter.intro, passages: opening })
+    passagePages(folder, title, { text: chapter.closing, passages: ending })
     procedures.forEach((id, p) => {
       if (isSetIn(handbook, handbook.procedures[id])) return
       for (const [at, written] of procedurePages(handbook, placing, handbook.procedures[id], `Procedure ${c + 1}.${p + 1}: ${oneLine(handbook.procedures[id].title || id)}`, placing.procedurePage(id)!, layouts, refer)) pages.set(at, written)
@@ -658,20 +716,22 @@ const writePages = (handbook: Handbook, placing: Placing, options: WordsOptions,
     for (const { part, above } of partsOf(chapter)) {
       const at = `${folder}/${[...above, part].map(({ id }) => id).join('/')}`
       const page = `${at}/${PAGE}`
+      const passages = passagesKept(part)
       const partNodes: RootContent[] = [
         heading(1, oneLine(part.title)),
-        html(said('part', { id: part.id, covers: part.covers, policy: part.policy, also: part.also })),
+        html(saidOf('part', { id: part.id, covers: part.covers, policy: part.policy, also: part.also, passages: listed(passages) })),
       ]
-      if (part.text !== undefined) partNodes.push(words(layoutOf(part.text, layouts, MARKDOWN_WIDTH, refer(page))))
+      if (part.text !== undefined) partNodes.push(words(layoutOf(wordsLinked(part.text, passages), layouts, MARKDOWN_WIDTH, refer(page))))
       // Its own parts, after its words, where they come, and then its closing words, as a chapter's.
       if (part.parts?.length) partNodes.push(...partsList(part.parts.map((inner) => linkTo(page, `${at}/${inner.id}/${PAGE}`, inner.title))))
       else if (part.closing !== undefined) partNodes.push(html(PARTS))
       if (part.closing !== undefined) partNodes.push(words(layoutOf(part.closing, layouts, MARKDOWN_WIDTH, refer(page))))
-      const comments = commentsOn(`${at}/${COMMENTS}`, policiesIn(part), () => false)
+      const comments = commentsOn(`${at}/${COMMENTS}`, ownPoliciesIn(part), () => false)
       if (comments.length > 0) {
         partNodes.push(rule(), commentsLink())
         pages.set(`${at}/${COMMENTS}`, commentsFile(oneLine(part.title), comments))
       }
+      passagePages(at, oneLine(part.title), part)
       pages.set(page, markdownOf(partNodes))
     }
   })
@@ -729,7 +789,7 @@ const writePages = (handbook: Handbook, placing: Placing, options: WordsOptions,
   for (const committee of committees) {
     const folder = committeeFolder(committee.id)
     bodyPage(folder, committee.name, byFolder(folder), [
-      html(said('committee', { id: committee.id })),
+      html(saidOf('committee', { id: committee.id })),
       ...(committee.purpose !== undefined ? [heading(2, 'Purpose'), words(layoutOf(committee.purpose, layouts, MARKDOWN_WIDTH, refer(`${folder}/${PAGE}`)))] : []),
       ...(committee.handles?.length ? [heading(2, 'What it handles'), list(false, committee.handles.map((line) => [wrapped(layouts, 2, text(oneLine(line)))]))] : []),
     ])
@@ -827,6 +887,33 @@ const wordsAround = (words: string | undefined, listed: ReturnType<typeof partsL
   return [before, after]
 }
 
+/**
+ * The passages a page's words link to, read from their own pages, and the
+ * words with each in its place again. Undefined words have none.
+ */
+const withPassages = (folder: ReadonlyMap<string, string>, at: string, from: string, words: string | undefined, listed: string | string[] | undefined): { text?: string; passages?: Passage[] } => {
+  if (!Array.isArray(listed) || listed.length === 0) return words === undefined ? {} : { text: words }
+  const lines = (words ?? '').split('\n')
+  const passages = listed.map((id): Passage => {
+    const file = `${at}/${id}/${PAGE}`
+    const raw = folder.get(file)
+    if (raw === undefined) throw new PageError(from, `It lists ${id}, which has no ${file}.`)
+    const page = pageOf(raw, file, 'passage', /^(.*)$/, 'what it is about')
+    const kept = page.kept
+    const said = one(kept?.id)
+    if (!said) throw new PageError(file, `It does not say what passage it is, as <!-- passage: {id: "…"} --> under its heading.`)
+    if (page.words === undefined) throw new PageError(file, 'It has no words.')
+    const line = lines.findIndex((each) => each.endsWith(`](./${id}/${PAGE})`))
+    if (line < 0) throw new PageError(from, `Its words have no line with only a link to ./${id}/${PAGE}, which it lists as a passage of them.`)
+    const mark = lines[line].slice(0, lines[line].indexOf('[')).trim() || undefined
+    // Several items have their own marks on their page: the one here is only for the link to be in the list.
+    const text = one(kept?.as) === 'items' ? page.words : marked(mark, page.words, one(kept?.indent) !== undefined ? Number(one(kept?.indent)) : mark ? usualIndent(mark) : 0)
+    lines[line] = text
+    return { id: said, title: page.title, text, ...(one(kept?.policy) ? { policy: one(kept?.policy) } : {}), ...(Array.isArray(kept?.also) ? { also: kept.also } : {}), ...(Array.isArray(kept?.readWith) ? { readWith: kept.readWith } : {}) }
+  })
+  return { text: lines.join('\n'), passages }
+}
+
 /** What is under a second-level heading. */
 const under = (text: string, title: string): RootContent[] => blocksOf(text).find((block) => block.level === 2 && block.heading === title)?.nodes ?? []
 
@@ -890,12 +977,14 @@ export const structureFromPages = (folder: ReadonlyMap<string, string>, handbook
         const sectionIdSaid = one(ids?.id)
         if (!sectionIdSaid) throw new PageError(sectionFile, `It does not say what section it is, as <!-- section: {id: "…"} --> under its heading.`)
         const also = ids?.also
+        const { text, passages } = withPassages(folder, sectionFolder(id, sectionId), sectionFile, section.words, ids?.passages)
         return {
           id: sectionIdSaid,
           title: section.title,
-          ...(section.words !== undefined ? { text: section.words } : {}),
+          ...(text !== undefined ? { text } : {}),
           ...(one(ids?.policy) ? { policy: one(ids?.policy) } : {}),
           ...(Array.isArray(also) ? { also } : {}),
+          ...(passages ? { passages } : {}),
           ...(one(ids?.covers) ? { covers: one(ids?.covers) } : {}),
         }
       })
@@ -908,7 +997,12 @@ export const structureFromPages = (folder: ReadonlyMap<string, string>, handbook
     const page = pageOf(raw, file, 'chapter', /^Chapter \d+: (.*)$/, 'Chapter 1: …')
     const kept = page.kept
     const listed = partsListed(raw)
-    const [intro, closing] = wordsAround(page.words, listed)
+    const [before, after] = wordsAround(page.words, listed)
+    // Those of its opening words, and of its closing ones, are each where they are linked to.
+    const those = (words: string | undefined) => (Array.isArray(kept?.passages) ? kept.passages.filter((passage) => words?.includes(`](./${passage}/${PAGE})`)) : [])
+    const [opening, ending] = [before, after].map((words) => withPassages(folder, `${body}/${id}`, file, words, those(words)))
+    const [intro, closing] = [opening.text, ending.text]
+    const passages = [...(opening.passages ?? []), ...(ending.passages ?? [])]
     const partsIn = (at: string, from: string, ids: Id[]): Part[] =>
       ids.map((partId) => {
         const partFile = `${at}/${partId}/${PAGE}`
@@ -918,7 +1012,8 @@ export const structureFromPages = (folder: ReadonlyMap<string, string>, handbook
         const partIdSaid = one(ids?.id)
         if (!partIdSaid) throw new PageError(partFile, `It does not say what part it is, as <!-- part: {id: "…"} --> under its heading.`)
         const listedHere = partsListed(partRaw)
-        const [text, closing] = wordsAround(part.words, listedHere)
+        const [around, closing] = wordsAround(part.words, listedHere)
+        const { text, passages } = withPassages(folder, `${at}/${partId}`, partFile, around, ids?.passages)
         const inner = partsIn(`${at}/${partId}`, partFile, listedHere?.ids ?? [])
         return {
           id: partIdSaid,
@@ -926,6 +1021,7 @@ export const structureFromPages = (folder: ReadonlyMap<string, string>, handbook
           ...(text !== undefined ? { text } : {}),
           ...(one(ids?.policy) ? { policy: one(ids?.policy) } : {}),
           ...(Array.isArray(ids?.also) ? { also: ids.also } : {}),
+          ...(passages ? { passages } : {}),
           ...(one(ids?.covers) ? { covers: one(ids?.covers) } : {}),
           ...(inner.length > 0 ? { parts: inner } : {}),
           ...(closing !== undefined ? { closing } : {}),
@@ -938,8 +1034,10 @@ export const structureFromPages = (folder: ReadonlyMap<string, string>, handbook
       ...(intro !== undefined ? { intro } : {}),
       ...(parts.length > 0 ? { parts } : {}),
       ...(closing !== undefined ? { closing } : {}),
+      ...(passages.length > 0 ? { passages } : {}),
       ...(one(kept?.owner) ? { owner: one(kept?.owner) } : {}),
-      ...(one(kept?.adoptedBy) === 'membership' ? { adoptedBy: 'membership' as const } : {}),
+      ...(['membership', 'board'].includes(one(kept?.adoptedBy) ?? '') ? { adoptedBy: one(kept?.adoptedBy) as Chapter['adoptedBy'] } : {}),
+      ...(one(kept?.program) === 'yes' ? { program: true as const } : {}),
       procedures: Array.isArray(kept?.procedures) ? kept.procedures : listedIn(under(raw, 'Procedures')),
       ...(one(kept?.standard) ? { standard: one(kept?.standard) } : {}),
       ...(one(kept?.policy) ? { policy: one(kept?.policy) } : {}),

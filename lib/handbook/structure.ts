@@ -1,19 +1,23 @@
 import { addressOf } from './affiliates.ts'
 import { AMENDING, changesSaidBy, numbersIn, sameChanges } from './amending.ts'
 import { bindingsIn, boundIn, factOfTerm, misfitTerms, policiesAt, policiesBoundBy } from './bindings.ts'
+import { isList } from './committee-names.ts'
 import { conditionsOf, factsIn } from './conditions.ts'
 import { authorityIn, committeeRoles } from './authority.ts'
 import { budgetsOf, fiscalYearOf, startsFiscalYear } from './budget.ts'
 import { bodyExists } from './bodies.ts'
 import { placedIn } from './english.ts'
+import { isForm, isQuestion, partsOfForm, unplacedIn, type FormPolicy } from './form.ts'
 import { seatsAppointedIn } from './library/directors.ts'
-import type { Affiliate, Condition, DecidingPolicy, Fact, Handbook, Id, Policy, Procedure } from './model.ts'
-import { decides, factOfQuantity, headingsOf, partsOf, policiesIn, yearEnding } from './model.ts'
+import type { Affiliate, Condition, DecidingPolicy, Fact, Handbook, Id, Policy, Procedure, Section } from './model.ts'
+import { decides, factOfQuantity, headingsOf, ownPoliciesIn, partsOf, policiesIn, yearEnding } from './model.ts'
+import { notIn } from './passages.ts'
 import { changedFrom, holderOf } from './inherit.ts'
 import { changedInRepository, inRepository, type KeptThing } from './repository.ts'
 import { adviceFor, homesOf, usesOf, votesOutsideMeeting } from './placement.ts'
+import { namesFounders } from './readers.ts'
 import { routinesOf, scheduleOf } from './routines.ts'
-import { agreementNamed, standardNamed, STANDARDS, untoldIn } from './standards.ts'
+import { agreementNamed, LOOKED_AFTER, standardNamed, STANDARDS, standardsIn, untoldIn } from './standards.ts'
 
 /**
  * What is wrong with the documents before any rule is run: a rule with a
@@ -88,6 +92,9 @@ export const PROBLEMS = {
   'budget-without-fiscal-year': 'advice',
   'budget-year-twice': 'error',
   'budgets-kept': 'advice',
+  'question-unplaced': 'error',
+  'question-without-options': 'error',
+  'question-after-nothing': 'error',
   'spending-rule-unknown': 'error',
   'spending-rule-twice': 'error',
   'spending-rule-kind': 'error',
@@ -124,6 +131,10 @@ export const PROBLEMS = {
   'section-empty': 'error',
   'section-unknown-policy': 'error',
   'section-also-without-words': 'error',
+  'passage-not-in-words': 'error',
+  'passage-named-twice': 'error',
+  'passage-unknown-policy': 'error',
+  'passage-without-rule': 'advice',
   'inconsistency-twice': 'error',
   'inconsistency-unknown-policy': 'advice',
   'policies-disagree': 'advice',
@@ -236,12 +247,27 @@ const exampleProblems = (policy: DecidingPolicy): Found[] => {
   return found
 }
 
+/** What would leave somebody with a question of a form they are never asked, or cannot answer. */
+const questionProblems = (policy: FormPolicy): Found[] => {
+  const found: Found[] = unplacedIn(policy).map(({ label }) => ({ code: 'question-unplaced', what: label }))
+  const asked = partsOfForm(policy, { currency: 'USD' }).flatMap((part) => ('question' in part ? [part.question] : []))
+  const questions = new Map(policy.terms.filter(isQuestion).map((question) => [question.id, question]))
+  for (const { id, label, value, options, when } of questions.values()) {
+    if ((value === 'one' || value === 'several') && !options?.length) found.push({ code: 'question-without-options', what: label })
+    const other = when && questions.get(when.question)
+    const answers = other?.value === 'yes-no' ? ['yes', 'no'] : other?.value === 'one' ? (other.options ?? []).map((option) => option.id) : []
+    if (when && (asked.indexOf(when.question) >= asked.indexOf(id) || !when.is.every((answer) => answers.includes(answer)))) found.push({ code: 'question-after-nothing', what: label })
+  }
+  return found
+}
+
 export const policyProblems = (policy: Policy): Problem[] => {
   const found = [...ruleProblems(policy)]
   // Read as `{notice}`, by everybody.
   const called = new Set((policy.terms ?? []).map(({ id }) => id))
   const empty = [...new Set([...placedIn(policy.kind === 'statement' ? policy.text : undefined), ...placedIn(policy.notes)])].filter((id) => !called.has(id))
   if (empty.length > 0) found.push({ code: 'value-missing', what: empty.map((id) => `{${id}}`).join(', ') })
+  if (isForm(policy)) found.push(...questionProblems(policy))
   if (decides(policy)) {
     const used = new Set(conditionsOf(policy).flatMap(factsIn))
     for (const fact of policy.facts) if (!used.has(fact.id)) found.push({ code: 'fact-unused', what: fact.label })
@@ -301,11 +327,14 @@ export const problemsIn = (handbook: Handbook): Problem[] => {
 
   // One that another policy goes by is used, whatever no step says.
   const goneBy = new Set(Object.values(handbook.policies).flatMap((policy) => (decides(policy) ? policy.facts.flatMap((fact) => (fact.type === 'yes-no' && fact.policy ? [fact.policy] : [])) : [])))
+  // Nor does a step say who looks after an app: the app asks.
+  const looked = standardsIn(handbook).get(LOOKED_AFTER)
+  if (looked) goneBy.add(looked.id)
   const homes = homesOf(handbook)
   const sections = handbook.bylaws.articles.flatMap(({ sections }) => sections)
   const count = (id: Id) =>
-    sections.filter(({ policy }) => policy === id).length +
-    handbook.pnp.chapters.flatMap(({ policies }) => policies).filter((policy) => policy === id).length
+    sections.flatMap(policiesIn).filter((policy) => policy === id).length +
+    handbook.pnp.chapters.flatMap((chapter) => [...chapter.policies, ...policiesIn(chapter), ...partsOf(chapter).flatMap(({ part }) => policiesIn(part))]).filter((policy) => policy === id).length
 
   for (const policy of Object.values(handbook.policies)) {
     // What is worth a thought about a parent's rule is the parent's to think about.
@@ -317,7 +346,8 @@ export const problemsIn = (handbook: Handbook): Problem[] => {
     else {
       if (count(policy.id) > 1) add(about, [{ code: 'policy-placed-twice' }])
       if (theirs) continue
-      const advice = adviceFor(policy, home.place)
+      // Which committees there are is for whoever creates them to say, wherever else they are governed; whom a group started with, for its founding agreement; and what somebody who wants to join is asked, for whoever asks them.
+      const advice = isList(policy, 'members') || isList(policy, 'board') || namesFounders(policy) || isForm(policy) ? undefined : adviceFor(policy, home.place)
       if (advice) add(about, [{ code: advice.place === 'bylaws' ? 'belongs-in-bylaws' : 'belongs-in-pnp', what: advice.word }])
       // Only the bylaws can allow it, so there it is a decision, and anywhere else a slip.
       if (home.place === 'pnp' && votesOutsideMeeting(policy)) add(about, [{ code: 'votes-outside-meeting' }])
@@ -396,6 +426,19 @@ export const problemsIn = (handbook: Handbook): Problem[] => {
     }
   }
 
+  // Each passage is in the words it is of, once, and has a name of its own there.
+  const made = [handbook.positions, handbook.committees, handbook.procedures, handbook.affiliations].flatMap((all) => Object.values<{ setIn?: string }>(all))
+  const madeIn = new Set(made.flatMap(({ setIn: where }) => (where ? [where] : [])))
+  const passagesOf = (about: Subject, at: string, { text, passages }: Pick<Section, 'text' | 'passages'>, taken: readonly Id[] = []) => {
+    for (const { title, id } of notIn(text, passages)) add(about, [{ code: 'passage-not-in-words', what: title || id }])
+    for (const { title, id, readWith = [], ...rest } of passages ?? []) {
+      if (readWith.some((policy) => !Object.hasOwn(handbook.policies, policy))) add(about, [{ code: 'passage-unknown-policy', what: title || id }])
+      // One that makes a position, or a committee, has that.
+      if (readWith.length === 0 && ownPoliciesIn(rest).length === 0 && !madeIn.has(`${at}/${id}`)) add(about, [{ code: 'passage-without-rule', what: title || id }])
+    }
+    const names = [...taken, ...(passages ?? []).map(({ id }) => id)]
+    for (const id of new Set(names.filter((name, index) => names.indexOf(name) !== index))) add(about, [{ code: 'passage-named-twice', what: id }])
+  }
   for (const chapter of handbook.pnp.chapters) {
     const about: Subject = { kind: 'chapter', id: chapter.id }
     if (!chapter.title) add(about, [{ code: 'chapter-untitled' }])
@@ -409,7 +452,11 @@ export const problemsIn = (handbook: Handbook): Problem[] => {
     ) {
       add(about, [{ code: 'chapter-unknown-content' }])
     }
-    for (const { part } of partsOf(chapter)) if (part.also?.length && !part.text) add(about, [{ code: 'section-also-without-words', what: part.title }])
+    passagesOf(about, `pnp/${chapter.id}`, { ...chapter, text: [chapter.intro, chapter.closing].filter(Boolean).join('\n\n') }, (chapter.parts ?? []).map(({ id }) => id))
+    for (const { part, above } of partsOf(chapter)) {
+      if (part.also?.length && !part.text) add(about, [{ code: 'section-also-without-words', what: part.title }])
+      passagesOf(about, ['pnp', chapter.id, ...above.map(({ id }) => id), part.id].join('/'), part, (part.parts ?? []).map(({ id }) => id))
+    }
   }
 
   if (sections.length > LONG_BYLAWS) add({ kind: 'bylaws' }, [{ code: 'bylaws-long', what: String(sections.length) }])
@@ -465,7 +512,7 @@ export const problemsIn = (handbook: Handbook): Problem[] => {
     routineAt.set(routine.id, routine.policy)
     if (routine.procedures.length === 0) add(about, [{ code: 'routine-without-procedure', what: routine.label }])
   }
-  // Each budget is for one fiscal year, as the organization's starts, and no other is; two are kept at most. A line given to somebody is given to a role there is, or to a task force, which no document has.
+  // Each budget is for one fiscal year, as the organization's starts, and no other is; two are kept at most. A line given to somebody is given to a role there is.
   const budgets = budgetsOf(handbook)
   const fiscalYear = fiscalYearOf(handbook)
   // Of two whose years overlap, the second: which budget a service means, asked by the year one starts in, or by today, is then never two.
@@ -512,6 +559,7 @@ export const problemsIn = (handbook: Handbook): Problem[] => {
       if (!section.text && !section.policy) add(about, [{ code: 'section-empty', what: section.title }])
       if (policiesIn(section).some((policy) => !Object.hasOwn(handbook.policies, policy))) add(about, [{ code: 'section-unknown-policy', what: section.title }])
       if (section.also?.length && !section.text) add(about, [{ code: 'section-also-without-words', what: section.title }])
+      passagesOf(about, `bylaws/${article.id}/${section.id}`, section)
     }
   }
   // What is worth a thought about what the repository has is thought about there: nobody here could do anything about it.

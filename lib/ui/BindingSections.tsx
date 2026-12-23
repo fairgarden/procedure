@@ -283,7 +283,7 @@ export function AgreesTo({ policy, followed }: { policy: AgreeingPolicy; followe
   if (!binding) return null
   return (
     <Section title={<Locale.AgreesTo />}>
-      {agreedDigest(theirs, binding) === policy.agrees.digest ? null : (
+      {agreedDigest(theirs, binding, [policy.agrees.digest]) === policy.agrees.digest ? null : (
         <Note>
           <Locale.AgreedToChanged />
         </Note>

@@ -36,5 +36,5 @@ export const draftOf = async (params: Promise<DraftParams>, page = '', { editing
 /** The same, with its documents, for an editor: and what the group last said it does, which what is asked goes by. */
 export const editorOf = async (params: Promise<DraftParams>, page: string): Promise<DraftPage & { handbook: Handbook }> => {
   const found = await draftOf(params, page, { editing: true })
-  return { ...found, handbook: await asTheyAre(found.draft.tenant, await draftHandbook(found.draft)) }
+  return { ...found, handbook: await asTheyAre(found.site, await draftHandbook(found.draft)) }
 }

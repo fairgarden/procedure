@@ -304,7 +304,7 @@ const AT_RISK: Starter = asked({
     { id: 'requirements', kind: 'choice', more: true, label: 'Do they meet every requirement of joining again first?', options: options({ yes: 'Yes', no: 'No' }), value: 'no' },
     { id: 'allows', kind: 'choice', more: true, label: 'Can what they were removed for rule out rejoining?', options: options({ yes: 'Yes', no: 'No' }), value: 'yes' },
     { id: 'approving', kind: 'number', label: 'How many of the executive approve suspending a member at once?', min: 1, max: 9, value: 3 },
-    { id: 'presides', kind: 'text', label: 'Who presides over a grievance against the president?', value: 'the vice-president' },
+    { id: 'presides', kind: 'text', who: true, label: 'Who presides over a grievance against the president?', value: 'the vice-president' },
   ],
   fill(answers) {
     const rejoin = answers.choice('rejoin') as keyof typeof REJOINING
@@ -508,5 +508,42 @@ const LEADERS: Starter = asked({
   },
 })
 
+/** Who sees to somebody who asks to join, which Members goes by when it cannot know everything the rule for joining asks. */
+const APPLICANTS: Starter = asked({
+  id: 'looking-over-applicants',
+  stage: 'running',
+  title: 'Somebody asks to join',
+  description: 'Who looks over what somebody has done to join, and says when they are a member; and whether they are a member in full at once. Members goes by it.',
+  topic: 'membership',
+  chapter: 'Membership',
+  questions: [
+    { id: 'who', kind: 'text', who: true, label: 'Who looks it over?', value: 'an officer' },
+    { id: 'first', kind: 'choice', label: 'What are they at first?', options: options({ active: 'A member in full', probationary: 'A member on trial' }), value: 'active' },
+  ],
+  fill(answers) {
+    const who = phrase(answers.text('who'))
+    const alone = (id: string, title: string, purpose: string, lead: string, outcomes: ChoicePolicy['outcomes'], otherwise: string, notes?: string): ChoicePolicy => ({
+      id, title, topic: 'other', kind: 'choice', purpose, ...(notes ? { notes } : {}), lead, outcomes, cases: [], otherwise, facts: [],
+      examples: [{ id: 'anybody', title: 'Anybody who asks', facts: {}, expect: { outcome: otherwise } }],
+    })
+    return {
+      procedures: [
+        {
+          id: 'somebody-asks-to-join', title: 'Somebody asks to join', purpose: 'So nobody waits without knowing what for.', trigger: 'Somebody asks to join', outcome: 'They are a member, or know what is left to do',
+          steps: [
+            { id: 'asks', actor: 'Whoever wants to join', action: 'asks to on the site, and sees what there is to do', policies: [] },
+            { id: 'looks', actor: who.replace(/^./, (first) => first.toUpperCase()), action: 'marks each thing as they do it, and welcomes them once nothing is left', policies: [{ policy: 'who-looks-over-an-applicant' }, { policy: 'what-a-newcomer-is' }] },
+          ],
+        },
+      ],
+      policies: [
+        alone('who-looks-over-an-applicant', 'Who looks over somebody who asks to join', 'Somebody who asks always has somebody to turn to.', 'Somebody who asks to join is looked after by', [{ id: 'whoever', label: who }], 'whoever', 'An officer can do it as well, whoever it is left to.'),
+        alone('what-a-newcomer-is', 'What a newcomer is at first', 'Everybody knows where they stand.', 'Somebody who joins is, at first,', [{ id: 'active', label: 'a member in full' }, { id: 'probationary', label: 'a member on trial' }], answers.choice('first')),
+      ],
+    }
+  },
+})
+
 export const BELONGING_BYLAWS_STARTERS: readonly Starter[] = [MEMBERS, ORGANIZATIONS, AT_RISK]
 export const BELONGING_OFFICERS_STARTERS: readonly Starter[] = [LEADERS]
+export const BELONGING_RUNNING_STARTERS: readonly Starter[] = [APPLICANTS]

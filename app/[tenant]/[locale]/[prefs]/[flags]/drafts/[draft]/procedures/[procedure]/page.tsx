@@ -8,7 +8,6 @@ import { editorOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page
 import { digestOf } from '@fairgarden/procedure/lib/handbook/files'
 import { holderOf } from '@fairgarden/procedure/lib/handbook/inherit'
 import { inRepository, onlyThere } from '@fairgarden/procedure/lib/handbook/repository'
-import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import { homesOf, inOrder } from '@fairgarden/procedure/lib/handbook/placement'
 import { problemsIn } from '@fairgarden/procedure/lib/handbook/structure'
 import { ProcedureSteps } from '@fairgarden/procedure/lib/ui/Documents'
@@ -20,6 +19,7 @@ import { RepositoryAlert, RepositoryBadge } from '@fairgarden/procedure/lib/ui/I
 import { Page, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
 import { Problems } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Problems'
 import { ProcedureEditor } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/ProcedureEditor'
+import { whoActs } from '@fairgarden/procedure/lib/handbook/who'
 import { Fold, Folds } from '@fairgarden/procedure/lib/ui/Folds'
 import { Reads } from '@fairgarden/procedure/lib/ui/Reads'
 
@@ -28,15 +28,6 @@ type Props = { params: Promise<DraftParams & { procedure: string }>; searchParam
 export async function generateMetadata(): Promise<Metadata> {
   return { title: await LocaleDrafts.EditProcedure.text() }
 }
-
-/** "The secretary", for every position, and whatever parts the steps of any procedure have: the same one is then said the same way. */
-const rolesIn = ({ positions, committees, procedures }: Handbook): string[] => [
-  ...new Set([
-    ...Object.values(positions).map(({ title }) => `The ${title.charAt(0).toLowerCase()}${title.slice(1)}`),
-    ...Object.values(committees).map(({ name }) => `The ${name}`),
-    ...Object.values(procedures).flatMap(({ steps }) => steps.map(({ actor }) => actor)),
-  ]),
-].filter(Boolean)
 
 /** Writing a procedure, with how it will read beside it. */
 export default async function ProcedureEditorPage({ params, searchParams }: Props) {
@@ -105,7 +96,7 @@ export default async function ProcedureEditorPage({ params, searchParams }: Prop
             <ProcedureEditor
               procedure={procedure}
               policies={inOrder(handbook, 'policies').map(({ id: policy, title, kind }) => ({ id: policy, title, kind }))}
-              roles={rolesIn(handbook)}
+              who={whoActs(handbook)}
               draft={draft.id}
               action={action}
               seen={digestOf(procedure)}

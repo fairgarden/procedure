@@ -132,7 +132,7 @@ const GROWING: Starter = asked({
   topic: 'spaces',
   chapter: 'Plots',
   questions: [
-    { id: 'approves', kind: 'text', label: 'Who approves a structure, or a change to the garden’s design?', value: 'the members' },
+    { id: 'approves', kind: 'text', who: true, label: 'Who approves a structure, or a change to the garden’s design?', value: 'the members' },
     { id: 'organic', kind: 'choice', label: 'Is the garden organic: no herbicides, chemical fertilizers or pesticides?', options: yesOrNo, value: 'yes' },
     { id: 'structure', kind: 'number', unit: 'feet', label: 'How tall may a trellis or other structure on a plot be?', min: 1, max: 20, value: 5, more: true },
     { id: 'plant', kind: 'number', unit: 'feet', label: 'How tall may a plant in a plot grow?', note: 'With 0, there is no limit for every plant.', min: 0, max: 20, value: 5, more: true },

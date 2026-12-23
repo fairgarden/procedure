@@ -1,7 +1,7 @@
 'use server'
 
 import { refresh } from 'next/cache'
-import { AD_HOC_KINDS, adHocRef, type AdHocKind } from '@fairgarden/procedure/lib/groups'
+import { adHocRef } from '@fairgarden/procedure/lib/groups'
 import type { Place } from '@fairgarden/procedure/lib/href'
 import { createAdHocGroup, endAdHocGroup, standingOf, type Standing } from '@fairgarden/procedure/lib/people'
 import { currentSession } from '@fairgarden/procedure/lib/session'
@@ -19,15 +19,14 @@ const as = async (place: Place, work: (tenant: string, standing: Standing) => Pr
   return { at }
 }
 
-/** Start a task force or working group: anyone on any body can, since it looks after no part of the documents and approves nothing. */
+/** Start a working group: anyone on any body can, and no advisor, since it looks after no part of the documents and approves nothing. A task force is in the documents, by a vote. */
 export async function startGroup(place: Place, _state: ActionState, form: FormData): Promise<ActionState> {
-  return as(place, async (tenant, { sub, drafts }) => {
-    if (!drafts) return 'not_allowed'
+  return as(place, async (tenant, { sub, drafts, advisor }) => {
+    if (!drafts || advisor) return 'not_allowed'
     const textIn = (name: string, most: number) => String(form.get(name) ?? '').trim().slice(0, most)
     const name = textIn('name', 200)
-    const kind = AD_HOC_KINDS.find((candidate): candidate is AdHocKind => candidate === form.get('kind'))
-    if (!name || !kind) return 'incomplete'
-    await createAdHocGroup(tenant, sub, { kind, name, purpose: textIn('purpose', 2000) || null })
+    if (!name) return 'incomplete'
+    await createAdHocGroup(tenant, sub, { kind: 'working_group', name, purpose: textIn('purpose', 2000) || null })
   })
 }
 

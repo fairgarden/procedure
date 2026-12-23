@@ -72,15 +72,28 @@ describe('who acts for whoever votes', () => {
     addCommittee(without, 'Garden')
     expect(without.positions['garden-head'].on).toEqual(['committee:garden'])
     expect(touchedBy(handbook, without)).toMatchObject({ bylaws: false, lead: true })
-    // With the heads of the committees on it, a new committee's is, and nobody else.
+    // With the heads of some on it, those are the bylaws' to name, and a new committee's head is not on it, nor can be put there.
     say(handbook, 'leading', { seated: ['heads'] })
+    expect(Object.values(handbook.committees).map(({ name, setIn }) => [name, setIn])).toEqual([
+      ['Membership Committee', 'bylaws/between-the-members-meetings/acting-between-meetings'],
+      ['Events Committee', 'bylaws/between-the-members-meetings/acting-between-meetings'],
+    ])
+    expect(handbook.positions['events-committee-head']).toMatchObject({ on: ['committee:events-committee', 'executive'], chosen: 'elected' })
+    // From here on, a group whose own documents say no more than that: a head sits there, and was not elected to it.
+    const alone = (one: Handbook) => {
+      for (const id of ['membership-committee', 'events-committee']) {
+        delete one.committees[id]
+        delete one.positions[`${id}-head`]
+      }
+      return one
+    }
+    alone(handbook)
     const committee = structuredClone(handbook)
     addCommittee(committee, 'Garden')
-    expect(committee.positions['garden-head'].on).toEqual(['committee:garden', 'executive'])
+    expect(committee.positions['garden-head'].on).toEqual(['committee:garden'])
     expect(touchedBy(handbook, committee)).toMatchObject({ bylaws: false, lead: true })
-    addPosition(committee, 'Gardener', ['committee:garden', 'executive'])
+    committee.positions['garden-head'].on.push('executive')
     expect(touchedBy(handbook, committee)).toMatchObject({ bylaws: true })
-    delete committee.positions.gardener
 
     // Another head has that seat, and whoever had it before does not: left there, they would sit on it for nothing.
     addPosition(committee, 'Gardener', ['committee:garden'])
@@ -103,7 +116,7 @@ describe('who acts for whoever votes', () => {
     expect(touchedBy(two, ended)).toMatchObject({ bylaws: false, lead: true })
 
     // Somebody elected to it at large is there for that, whatever else they head: only the members take them off.
-    say(handbook, 'leading', { seated: ['heads', 'at-large'] })
+    alone(say(handbook, 'leading', { seated: ['heads', 'at-large'] }))
     const elected = structuredClone(handbook)
     addCommittee(elected, 'Garden')
     elected.positions['member-at-large'].on.push('committee:garden')

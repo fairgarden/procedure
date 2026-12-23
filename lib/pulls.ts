@@ -11,6 +11,7 @@ import { folderOf, handbookFromFolder, MANIFEST } from './handbook/folder.ts'
 import { forRepository } from './handbook/for-repository.ts'
 import { mergeHandbooks } from './handbook/merge.ts'
 import type { Handbook } from './handbook/model.ts'
+import { inOrderOf } from './handbook/order.ts'
 import { goesToRepository, withoutRepository } from './handbook/repository.ts'
 import { parentsOf } from './parents.ts'
 import { BY_REPOSITORY, canPropose } from './propose.ts'
@@ -132,7 +133,8 @@ const eachOf = async <T, R>(all: readonly T[], work: (one: T) => Promise<R>): Pr
  * with, at a commit that has those: only the ones that are different, with
  * the line breaks somebody chose for words that stay.
  */
-const changesTo = async ({ given, kept, hub }: Kept, next: Handbook, at: string): Promise<Change[]> => {
+const changesTo = async ({ given, kept, hub }: Kept, changed: Handbook, at: string): Promise<Change[]> => {
+  const next = inOrderOf(given.handbook, changed)
   const [before, after] = [folderOf(given.handbook), folderOf(next)]
   const differ = [...new Set([...before.keys(), ...after.keys()])].filter((file) => before.get(file) !== after.get(file)).sort()
   const placeOf = (file: string) => (file === MANIFEST ? kept.manifest : inFolder(kept, file))

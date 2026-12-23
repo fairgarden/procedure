@@ -91,7 +91,7 @@ export const whatCommitteesDecide = ({ may, head, ownSecretary, exOfficio, ofBoa
     kind: 'choice',
     purpose: 'The members’ meeting is for what matters to everyone. The details of a part of the work go better among the people who do it.',
     notes: [
-      'Each committee does a part of the group’s work, named when it is started: looking after the tool shed, say, putting on events, or keeping the books. A standing committee goes on until the members end it; a special one is for a single job, and is done once it has reported on it. It has a head, {head}, who chairs its meetings and keeps its minutes. {own-secretary}',
+      'Each committee does a part of the group’s work, named when it is started: looking after the tool shed, say, putting on events, or keeping the books. It goes on until it is ended. For a single job the members create a task force instead, the same way, which is done once it has reported on it. It has a head, {head}, who chairs its meetings and keeps its minutes. Where these bylaws give the head of one a seat between the members’ meetings, the members elect that head. {own-secretary}',
       may.includes('its-policies') ? 'When it changes its part of the policies and procedures, it tells every member what changed, and any member can ask the next meeting to undo it.' : '',
       'To decide anything, a committee takes {quorum} of the people on it being there. {ex-officio}',
       'What it may not decide itself, it proposes. An argument about the details of its work goes to the committee first, not to the members’ meeting. {of-board}',
@@ -100,7 +100,7 @@ export const whatCommitteesDecide = ({ may, head, ownSecretary, exOfficio, ofBoa
       .join(' '),
     terms: [
       oneOf('head', 'How the head of a committee is chosen', head, {
-        committee: 'chosen by the committee from among the people on it',
+        committee: 'chosen by the people on it, or by the members if they wish',
         elected: 'elected by the members',
         appointed: 'appointed by the executive committee',
       }),
@@ -121,7 +121,7 @@ export const whatCommitteesDecide = ({ may, head, ownSecretary, exOfficio, ofBoa
         'of-board',
         'Whether the board has committees of its own',
         ofBoard,
-        'The board can have committees of its own besides, for a part of its work, such as finance or nominations. The board starts them and chooses who is on them, and they answer to the board.'
+        'The board can have committees of its own besides, for a part of its work, such as finance or nominations. The board starts them, and task forces of its own, and chooses who is on them, and they answer to the board.'
       ),
     ],
     lead: 'Something that comes up in a committee is decided by',
@@ -144,8 +144,7 @@ export interface Forming {
   reports: 'each' | 'quarterly' | 'yearly'
   budget: boolean
   secretary: string
-  /** Who starts one, and how its head is chosen, as the bylaws have it. */
-  by: 'members' | 'executive'
+  /** How its head is chosen, as the bylaws have it. */
   head: 'committee' | 'elected' | 'appointed'
   /** A large one can name a secretary of its own, as the bylaws have it. */
   ownSecretary: boolean
@@ -153,8 +152,7 @@ export interface Forming {
 
 const REPORTS = { each: 'at each members’ meeting', quarterly: 'to the members four times a year', yearly: 'to the members once a year' } as const
 
-const formingACommittee = ({ reports, budget, secretary, by, head, ownSecretary }: Forming): Procedure => {
-  const members = by === 'members'
+const formingACommittee = ({ reports, budget, secretary, head, ownSecretary }: Forming): Procedure => {
   return {
     id: 'forming-a-committee',
     title: 'Forming a committee',
@@ -163,11 +161,11 @@ const formingACommittee = ({ reports, budget, secretary, by, head, ownSecretary 
     outcome: 'The committee exists, everyone knows what it looks after, and when it meets',
     steps: [
       { id: 'write', actor: 'The member who wants a committee', action: 'writes down what work the committee would do, in a sentence or two, and finds others to serve on it', policies: [] },
-      { id: 'propose', actor: 'The member', action: members ? 'brings it to the next members’ meeting' : 'brings it to the executive committee', policies: [] },
+      { id: 'propose', actor: 'The member', action: 'brings it to the next members’ meeting', policies: [] },
       {
         id: 'decide',
-        actor: members ? 'The members' : 'The executive committee',
-        action: `${members ? 'decide' : 'decides'} whether to start it, and what work it does${budget ? ', and gives it a budget if it needs one' : ''}`,
+        actor: 'The members',
+        action: `decide whether to start it, and what work it does${budget ? ', and gives it a budget if it needs one' : ''}`,
         policies: [{ policy: 'starting-a-committee', otherwise: 'Say what is missing. The proposal can come back once it is there.' }],
       },
       ...(head === 'committee'
@@ -207,7 +205,7 @@ const URGENT: Starter = asked({
       value: 'members',
     },
     { id: 'members', kind: 'number', label: 'How many members?', when: { question: 'by', is: ['members'] }, min: 2, max: 50, value: 5 },
-    { id: 'holder', more: true, kind: 'text', label: 'Who is told, and pays for it?', value: 'the treasurer' },
+    { id: 'holder', more: true, kind: 'text', who: true, label: 'Who is told, and pays for it?', value: 'the treasurer' },
   ],
   fill(answers) {
     const most = answers.number('most')
@@ -387,7 +385,7 @@ export const COMMITTEES_STARTERS: readonly Starter[] = [
     questions: [
       { id: 'reports', kind: 'choice', label: 'How often does a committee say what it has done?', options: options({ each: 'At each members’ meeting', quarterly: 'Four times a year', yearly: 'Once a year' }), value: 'each' },
       { id: 'budget', kind: 'choice', label: 'Can a committee have a budget of its own?', options: options({ yes: 'Yes, if it needs one', no: 'No' }), value: 'yes' },
-      { id: 'secretary', more: true, kind: 'text', label: 'Who keeps the list of committees?', value: 'the secretary' },
+      { id: 'secretary', more: true, kind: 'text', who: true, label: 'Who keeps the list of committees?', value: 'the secretary' },
     ],
     fill: (answers, handbook) => {
       const said = saidFor(handbook, 'committees') ?? {}
@@ -397,7 +395,6 @@ export const COMMITTEES_STARTERS: readonly Starter[] = [
             reports: answers.choice('reports') as Forming['reports'],
             budget: answers.choice('budget') === 'yes',
             secretary: answers.text('secretary'),
-            by: said['started-by'] === 'executive' ? 'executive' : 'members',
             head: said.head === 'elected' || said.head === 'appointed' ? said.head : 'committee',
             ownSecretary: said['own-secretary'] !== 'no',
           }),

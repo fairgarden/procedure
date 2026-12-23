@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** What is settled by what is in force, what is on its way, and what nobody has written yet. */
 export default async function ChecklistPage({ params }: PageProps) {
   const { site, place, standing } = await readerOf(params, '/checklist')
-  const { listed, others, about, writing } = await checklistNow(site.tenant, standing)
+  const { listed, others, about, writing } = await checklistNow(site, standing)
   return (
     <Page title={<Locale.Checklist />} lede={writing ? <Locale.ChecklistWriting title={writing.title} /> : <Locale.ChecklistLede />}>
       {standing.drafts ? <ChecklistAbout about={about} place={place} /> : null}

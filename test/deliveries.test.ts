@@ -38,6 +38,7 @@ const keeping = () => {
     rows,
     find: async (tenant, base) => rows.get(`${tenant} ${base}`),
     peek: async (tenant, base) => rows.get(`${tenant} ${base}`),
+    last: async (tenant) => [...rows.values()].find((row) => row.tenant === tenant),
     keep: async (delivered) => void rows.set(`${delivered.tenant} ${delivered.base}`, delivered),
   } satisfies DeliveryStore & { rows: unknown }
 }

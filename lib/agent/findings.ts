@@ -43,6 +43,9 @@ const ERRORS: Record<ErrorCode, (what: string) => string> = {
   'set-in-unknown': (what) => `"setIn" is "${what}", which is no section of the bylaws or part of a document here.`,
   'set-by-unknown': (what) => `"setBy" names ${what}, which is no policy or procedure here.`,
   'routine-twice': (what) => `Another policy has a schedule term "${what}" too. A routine's id is its term's, so give one of them another.`,
+  'question-unplaced': (what) => `The question "${what}" is nowhere in the form's text. Put its {id} on a line of its own where it is asked.`,
+  'question-without-options': (what) => `The question "${what}" is answered with one or several of its "options", and has none.`,
+  'question-after-nothing': (what) => `The question "${what}" has a "when" that names no earlier question answered with yes or no, or with one of its options, or an answer that is not one of those.`,
   'budget-without-year': () => 'It has "budget-line" terms and no "fiscal-year" term: the first day of the fiscal year it is for.',
   'budget-off-fiscal-year': (what) => `Its "fiscal-year" starts on ${what}, which is not when the organization's fiscal year starts, as the policy that fills finances.fairgarden.org/policies/fiscal-year says.`,
   'budget-year-twice': (what) => `Another budget's "fiscal-year", from ${what}, overlaps this one's. Keep one budget for each year.`,
@@ -78,6 +81,9 @@ const ERRORS: Record<ErrorCode, (what: string) => string> = {
   'section-empty': (what) => `The section "${what}" has neither "text" nor a "policy".`,
   'section-unknown-policy': (what) => `The section "${what}" has a policy that does not exist.`,
   'section-also-without-words': (what) => `The section "${what}" has more than one policy but no words of its own: only a section with words can have more, each read from them.`,
+  'passage-not-in-words': (what) => `The passage "${what}" is not in the words it is under, or is in another passage of them. Its "text" is whole lines of the section's "text", exactly, with the number or dash before it.`,
+  'passage-unknown-policy': (what) => `The passage "${what}" is read with a policy that does not exist, in its "readWith".`,
+  'passage-named-twice': (what) => `Two passages, or a passage and a part, under the same heading have the id "${what}".`,
   'inconsistency-twice': (what) => `"${what}" is noted twice, under the same id.`,
 }
 

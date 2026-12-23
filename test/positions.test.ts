@@ -18,12 +18,21 @@ describe('roles another service assigns', () => {
     for (const role of ['secretary', 'Recording Secretary', 'the recording secretary']) expect(positionsHeld(handbook, [role]).map(({ id }) => id)).toEqual(['secretary'])
     expect(positionsHeld(handbook, ['admin', 'constructor', '__proto__', ''])).toEqual([])
   })
+  it('are a committee by its name, where it is kept under another', () => {
+    const named: Handbook = { ...handbook, committees: { tools: { id: 'tools', name: 'The Tool Committee' } } }
+    for (const role of ['tools', 'Tool Committee', 'the tool committee']) expect(bodiesOf(named, [], { sub: 'ana', roles: [role], member: false })).toEqual(['committee:tools'])
+  })
   it('put somebody on what the position sits on, and an officer on the executive committee', () => {
     expect(bodies(['secretary'])).toEqual(['executive', 'officers'])
     expect(bodies(['Head of Tools'])).toEqual(['committee:tool-committee', 'executive'])
     expect(bodies(['Tool Committee'], { member: true })).toEqual(['committee:tool-committee', 'membership'])
     expect(bodies([])).toEqual([])
     expect(positionsOn(handbook, 'executive').map(({ id }) => id)).toEqual(['secretary', 'head'])
+  })
+  it('are the officers’ where the documents put nobody among those, and somebody on the executive committee', () => {
+    const led: Handbook = { ...handbook, positions: { chair: { id: 'chair', title: 'Chair', on: ['executive'] }, head: handbook.positions.head } }
+    expect(bodiesOf(led, [], { sub: 'ana', roles: ['Chair'], member: false }).sort()).toEqual(['executive', 'officers'])
+    expect(bodies(['Head of Tools'])).not.toContain('officers')
   })
   it('name a body outright, as the first officers are before there are positions', () => {
     for (const role of ['officers', 'Officer', 'the officers']) expect(bodies([role])).toEqual(['executive', 'officers'])

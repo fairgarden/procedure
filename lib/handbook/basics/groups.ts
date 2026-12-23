@@ -15,20 +15,14 @@ export const COMMITTEES_BASIC: Basic = {
   asks: 'How is a committee started to do a part of the work, who leads it, and what can it do by itself?',
   why: 'Without committees every detail comes to the members’ meeting, which drags; with committees nobody defined, nobody knows who decided what.',
   questions: [
-    {
-      id: 'started-by',
-      kind: 'choice',
-      label: 'Who can start a committee?',
-      options: options({ members: 'The members, at a meeting', executive: 'The executive committee, telling the members' }),
-      value: 'members',
-    },
     { id: 'members-needed', more: true, kind: 'number', label: 'How many members does a new committee need?', min: 2, max: 10, value: 2 },
     {
       id: 'head',
       kind: 'choice',
       label: 'How is its head chosen?',
+      note: 'Not for a committee that the bylaws give a seat on the executive committee: the members elect the head of that.',
       options: options({
-        committee: ['The committee chooses one of the people on it', 'What happens anyway, where nobody else has named one.'],
+        committee: ['However the committee likes', 'The members leave it to the people on it, and can still elect one where they want to.'],
         elected: 'The members elect them',
         appointed: 'The executive committee appoints them',
       }, 'committee'),
@@ -77,14 +71,13 @@ export const COMMITTEES_BASIC: Basic = {
       id: 'board-committees',
       more: true,
       kind: 'choice',
-      label: 'Does the board have committees of its own?',
-      note: 'A committee of the organization answers to the members. A committee of the board does a part of the board’s work, and answers to the board.',
-      options: options({ no: 'No, or there is no board', yes: 'Yes: finance, audit or nominations, say' }),
-      value: 'no',
+      label: 'Does the board have board committees, of its own?',
+      note: 'Every other committee answers to the members. A board committee does a part of the board’s work, and answers to the board.',
+      options: options({ yes: 'Yes: finance, audit or nominations, say', no: 'No' }),
+      value: 'yes',
     },
   ],
   build(answers) {
-    const byMembers = answers.choice('started-by') === 'members'
     const needed = answers.number('members-needed')
     const own = answers.number('own-meetings')
     const starting = permission(
@@ -93,7 +86,7 @@ export const COMMITTEES_BASIC: Basic = {
         title: STARTING_A_COMMITTEE.title,
         topic: 'meetings',
         purpose: STARTING_A_COMMITTEE.purpose,
-        subject: byMembers ? 'The members' : 'The executive committee',
+        subject: 'The members',
         action: 'start a committee',
       },
       [

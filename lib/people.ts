@@ -5,13 +5,14 @@ import type { Id } from './handbook/model.ts'
 import { handbookAt, inForce, latestAdoption } from './documents.ts'
 import { idFrom, type Position } from './handbook/model.ts'
 import { bodiesOf, positionsHeld } from './handbook/positions.ts'
-import { BOARD, committeeIn, EXECUTIVE, MEMBERSHIP, OFFICERS, type AdHocKind, type GroupRef } from './groups.ts'
+import { BOARD, committeeIn, committeeRef, EXECUTIVE, MEMBERSHIP, OFFICERS, type AdHocKind, type GroupRef } from './groups.ts'
 import { adHocGroups, people, type Draft } from './schema.ts'
 import type { Session } from './session.ts'
 
 /**
  * Who may do what here, by the bodies they are on: `groups.ts` says what each
- * is. It is for members alone: nobody else reads anything (see `session.ts`).
+ * is. It is for members, and whoever the group has advise it: nobody else reads
+ * anything (see `session.ts`).
  * Anyone on any body, as every member is, can start a draft, and work on one a
  * body of theirs works on; an officer can work on any.
  *
@@ -40,8 +41,10 @@ export interface Standing {
   /** The positions they hold, of those there are. */
   positions: Position[]
   committees: Id[]
-  /** Anyone in any body: they may start a draft, and say something about any. */
+  /** Anyone in any body, and an advisor: they may start a draft, and say something about any. */
   drafts: boolean
+  /** Helps the group without being of it: no body is theirs, so nothing they say of a draft counts for or against it. */
+  advisor: boolean
 }
 
 /**
@@ -51,31 +54,43 @@ export interface Standing {
  */
 export const rememberSignIn = async (
   tenant: string,
-  { sub, email, emailVerified, name, member, roles = [] }: Pick<Session, 'sub' | 'email' | 'emailVerified' | 'name'> & { member: boolean; roles?: string[] }
+  { sub, email, emailVerified, name, member, advisor = false, roles = [] }: Pick<Session, 'sub' | 'email' | 'emailVerified' | 'name'> & { member: boolean; advisor?: boolean; roles?: string[] }
 ): Promise<void> => {
   const database = await db()
-  if (!member) {
+  if (!member && !advisor) {
     await database
       .update(people)
-      .set({ member, roles: [], updatedAt: sql`now()` })
+      .set({ member, advisor, roles: [], updatedAt: sql`now()` })
       .where(and(eq(people.tenant, tenant), eq(people.sub, sub)))
     return
   }
-  const known = { email: (emailVerified && email) || null, name, member, roles }
+  const known = { email: (emailVerified && email) || null, name, member, advisor: advisor && !member, roles: member ? roles : [] }
   await database
     .insert(people)
     .values({ tenant, sub, ...known })
     .onConflictDoUpdate({ target: [people.tenant, people.sub], set: { ...known, updatedAt: sql`now()` } })
 }
 
-/** Whether they were a member when they last signed in, in this browser or another. */
-export const isMember = async (tenant: string, sub: string): Promise<boolean> => {
+/** Whether they could read here when they last signed in, in this browser or another, as a member and an advisor can; and since when a session has to be. */
+export const readsHere = async (tenant: string, sub: string): Promise<{ reads: boolean; since?: Date }> => {
   const [person] = await (await db())
-    .select({ member: people.member })
+    .select({ member: people.member, advisor: people.advisor, since: people.sessionsEndedAt })
     .from(people)
     .where(and(eq(people.tenant, tenant), eq(people.sub, sub)))
-  return person?.member === true
+  return { reads: person?.member === true || person?.advisor === true, ...(person?.since ? { since: person.since } : {}) }
 }
+
+/** What they are to the organization has changed: they are nothing here until they sign in again, and are told anew. */
+export const endSessionsOf = async (tenant: string, sub: string): Promise<void> => {
+  await (await db())
+    .update(people)
+    .set({ sessionsEndedAt: sql`now()`, member: false, advisor: false, roles: [], updatedAt: sql`now()` })
+    .where(and(eq(people.tenant, tenant), eq(people.sub, sub)))
+}
+
+/** Whoever advises the group, as far as they have been here. */
+export const advisorsOf = async (tenant: string): Promise<Person[]> =>
+  (await db()).select().from(people).where(and(eq(people.tenant, tenant), eq(people.advisor, true))).orderBy(asc(people.name))
 
 /** The bodies there are to be on: what is in force, and the groups in no document. */
 const structureOf = async (tenant: string, executor: Executor) => {
@@ -88,9 +103,10 @@ const structureOf = async (tenant: string, executor: Executor) => {
 export const standingOf = async (tenant: string, sub: string, executor?: Executor): Promise<Standing> => {
   const database = executor ?? (await db())
   const [person] = await database.select().from(people).where(and(eq(people.tenant, tenant), eq(people.sub, sub)))
-  if (!person) return { sub, officer: false, leads: false, groups: [], positions: [], committees: [], drafts: false }
+  if (!person) return { sub, officer: false, leads: false, groups: [], positions: [], committees: [], drafts: false, advisor: false }
   const { handbook, adHoc } = await structureOf(tenant, database)
-  const groups = bodiesOf(handbook, adHoc, person)
+  // A group that somebody started as a member is not theirs as an advisor.
+  const groups = person.advisor ? [] : bodiesOf(handbook, adHoc, person)
   return {
     sub,
     officer: groups.includes(OFFICERS),
@@ -98,13 +114,17 @@ export const standingOf = async (tenant: string, sub: string, executor?: Executo
     groups,
     positions: positionsHeld(handbook, person.roles),
     committees: groups.flatMap((group) => committeeIn(group) ?? []),
-    drafts: groups.length > 0,
+    drafts: groups.length > 0 || person.advisor,
+    advisor: person.advisor,
   }
 }
 
-/** Whoever started a draft works on it, with everyone on the bodies it is given to; and an officer on any. */
-export const worksOn = ({ sub, officer, groups }: Standing, draft: Pick<Draft, 'author' | 'groups'>): boolean =>
-  officer || draft.author === sub || groups.some((group) => draft.groups.includes(group))
+/** The bodies that work on a draft: those it was given to, and the committees it was referred to. */
+export const bodiesOn = ({ groups, referrals }: Pick<Draft, 'groups' | 'referrals'>): GroupRef[] => [...new Set([...groups, ...referrals.map(({ to }) => committeeRef(to))])]
+
+/** Whoever started a draft works on it, with everyone on the bodies that do; and an officer on any. */
+export const worksOn = ({ sub, officer, groups }: Standing, draft: Pick<Draft, 'author' | 'groups' | 'referrals'>): boolean =>
+  officer || draft.author === sub || bodiesOn(draft).some((group) => groups.includes(group))
 
 /** Everybody who holds a position or sits on something, of all who have signed in: a few, however many members there are. */
 const assigned = (tenant: string) => and(eq(people.tenant, tenant), sql`${people.roles} <> '[]'::jsonb`)
@@ -115,18 +135,19 @@ export const everyoneAssigned = async (tenant: string): Promise<Person[]> => (aw
 export const rosterOf = async (tenant: string, executor?: Executor): Promise<Roster> => {
   const database = executor ?? (await db())
   const { handbook, adHoc } = await structureOf(tenant, database)
-  const [officers, lead] = [new Set<string>(), new Set<string>()]
+  const [officers, lead, board] = [new Set<string>(), new Set<string>(), new Set<string>()]
   const byCommittee = new Map<Id, Set<string>>()
   for (const person of await database.select().from(people).where(assigned(tenant))) {
     for (const group of bodiesOf(handbook, adHoc, person)) {
       if (group === OFFICERS) officers.add(person.sub)
       if (group === EXECUTIVE || group === BOARD) lead.add(person.sub)
+      if (group === BOARD) board.add(person.sub)
       const committee = committeeIn(group)
       if (committee) byCommittee.set(committee, (byCommittee.get(committee) ?? new Set()).add(person.sub))
     }
   }
   // A board nobody sits on yet: the officers stand in, or nothing could be adopted to seat one.
-  return { lead: lead.size > 0 ? lead : officers, seats: byCommittee }
+  return { lead: lead.size > 0 ? lead : officers, board, seats: byCommittee }
 }
 
 /**

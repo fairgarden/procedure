@@ -37,7 +37,7 @@ export const theirsAt =
 export const piecesAt = async (read: ReadAt, { asOf, digest }: Pick<Signing, 'asOf' | 'digest'>, id: Id): Promise<AgreedPiece[] | undefined> => {
   const then = await read(asOf).catch((error: unknown) => void console.warn('[procedure] what was signed could not be read:', error instanceof Error ? error.message : error))
   const binding = then && Object.hasOwn(then.policies, id) ? then.policies[id] : undefined
-  return then && binding && isBinding(binding) && agreedDigest(then, binding) === digest ? agreedPieces(then, binding) : undefined
+  return then && binding && isBinding(binding) && agreedDigest(then, binding, [digest]) === digest ? agreedPieces(then, binding) : undefined
 }
 
 type Confirming = Record<Side, readonly (Confirmed & { statement?: string })[]>

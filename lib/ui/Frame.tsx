@@ -16,17 +16,29 @@ import { AccountMenu, type AccountLinks } from './AccountMenu'
 import { BrandMark } from './BrandMark'
 import styles from './frame.module.css'
 
+/** An organization that this one follows, as the sidebar lists it: which of its documents there are to read, and whether it changed any since. */
+export interface ParentLinks {
+  id: string
+  /** In full, as the organization calls itself. */
+  name: string
+  documents: ('bylaws' | 'procedures')[]
+  changes: boolean
+}
+
 /** The sidebar: what is in force, and what is changing it; and, for whoever can change it, what has been improved in what it was written from. */
-const useNavigation = (updates: number | undefined): SidebarNavItem[] => {
-  const improved = useText(Locale.NavUpdates)
+const useNavigation = (updates: number | undefined, parents: readonly ParentLinks[], apps: boolean): SidebarNavItem[] => {
+  const [improved, others] = [useText(Locale.NavUpdates), useText(Locale.NavApps)]
+  const [procedures, bylaws, changed] = [useText(Locale.NavPoliciesAndProcedures), useText(Locale.NavBylaws), useText(Locale.NavParentChanges)]
   return [
   {
     title: useText(Locale.NavInForce),
     items: [
       { title: useText(Locale.NavOverview), href: '/' },
       { title: useText(Locale.Checklist), href: '/checklist' },
-      { title: useText(Locale.NavPoliciesAndProcedures), href: '/procedures' },
+      // The bylaws come first: every policy and procedure is made under them.
       { title: useText(Locale.NavBylaws), href: '/bylaws' },
+      { title: useText(Locale.NavPoliciesAndProcedures), href: '/procedures' },
+      { title: useText(Locale.NavPrograms), href: '/programs' },
       { title: useText(Locale.NavVersions), href: '/versions' },
       { title: useText(Locale.AskAgent), href: '/ask' },
     ],
@@ -36,18 +48,29 @@ const useNavigation = (updates: number | undefined): SidebarNavItem[] => {
     items: [
       { title: useText(Locale.NavDrafts), href: '/drafts' },
       { title: useText(Locale.NavStructure), href: '/structure' },
+      ...(apps ? [{ title: others, href: '/apps' }] : []),
       ...(updates === undefined ? [] : [{ title: improved, href: '/updates', count: updates }]),
     ],
   },
+  // Each organization this one follows, by its name: what its members are held to as well, and is changed there.
+  ...parents.map(({ id, name, documents, changes }) => ({
+    title: name,
+    items: [
+      ...(documents.includes('bylaws') ? [{ title: bylaws, href: `/parents/${id}/bylaws` }] : []),
+      ...(documents.includes('procedures') ? [{ title: procedures, href: `/parents/${id}/procedures` }] : []),
+      ...(changes ? [{ title: changed, href: `/parents/${id}/changes` }] : []),
+    ],
+  })),
   ]
 }
 
 /** The page in the sidebar that one further in belongs to. */
 const listedFor = (segments: string[]): string => {
-  const [first, second] = segments
+  const [first, second, third] = segments
   // What somebody picked off the checklist, before it is in any draft.
   if (first === 'drafts' && second === 'new') return '/checklist'
   if (first === 'policies') return '/procedures'
+  if (first === 'parents') return `/parents/${second}/${third === 'policies' ? 'procedures' : third}`
   return first ? `/${first}` : '/'
 }
 
@@ -63,6 +86,8 @@ export function Frame({
   account,
   member,
   updates,
+  parents = [],
+  apps = false,
   children,
 }: {
   brand: Brand | undefined
@@ -72,12 +97,16 @@ export function Frame({
   member: boolean
   /** How many things there are to look over in `/updates`, for whoever can; none for anybody else. */
   updates?: number
+  /** The organizations whose documents apply here too, for a member. */
+  parents?: ParentLinks[]
+  /** Whether there are other apps that go by these documents. */
+  apps?: boolean
   children: ReactNode
 }) {
   // From the route, not the address: a rewrite makes those two, and only the
   // browser knows the second.
   const segments = useSelectedLayoutSegments() ?? []
-  const navigation = useNavigation(updates)
+  const navigation = useNavigation(updates, parents, apps)
   useThemeOnPage()
   const procedures = useText(Locale.Procedures)
   const menu = useText(Locale.Menu)

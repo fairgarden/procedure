@@ -7,10 +7,12 @@ import '@fontsource/great-vibes/400.css'
 import { Ground } from '@fairgarden/design/foundations/ground'
 import { ClientProvider } from '@fairgarden/design/utils/ClientProvider'
 import { DocumentHead } from '@fairgarden/design/utils/document'
+import { appsOf } from '@fairgarden/procedure/lib/apps'
 import { GROUND, SCALES } from '@fairgarden/procedure/lib/ground'
 import { href, idHref, type Place } from '@fairgarden/procedure/lib/href'
 import { indicators } from '@fairgarden/procedure/lib/indicators'
 import { countOf } from '@fairgarden/procedure/lib/handbook/updates'
+import { followedBy } from '@fairgarden/procedure/lib/parents'
 import { brandOf } from '@fairgarden/procedure/lib/site-brand'
 import { updatesNow } from '@fairgarden/procedure/lib/updates-page'
 import { Frame } from '@fairgarden/procedure/lib/ui/Frame'
@@ -64,6 +66,15 @@ export default indicators.layout(async ({ children, params, locale, prefs }) => 
   const who = session ?? outsider
   // For whoever can change the documents: what is there to look over of what they were written from.
   const updates = standing?.drafts ? countOf((await updatesNow(site.tenant, standing)).updates) : undefined
+  const parents = session
+    ? (await followedBy(site)).organizations.map(({ id, name, handbook, waiting }) => ({
+        id,
+        name,
+        documents: [...(handbook.pnp.chapters.length > 0 ? ['procedures' as const] : []), ...(handbook.bylaws.articles.length > 0 ? ['bylaws' as const] : [])],
+        changes: waiting !== undefined,
+      }))
+    : []
+  const apps = session !== undefined && (await appsOf(site)).length > 0
   return (
     // The ground is on <html> too, for what is outside the body: the gutter
     // the scrollbar has to itself, and past the end of the page.
@@ -77,6 +88,8 @@ export default indicators.layout(async ({ children, params, locale, prefs }) => 
           <Frame
             updates={updates}
             brand={await brandOf(site, place)}
+            parents={parents}
+            apps={apps}
             member={session !== undefined}
             account={
               who

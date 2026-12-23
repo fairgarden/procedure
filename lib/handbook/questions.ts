@@ -22,7 +22,7 @@ interface Asked {
   /** "How often do you meet?" */
   label: string
   note?: string
-  /** Only asked when another, a choice, is answered one of these ways. What it writes makes no use of it otherwise. */
+  /** Only asked when another, of those there are to pick from, is answered one of these ways. What it writes makes no use of it otherwise. */
   when?: { question: Id; is: readonly string[] }
   /** Nor when another, a choice that is itself asked, is answered one of these ways, which leaves nothing to ask. */
   unless?: { question: Id; is: readonly string[] }
@@ -64,6 +64,10 @@ export type Question =
       needed?: true
       /** It is the group's own name that is asked for. */
       named?: true
+      /** Somebody who does something here: whoever there is already is offered. See `who.ts`. */
+      who?: true
+      /** The committees whose work it most often is, by name and likeliest first: the first the group has is the answer already picked. */
+      suits?: readonly string[]
       /** It is that of the organization this one is a part of, or supports: said once, it is there for each question that asks for it. */
       theirs?: true
       /** How long an answer can be, where it goes in something shorter than most. */
@@ -72,11 +76,13 @@ export type Question =
       value: string
       elsewhere?: string
     })
+  /** A time of day, on a 24-hour clock: "18:30". */
+  | (Asked & { kind: 'time'; value: string })
   /** A short list of things with the same few parts: officers, each with a title and what they do. */
   | (Asked & {
       kind: 'rows'
-      /** One with `options` is picked from: the first, where none was. */
-      columns: readonly { id: Id; label: string; options?: readonly Option[] }[]
+      /** One with `options` is picked from: the first, where none was. One that asks `who` offers whoever there is, or only the committees. */
+      columns: readonly { id: Id; label: string; options?: readonly Option[]; who?: true | 'committees' }[]
       value: readonly Readonly<Record<string, string>>[]
       elsewhere?: readonly Readonly<Record<string, string>>[]
       most: number
@@ -90,10 +96,15 @@ export interface Answers {
   /** The unit a number was answered in, of those it offers: its usual one where it was not said. */
   unit(id: Id): string
   text(id: Id): string
+  /** On a 24-hour clock: "18:30". */
+  time(id: Id): string
   rows(id: Id): Record<string, string>[]
 }
 
 type NumberQuestion = Extract<Question, { kind: 'number' }>
+
+/** As a time field sends one. Apart from `model.ts`, which no form in a browser loads. */
+const TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/
 
 /** Where the unit a number was answered in is sent, and kept, beside it. */
 export const unitKey = (id: Id): Id => `${id}-unit`
@@ -137,6 +148,11 @@ export const readAnswers = (questions: readonly Question[], given: (id: Id) => u
       const { optional, value, lines, most = lines ? 4000 : 200 } = of(id, 'text')
       return line(given(id), most) || (optional ? '' : value)
     },
+    time(id) {
+      const { value } = of(id, 'time')
+      const sent = given(id)
+      return typeof sent === 'string' && TIME.test(sent.trim()) ? sent.trim() : value
+    },
     rows(id) {
       const { columns, most } = of(id, 'rows')
       const rows = given(id)
@@ -178,7 +194,7 @@ export const isAsked = (questions: readonly Question[], { when, unless }: Pick<Q
     const other = questions.find(({ id }) => id === question)
     if (!other) return false
     const said = answered(other)
-    return typeof said === 'string' && is.includes(said) && isAsked(questions, other, answered)
+    return [said].flat().some((one) => typeof one === 'string' && is.includes(one)) && isAsked(questions, other, answered)
   }
   return (!when || answers(when)) && !(unless && answers(unless))
 }
@@ -186,7 +202,7 @@ export const isAsked = (questions: readonly Question[], { when, unless }: Pick<Q
 /** The ones there is nothing to write without, and that were asked and left empty. */
 export const unanswered = (questions: readonly Question[], answers: Answers): Id[] =>
   questions.flatMap((question) =>
-    question.kind === 'text' && question.needed && !answers.text(question.id) && isAsked(questions, question, (other) => (other.kind === 'choice' ? answers.choice(other.id) : undefined)) ? [question.id] : []
+    question.kind === 'text' && question.needed && !answers.text(question.id) && isAsked(questions, question, (other) => (other.kind === 'choice' || other.kind === 'several' ? answers[other.kind](other.id) : undefined)) ? [question.id] : []
   )
 
 /** Every question as it is already answered. */
@@ -275,6 +291,8 @@ export const answeredAs = (questions: readonly Question[], said: Said | undefine
         return { ...question, ...marked, value: answers.number(question.id), ...(question.units ? { units: { ...question.units, value: answers.unit(question.id) } } : {}) }
       case 'text':
         return { ...question, ...marked, value: answers.text(question.id) }
+      case 'time':
+        return { ...question, ...marked, value: answers.time(question.id) }
       case 'rows':
         return { ...question, ...marked, value: answers.rows(question.id) }
     }

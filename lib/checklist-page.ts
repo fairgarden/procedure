@@ -4,12 +4,14 @@ import { checklistOf, othersOf, isOpen, settledIn, standingOfItem, type Item } f
 import type { Standing } from '@fairgarden/procedure/lib/handbook/basics'
 import { evaluatorFor } from '@fairgarden/procedure/lib/bundles'
 import { inconsistenciesOf, settledSince } from '@fairgarden/procedure/lib/handbook/inconsistencies'
+import { clashesIn, type Clash } from '@fairgarden/procedure/lib/handbook/meeting-days'
 import { disagreementsIn, type Disagreement } from '@fairgarden/procedure/lib/handbook/overlaps'
 import { suggestionsIn, type MoveSuggestion } from '@fairgarden/procedure/lib/handbook/suggestions'
 import { asTheyAre, keptIn } from '@fairgarden/procedure/lib/kept'
 import type { About, Handbook, Inconsistency } from '@fairgarden/procedure/lib/handbook/model'
 import { worksOn, type Standing as Person } from '@fairgarden/procedure/lib/people'
 import type { Draft } from '@fairgarden/procedure/lib/schema'
+import type { Site } from '@fairgarden/procedure/lib/site'
 
 /**
  * Where an item stands on a list: as `standingOfItem` says, or `drafting`,
@@ -42,10 +44,10 @@ const becauseIn = (handbook: Handbook, id: string): { because?: string } => {
  * still being drafted.
  */
 export const listedIn = (handbook: Handbook, draft: string, adopted?: Handbook): Listed[] => {
-  const before = adopted && settledIn(adopted)
   return checklistOf(handbook).map((item) => {
     const standing = standingOfItem(handbook, item)
-    const drafting = before !== undefined && standing === 'settled' && !before.has(item.id)
+    // Asked of what is in force by the item itself: one that a parent asks for is not on the list of documents that do not say what it asks.
+    const drafting = adopted !== undefined && standing === 'settled' && standingOfItem(adopted, item) !== 'settled'
     return { item, standing: drafting ? 'drafting' : standing, href: `/drafts/${draft}/checklist/${item.id}`, ...(standing === 'unneeded' ? becauseIn(handbook, item.id) : {}) }
   })
 }
@@ -104,6 +106,8 @@ export interface ChecklistNow extends InForce {
   inconsistencies: ListedInconsistency[]
   /** Where two policies in force have somebody different decide the same thing, as the compiled policies answer: see `overlaps.ts`. */
   disagreements: Disagreement[]
+  /** Regular meetings on the same day as one of an organization it is a part of, or two of its own at once: see `meeting-days.ts`. */
+  clashes: Clash[]
   /** Sections of the bylaws that would be easier to keep up to date in the P&P, but what the group put aside: see `suggestions.ts`. */
   suggestions: MoveSuggestion[]
   /** While nothing is in force yet, the draft they are writing: what they check off goes in it, and the list is of it. */
@@ -116,14 +120,15 @@ export interface ChecklistNow extends InForce {
  * group with nothing in force has one set of documents to write, and not a
  * draft for each thing on the list.
  */
-export const checklistNow = async (tenant: string, person: Person): Promise<ChecklistNow> => {
+export const checklistNow = async (site: Site, person: Person): Promise<ChecklistNow> => {
+  const { tenant } = site
   const [found, drafts, kept] = await Promise.all([inForce(tenant), draftsOf(tenant), keptIn(tenant)])
-  const now = { ...found, handbook: await asTheyAre(tenant, found.handbook) }
+  const now = { ...found, handbook: await asTheyAre(site, found.handbook) }
   const writing = now.adoption ? undefined : writingOf(drafts, person)
   if (writing) {
-    const handbook = await asTheyAre(tenant, await draftHandbook(writing))
+    const handbook = await asTheyAre(site, await draftHandbook(writing))
     const inconsistencies = inconsistenciesOf(handbook).map((inconsistency): ListedInconsistency => ({ inconsistency, standing: 'open', href: `/drafts/${writing.id}/inconsistencies` }))
-    return { ...now, drafts, writing, listed: listedIn(handbook, writing.id, now.handbook), others: othersIn(handbook, `/drafts/${writing.id}/checklist`), about: aboutOf(handbook), inconsistencies, disagreements: [], suggestions: suggestionsIn(handbook, kept) }
+    return { ...now, drafts, writing, listed: listedIn(handbook, writing.id, now.handbook), others: othersIn(handbook, `/drafts/${writing.id}/checklist`), about: aboutOf(handbook), inconsistencies, disagreements: [], clashes: clashesIn(handbook), suggestions: suggestionsIn(handbook, kept) }
   }
   const open = checklistOf(now.handbook).map((item) => ({ item, standing: standingOfItem(now.handbook, item) }))
   const noted = inconsistenciesOf(now.handbook)
@@ -131,7 +136,7 @@ export const checklistNow = async (tenant: string, person: Person): Promise<Chec
     open.some(({ standing }) => isOpen(standing)) || noted.length > 0
       ? await Promise.all(
           drafts.slice(0, READ).map(async (draft) => {
-            const handbook = await draftHandbook(draft)
+            const handbook = await asTheyAre(site, await draftHandbook(draft))
             return { draft, handbook, done: settledIn(handbook) }
           })
         )
@@ -158,5 +163,5 @@ export const checklistNow = async (tenant: string, person: Person): Promise<Chec
     const { id, title } = there.draft
     return { inconsistency, standing: 'drafting', draft: title, href: worksOn(person, there.draft) ? `/drafts/${id}/inconsistencies` : `/drafts/${id}` }
   })
-  return { ...now, drafts, listed, others: othersIn(now.handbook, '/drafts/new'), about: aboutOf(now.handbook), inconsistencies, disagreements: await disagreementsInForce(tenant, now), suggestions: suggestionsIn(now.handbook, kept) }
+  return { ...now, drafts, listed, others: othersIn(now.handbook, '/drafts/new'), about: aboutOf(now.handbook), inconsistencies, disagreements: await disagreementsInForce(tenant, now), clashes: clashesIn(now.handbook), suggestions: suggestionsIn(now.handbook, kept) }
 }

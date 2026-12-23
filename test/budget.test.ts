@@ -179,7 +179,8 @@ describe('the budget', () => {
     // One that only has another name now spends nothing until the budget says so, and that is all.
     expect(having(({ committees }) => void (committees['events-committee'].name = 'Parties Committee'))).toMatchObject({ lead: true })
     expect(having(({ committees }) => void (committees['events-committee'].name = 'Parties Committee')).members).toBeUndefined()
-    expect(having((after) => void addCommittee(after, 'Parties Committee')).members).toBeUndefined()
+    // Another committee is the members' to create, and goes back on none of it.
+    expect(having((after) => void addCommittee(after, 'Parties Committee')).members).toBe('adopt')
   })
 
   it('is its parent’s members’ who adopted it there, and not for those who follow them to vote on', () => {

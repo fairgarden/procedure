@@ -25,7 +25,7 @@ const HELP: Starter = asked({
     { id: 'who', kind: 'text', optional: true, label: 'Who is it for?', note: 'Finish the sentence: somebody can have it if… Left empty, it is for anyone who asks.', example: 'they live in the neighborhoods the group serves', value: 'they live in the area the group serves' },
     { id: 'need', kind: 'choice', label: 'How does the group know that they need it?', options: options({ asks: ['It does not ask', 'Nobody is embarrassed, and nobody has to check.'], says: 'They say so, and are believed', shows: 'They show something, as a letter or a pay stub' }), value: 'says' },
     { id: 'times', kind: 'number', label: 'How often can somebody have it?', note: 'With 0, as often as they need.', min: 0, max: 31, value: 0, units: { options: options({ month: 'times a month', year: 'times a year', week: 'times a week' }), value: 'month' } },
-    { id: 'decides', kind: 'text', more: true, label: 'Who decides when it is not clear?', value: 'whoever is in charge that day' },
+    { id: 'decides', kind: 'text', who: true, more: true, label: 'Who decides when it is not clear?', value: 'whoever is in charge that day' },
     { id: 'urgent', kind: 'choice', more: true, label: 'Does somebody in real trouble get it whatever the rest says?', options: yesOrNo, value: 'yes' },
   ],
   fill(answers) {
@@ -77,7 +77,7 @@ const SIGNING_UP: Starter = asked({
     { id: 'from', kind: 'number', label: 'From what age?', unit: 'years', note: 'With 0, any age.', min: 0, max: 99, value: 0 },
     { id: 'to', kind: 'number', label: 'Up to what age?', unit: 'years', note: 'With 0, there is no most.', min: 0, max: 99, value: 0 },
     { id: 'takes', kind: 'several', label: 'What else does it take?', options: options({ form: 'A form is signed, by a parent for a child', fee: 'The fee is paid, or lowered to nothing', health: 'A doctor has said that they are fit for it' }), value: ['form', 'fee'] },
-    { id: 'keeps', kind: 'text', more: true, label: 'Who keeps the list?', value: 'whoever runs it' },
+    { id: 'keeps', kind: 'text', who: true, more: true, label: 'Who keeps the list?', value: 'whoever runs it' },
   ],
   fill(answers) {
     const what = phrase(answers.text('what'))
@@ -171,7 +171,7 @@ const LOWERED: Starter = asked({
   topic: 'programs',
   chapter: 'Programs',
   questions: [
-    { id: 'approves', kind: 'text', label: 'Who do they ask?', value: 'the treasurer' },
+    { id: 'approves', kind: 'text', who: true, label: 'Who do they ask?', value: 'the treasurer' },
     { id: 'proof', kind: 'choice', label: 'Do they have to show anything?', options: options({ no: 'No: they say what they can pay', yes: 'Yes, as a pay stub or a letter' }), value: 'no' },
   ],
   fill(answers) {
@@ -206,7 +206,7 @@ const AWARDS: Starter = asked({
   topic: 'programs',
   chapter: 'Grants we give',
   questions: [
-    { id: 'chooses', kind: 'text', label: 'Who chooses?', value: 'three people the executive committee names' },
+    { id: 'chooses', kind: 'text', who: true, label: 'Who chooses?', value: 'three people the executive committee names' },
     { id: 'report', kind: 'choice', label: 'Does whoever has it say afterwards what came of it?', options: yesOrNo, value: 'yes' },
     { id: 'again', kind: 'number', more: true, label: 'How many years in a row can the same person or group have one?', unit: 'years', note: 'With 0, there is no limit.', min: 0, max: 10, value: 0 },
   ],
@@ -247,7 +247,7 @@ const ADJUSTING: Starter = asked({
   topic: 'programs',
   chapter: 'Programs',
   questions: [
-    { id: 'asks', kind: 'text', label: 'Who do they ask?', value: 'the secretary' },
+    { id: 'asks', kind: 'text', who: true, label: 'Who do they ask?', value: 'the secretary' },
     { id: 'within', kind: 'number', label: 'How soon are they answered?', unit: 'days', min: 1, max: 30, value: 5 },
   ],
   fill(answers) {
@@ -283,7 +283,7 @@ const STAYING_AWAY: Starter = asked({
   chapter: 'People we help',
   questions: [
     { id: 'most', kind: 'number', label: 'For how long at most, before it is looked at again?', unit: 'days', min: 1, max: 365, value: 30 },
-    { id: 'looks', kind: 'text', label: 'Who looks at it again, when they ask?', value: 'somebody who was not there' },
+    { id: 'looks', kind: 'text', who: true, label: 'Who looks at it again, when they ask?', value: 'somebody who was not there' },
   ],
   fill(answers) {
     const [most, looks] = [answers.number('most'), phrase(answers.text('looks'))]
@@ -325,7 +325,7 @@ const OUTSIDE_COMPLAINT: Starter = asked({
   topic: 'programs',
   chapter: 'People we help',
   questions: [
-    { id: 'told', kind: 'text', label: 'Who do they tell?', value: 'the president' },
+    { id: 'told', kind: 'text', who: true, label: 'Who do they tell?', value: 'the president' },
     { id: 'within', kind: 'number', label: 'How soon are they answered?', unit: 'days', min: 1, max: 60, value: 10 },
     { id: 'next', kind: 'text', more: true, label: 'And if they are not happy with the answer?', value: 'the executive committee' },
   ],

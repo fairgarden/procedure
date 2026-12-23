@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { breakWords } from './breaks.ts'
 import { policiesOf, responsibilitiesOf } from './authority.ts'
 import { namesSomebody, shownBy } from './readers.ts'
+import { isForm, partsOfForm, type FormPolicy } from './form.ts'
 import { agreementNamed, agreementsIn, answeredByProcedure, packageOfStandard, standardNamed, standardPackage, standardsIn } from './standards.ts'
 import { itemText, letterFor, policyText, reasonFor, situationInEnglish, type EnglishOptions } from './english.ts'
 import {
@@ -1017,16 +1018,44 @@ const choiceRego = (policy: ChoicePolicy, options: RegoOptions): string[][] => {
   return blocks
 }
 
+/**
+ * What a form is made of, and whether it is filled in: the same whichever form
+ * it is, since each question says how it is answered. An answer is told by the
+ * question's id: words, `yes` or `no`, the id of an option, or a list of them.
+ */
+const formBlocks = (policy: FormPolicy, options: RegoOptions): string[][] => [
+  dataRule('form', partsOfForm(policy, options), ['The form, from the top of the page to its foot.']),
+  [
+    ...comment('The questions that need an answer and have none, of those that are asked.'),
+    'unanswered contains id if {',
+    '\tsome id, question in terms',
+    '\tquestion.required',
+    '\tis_asked(question)',
+    '\tnot id in answered',
+    '}',
+  ],
+  ['is_asked(question) if not question.when'],
+  ['is_asked(question) if input.facts[question.when.question] in question.when.is'],
+  [...comment('The questions that have one, each as it is answered.'), 'answered contains id if {', '\tsome id, question in terms', '\tis_answer(question, input.facts[id])', '}'],
+  ['is_answer(question, said) if {', '\tquestion.answer in {"line", "paragraph", "phone", "address"}', '\tis_string(said)', '\tsaid != ""', '}'],
+  ['is_answer(question, said) if {', '\tquestion.answer == "yes-no"', '\tsaid in {"yes", "no"}', '}'],
+  ['is_answer(question, "yes") if question.answer == "agree"'],
+  ['is_answer(question, said) if {', '\tquestion.answer == "one"', '\tsome option in question.options', '\toption.id == said', '}'],
+  ['is_answer(question, said) if {', '\tquestion.answer == "several"', '\tsome option in question.options', '\toption.id in said', '}'],
+]
+
 const statementRego = (policy: StatementPolicy, options: RegoOptions): string[][] => {
   const words = policyText(policy, options)
+  const asks = isForm(policy)
   return [
     ...header(policy, options),
     [
       ...metadata({ title: policy.title || policy.id, description: words, entrypoint: true, custom: { kind: 'statement', topic: policy.topic, ...termsOf(policy), ...(options.standards?.has(policy.id) ? { standard: options.standards.get(policy.id) } : {}), ...(options.clauses?.has(policy.id) ? { clause_of: options.clauses.get(policy.id) } : {}), ...(policy.bindsFollowers ? { binds_followers: true } : {}), ...(policy.binds ? { binds: policy.binds.who } : {}) } }),
-      'decision := {"statement": statement, "terms": terms}',
+      asks ? 'decision := {"statement": statement, "terms": terms, "form": form, "unanswered": unanswered}' : 'decision := {"statement": statement, "terms": terms}',
     ],
     wordsRule('statement', words, ['What it says, in words.']),
     ...(policy.terms?.length ? termBlocks(policy) : [[...comment('It settles nothing a program could read by itself: only its words.'), 'terms := {}']]),
+    ...(asks ? formBlocks(policy, options) : []),
   ]
 }
 
@@ -1039,8 +1068,15 @@ export const policyToRego = (policy: Policy, options: RegoOptions): string => {
   // Whose the task it makes somebody's is, for procedure's own policies to put together with the rest.
   const responsible = options.responsibilities?.get(policy.id)
   if (responsible) blocks.push(dataRule('responsibilities', responsible, ['Whose the task it makes somebody’s is: see org.fairgarden.authorities.policies.responsibilities.']))
-  return render(blocks)
+  // Words are as long as they are: a form that asks much, and says much on the way. A rule that long is another matter.
+  return policy.kind === 'statement' ? longAsItIs(render(blocks)) : render(blocks)
 }
+
+/** From how many lines Regal would have a file be two. */
+const LONG = 500
+
+/** A file that is as long as what it keeps, as a group's answers or its words: there is nowhere else for any of it to be. */
+export const longAsItIs = (text: string): string => (text.split('\n').length > LONG ? text.replace(/^(package \S+)$/m, '$1 # regal ignore:file-length') : text)
 
 /** A plain value as Rego, its keys in order. */
 export const regoValue = (value: unknown): string => {

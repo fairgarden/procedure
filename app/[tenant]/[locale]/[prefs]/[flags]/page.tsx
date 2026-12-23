@@ -8,6 +8,7 @@ import { signInHref, type Place } from '@fairgarden/procedure/lib/href'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { followedBy } from '@fairgarden/procedure/lib/parents'
 import { Checklist } from '@fairgarden/procedure/lib/ui/Checklist'
+import { ClashList } from '@fairgarden/procedure/lib/ui/Clashes'
 import { DisagreementList, InconsistencyList } from '@fairgarden/procedure/lib/ui/Inconsistencies'
 import { KeepAll, SuggestionList } from '@fairgarden/procedure/lib/ui/Suggestions'
 import { Folded } from '@fairgarden/procedure/lib/ui/Folds'
@@ -65,7 +66,7 @@ export default async function Home({ params, searchParams }: PageProps & { searc
     )
   }
 
-  const { adoption, handbook, drafts, listed, inconsistencies, disagreements, suggestions, writing, about } = await checklistNow(site.tenant, standing)
+  const { adoption, handbook, drafts, listed, inconsistencies, disagreements, clashes, suggestions, writing, about } = await checklistNow(site, standing)
   const followed = await followedBy(site)
   const due = adoption && standing.drafts ? await worthLookingOver(site.tenant, handbook) : []
   const { organization, bylaws, procedures, policies } = handbook
@@ -136,6 +137,17 @@ export default async function Home({ params, searchParams }: PageProps & { searc
       </Section>
     ) : null
 
+  // A regular meeting that some of the people at it have to be at another during, or on the same evening as.
+  const clashing =
+    clashes.length > 0 ? (
+      <Section title={<Locale.ClashesTitle count={clashes.length} />}>
+        <p>
+          <Locale.ClashesAbout />
+        </p>
+        <ClashList clashes={clashes} href={({ ours }) => (writing ? `/drafts/${writing.id}/policies/${ours.policy}` : `/policies/${ours.policy}`)} />
+      </Section>
+    ) : null
+
   // What would be easier to keep up to date in the P&P: a few at a time, for whoever can move them, and each to keep where it is.
   const SUGGESTED = 3
   const suggesting =
@@ -165,6 +177,11 @@ export default async function Home({ params, searchParams }: PageProps & { searc
       lede={!adoption ? writing ? <Locale.OverviewLedeWriting /> : <Locale.OverviewLedeNew /> : organization.name ? <Locale.OverviewLede organization={organization.name} /> : <Locale.OverviewLedeUnnamed />}
     >
       {failed}
+      {standing.advisor ? (
+        <Note>
+          <Locale.YouAdvise />
+        </Note>
+      ) : null}
       {standing.drafts ? followed.organizations.map((parent) => <WaitingNotice key={parent.id} parent={parent} organization={organization} now={new Date()} />) : null}
       <ToSign handbook={handbook} followed={followed} session={session} standing={standing} place={place} />
       {start}
@@ -174,15 +191,16 @@ export default async function Home({ params, searchParams }: PageProps & { searc
           <p>
             <Locale.UpkeepListAbout />
           </p>
-          <UpkeepList due={due.slice(0, FEW)} place={place} handbook={handbook} />
+          <UpkeepList confirms={!standing.advisor} due={due.slice(0, FEW)} place={place} handbook={handbook} />
           {due.length > FEW ? (
             <Folded title={<Locale.UpkeepMore count={due.length - FEW} />}>
-              <UpkeepList due={due.slice(FEW)} place={place} handbook={handbook} />
+              <UpkeepList confirms={!standing.advisor} due={due.slice(FEW)} place={place} handbook={handbook} />
             </Folded>
           ) : null}
         </Section>
       ) : null}
       {disagreeing}
+      {clashing}
       {suggesting}
       {adoption ? (
         <Section title={<Locale.NavInForce />}>
@@ -190,6 +208,7 @@ export default async function Home({ params, searchParams }: PageProps & { searc
             <Locale.InForceSince number={adoption.number} date={localTo(organization, adoption.adoptedAt)} />
           </Note>
           <Rows>
+            <Row level={3} href="/bylaws" title={<Locale.Bylaws />} meta={<Locale.CountArticles count={bylaws.articles.length} />} />
             <Row
               level={3}
               href="/procedures"
@@ -201,7 +220,6 @@ export default async function Home({ params, searchParams }: PageProps & { searc
                 </>
               }
             />
-            <Row level={3} href="/bylaws" title={<Locale.Bylaws />} meta={<Locale.CountArticles count={bylaws.articles.length} />} />
             {followed.organizations.map(({ id, name, handbook: theirs }) => (
               <Row
                 key={id}

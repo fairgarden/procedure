@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest'
-import { readLocal } from '../lib/forms/outline.ts'
+import { readLocal } from '../lib/forms/local.ts'
+import { withAsks } from '../lib/handbook/asks.ts'
 import { buildBasic, setUnneeded, usualAnswers } from '../lib/handbook/basics.ts'
-import { candidatesIn, checklistOf, copyTheirs, couldSettle, draftedItems, everyItemOf, isOpen, itemIn, retitled, settledIn, settleWith, standingOfItem, titleFor, writeItem, writtenFor } from '../lib/handbook/checklist.ts'
+import { candidatesIn, checklistOf, copyTheirs, couldSettle, draftedItems, everyItemOf, isOpen, itemIn, retitled, settledIn, settleWith, standingOfItem, titleFor, writeItem, writtenFor, type Item } from '../lib/handbook/checklist.ts'
 import { follow } from '../lib/handbook/inherit.ts'
 import { emptyHandbook, Handbook, type PermissionPolicy } from '../lib/handbook/model.ts'
 import { setLeads } from '../lib/handbook/bodies.ts'
@@ -46,7 +47,9 @@ describe('the checklist', () => {
       const all = everyItemOf(handbook)
       expect([...settledIn(handbook)]).toEqual(all.filter((item) => standingOfItem(handbook, item) === 'settled').map(({ id }) => id))
       expect(settledIn(handbook).has('meetings')).toBe(true)
-      for (const item of all) expect(itemIn(handbook, item.id)).toEqual(item)
+      // What the committees' questions do with their answers is made each time: the rest of it is the same.
+      const plain = (item: Item | undefined) => item && { ...item, form: item.form?.questions }
+      for (const item of all) expect(plain(itemIn(handbook, item.id))).toEqual(plain(item))
     }
   })
 
@@ -59,12 +62,14 @@ describe('the checklist', () => {
   })
 
   test('every procedure on it has an example that settles it, and reads back', () => {
-    for (const item of checklistOf(blank()).filter(({ place }) => place === 'pnp')) {
+    for (const item of checklistOf(blank()).filter(({ place, makes }) => place === 'pnp' && !makes)) {
       const handbook = blank()
       expect(item.starters, item.id).toHaveLength(1)
       addStarter(handbook, item.starters[0].id)
       expect(standing(handbook, item.id), item.id).toBe('settled')
-      expect(writtenFor(handbook, item).procedures.length, item.id).toBeGreaterThan(0)
+      const { procedures, policies } = writtenFor(handbook, item)
+      // Who began it, what somebody who wants to join is asked, and who looks after an app: none of them takes steps.
+      expect((['founding-agreement', 'membership-application', 'looking-after-our-apps'].includes(item.id) ? policies : procedures).length, item.id).toBeGreaterThan(0)
       expect(Handbook.parse(handbook)).toEqual(handbook)
     }
   })
@@ -155,6 +160,15 @@ describe('a draft’s checklist', () => {
     expect(listedIn(draft, 'd1').find(({ item }) => item.id === 'meetings')!.standing).toBe('settled')
     // With nothing in force yet, all it settles is still being drafted.
     expect(listedIn(draft, 'd1', blank()).find(({ item }) => item.id === 'who-belongs')!.standing).toBe('drafting')
+  })
+
+  test('counts what a parent asks, and is in force, as done: whoever reads what is in force need not know what is asked', () => {
+    const adopted = blank()
+    adopted.policies.checks = { id: 'checks', title: 'Two to sign', topic: 'money', kind: 'statement', text: 'Two people sign.', standard: 'finances.fairgarden.org/policies/account-signatures' }
+    adopted.bylaws.articles.push({ id: 'money', title: 'Money', sections: [{ id: 'checks', title: 'Checks', policy: 'checks' }] })
+    const asks = [{ id: 'garden-money', title: 'Money in the open', place: 'pnp' as const, starter: 'money-in-the-open' }]
+    const draft = withAsks(structuredClone(adopted), [{ id: 'trust', name: 'Land Trust', asks, handbook: blank() }])
+    expect(listedIn(draft, 'd1', adopted).find(({ item }) => item.id === 'garden-money')!.standing).toBe('settled')
   })
 })
 
@@ -261,6 +275,25 @@ describe('what a parent asks', () => {
     addStarter(handbook, 'officers')
     expect(handbook.bylaws.articles.slice(0, before.length)).toEqual(before)
     expect(handbook.bylaws.articles.filter(({ title }) => title === 'Officers')).toHaveLength(2)
+  })
+
+  test('is settled by what settles everybody’s, where it stands in for that, and by the bylaws as much as anywhere', () => {
+    const handbook = blank()
+    // Written long before it had a checklist: under names of its own, which say what they are.
+    const says = (id: string, topic: 'events' | 'money', standard: string) => void (handbook.policies[id] = { id, title: id, topic, kind: 'statement', text: 'As we have always done it.', standard })
+    const theirs = parent()
+    const asks = [
+      { id: 'holding-an-event', title: 'Events in the garden', place: 'pnp' as const, starter: 'partners-and-outside-help' },
+      { id: 'garden-money', title: 'Money in the open', place: 'pnp' as const, starter: 'money-in-the-open' },
+    ]
+    const stands = (id: string) => standing(withAsks(handbook, [{ id: 'trust', name: 'Land Trust', asks, handbook: theirs }]), id)
+    expect([stands('holding-an-event'), stands('garden-money')]).toEqual(['open', 'open'])
+
+    says('our-parties', 'events', 'events.fairgarden.org/policies/event-approval')
+    handbook.pnp.chapters.push({ id: 'parties', title: 'Parties', policies: ['our-parties'], procedures: [] })
+    says('two-to-sign', 'money', 'finances.fairgarden.org/policies/account-signatures')
+    handbook.bylaws.articles.push({ id: 'money', title: 'Money', sections: [{ id: 'checks', title: 'Checks', policy: 'two-to-sign' }] })
+    expect([stands('holding-an-event'), stands('garden-money')]).toEqual(['settled', 'settled'])
   })
 
   test('is written by a form, which keeps the items it was given and takes only examples that are there', () => {

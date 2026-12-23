@@ -7,15 +7,14 @@ import { followedOf } from '@fairgarden/procedure/lib/followed-page'
 import { bindingsOnUs } from '@fairgarden/procedure/lib/handbook/bindings'
 import { simulationOf } from '@fairgarden/procedure/lib/handbook/simulation'
 import { newestOf } from '@fairgarden/procedure/lib/parents'
+import { titledAs } from '@fairgarden/procedure/lib/page-title'
 import { BindingOnUs } from '@fairgarden/procedure/lib/ui/BindingSections'
 import { PolicyDetails } from '@fairgarden/procedure/lib/ui/PolicyDetails'
 import { askParentPolicy } from '../../../../policies/actions'
 
 type Props = { params: Promise<{ tenant: string; locale: string; parent: string; policy: string }> }
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { title: await Locale.PoliciesAndProcedures.text() }
-}
+export const generateMetadata = async ({ params }: Pick<Props, 'params'>): Promise<Metadata> => titledAs(params, 'policies', (await params).policy)
 
 /** One policy of an organization that this one follows: to read, and to try, as one of its own is. */
 export default async function ParentPolicyPage({ params }: Props) {

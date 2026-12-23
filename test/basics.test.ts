@@ -73,6 +73,8 @@ const variations = (question: Question): unknown[] => {
       return [[], ...question.options.map(({ value }) => [value]), question.options.map(({ value }) => value)]
     case 'number':
       return [String(question.min), String(question.max)]
+    case 'time':
+      return ['00:00', '12:00', '23:45', 'half past six']
     case 'text':
       return ['', 'Something else, in their own words: quotes ", colons: and all.']
     case 'rows':
@@ -93,11 +95,11 @@ describe('the basics', () => {
     expect(new Set(BASICS.map(({ id }) => id)).size).toBe(BASICS.length)
     for (const basic of BASICS) {
       expect(basic.questions.length, basic.id).toBeGreaterThanOrEqual(3)
-      // Asked at once, that is: some only come up with another's answer.
-      expect(basic.questions.filter(({ when }) => !when).length, basic.id).toBeLessThanOrEqual(8)
+      // Asked at once, that is: some only come up with another's answer. A meeting has a day, a time, and who runs it.
+      expect(basic.questions.filter(({ when }) => !when).length, basic.id).toBeLessThanOrEqual(basic.id === 'meetings' ? 9 : 8)
       for (const { when } of basic.questions) {
         const about = when && basic.questions.find(({ id }) => id === when.question)
-        if (when) expect(about?.kind === 'choice' && when.is.every((value) => about.options.some((option) => option.value === value)), basic.id).toBe(true)
+        if (when) expect((about?.kind === 'choice' || about?.kind === 'several') && when.is.every((value) => about.options.some((option) => option.value === value)), basic.id).toBe(true)
       }
       expect(new Set(basic.questions.map(({ id }) => id)).size, basic.id).toBe(basic.questions.length)
       expect(basic.prompts.length, basic.id).toBeGreaterThanOrEqual(4)
@@ -277,6 +279,8 @@ const randomAnswer = (question: Question, random: () => number): unknown => {
         roll < 0.2 ? question.min : roll < 0.4 ? question.max : roll < 0.5 ? question.value : question.min + Math.floor(random() * (question.max - question.min + 1))
       return String(value)
     }
+    case 'time':
+      return `${String(Math.floor(random() * 24)).padStart(2, '0')}:${pick(['00', '15', '30', '45'])}`
     case 'text':
       // What a body is called is changed wherever it is named, so nothing else here has the same name.
       return pick(question.id === 'called' ? ['', 'residents', 'owners', 'families'] : question.id === 'board' ? ['', 'Board of Trustees', 'Stewards'] : question.id === 'executive' ? ['', 'the Steering Committee', 'Coordinating Circle'] : TEXTS)

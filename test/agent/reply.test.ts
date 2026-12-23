@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { findingsIn, onlyText, onlyTextIn, tellAgent } from '../../lib/agent/findings.ts'
 import { partsOf } from '../../lib/agent/parts.ts'
 import { overwritten, readReply, ReplyError, withReply, type Reply } from '../../lib/agent/reply.ts'
+import { touchedBy } from '../../lib/handbook/changes.ts'
 import { check } from '../../lib/handbook/checks.ts'
 import { FIRST_QUESTIONS, writeFirst } from '../../lib/handbook/first.ts'
 import { canonical } from '../../lib/handbook/files.ts'
@@ -54,6 +55,19 @@ describe('reading what somebody pasted', () => {
 })
 
 describe('putting it in the documents', () => {
+  it('has a committee it adds on the list that the members adopt, unless it says that the bylaws make it', () => {
+    const handbook = written()
+    const committee = (more = {}) => withReply(handbook, reply({ 'committees/kite-committee.json': { name: 'Kite Committee', ...more } }))
+    const after = committee()
+    expect(after.committees['kite-committee']).toMatchObject({ setIn: 'pnp/member-committees' })
+    expect(JSON.stringify(after.policies['committees-the-members-created'])).toContain('Kite Committee')
+    expect(touchedBy(handbook, after)).toMatchObject({ members: 'adopt', bylaws: false })
+    const [article] = handbook.bylaws.articles
+    const byBylaws = committee({ setIn: `bylaws/${article.id}/${article.sections[0].id}` })
+    expect(byBylaws.policies).not.toHaveProperty('committees-the-members-created')
+    expect(touchedBy(handbook, byBylaws)).toMatchObject({ bylaws: true })
+  })
+
   it('changes what it has, and nothing else', () => {
     const handbook = written()
     const policy = part<PermissionPolicy>(handbook, 'policies/who-may-vote.json')

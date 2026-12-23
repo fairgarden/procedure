@@ -259,6 +259,12 @@ describe('the documents a deployment brings', () => {
     const child = garden()
     child.organization.namespace = 'maple-street'
     child.origins.maple = { id: 'maple', name: 'Maple Land Trust', kind: 'parent', folder: '../parents/trust/policies' }
+    parent.checklist = {
+      local: [
+        { id: 'who-has-keys', title: 'Who has keys', place: 'pnp', policy: 'keys' },
+        { id: 'your-committees', title: 'Your garden’s committees', place: 'pnp', committees: [{ name: 'Compost Committee', purpose: 'Turns the compost.', handles: [] }] },
+      ],
+    }
     exportHandbook(parent, trust)
     exportHandbook(child, own)
     await buildFolder(project)
@@ -267,6 +273,19 @@ describe('the documents a deployment brings', () => {
     expect(organizations).toMatchObject([{ id: 'maple', name: 'Maple Land Trust' }])
     expect(await on.decisions.askFollowed('child.example', { handbook: organizations[0].handbook, bundle: organizations[0].bundle! }, { policy: 'keys', facts: { asked: true }, read: async () => undefined })).toMatchObject({ answer: { allow: true } })
     await on.repository.bringRepository('child.example')
-    expect(Object.keys((await on.documents.inForce('child.example')).handbook.policies)).toEqual(['gates'])
+    const { handbook } = await on.documents.inForce('child.example')
+    expect(Object.keys(handbook.policies)).toEqual(['gates'])
+    // What the parent asks is on the checklist, and is nowhere in what is in force.
+    const { checklistOf, copyTheirs, itemIn } = await import('@fairgarden/procedure/lib/handbook/checklist')
+    const site = { tenant: 'child.example', url: 'https://child.example' } as Site
+    const asked = await (await import('@fairgarden/procedure/lib/kept')).asTheyAre(site, handbook)
+    expect(checklistOf(asked).slice(0, 2)).toMatchObject([
+      { id: 'who-has-keys', from: { id: 'maple', name: 'Maple Land Trust' } },
+      { id: 'your-committees', title: 'Your garden’s committees', form: { questions: [{ options: [{ label: 'Compost Committee' }] }, {}] } },
+    ])
+    expect(handbook.origins.maple.asks).toBeUndefined()
+    const mine = structuredClone(handbook)
+    copyTheirs(mine, itemIn(asked, 'who-has-keys')!, organizations[0].handbook)
+    expect(mine.policies['having-a-key']).toMatchObject({ title: 'Having a key', covers: 'who-has-keys' })
   })
 })

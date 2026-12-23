@@ -1,6 +1,7 @@
 'use client'
 
-import { useId, useRef, type ReactNode } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
+import { Autocomplete } from '@fairgarden/design/forms/autocomplete'
 import { Checkbox } from '@fairgarden/design/forms/checkbox'
 import { CheckboxGroup } from '@fairgarden/design/forms/checkbox-group'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@fairgarden/design/forms/field'
@@ -12,6 +13,7 @@ import type from '@fairgarden/design/utils/type.module.css'
 import { useText } from '@fairgarden/localization/locale'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import type { Fact, FactValue } from '@fairgarden/procedure/lib/handbook/model'
+import { seek, type Who } from '@fairgarden/procedure/lib/handbook/who'
 import styles from './fields.module.css'
 
 /** The fields every editor here is made of: each posts under its name, and is read back by `lib/forms`. */
@@ -20,6 +22,41 @@ interface Named {
   name: string
   label: ReactNode
   note?: ReactNode
+}
+
+/**
+ * Whoever there is to pick from, and anybody else can be typed. What is in the
+ * field already is an answer, and not what somebody is looking for: until they
+ * type, all of them are there.
+ */
+function WhoInput({ who, defaultValue, example, required }: { who: Who; defaultValue: string; example?: string; required: boolean }) {
+  const [value, setValue] = useState(defaultValue)
+  const [sought, setSought] = useState('')
+  const labels = { positions: useText(Locale.WhoPositions), groups: useText(Locale.WhoGroups), committees: useText(Locale.WhoCommittees), others: useText(Locale.WhoOthers) }
+  const found = seek(who, sought)
+  const items = (['positions', 'committees', 'groups', 'others'] as const).flatMap((kind) => {
+    const some = found[kind] ?? []
+    return some.length > 0 ? [{ label: labels[kind], items: some.map((each) => ({ value: each })) }] : []
+  })
+  return (
+    <Autocomplete
+      items={items}
+      filter={null}
+      value={value}
+      onValueChange={(next, { reason }) => {
+        setValue(next)
+        setSought(reason === 'input-change' ? next : '')
+      }}
+      onOpenChange={(open) => (open ? undefined : setSought(''))}
+      openOnInputClick
+      showTrigger
+      triggerLabel={<Locale.WhoShow />}
+      placeholder={example}
+      required={required}
+      clearLabel={<Locale.FindClear />}
+      emptyText={<Locale.WhoNone />}
+    />
+  )
 }
 
 export function TextField({
@@ -38,7 +75,7 @@ export function TextField({
   type: kind,
   since,
   most,
-  suggestions,
+  who,
 }: Named & {
   example?: string
   defaultValue?: string | number
@@ -51,20 +88,22 @@ export function TextField({
   prefix?: ReactNode
   suffix?: ReactNode
   numeric?: boolean
-  type?: 'date' | 'url'
+  type?: 'date' | 'time' | 'url'
   /** The earliest day it takes. */
   since?: string
   /** How many characters it takes. */
   most?: number
-  /** What has been said before, to say the same way: anything else can be typed. */
-  suggestions?: readonly string[]
+  /** It is somebody who does something: these are offered, and anybody else can be typed. */
+  who?: Who
 }) {
-  const list = useId()
   return (
     <Field name={name}>
       <FieldLabel marker={optional ? <Locale.Optional /> : undefined}>{label}</FieldLabel>
       {lines ? (
         <Input multiline rows={lines} required={required} defaultValue={defaultValue ?? ''} placeholder={example} />
+      ) : who ? (
+        // Afresh once what is kept is something else.
+        <WhoInput key={defaultValue} who={who} defaultValue={String(defaultValue ?? '')} example={example} required={required} />
       ) : (
         <Input
           required={required}
@@ -78,16 +117,8 @@ export function TextField({
           suffix={suffix}
           inputMode={numeric ? 'decimal' : undefined}
           autoComplete="off"
-          list={suggestions ? list : undefined}
         />
       )}
-      {suggestions ? (
-        <datalist id={list}>
-          {suggestions.map((suggestion) => (
-            <option key={suggestion} value={suggestion} />
-          ))}
-        </datalist>
-      ) : null}
       {note ? <FieldDescription>{note}</FieldDescription> : null}
       {required ? (
         <FieldError match="valueMissing">
@@ -173,14 +204,15 @@ export function ChecksField({
   note,
   items,
   defaultValue = [],
-}: Named & { items: readonly { value: string; label: ReactNode }[]; defaultValue?: readonly string[] }) {
+  onPick,
+}: Named & { items: readonly { value: string; label: ReactNode }[]; defaultValue?: readonly string[]; onPick?: (values: string[]) => void }) {
   const id = useId()
   return (
     <div className={styles.group}>
       <p id={id} className={type.typeFieldLabel}>
         {label}
       </p>
-      <CheckboxGroup aria-labelledby={id} defaultValue={[...defaultValue]}>
+      <CheckboxGroup aria-labelledby={id} defaultValue={[...defaultValue]} onValueChange={onPick}>
         {items.map((item) => (
           <Checkbox key={item.value} name={name} value={item.value}>
             {item.label}

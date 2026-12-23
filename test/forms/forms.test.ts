@@ -235,7 +235,8 @@ describe('the other editors', () => {
     send({ ...posted(), intent: 'add:committees', 'wanted.committee': 'Tool Committee' })
     expect(handbook.positions).toEqual({
       secretary: { id: 'secretary', title: 'Secretary', on: ['officers', 'executive'] },
-      'tool-committee-head': { id: 'tool-committee-head', title: 'Tool Committee Head', on: ['committee:tool-committee', 'executive'] },
+      // The members created it, and its head has no seat but there.
+      'tool-committee-head': { id: 'tool-committee-head', title: 'Tool Committee Head', on: ['committee:tool-committee'], setIn: 'pnp/member-committees' },
     })
     send({ ...posted(), 'positions.0.duties': 'Keeps the minutes.', 'positions.0.chosen': 'elected', 'positions.0.on': ['officers', 'committee:tool-committee', 'anything'] })
     expect(handbook.positions.secretary).toEqual({ id: 'secretary', title: 'Secretary', duties: 'Keeps the minutes.', chosen: 'elected', on: ['officers', 'committee:tool-committee'] })

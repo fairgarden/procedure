@@ -1,8 +1,11 @@
 import { and, eq, like } from 'drizzle-orm'
 import { db } from './db.ts'
 import { sayAbout } from './handbook/about.ts'
+import { withAsks } from './handbook/asks.ts'
 import { About, type Handbook } from './handbook/model.ts'
+import { askingOf } from './parents.ts'
 import { keptUpdates } from './schema.ts'
+import type { Site } from './site.ts'
 
 /**
  * What a site's group chose not to have of the improvements to the basics and
@@ -39,11 +42,12 @@ export const keepAbout = async (tenant: string, by: string, about: readonly Abou
     await transaction.insert(keptUpdates).values({ tenant, key: `${ABOUT}${about.join(',')}`, keptBy: by })
   })
 
-/** Some documents, with what the group last said it does over what they say: it is one group, whichever draft is open. */
-export const asTheyAre = async (tenant: string, handbook: Handbook): Promise<Handbook> => {
-  const about = await aboutIn(tenant)
-  if (!about) return handbook
-  const said = { ...handbook }
+/** Some documents, with what the group last said it does over what they say, and what those it follows ask of it: it is one group, whichever draft is open. */
+export const asTheyAre = async (site: Site, handbook: Handbook): Promise<Handbook> => {
+  const [about, asking] = await Promise.all([aboutIn(site.tenant), askingOf(site)])
+  const asked = withAsks(handbook, asking)
+  if (!about) return asked
+  const said = { ...asked }
   sayAbout(said, about)
   return said
 }

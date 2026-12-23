@@ -28,7 +28,9 @@ export function Terms({ policy }: { policy: Policy }) {
                       ? `${value.numerator}/${value.denominator}`
                       : 'amount' in value
                         ? `${value.flow} ${value.amount}${value.category ? ` (${value.category})` : ''}${value['spent-by'] ? `, ${value['spent-by']}` : ''}`
-                        : 'starts' in value
+                        : 'asks' in value
+                          ? value.answer
+                          : 'starts' in value
                           ? `${value.starts} to ${value.ends}`
                           : `${value.every} ${value.unit}${value.months ? ` (${value.months.join(', ')})` : ''}`
                     : String(value)}

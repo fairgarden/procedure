@@ -84,7 +84,7 @@ test('a group has a first draft from one page of questions, and changes a rule w
   await expect(page.getByRole('heading', { name: 'Our first bylaws', level: 1, exact: true })).toBeVisible()
   const at = new URL(page.url()).pathname
   // Written, and not adopted yet: being drafted, not checked off.
-  await expect(page.getByRole('meter', { name: 'In the bylaws' })).toHaveAttribute('aria-valuetext', '0 of 16, 10 being drafted')
+  await expect(page.getByRole('meter', { name: 'In the bylaws' })).toHaveAttribute('aria-valuetext', '0 of 17, 10 being drafted')
   // Each button is where it can be pressed, whatever is beside it.
   const buttons = await Promise.all([page.getByRole('button', { name: 'Send It for Review' }), page.getByRole('link', { name: /^Go On: / })].map((button) => button.boundingBox()))
   expect(buttons[0]!.x + buttons[0]!.width).toBeLessThanOrEqual(buttons[1]!.x)
@@ -160,14 +160,14 @@ test('a charity its board runs has a board’s bylaws, the list a group like it 
   await page.getByLabel('What is your group called?').fill('Harbor Street Food Pantry')
   await page.getByLabel('What is it for, in a sentence or two?').fill('To see that members of our community never go hungry')
   for (const name of ['Volunteers', 'Helps people directly, as with food, advice or care']) await page.getByRole('checkbox', { name }).click()
-  await page.getByRole('radio', { name: /^Its board, and nobody else/ }).click()
+  await page.getByRole('radio', { name: /^Directed by its board/ }).click()
   // Nothing about members is asked of it.
   await expect(page.getByText('Do members pay dues?')).toHaveCount(0)
   await page.getByRole('button', { name: 'Write Our First Draft' }).click()
   await expect(page.getByRole('heading', { name: 'Our first bylaws', level: 1, exact: true })).toBeVisible()
   const at = new URL(page.url()).pathname
   await page.goto(`${at}/bylaws`)
-  await expect(page.getByText('The directors meet on the first Tuesday of every month').first()).toBeVisible()
+  await expect(page.getByText('The directors meet on the first Tuesday of every month, from 6:30 pm to 7:30 pm').first()).toBeVisible()
   await expect(page.getByText('members of our community never go hungry').first()).toBeVisible()
 
   // Its list has who it helps, and nobody's plot; the rest can be found, and what it goes by changed.
@@ -211,6 +211,41 @@ test('a charity its board runs has a board’s bylaws, the list a group like it 
   await expect(page.getByText('they showed that they need it').first()).toBeVisible()
   await expect(page.getByText('they have a bag with them').first()).toBeVisible()
   await expect(page.getByText('they live in the county').first()).toBeVisible()
+
+  await page.goto(at)
+  await unfold(page, 'About this draft')
+  await press(page, 'Give Up This Draft')
+  await expect(page.getByText('This draft was given up')).toBeVisible()
+})
+
+test('a new group names who starts it, and prints that for them to sign', async ({ browser }) => {
+  const page = await signIn(browser, ANA)
+  await page.goto('/drafts/start')
+  await page.getByLabel('What is your group called?').fill('Elm Court Garden')
+  await page.getByLabel('What is it for, in a sentence or two?').fill('To grow food together')
+  // One that has members lists them somewhere else.
+  await expect(page.getByLabel('Who is starting it?')).toHaveCount(0)
+  await page.getByRole('radio', { name: /^Yes, it is new/ }).click()
+  await page.getByRole('button', { name: 'Write Our First Draft' }).click()
+  await expect(page.getByText('This one is needed.')).toHaveCount(1)
+  await page.getByLabel('Who is starting it?').fill('Ana Ruiz <ana@example.com>, President\nBen Okafor')
+  await page.getByRole('button', { name: 'Write Our First Draft' }).click()
+  await expect(page.getByRole('heading', { name: 'Our first bylaws', level: 1, exact: true })).toBeVisible()
+  const at = new URL(page.url()).pathname
+
+  await page.getByRole('link', { name: 'Print “Founding agreement” to Sign' }).click()
+  await expect(page.getByRole('heading', { name: 'Founding agreement of Elm Court Garden', level: 1 })).toBeVisible()
+  await expect(page.getByText('They are: Ana Ruiz, President; Ben Okafor.')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Signed by' }).getByRole('listitem')).toHaveText([/^Ana Ruiz, President/, /^Ben Okafor/])
+  await expect(page.getByText('ana@example.com')).toHaveCount(0)
+
+  // Somebody who was left out, from the list.
+  await page.goto(`${at}/checklist/founding-agreement`)
+  await expect(page.getByText('They are: Ana Ruiz, President; Ben Okafor.')).toBeVisible()
+  await unfold(page, 'Change your answers')
+  await page.getByLabel('Who are the first members?').fill('Ana Ruiz, President\nBen Okafor\nCam Li')
+  await press(page, 'Write It From These Answers')
+  await expect(page.getByText('They are: Ana Ruiz, President; Ben Okafor; Cam Li.')).toBeVisible()
 
   await page.goto(at)
   await unfold(page, 'About this draft')
@@ -524,6 +559,32 @@ test('somebody with an account who is not a member reads nothing, and is told ho
   await expect(guest.getByRole('button', { name: 'Sign Out' })).toBeVisible()
 })
 
+test('an advisor reads what members read and starts drafts, until what they are changes', async ({ browser, request }) => {
+  const ada = await signIn(browser, 'ada-1@example.com')
+  await expect(ada.getByText("You're an advisor here", { exact: false })).toBeVisible()
+  await ada.goto('/policies/who-may-borrow-a-power-tool')
+  await expect(ada.getByRole('heading', { name: 'Who may borrow a power tool', level: 1 })).toBeVisible()
+  await ada.goto('/drafts')
+  await ada.getByLabel('What is it about?').fill('A better tool shed')
+  await ada.keyboard.press('Tab')
+  await ada.getByRole('button', { name: 'Start It', exact: true }).click()
+  await expect(ada.getByRole('heading', { name: 'A better tool shed', level: 1 })).toBeVisible()
+
+  // They start no group of their own, and every member can see that they read all of this.
+  await ada.goto('/structure')
+  await expect(ada.getByText("You're an advisor here", { exact: false })).toBeVisible()
+  await expect(ada.getByRole('button', { name: 'Start It' })).toHaveCount(0)
+  const kim = await signIn(browser, 'kim-1@example.com')
+  await kim.goto('/structure')
+  await expect(kim.locator('section').filter({ has: kim.getByRole('heading', { name: 'Advisors', exact: true }) })).toContainText('Ada')
+
+  expect((await request.post(`${MOCK_ID}/members/test/changed`, { data: 'ada-1@example.com', headers: { 'content-type': 'text/plain' } })).status()).toBe(200)
+  await ada.goto('/')
+  await expect(ada.getByRole('link', { name: 'Sign In' })).toBeVisible()
+  await kim.reload()
+  await expect(kim.getByRole('heading', { name: 'Advisors', exact: true })).toHaveCount(0)
+})
+
 test('a member works on a draft once it is given to the membership', async ({ browser }) => {
   const lee = await signIn(browser, 'lee-1@example.com')
   await lee.goto('/drafts')
@@ -667,7 +728,7 @@ test('the checklist leads the overview, and an answer there starts the draft', a
   const page = await signIn(browser, ANA)
   await expect(page.getByRole('heading', { name: 'Checklist' })).toBeVisible()
   // Nothing in the bylaws is in force; what drafts have settled is being drafted.
-  await expect(page.getByRole('meter', { name: 'In the bylaws' })).toHaveAttribute('aria-valuetext', /^0 of 16, \d+ being drafted$/)
+  await expect(page.getByRole('meter', { name: 'In the bylaws' })).toHaveAttribute('aria-valuetext', /^0 of 17, \d+ being drafted$/)
   // What a draft has settled already is there to go on with, and not to write again.
   const item = (title: string) => page.getByRole('listitem').filter({ has: page.getByRole('link', { name: title, exact: true }) }).first()
   // Named for the item it started from, and then for the next it settled.
@@ -709,9 +770,12 @@ test('a board is asked about only where there is one, and is a body of its own',
   await page.goto(`${at}/structure`)
   await page.getByLabel('New committee').fill('Audit Committee')
   await press(page, 'Add a Committee')
-  await page.getByRole('radio', { name: /^The board's/ }).click()
-  await press(page, 'Save')
-  await expect(page.getByRole('radio', { name: /^The board's/ })).toBeChecked()
+  const kind = page.getByRole('combobox', { name: 'What kind is it?' }).last()
+  await kind.click()
+  await page.getByRole('option', { name: 'Board committee', exact: true }).click()
+  await expect(kind).toHaveText('Board committee')
+  await page.reload()
+  await expect(page.getByRole('combobox', { name: 'What kind is it?' }).last()).toHaveText('Board committee')
   // Promoting is for development, and this is a build.
   expect((await page.goto('/drafts/promote'))?.status()).toBe(404)
 })
@@ -806,4 +870,126 @@ test('an agreement binds another organization once both have signed it, and is k
   const [pdf] = await Promise.all([sam.waitForEvent('download', { timeout: 60_000 }), sam.getByRole('link', { name: 'Download PDF' }).click()])
   expect(pdf.suggestedFilename()).toBe('oak-street-garden-bylaws-1.pdf')
   expect(readFileSync(await pdf.path()).subarray(0, 5).toString()).toBe('%PDF-')
+})
+
+test('an app writes a draft for whoever looks after it, once they let it, and they agree to it here', async ({ browser }) => {
+  const send = async (page: Page, user: string, asks: string) =>
+    (await (await page.request.post(`${MOCK_ID}/members/test/draft`, { data: { user, form: [{ words: 'Welcome.' }, { question: { asks, answer: 'paragraph', required: true } }] } })).json()) as { draft?: { status: { url: string; state: string } }; refused?: string }
+
+  // Nobody else can let it, whatever it asks.
+  const ben = await signIn(browser, 'ben-1@example.com')
+  await ben.goto('/apps/members?back=/application-form')
+  await expect(ben.getByText('Only whoever looks after it, or an officer, can let it write drafts.')).toBeVisible()
+  expect(await send(ben, 'ben-1@example.com', 'Why do you want to join?')).toEqual({ refused: 'NotGranted' })
+
+  const ana = await signIn(browser, ANA)
+  await ana.goto('/apps/members?back=/application-form')
+  await expect(ana.getByRole('heading', { name: 'Let Members write drafts for you?', level: 1 })).toBeVisible()
+  await ana.getByRole('button', { name: 'Let It Write Drafts' }).click()
+  await expect(ana).toHaveURL(`${MOCK_ID}/members/application-form`)
+
+  const { draft } = await send(ana, ANA, 'Why do you want to join?')
+  expect(draft?.status.state).toBe('review')
+  await ana.goto(draft!.status.url)
+  await expect(ana.getByText('Written in Members, where its author let it write drafts.')).toBeVisible()
+  const sam = await signIn(browser, SAM)
+  await sam.goto(draft!.status.url)
+  await press(sam, 'Approve')
+  await press(sam, 'Adopt It')
+  await expect(sam.getByText('This was adopted')).toBeVisible()
+  await sam.goto('/policies/membership-application')
+  await expect(sam.getByRole('listitem').filter({ hasText: 'Why do you want to join?' }).first()).toBeVisible()
+
+  // Stopped, it writes nothing more.
+  await ana.goto('/apps')
+  await press(ana, 'Stop It')
+  expect(await send(ana, ANA, 'What brings you here?')).toEqual({ refused: 'NotGranted' })
+})
+
+test('a committee starts a program of its own, and refers the writing of it to another', async ({ browser }) => {
+  const at = (page: Page) => new URL(page.url()).pathname.match(/^\/drafts\/[0-9a-f]+/)![0]
+  const ana = await signIn(browser, ANA)
+  const sam = await signIn(browser, SAM)
+  await ana.goto('/drafts')
+  await ana.getByLabel('What is it about?').fill('Two committees to begin with')
+  await ana.keyboard.press('Tab')
+  await ana.getByRole('button', { name: 'Start It', exact: true }).click()
+  await expect(ana).toHaveURL(/\/drafts\/[0-9a-f]+/)
+  const committees = at(ana)
+  await ana.goto(`${committees}/structure`)
+  for (const name of ['Events Committee', 'Programs Committee']) {
+    await ana.getByLabel('New committee').fill(name)
+    await press(ana, 'Add a Committee')
+  }
+  await ana.goto(committees)
+  await press(ana, 'Send It for Review')
+  await sam.goto(committees)
+  await press(sam, 'Approve')
+  // The members create a committee, so it takes their vote.
+  await unfold(sam, 'Write down how the vote went')
+  await sam.getByLabel('The meeting was on').fill(new Date().toLocaleDateString('en-CA'))
+  for (const [label, votes] of [['For', '8'], ['Against', '1'], ['Entitled to vote', '10']]) await sam.getByLabel(label, { exact: true }).fill(votes)
+  await press(sam, 'Save the Vote')
+  await press(sam, 'Adopt It')
+  await expect(sam.getByText('This was adopted')).toBeVisible()
+
+  const eve = await signIn(browser, 'eve-1@example.com')
+  await eve.getByRole('link', { name: 'Programs', exact: true }).click()
+  await expect(eve.getByText('None are written down yet.')).toBeVisible()
+  await eve.getByRole('link', { name: 'Start a Program' }).click()
+  await expect(eve.getByRole('heading', { name: 'Your programs', level: 1 })).toBeVisible()
+  await eve.getByRole('checkbox', { name: 'Live Music' }).click()
+  await press(eve, 'Write It From These Answers')
+  await expect(eve).toHaveURL(/\/checklist\/your-programs$/)
+  await expect(eve.getByRole('heading', { name: '1 program' })).toBeVisible()
+  const draft = at(eve)
+
+  // Nobody on the other committee can write in it until it is referred to them.
+  const pru = await signIn(browser, 'pru-1@example.com')
+  await pru.goto(`${draft}/programs/live-music`)
+  await expect(pru).toHaveURL(new RegExp(`${draft}$`))
+  await eve.goto(draft)
+  await unfold(eve, 'Refer it to another committee')
+  await press(eve, 'Refer It')
+  await expect(eve.getByText('The Events Committee referred this to the Programs Committee')).toBeVisible()
+
+  await pru.goto('/drafts')
+  await expect(pru.getByText('Referred to the Programs Committee')).toBeVisible()
+  await pru.goto(`${draft}/programs/live-music`)
+  await expect(pru.getByRole('link', { name: 'Change Your Answers' })).toBeVisible()
+  await unfold(pru, 'Its name, and who runs it')
+  await pru.getByLabel('What is it called?').fill('Music in the Garden')
+  await press(pru, 'Save')
+  await expect(pru.getByRole('heading', { name: 'Music in the Garden', level: 1 })).toBeVisible()
+  await pru.goto(draft)
+  await press(pru, 'Send It for Review')
+
+  // It comes back to the committee that referred it; and nobody else, not even an officer, is asked.
+  await eve.goto(draft)
+  await expect(eve.getByText(/approval from the Events Committee/)).toBeVisible()
+  await expect(eve.getByText(/approval from the executive committee/i)).toHaveCount(0)
+  await press(eve, 'Approve')
+  await ana.goto(draft)
+  await press(ana, 'Adopt It')
+  await expect(ana.getByText('This was adopted')).toBeVisible()
+
+  // For every member to read, beside the rest and by itself.
+  const kim = await signIn(browser, 'kim-1@example.com')
+  await kim.goto('/programs')
+  await expect(kim.getByText('Run by the Events Committee · Held every month from May to October')).toBeVisible()
+  await kim.getByRole('link', { name: 'Music in the Garden' }).click()
+  await expect(kim).toHaveURL(/\/programs\/live-music$/)
+  await expect(kim.getByRole('link', { name: 'Holding a concert' })).toBeVisible()
+  await expect(kim.getByRole('button', { name: 'Suggest a Change' })).toBeVisible()
+  await kim.goto('/print/chapters/live-music')
+  await expect(kim.getByRole('heading', { level: 1 })).toContainText('Music in the Garden')
+
+  // Over, with everything it ran by.
+  await eve.goto('/programs/live-music')
+  await eve.getByRole('button', { name: 'Suggest a Change' }).click()
+  await expect(eve).toHaveURL(/\/drafts\/[0-9a-f]+\/programs\/live-music$/)
+  await unfold(eve, 'End it')
+  await eve.getByRole('button', { name: 'End Music in the Garden' }).click()
+  await expect(eve).toHaveURL(/\/drafts\/[0-9a-f]+$/)
+  await expect(eve.getByRole('listitem').filter({ hasText: 'Holding a concert' })).toBeVisible()
 })

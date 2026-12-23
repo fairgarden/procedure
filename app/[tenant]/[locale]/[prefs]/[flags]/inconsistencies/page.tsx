@@ -23,7 +23,7 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function InconsistenciesPage({ params }: PageProps) {
   const { site, place, standing } = await readerOf(params, '/inconsistencies')
-  const { handbook, inconsistencies, disagreements, writing } = await checklistNow(site.tenant, standing)
+  const { handbook, inconsistencies, disagreements, writing } = await checklistNow(site, standing)
   if (writing) redirect(href(`/drafts/${writing.id}/inconsistencies`, place))
   return (
     <Page title={<Locale.InconsistenciesTitle />} lede={<Locale.InconsistenciesLede />}>

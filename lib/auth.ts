@@ -127,7 +127,8 @@ export const completeSignIn = async (site: Site, search: string, flow: Flow) => 
   const textIn = (value: unknown) => (typeof value === 'string' && value ? value : undefined)
   const emailVerified = claims.email_verified === true
   const membership = claims.membership as { status?: string; roles?: unknown } | undefined
-  const member = ['active', 'probationary'].includes(membership?.status ?? '')
+  // Whoever is setting the organization up is no member of it yet, and writes what it starts from.
+  const member = ['active', 'probationary', 'organizer'].includes(membership?.status ?? '')
   return {
     session: {
       sub: claims.sub,
@@ -139,6 +140,8 @@ export const completeSignIn = async (site: Site, search: string, flow: Flow) => 
     },
     /** One of the membership: not one who has lapsed, or is suspended. */
     member,
+    /** Helps the group from outside it, and has no part in what it decides: whatever roles they had here do not count. */
+    advisor: membership?.status === 'advisor',
     /** What they have been assigned, in the words of whichever service does: positions and groups, for `positions.ts` to read. */
     roles: member && Array.isArray(membership?.roles) ? membership.roles.filter((role): role is string => typeof role === 'string').slice(0, 50) : [],
     preferences: { locale: textIn(claims.locale) },

@@ -15,7 +15,7 @@ An item a draft settles is not checked off until the draft is adopted: until
 then it is *being drafted*, its box half filled, in the draft and on the
 overview alike. Each part's meter fills a box for each item in force, and says
 how many more are being drafted, and how many the group does without:
-"3 of 16, 2 being drafted, 1 not needed".
+"3 of 17, 2 being drafted, 1 not needed".
 
 A draft started from an item, from the list or by picking the item as it is
 typed, is named for it, and marked as named by the app (its `kind` is
@@ -45,10 +45,10 @@ that was never asked has the list everybody had (`lib/handbook/about.ts`).
 
 ## A first draft
 
-Thirty-two empty boxes are no place to start. A group with nothing in force is
-offered one page of questions first: what it is called, what it is for, what it
-does, who has a vote, how somebody joins, whether there are dues, how often it
-meets, which officers it has and when they are elected. *Write Our First Draft* turns them into the least
+A page of empty boxes is no place to start. A group with nothing in force is
+offered one page of questions first: what it is called, what it is for, whether
+[it is just starting](#a-founding-agreement), what it does, [what kind of organization it is](/overview/groups#what-kind-of-organization-it-is), how somebody joins, whether there are dues, how often it
+meets and which officers it has. *Write Our First Draft* turns them into the least
 a set of bylaws needs, which settles ten items of the list.
 
 Whatever it does not ask is written the way Robert's Rules has it, or with no
@@ -58,6 +58,30 @@ they are wanted. What the bylaws cannot do without and Robert's Rules has no
 answer to, such as how many days' notice a meeting takes, is on the page too,
 folded away with the answer most groups give. Until something is in force there is one draft to work on, and
 everything on the list goes in it.
+
+### A founding agreement
+
+A new group has nobody to vote its first members in. Articles of incorporation
+solve that for a corporation: they name the people who start it. A founding
+agreement does the same for any group, whether or not it ever files anything,
+and is written with the first draft of one that says it is just starting. It is
+a chapter of the P&P, adopted by the members, with three policies:
+
+- **What we are starting**: its name and what it is for, the day it began.
+- **The founding members**: each by name, with the office of anybody who takes
+  one until the first election. They are members from the day it is adopted.
+- **Articles of incorporation**: that there are none, that some are to be filed,
+  or that they are and come before everything else here.
+
+It names people, so it is for the members to read, and never on a page that
+anyone can. It has no addresses. The
+[members service](https://github.com/fairgarden/members) reads the names, puts
+them on its list, and asks for those there. *Print to Sign*, on the draft, has a
+line for each of them.
+
+A group that exists already has no use for one: it lists its members in the
+members service. It is among what other groups write down, for one that wants it
+later.
 
 ## When an example is improved
 
@@ -109,9 +133,57 @@ whether it goes in their bylaws or their procedures, and something to start
 from if there is anything: an example from the library, or a procedure or
 policy of its own.
 
-It reaches a group with the rest of the parent's documents, and comes first on
-its list. Each group settles it its own way. Starting from the parent's own
-makes a copy, which is the group's to change.
+It reaches every group that follows the parent, whether the group has the
+parent's documents in its own, in a folder beside them or from the parent's
+service, and comes first on its list. Each group settles it its own way.
+Starting from the parent's own makes a copy, which is the group's to change.
+Something the group wrote long before it was asked settles it too, in its bylaws
+or its procedures, where it fills a
+[standard](/overview/compiled#standard-policies) that the item is about.
+
+A parent can also **put its own in place of one everybody has**. A land trust
+that asks its gardens about their hours in its own words takes the place of
+*Opening and closing*, so nobody is asked twice.
+
+*Your committees* can have the committees that the parent suggests, each with
+what it does. One can be marked as an organization committee, which the bylaws
+create with a seat for its head on the executive committee: *The board or executive committee* then
+starts from those.
+
+An item that starts from an example can also say **what its questions start
+from**, where groups like yours would say something else than most. A land
+trust's gardens then start their membership application from what a garden asks:
+what somebody would like to grow, and that no alcohol is allowed. The rest of
+the questions start as they do for everybody, and each group changes any of
+them. The page has no field for this yet. It is in the parent's
+[`checklist.rego`](/overview/files), by the id of each question, with a list
+for one that has something on each line:
+
+```yaml
+- id: "membership-application"
+  title: "Your garden’s membership application"
+  place: "pnp"
+  starter: "what-applicants-are-asked"
+  answers:
+    about: ["phone", "address", "why"]
+    interests:
+      - "Planting, watering and weeding"
+      - "Building and repairs"
+```
+
+## When you meet
+
+The bylaws say which day the regular meeting is on, and from when to when: the
+first Tuesday of the month, from 6:30 pm to 7:30 pm, unless you say otherwise.
+A group that its board directs says when the board meets. Where the members
+elect a board, the board has a regular day of its own, in a section of its own.
+
+A group that is a part of another organization keeps off the days when that
+one's members or board meet, since somebody may have to be at both. The
+question says which days those are, as the parent's documents have them, and
+starts from one that is free. If the two still fall on the same day, or the
+parent moves its meeting later, the dashboard says so until one of them moves.
+A parent whose documents do not say when it meets has no days to keep off.
 
 ## Where the documents disagree with themselves
 

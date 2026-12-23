@@ -247,10 +247,10 @@ const electingOfficers = ({ list, counters, speak, chair, secretary, hands, seco
 /** The questions about holding one. What the bylaws were answered about elections, the steps follow. */
 const HOLDING_AN_ELECTION: readonly Question[] = [
   { id: 'list', kind: 'number', label: 'How long before the election does everyone get the list of candidates?', unit: 'days', min: 1, max: 90, value: 14 },
-  { id: 'counters', kind: 'text', label: 'Who counts the votes?', value: 'two members who are not standing' },
+  { id: 'counters', kind: 'text', who: true, label: 'Who counts the votes?', value: 'two members who are not standing' },
   { id: 'speak', kind: 'choice', label: 'Does each candidate say a few words first?', options: options({ yes: 'Yes', no: 'No' }), value: 'yes' },
-  { id: 'chair', more: true, kind: 'text', label: 'Who runs the election?', value: 'the president' },
-  { id: 'secretary', more: true, kind: 'text', label: 'Who keeps the list of candidates, and the count?', value: 'the secretary' },
+  { id: 'chair', more: true, kind: 'text', who: true, label: 'Who runs the election?', value: 'the president' },
+  { id: 'secretary', more: true, kind: 'text', who: true, label: 'Who keeps the list of candidates, and the count?', value: 'the secretary' },
 ]
 
 export const TAKING_PART_IN_A_DECISION: PermissionPolicy = {

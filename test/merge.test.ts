@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { createCommittee } from '@fairgarden/procedure/lib/handbook/committee-list'
 import { filesOf, handbookOf, treeOf, changedFiles, digestOf } from '@fairgarden/procedure/lib/handbook/files'
 import { mergeHandbooks } from '@fairgarden/procedure/lib/handbook/merge'
 import { emptyHandbook, type Handbook, type PermissionPolicy } from '@fairgarden/procedure/lib/handbook/model'
@@ -119,6 +120,24 @@ describe('merging', () => {
     })
     expect(mergeHandbooks(start(), mine, theirs).handbook.procedures.apply.steps.map(({ id }) => id)).toEqual(['decide', 'last', 'ask'])
     expect(mergeHandbooks(start(), theirs, mine).handbook.procedures.apply.steps.map(({ id }) => id)).toEqual(['decide', 'last', 'ask'])
+  })
+
+  it('has the committees that each side created, on the list of them as well', () => {
+    const with_ = (...names: string[]) => (handbook: Handbook) => void names.forEach((name) => createCommittee(handbook, name))
+    const base = start()
+    with_('Compost Committee')(base)
+    const [mine, theirs] = ['Events Committee', 'Tools Committee'].map((name) => {
+      const handbook = structuredClone(base)
+      with_(name)(handbook)
+      return handbook
+    })
+    const { handbook, conflicts } = mergeHandbooks(base, mine, theirs)
+    expect(conflicts).toEqual([])
+    const list = handbook.policies['committees-the-members-created']
+    const listed = list.kind === 'statement' ? list.terms?.flatMap((term) => (term.type === 'list' ? term.value.map(({ label }) => label) : [])) : []
+    expect(listed).toEqual(expect.arrayContaining(['Compost Committee', 'Events Committee', 'Tools Committee']))
+    expect(listed).toHaveLength(3)
+    expect(Object.keys(handbook.committees)).toHaveLength(3 + Object.keys(start().committees).length)
   })
 
   it('does not merge a policy that became another kind', () => {

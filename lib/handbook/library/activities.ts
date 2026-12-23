@@ -25,7 +25,7 @@ const PROPOSALS: Starter = asked({
   topic: 'events',
   chapter: 'Activities',
   questions: [
-    { id: 'approves', kind: 'text', label: 'Who approves an activity?', value: 'the executive' },
+    { id: 'approves', kind: 'text', who: true, label: 'Who approves an activity?', value: 'the executive' },
     { id: 'private', kind: 'choice', label: 'May a member propose private use of the space, as a birthday party?', options: yesOrNo, value: 'yes' },
     { id: 'changes', kind: 'choice', more: true, label: 'What does a change to an approved activity take?', options: options({ told: 'Telling whoever approved it', approved: 'Their approval again' }), value: 'told' },
     {
@@ -195,7 +195,7 @@ const CHARGING: Starter = asked({
   topic: 'events',
   chapter: 'Activities',
   questions: [
-    { id: 'approves', kind: 'text', label: 'Who approves a fee for members?', value: 'the executive' },
+    { id: 'approves', kind: 'text', who: true, label: 'Who approves a fee for members?', value: 'the executive' },
     { id: 'small', kind: 'choice', label: 'May members hold small events by donation, open to everyone?', options: yesOrNo, value: 'yes' },
   ],
   fill(answers) {
@@ -282,8 +282,8 @@ const PARTNERS: Starter = asked({
   topic: 'events',
   chapter: 'Activities',
   questions: [
-    { id: 'approves', kind: 'text', label: 'Who approves a partnership?', value: 'the executive' },
-    { id: 'committee', kind: 'text', label: 'Which committee approves it too, if any?', optional: true, value: '' },
+    { id: 'approves', kind: 'text', who: true, label: 'Who approves a partnership?', value: 'the executive' },
+    { id: 'committee', kind: 'text', who: true, label: 'Which committee approves it too, if any?', optional: true, value: '' },
     { id: 'parent', kind: 'choice', label: 'Does a parent organization set requirements for partnerships?', options: yesOrNo, value: 'yes' },
     { id: 'help', kind: 'text', label: 'Where can the group look for materials and advice?', value: 'the city’s greening programs, and its parent organization', more: true },
     { id: 'held', kind: 'text', label: 'Whom does each member hold harmless?', value: 'the group, its parent, its volunteers and its leaders', more: true },
@@ -378,12 +378,12 @@ const MONEY: Starter = asked({
   questions: [
     { id: 'signatures', kind: 'number', label: 'How many officers sign to take money from the account?', min: 1, max: 5, value: 2 },
     { id: 'opening', kind: 'number', label: 'How many sign to open a new account?', min: 1, max: 5, value: 3 },
-    { id: 'reviewer', kind: 'text', label: 'Who besides the treasurer looks over the books?', value: 'the president' },
+    { id: 'reviewer', kind: 'text', who: true, label: 'Who besides the treasurer looks over the books?', value: 'the president' },
     { id: 'sponsored', kind: 'choice', label: 'Does a fiscal sponsor hold the group’s money?', options: yesOrNo, value: 'yes' },
     { id: 'sponsor', kind: 'text', label: 'Who is the fiscal sponsor?', value: 'the fiscal sponsor', when: { question: 'sponsored', is: ['yes'] }, more: true },
     { id: 'fee', kind: 'text', label: 'What share of each donation does the sponsor keep?', value: '10%', when: { question: 'sponsored', is: ['yes'] }, more: true },
     { id: 'update', kind: 'text', label: 'When does the treasurer report the money?', value: 'at every members’ meeting', more: true },
-    { id: 'budget', kind: 'text', label: 'Who drafts the budget with the treasurer?', value: 'the executive', more: true },
+    { id: 'budget', kind: 'text', who: true, label: 'Who drafts the budget with the treasurer?', value: 'the executive', more: true },
   ],
   fill(answers) {
     const signatures = answers.number('signatures')

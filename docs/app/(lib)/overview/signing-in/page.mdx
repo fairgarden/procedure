@@ -22,15 +22,29 @@ FG_ID_SERVICE_PROCEDURE_REQUIRES=membership
 and finds its public keys at `/auth/jwks`. The two share no secret.
 
 The last says that this service is no use without knowing whether somebody is a
-member, since [only members come in](/overview/groups#who-can-come-in). So the id
+member, since [only members and advisors come in](/overview/groups#who-can-come-in). So the id
 service shows the membership as always shared here, as the account ID is, and asks
 anybody who declined it before that once more. A monolith says so by itself.
 
 ## What is kept
 
 The `sub`, the name and verified address as of the last sign-in, whether they
-are a member, and the [roles](/overview/groups#positions) they have been given. Names are shown beside what people wrote and approved;
+are a member or an advisor, and the [roles](/overview/groups#positions) they have been given. Names are shown beside what people wrote and approved;
 nobody's address is.
 
 A session is an encrypted cookie for 12 hours, for this site alone. What
 someone may do is looked up each time, never kept in it.
+
+## Signing in again
+
+What somebody is to the organization is known from when they signed in. Where it changes
+sooner than they would again, Members says so: whoever set an organization up was an
+officer while they did, and is a member or an advisor from the moment the first people are
+invited.
+
+It sends a security event to `POST /api/v1alpha1/securityevents`: CAEP's
+[`session-revoked`](https://openid.net/specs/openid-caep-1_0-final.html), pushed as
+[RFC 8935](https://www.rfc-editor.org/rfc/rfc8935) has it, and signed with the keys Members
+signs in with. Every session that person has here is over, and they hold nothing until they
+sign in again. The event says nothing of what they are now. That is told as they do, by the
+id service, as it always is. No other service is listened to.

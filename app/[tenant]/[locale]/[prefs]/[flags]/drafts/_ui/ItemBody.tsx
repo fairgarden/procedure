@@ -1,11 +1,15 @@
 import { Button } from '@fairgarden/design/actions/button'
 import { Link as TextLink } from '@fairgarden/design/actions/link'
 import type from '@fairgarden/design/utils/type.module.css'
+import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
 import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { couldSettle, goesBy, isOpen, questionsIn, readersOfItem, standingOfItem, whoseIs, writtenFor, type Item, type Whose } from '@fairgarden/procedure/lib/handbook/checklist'
+import { clashesIn } from '@fairgarden/procedure/lib/handbook/meeting-days'
 import { policiesIn, type Handbook, type Policy } from '@fairgarden/procedure/lib/handbook/model'
+import { whoThereIs } from '@fairgarden/procedure/lib/handbook/who'
 import { Link } from '@fairgarden/procedure/lib/link'
+import { ClashList } from '@fairgarden/procedure/lib/ui/Clashes'
 import { Folded } from '@fairgarden/procedure/lib/ui/Folds'
 import { InNumbers } from '@fairgarden/procedure/lib/ui/InNumbers'
 import { Item as Listed, Items } from '@fairgarden/procedure/lib/ui/Items'
@@ -14,6 +18,7 @@ import { LeftOut } from './LeftOut'
 import { ReadBy, WillBeRead } from './ReadBy'
 import { WithVoters } from './WithVoters'
 import { PolicyText, Prose } from '@fairgarden/procedure/lib/ui/PolicyText'
+import { Words } from '@fairgarden/procedure/lib/ui/Words'
 import { BasicForm, HaveForm, SkipForm } from './BasicForm'
 import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
 
@@ -35,7 +40,7 @@ function Rule({ handbook, policy, held }: { handbook: Handbook; policy: Policy; 
 
 /** What settles it now. */
 function Settled({ handbook, item, draft }: { handbook: Handbook; item: Item; draft?: string }) {
-  const { sections, procedures, policies } = writtenFor(handbook, item)
+  const { sections, procedures, policies, committees, programs } = writtenFor(handbook, item)
   // The rules its steps turn on, each once: what most people come back to change.
   const shown = new Set([...sections.flatMap(({ section }) => policiesIn(section)), ...policies.map(({ policy }) => policy.id)])
   const used = [...new Set(procedures.flatMap(({ procedure }) => goesBy(procedure)))].filter((id) => !shown.has(id) && Object.hasOwn(handbook.policies, id))
@@ -49,14 +54,14 @@ function Settled({ handbook, item, draft }: { handbook: Handbook; item: Item; dr
           <Stack tight key={`${holder?.id ?? ''}/${section.id}`}>
             <h3 className={type.typeSubhead}>{section.title || policy?.title}</h3>
             {from({ holder, fixed })}
-            <Prose>{section.text}</Prose>
+            <Words>{section.text}</Words>
             {policy ? <Rule handbook={handbook} policy={policy} held={holder !== undefined} /> : null}
           </Stack>
         )
       })}
       {policies.map(({ policy, holder, fixed }) => (
         <Stack tight key={policy.id}>
-          <h3 className={type.typeSubhead}>{policy.title}</h3>
+          <h3 className={type.typeSubhead}>{draft && !fixed ? <TextLink render={<Link href={`/drafts/${draft}/policies/${policy.id}`} />}>{policy.title}</TextLink> : policy.title}</h3>
           {from({ holder, fixed })}
           <Rule handbook={handbook} policy={policy} held={holder !== undefined} />
         </Stack>
@@ -81,6 +86,24 @@ function Settled({ handbook, item, draft }: { handbook: Handbook; item: Item; dr
               title={title}
               meta={whose({ holder, fixed })}
             >
+              {purpose}
+            </Listed>
+          ))}
+        </Items>
+      ) : null}
+      {programs.length > 0 ? (
+        <Items>
+          {programs.map(({ program: { id, title, intro }, fixed }) => (
+            <Listed key={id} href={draft ? (fixed ? undefined : `/drafts/${draft}/programs/${id}`) : `/programs/${id}`} title={title} meta={fixed ? <LocaleDrafts.ItemInRepository /> : undefined}>
+              {intro}
+            </Listed>
+          ))}
+        </Items>
+      ) : null}
+      {committees.length > 0 ? (
+        <Items>
+          {committees.map(({ committee: { id, name, purpose }, fixed }) => (
+            <Listed key={id} href={draft && !fixed ? `/drafts/${draft}/structure` : undefined} title={name} meta={fixed ? <LocaleDrafts.ItemInRepository /> : undefined}>
               {purpose}
             </Listed>
           ))}
@@ -114,10 +137,10 @@ export function ItemBody({
   toChange?: boolean
 }) {
   const standing = standingOfItem(handbook, item)
-  const { sections, procedures, policies } = writtenFor(handbook, item)
+  const { sections, procedures, policies, committees, programs } = writtenFor(handbook, item)
   const written: Whose[] = [...sections, ...procedures, ...policies]
   // Not only a parent's, or the repository's, which are nobody's to write over here.
-  const ours = written.some(({ fixed }) => !fixed)
+  const ours = item.makes !== undefined || written.some(({ fixed }) => !fixed)
   // Beside a parent's, a group can write its own. The repository's is its own already.
   const changeable = ours || written.some(({ holder }) => holder)
   const have = couldSettle(handbook, item)
@@ -125,14 +148,28 @@ export function ItemBody({
   const examples = item.starters.filter(({ questions }) => !item.form || !questions)
   const started = Object.values(handbook.procedures).find(({ covers }) => covers === item.id)
   const at = `/drafts/${draft}`
+  // The day it says is one that something else is on.
+  const here = new Set([...sections.flatMap(({ section }) => policiesIn(section)), ...policies.map(({ policy }) => policy.id)])
+  const clashes = standing === 'settled' ? clashesIn(handbook).filter(({ ours }) => here.has(ours.policy)) : []
   return (
     <>
       <Prose>{item.why}</Prose>
 
       {standing === 'settled' ? (
         <>
-          <Section title={item.place === 'bylaws' ? <LocaleDrafts.ItemReads /> : <LocaleDrafts.ItemWritten />}>
+          <Section title={committees.length > 0 ? <LocaleDrafts.ItemCommittees count={committees.length} /> : programs.length > 0 ? <LocaleDrafts.ItemPrograms count={programs.length} /> : item.place === 'bylaws' ? <LocaleDrafts.ItemReads /> : <LocaleDrafts.ItemWritten />}>
             <Settled handbook={handbook} item={item} draft={draft} />
+            {clashes.length > 0 ? (
+              <Stack tight>
+                <h3 className={type.typeSubhead}>
+                  <Locale.ClashesTitle count={clashes.length} />
+                </h3>
+                <p>
+                  <Locale.ClashesAbout />
+                </p>
+                <ClashList clashes={clashes} />
+              </Stack>
+            ) : null}
             <Stack row>
               {next && !toChange ? (
                 <Button variant="solid" render={<Link href={next.href} />} nativeButton={false}>
@@ -147,16 +184,16 @@ export function ItemBody({
             </Stack>
             {action && !draft && changeable ? (
               <OneButton action={action} intent="open">
-                <LocaleDrafts.ItemChange />
+                {item.makes ? <LocaleDrafts.ItemAddMore /> : <LocaleDrafts.ItemChange />}
               </OneButton>
             ) : null}
           </Section>
           {draft && action && item.form && changeable ? (
             <Section>
-              <Folded title={ours ? <LocaleDrafts.ItemAgain /> : <LocaleDrafts.ItemOwn />} open={ours && toChange}>
-                <Note>{ours ? <LocaleDrafts.ItemAgainNote /> : <LocaleDrafts.ItemOwnNote />}</Note>
+              <Folded title={item.makes ? <LocaleDrafts.ItemMore /> : ours ? <LocaleDrafts.ItemAgain /> : <LocaleDrafts.ItemOwn />} open={ours && toChange}>
+                <Note>{item.makes ? <LocaleDrafts.ItemMoreNote /> : ours ? <LocaleDrafts.ItemAgainNote /> : <LocaleDrafts.ItemOwnNote />}</Note>
                 <LeftOut handbook={handbook} form={item.form} questions={questionsIn(handbook, item.form)} />
-                <BasicForm questions={questionsIn(handbook, item.form)} currency={handbook.organization.currency} action={action} />
+                <BasicForm questions={questionsIn(handbook, item.form)} currency={handbook.organization.currency} who={whoThereIs(handbook)} action={action} />
               </Folded>
               {ours && item.place === 'bylaws' ? (
                 <Folded title={<LocaleDrafts.ItemByHand />}>
@@ -220,7 +257,7 @@ export function ItemBody({
           {item.form ? (
             <Section>
               <LeftOut handbook={handbook} form={item.form} questions={questionsIn(handbook, item.form)} />
-              <BasicForm questions={questionsIn(handbook, item.form)} currency={handbook.organization.currency} action={action} />
+              <BasicForm questions={questionsIn(handbook, item.form)} currency={handbook.organization.currency} who={whoThereIs(handbook)} action={action} />
             </Section>
           ) : null}
           <Section>

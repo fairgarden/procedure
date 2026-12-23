@@ -9,6 +9,8 @@ import { signTheirs, UnansweredError } from '@fairgarden/procedure/lib/countersi
 import { AddressError, readAffiliates } from '@fairgarden/procedure/lib/forms/affiliates'
 import { readBinding, startBinding as writeBinding } from '@fairgarden/procedure/lib/forms/binding'
 import { DraftError, type DraftErrorCode } from '@fairgarden/procedure/lib/drafts'
+import { readLocal } from '@fairgarden/procedure/lib/forms/local'
+import { refer, takeBack } from '@fairgarden/procedure/lib/referrals'
 import { IncompleteError, fieldsOf, intentOf, nextId, number, oneOf, optional, row, text } from '@fairgarden/procedure/lib/forms/fields'
 import {
   addChapter,
@@ -16,12 +18,15 @@ import {
   addProcedure,
   movePolicy,
   readBylaws,
-  readLocal,
+  endProgram,
+  programIn,
   readOutline,
+  readProgram,
   readProcedure,
   readStructure,
   removePolicy,
   removeProcedure,
+  structureIn,
   wantedPolicy,
 } from '@fairgarden/procedure/lib/forms/outline'
 import { putExample, readExample, readPolicy } from '@fairgarden/procedure/lib/forms/policy'
@@ -31,8 +36,8 @@ import { aYearAgo, dayOf } from '@fairgarden/procedure/lib/handbook/dates'
 import { pathOf } from '@fairgarden/procedure/lib/handbook/files'
 import { bylawsAsRule, ruleAsBylaws } from '@fairgarden/procedure/lib/handbook/in-step'
 import { keysToKeep, takeUpdate, updatesIn } from '@fairgarden/procedure/lib/handbook/updates'
-import { keep, keepAbout, keptIn } from '@fairgarden/procedure/lib/kept'
-import { followedBy, newestOf } from '@fairgarden/procedure/lib/parents'
+import { asTheyAre, keep, keepAbout, keptIn } from '@fairgarden/procedure/lib/kept'
+import { askingOf, followedBy, newestOf } from '@fairgarden/procedure/lib/parents'
 import { sign, writeDown, type Side, type SignedAs } from '@fairgarden/procedure/lib/signatures'
 import { lookOver } from '@fairgarden/procedure/lib/upkeep'
 import type { KeptKind } from '@fairgarden/procedure/lib/handbook/upkeep'
@@ -41,6 +46,7 @@ import { updatesNow, updatingOf } from '@fairgarden/procedure/lib/updates-page'
 import { ABOUT, Day, decides, emptyHandbook, Id, idFrom, isRefusal, namespaceOf, READERS, type Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import { chapterOf, homesOf } from '@fairgarden/procedure/lib/handbook/placement'
 import { alsoTakes, alsoWhen } from '@fairgarden/procedure/lib/handbook/additions'
+import { withAsks, type Asking } from '@fairgarden/procedure/lib/handbook/asks'
 import { agree, setTerms, takeOut, turn, unreadIn } from '@fairgarden/procedure/lib/handbook/adjust'
 import { setUnneeded } from '@fairgarden/procedure/lib/handbook/basics'
 import { inconsistencyIn, reopenInconsistency, settleInconsistency as settleIt } from '@fairgarden/procedure/lib/handbook/inconsistencies'
@@ -49,11 +55,12 @@ import { tellAgent } from '@fairgarden/procedure/lib/agent/findings'
 import { readReply, ReplyError } from '@fairgarden/procedure/lib/agent/reply'
 import { addBlank, BLANKS } from '@fairgarden/procedure/lib/handbook/blanks'
 import { askedFor, blankCandidates, candidatesIn, copyTheirs, formFor, itemIn, oursIn, settleWith, writeItem } from '@fairgarden/procedure/lib/handbook/checklist'
-import { FIRST_QUESTIONS, writeFirst } from '@fairgarden/procedure/lib/handbook/first'
+import { firstQuestions, writeFirst } from '@fairgarden/procedure/lib/handbook/first'
 import { readAnswers, unanswered, unreadable, wholeOnly, type Answers, type Question } from '@fairgarden/procedure/lib/handbook/questions'
 import { tryOut } from '@fairgarden/procedure/lib/handbook/trial'
 import { follow, makeOwn, readPasted, readSent, stopFollowing, takeOver, UnreadableError } from '@fairgarden/procedure/lib/handbook/inherit'
 import { namesSomebody, setReaders } from '@fairgarden/procedure/lib/handbook/readers'
+import { endTaskForce } from '@fairgarden/procedure/lib/handbook/committee-list'
 import { amongFixed, besideFixed, onlyThere, isFixed } from '@fairgarden/procedure/lib/handbook/repository'
 import { addStarter, STARTERS } from '@fairgarden/procedure/lib/handbook/starters'
 import { isGroupRef } from '@fairgarden/procedure/lib/groups'
@@ -178,6 +185,12 @@ const seenIn = (form: FormData, path: string) => {
   return digest ? { path, digest } : undefined
 }
 
+/** The same, of a form that is not one file: what `of` the documents it was made from. */
+const seenOf = (form: FormData, of: (handbook: Handbook) => unknown) => {
+  const digest = String(form.get('seen') ?? '')
+  return digest ? { of, digest } : undefined
+}
+
 const groupsIn = (form: FormData) => form.getAll('groups').filter(isGroupRef)
 
 /*
@@ -185,10 +198,10 @@ const groupsIn = (form: FormData) => form.getAll('groups').filter(isGroupRef)
  */
 
 export async function startDraft(place: Place, _state: ActionState, form: FormData): Promise<ActionState> {
-  return act(place, async ({ tenant, sub }) => {
+  return act(place, async ({ tenant, sub, site }) => {
     // What it starts from: an item of the checklist, to settle first; or an example, which is in it from the start.
     const start = String(form.get('start') ?? '')
-    const { handbook } = await drafts.inForce(tenant)
+    const handbook = await asTheyAre(site, (await drafts.inForce(tenant)).handbook)
     const ours = oursIn(handbook).find((candidate) => candidate.start === start)
     const from = ours ?? [...candidatesIn(handbook), ...blankCandidates()].find((candidate) => candidate.start === start)
     const typed = text(String(form.get('title') ?? '')).slice(0, 200)
@@ -221,8 +234,8 @@ const answersIn = (questions: readonly Question[], form: FormData): Answers => {
 
 /** Write a first draft from one page of questions: the least a group needs, all at once. Called `title` until somebody calls it something else. */
 export async function startFirst(place: Place, title: string, _state: ActionState, form: FormData): Promise<ActionState> {
-  return act(place, async ({ tenant, sub }) => {
-    const answers = answersIn(FIRST_QUESTIONS, form)
+  return act(place, async ({ tenant, sub, site }) => {
+    const answers = answersIn(firstQuestions(withAsks(emptyHandbook(), await askingOf(site))), form)
     const zone = text(String(form.get('timeZone') ?? ''))
     // Tried first, so that an answer that will not do leaves no empty draft behind.
     writeFirst(emptyHandbook(), answers, zone)
@@ -622,7 +635,7 @@ export async function saveOutline(place: Place, draft: string, _state: ActionSta
 export async function saveStructure(place: Place, draft: string, _state: ActionState, form: FormData): Promise<ActionState> {
   return act(place, async ({ tenant, sub }) => {
     const [fields, intent] = [fieldsOf(form), intentOf(form)]
-    await drafts.editDraft(tenant, draft, sub, (handbook) => besideFixed(handbook, () => readStructure(handbook, fields, intent)))
+    await drafts.editDraft(tenant, draft, sub, (handbook) => besideFixed(handbook, () => readStructure(handbook, fields, intent)), seenOf(form, structureIn))
   })
 }
 
@@ -681,10 +694,10 @@ export async function takeReply(place: Place, draft: string, state: string, _sta
 }
 
 /** What checking an item off does to the documents. Answers the procedure to go on in, where there is one. */
-const settle = (handbook: Handbook, id: string, form: FormData): Id | undefined => {
+const settle = (handbook: Handbook, id: string, form: FormData, asking: readonly Asking[]): Id | undefined => {
   const { verb, path } = intentOf(form)
   const fields = fieldsOf(form)
-  const item = itemIn(handbook, id)
+  const item = itemIn(withAsks(handbook, asking), id)
   if (!item) throw new DraftError('not_found')
   switch (verb) {
     case 'open':
@@ -695,7 +708,7 @@ const settle = (handbook: Handbook, id: string, form: FormData): Id | undefined 
     case 'take':
       return void setUnneeded(handbook, id, verb === 'skip', verb === 'skip' ? text(fields.because) : '')
     case 'theirs':
-      return void copyTheirs(handbook, item)
+      return void copyTheirs(handbook, item, asking.find((parent) => parent.id === item.from?.id)?.handbook)
     case 'have':
       needed(text(fields.have))
       return void settleWith(handbook, item, text(fields.have))
@@ -715,17 +728,18 @@ const settle = (handbook: Handbook, id: string, form: FormData): Id | undefined 
  * for the item.
  */
 export async function settleItem(place: Place, draft: string | null, id: string, _state: ActionState, form: FormData): Promise<ActionState> {
-  return act(place, async ({ tenant, sub }) => {
+  return act(place, async ({ tenant, sub, site }) => {
     const { verb } = intentOf(form)
+    const asking = await askingOf(site)
     let into = draft
     if (into === null) {
       const { handbook } = await drafts.inForce(tenant)
-      const title = itemIn(handbook, id)?.title ?? ''
+      const title = itemIn(withAsks(handbook, asking), id)?.title ?? ''
       // Tried first, so that a form with something missing leaves no empty draft behind.
-      settle(handbook, id, form)
+      settle(handbook, id, form, asking)
       into = (await drafts.createDraft(tenant, sub, { title, kind: 'checklist' })).id
     }
-    const made = await drafts.editDraft(tenant, into, sub, (handbook) => settle(handbook, id, form))
+    const made = await drafts.editDraft(tenant, into, sub, (handbook) => settle(handbook, id, form, asking))
     if (verb === 'write') return { to: made ? `/drafts/${into}/procedures/${made}?from=new` : `/drafts/${into}/bylaws` }
     if (verb === 'skip') return { to: `/drafts/${into}/checklist` }
     return draft === null ? { to: `/drafts/${into}/checklist/${id}` } : undefined
@@ -807,7 +821,9 @@ export async function keepUp(place: Place, kind: KeptKind, thing: string, title:
     const { handbook } = await drafts.inForce(tenant)
     if (!Object.hasOwn(handbook[kept], id)) throw new DraftError('changed_meanwhile')
     if (intentOf(form).verb === 'right') {
-      if (!(await standingOf(tenant, sub)).drafts) throw new DraftError('not_allowed')
+      const { drafts: writes, advisor } = await standingOf(tenant, sub)
+      // That it is right is for the group itself to say.
+      if (!writes || advisor) throw new DraftError('not_allowed')
       // Only what they read is right as it is: not what somebody adopted while they did.
       if (!(await lookOver(tenant, sub, kept, id, seen))) throw new DraftError('changed_meanwhile')
       return
@@ -815,6 +831,59 @@ export async function keepUp(place: Place, kind: KeptKind, thing: string, title:
     refuseHeld(handbook, kept, id)
     const draft = await drafts.createDraft(tenant, sub, { title: title.slice(0, 200) })
     return { to: `/drafts/${draft.id}/${askedFor(handbook, kept, id) ?? `${kept}/${id}`}` }
+  })
+}
+
+/** Leave a draft to another committee (`refer`); or, as `back`, take it back from one. */
+export async function referDraft(place: Place, draft: string, _state: ActionState, form: FormData): Promise<ActionState> {
+  return act(place, async ({ tenant, sub }) => {
+    const { verb, path } = intentOf(form)
+    if (verb === 'back') return takeBack(tenant, draft, sub, Id.parse(path[0]))
+    await refer(tenant, draft, sub, { from: Id.parse(form.get('from')), to: Id.parse(form.get('to')) })
+  })
+}
+
+/** A draft, called `title`, to change a program in. */
+export async function changeProgram(place: Place, program: string, title: string, _state: ActionState, _form: FormData): Promise<ActionState> {
+  return act(place, async ({ tenant, sub }) => {
+    const id = Id.parse(program)
+    theirProgram((await drafts.inForce(tenant)).handbook, id)
+    const draft = await drafts.createDraft(tenant, sub, { title: title.slice(0, 200) })
+    return { to: `/drafts/${draft.id}/programs/${id}` }
+  })
+}
+
+/** Refuse what is no program, and one that is not to be changed here. */
+const theirProgram = (handbook: Handbook, id: Id): void => {
+  if (!handbook.pnp.chapters.some((chapter) => chapter.id === id && chapter.program)) throw new DraftError('changed_meanwhile')
+  if (isFixed(handbook, { kind: 'chapters', id })) throw new DraftError('in_repository')
+}
+
+/** What a program is called, what it is and who runs it; or, as `end`, that it is over, and all it ran by. */
+export async function saveProgram(place: Place, draft: string, program: string, _state: ActionState, form: FormData): Promise<ActionState> {
+  return act(place, async ({ tenant, sub }) => {
+    const [id, fields] = [Id.parse(program), fieldsOf(form)]
+    const ends = intentOf(form).verb === 'end'
+    if (!ends) needed(text(String(form.get('title') ?? '')))
+    await drafts.editDraft(tenant, draft, sub, (handbook) => {
+      theirProgram(handbook, id)
+      if (ends) endProgram(handbook, id)
+      else readProgram(handbook, id, fields)
+    }, ends ? undefined : seenOf(form, (handbook) => programIn(handbook, id)))
+    return ends ? { to: `/drafts/${draft}` } : undefined
+  })
+}
+
+/** A draft, called `title`, in which a task force is off the list, now that it has reported. */
+export async function startFinishing(place: Place, taskForce: string, title: string, _state: ActionState, _form: FormData): Promise<ActionState> {
+  return act(place, async ({ tenant, sub }) => {
+    const id = Id.parse(taskForce)
+    const { handbook } = await drafts.inForce(tenant)
+    if (!Object.hasOwn(handbook.committees, id) || !handbook.committees[id].taskForce) throw new DraftError('changed_meanwhile')
+    if (isFixed(handbook, { kind: 'committees', id })) throw new DraftError('in_repository')
+    const draft = await drafts.createDraft(tenant, sub, { title: title.slice(0, 200) })
+    await drafts.editDraft(tenant, draft.id, sub, (blank) => endTaskForce(blank, id))
+    return { to: `/drafts/${draft.id}` }
   })
 }
 
@@ -941,7 +1010,7 @@ export async function signTheirPolicy(place: Place, parent: string, id: string, 
 export async function saveLocal(place: Place, draft: string, _state: ActionState, form: FormData): Promise<ActionState> {
   return act(place, async ({ tenant, sub }) => {
     const [fields, intent] = [fieldsOf(form), intentOf(form)]
-    await drafts.editDraft(tenant, draft, sub, (handbook) => readLocal(handbook, fields, intent))
+    await drafts.editDraft(tenant, draft, sub, (handbook) => readLocal(handbook, fields, intent), seenOf(form, ({ checklist }) => checklist?.local ?? []))
   })
 }
 

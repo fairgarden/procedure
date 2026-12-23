@@ -27,8 +27,8 @@ export const GET = async (request: Request, { params }: Params) => {
   if (query.has('error')) return failed(query.get('error')!)
 
   try {
-    const { session, member, roles, preferences } = await completeSignIn(site, search, flow)
-    await rememberSignIn(site.tenant, { ...session, member, roles })
+    const { session, member, advisor, roles, preferences } = await completeSignIn(site, search, flow)
+    await rememberSignIn(site.tenant, { ...session, member, advisor, roles })
     await startSession(site, session)
     // Back where they started, in the language they read: the id service may
     // have just asked them.

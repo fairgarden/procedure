@@ -3,6 +3,7 @@ import type { Adoption } from './documents.ts'
 import { draftHandbook, findDraft, inForce, isFinished, progressOf, type Draft } from './drafts.ts'
 import { dayOf } from './handbook/dates.ts'
 import type { Handbook, Id } from './handbook/model.ts'
+import { asTheyAre } from './kept.ts'
 import { worksOn } from './people.ts'
 import { keepSeen } from './replies.ts'
 import { viewerOf, type Viewer } from './viewer.ts'
@@ -63,5 +64,5 @@ export const promptForDrafting = (tenant: string, id: string, { purpose = 'chang
     if (!draft) return 404
     if (isFinished(draft) || !worksOn(standing, draft)) return 403
     const [handbook, { adoption, handbook: current }] = await Promise.all([draftHandbook(draft), inForce(site.tenant)])
-    return draftingPrompt(handbook, told(handbook, adoption), { draft: draftTold(draft), base: await keepSeen(site.tenant, handbook), current, purpose })
+    return draftingPrompt(handbook, told(handbook, adoption), { draft: draftTold(draft), base: await keepSeen(site.tenant, handbook), current, purpose, asked: await asTheyAre(site, handbook) })
   })

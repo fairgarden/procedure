@@ -95,8 +95,8 @@ describe('a board, and an executive committee', () => {
     expect(handbook.organization).toMatchObject({ board: 'Trustees', executive: 'Steering Committee' })
     // Its head is not on the executive committee for that alone, which here is the board's.
     expect(handbook.positions['audit-committee-head'].on).toEqual(['committee:audit-committee'])
-    readStructure(handbook, { positions: positions(), committees: [{ id: 'audit-committee', name: 'Audit Committee', of: 'board' }], organization: { leads: 'both' } }, { verb: 'save', path: [] })
-    expect(handbook.committees['audit-committee'].of).toBe('board')
+    readStructure(handbook, { positions: positions(), committees: [{ id: 'audit-committee', name: 'Audit Committee', madeBy: '(board)' }], organization: { leads: 'both' } }, { verb: 'save', path: [] })
+    expect(handbook.committees['audit-committee']).toMatchObject({ of: 'board', setIn: 'pnp/board-committees' })
     expect(handbook.organization).toMatchObject({ board: 'Trustees', executive: 'Steering Committee' })
   })
 })

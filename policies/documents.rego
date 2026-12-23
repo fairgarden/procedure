@@ -3,7 +3,7 @@
 # description: >-
 #   What every organization's documents keep beside their words, by its
 #   namespace: what each policy settles, whose each responsibility is, who does
-#   each step, what each procedure carries out, and what each affiliate is and
+#   each step, what each procedure carries out, each position, and what each affiliate is and
 #   is bound to. For procedure's own
 #   policies, which look through all of it for whatever they are asked about.
 #   Each is collected here and nowhere else: opa compiles whatever follows a
@@ -81,4 +81,30 @@ authorized_to[namespace][affiliate] := bound if {
 signed_terms[namespace][affiliate] := settled if {
 	some namespace, affiliate
 	settled := data.handbook[namespace].affiliates[affiliate].signed_terms
+}
+
+# Each position, with its title and what it sits on.
+positions[namespace][id] := {"title": title, "on": object.get(position, "on", [])} if {
+	some namespace, id
+	position := data.handbook[namespace].positions[id]
+	title := position.title
+}
+
+# What each committee is called.
+committees[namespace][id] := name if {
+	some namespace, id
+	name := data.handbook[namespace].committees[id].name
+}
+
+# What the body that acts between meetings is called, and the board, of those it has.
+bodies[namespace].executive := object.get(organization, "executive", "executive committee") if {
+	some namespace
+	organization := data.handbook[namespace].organization
+	object.get(organization, "leads", "executive") != "board"
+}
+
+bodies[namespace].board := object.get(organization, "board", "board of directors") if {
+	some namespace
+	organization := data.handbook[namespace].organization
+	organization.leads in {"board", "both"}
 }

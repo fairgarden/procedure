@@ -1,7 +1,7 @@
 import { readNumber } from '../forms/fields.ts'
 import { limitInEnglish } from './english.ts'
 import { coverage, suggestExamples } from './examples.ts'
-import { decides, factOfQuantity, idFrom, type Answer, type Condition, type DecidingPolicy, type Example, type Fact, type FactValue, type Id, type Policy, type Term, type Test } from './model.ts'
+import { decides, factOfQuantity, idFrom, type Answer, type Condition, type DecidingPolicy, type Example, type Fact, type FactValue, type Id, type Policy, type Term, TimeOfDay, type Test } from './model.ts'
 
 /**
  * Changing a rule without taking it apart: the numbers in it, each a box to
@@ -146,10 +146,13 @@ export const setTerms = <P extends Policy>(policy: P, values: ReadonlyMap<Id, st
           return term.choices.some(({ id }) => id === value) ? { ...term, value } : term
         case 'text':
           return value ? { ...term, value } : term
+        case 'time':
+          return TimeOfDay.safeParse(value).success ? { ...term, value } : term
         case 'share':
         case 'list':
         case 'schedule':
         case 'fiscal-year':
+        case 'question':
           return term
       }
     }),
@@ -177,12 +180,13 @@ export const unreadIn = (policy: Policy, turned: ReadonlyMap<string, string>, va
   for (const term of policy.terms ?? []) {
     const typed = values.get(term.id)
     if ((term.type === 'number' || term.type === 'money' || term.type === 'budget-line') && typed !== undefined && !isAmount(typed)) labels.push(term.label)
+    if (term.type === 'time' && typed !== undefined && !TimeOfDay.safeParse(typed.trim()).success) labels.push(term.label)
   }
   return labels
 }
 
 /** The values there are to change by themselves: not a list, nor one with nothing else to pick. */
-export const settable = (policy: Policy): Term[] => (policy.terms ?? []).filter((term) => term.type !== 'share' && term.type !== 'list' && (term.type !== 'choice' || term.choices.length > 1))
+export const settable = (policy: Policy): Term[] => (policy.terms ?? []).filter((term) => term.type !== 'share' && term.type !== 'list' && term.type !== 'question' && (term.type !== 'choice' || term.choices.length > 1))
 
 /** Whether there is anything to change this way. */
 export const isAdjustable = (policy: Policy): policy is DecidingPolicy =>

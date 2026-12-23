@@ -48,7 +48,19 @@ interface Section {
   text?: string
   policy?: Id // the policy printed here, in full. Every section you write has one.
   also?: Id[] // more policies its words set, besides "policy": kept with it, and printed nowhere else
+  passages?: Passage[] // what of "text" is a rule of its own, with a page of its own
   covers?: Id // the checklist item it settles, only if it says what that asks. Several things can settle the same one.
+}
+// A piece of a section's "text", or a part's, that is a rule of its own: an item of a list of rules, or a paragraph or
+// more. It has a page of its own, to point at, with the policies read from it, which are then not the section's
+// "policy" or "also". A list that is one rule, such as what a form has to say or what all has to be true, is not split.
+interface Passage {
+  id: Id
+  title: string // what it is about, in a few words, to find it by: "Keeping the area tidy". No part of what was adopted.
+  text: string // whole lines of "text", exactly, with the number or dash before it. "text" keeps them too.
+  policy?: Id
+  also?: Id[]
+  readWith?: Id[] // policies read from other words that these say again, or say more of: the rule is only there once
 }
 // bylaws/order.json and pnp/order.json: every article's, or chapter's, id in order.
 // The app prints how the bylaws change after the last article, from bylaws/changes.json: that is no article of its own.
@@ -64,12 +76,14 @@ interface BylawsChanges {
   setIn?: SetIn // the section that says so, where the bylaws have one: then the app prints no article of its own for it
 }
 // Where in the documents something is set: the heading whose words set it, as "bylaws/officers/president"
-// (an article's id and a section's) or "pnp/fiscal-sponsorship-agreement/banking" (a chapter's and its parts').
+// (an article's id and a section's) or "pnp/fiscal-sponsorship-agreement/banking" (a chapter's and its parts'), and
+// after either, a passage's id, where it is one of those words that sets it.
 type SetIn = string
 // pnp/changes.json
 interface ProceduresChanges {
   approvals: number // how many people approve a change, for each part it touches
   affiliatesWithin?: number // the days an affiliated organization has to go by a change to these documents
+  referredDecide?: true // a committee that a change is referred to approves it, in place of the one that referred it there
 }
 
 // pnp/chapters/{id}.json: a part of the P&P.
@@ -87,7 +101,8 @@ interface Chapter {
   // Every policy read from its words is then one of its clauses.
   standard?: string
   owner?: Id // the committee that looks after it, and approves changes to it, by its id alone: "tool-committee"
-  adoptedBy?: 'membership' // the members adopted it, rather than the board or a committee
+  adoptedBy?: 'membership' | 'board' // who adopted it, where only they change it: the members at a meeting, or the board itself
+  program?: true // it is a program: something the group puts on for people, such as a weekly concert or a class
   procedures: Id[]
   policies: Id[] // the policies printed here, in full
   from?: Id
@@ -99,6 +114,7 @@ interface Part {
   text?: string // exactly as adopted
   policy?: Id
   also?: Id[]
+  passages?: Passage[]
   covers?: Id
   parts?: Part[]
   closing?: string // its words after its own parts, as a note on all of them
@@ -287,6 +303,21 @@ type Term =
   // The fiscal year something is for, as a budget is, by its first day: "2024-05-01". It starts where the
   // organization's fiscal year does. {fiscal-year} reads "from May 1, 2024 to April 30, 2025".
   | { id: Id; label: string; type: 'fiscal-year'; value: string }
+  // A time of day, on a 24-hour clock: "18:30". {starts} reads "6:30 pm".
+  | { id: Id; label: string; type: 'time'; value: string }
+  // A question of a form somebody fills in, as an application to join. A form is a statement whose text is the
+  // form from top to bottom: each {question} on a line of its own that starts with "- ", and a line by itself
+  // with nothing at its end is a heading. Nobody is asked their name or email address: they have an account.
+  | {
+      id: Id
+      label: string // what is asked, or what is agreed to: "I understand that members come to the monthly meeting"
+      type: 'question'
+      value: 'line' | 'paragraph' | 'phone' | 'address' | 'yes-no' | 'one' | 'several' | 'agree' // how it is answered
+      optional?: true // it can be left empty
+      help?: string
+      options?: { id: Id; label: string }[] // for 'one' and 'several'
+      when?: { question: Id; is: Id[] } // asked only where an earlier one was answered so: an option's id, or 'yes' or 'no'
+    }
 type Month = 'january' | 'february' | 'march' | 'april' | 'may' | 'june' | 'july' | 'august' | 'september' | 'october' | 'november' | 'december'
 
 // positions/{id}.json: a part in running the group. Never who has it: people change, and another service keeps that.
@@ -305,7 +336,9 @@ interface Committee {
   id: Id
   name: string
   purpose?: string
-  of?: 'board' // the board's own
+  of?: 'board' // created by the board, for its own work
+  taskForce?: true // for a single job, and done once it has reported on it
+  reportsBy?: string // the day a task force is to report by: "2027-06-01"
   handles?: string[] // a line for each thing it does
   head?: Id // the position on it that chairs its meetings, and keeps its minutes unless it has a secretary
   secretary?: Id // another position on it, which a large committee names to keep its minutes

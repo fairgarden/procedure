@@ -448,7 +448,7 @@ export const scheduleInEnglish = (schedule: Schedule): string => {
   return schedule.months && schedule.months.length < 12 ? `${every} ${monthsInEnglish(schedule.months)}` : every
 }
 
-export const termInEnglish = (term: Term, options: EnglishOptions): string => {
+export const termInEnglish = (term: Term, options: EnglishOptions, /** The policy's others, for one that goes by another's answer. */ among: readonly Term[] = []): string => {
   switch (term.type) {
     case 'number':
       return quantityInEnglish(term.value, term.unit)
@@ -475,7 +475,56 @@ export const termInEnglish = (term: Term, options: EnglishOptions): string => {
       return budgetLineInEnglish(term, options)
     case 'fiscal-year':
       return fiscalYearInEnglish(term.value)
+    case 'time':
+      return timeInEnglish(term.value)
+    case 'question':
+      return questionInEnglish(term, among)
   }
+}
+
+type QuestionTerm = Extract<Term, { type: 'question' }>
+
+/** What there is to answer a question with, where that is not whatever somebody writes: "yes or no", "any of Gardening, Events and Construction". */
+const answersInEnglish = ({ value, options = [] }: QuestionTerm): string | undefined => {
+  const labels = options.map(({ label }) => label)
+  // One with a comma in it is set apart by more than a comma.
+  const listed = (word: 'and' | 'or') => (labels.some((label) => label.includes(',')) ? labels.join('; ') : listInEnglish(labels, word))
+  switch (value) {
+    case 'yes-no':
+      return 'yes or no'
+    case 'one':
+      return listed('or')
+    case 'several':
+      return `any of ${listed('and')}`
+    case 'agree':
+      return 'has to be agreed to'
+    default:
+      return undefined
+  }
+}
+
+/** When a question is asked, where it is not always: "asked only after “yes” to “Did somebody refer you?”". */
+export const whenAsked = ({ when }: QuestionTerm, among: readonly Term[]): string | undefined => {
+  const other = when && among.find((term): term is QuestionTerm => term.id === when.question && term.type === 'question')
+  if (!when || !other) return undefined
+  const said = when.is.map((id) => `“${other.options?.find((option) => option.id === id)?.label ?? id}”`)
+  return `asked only after ${listInEnglish(said, 'or')} to “${other.label}”`
+}
+
+/** A question of a form, with what there is to answer it with: "Have you been in a garden before? (yes or no) It is alright to say no." */
+export const questionInEnglish = (term: QuestionTerm, among: readonly Term[] = []): string => {
+  const how = [term.value === 'agree' && term.optional ? 'can be agreed to' : answersInEnglish(term), term.optional && term.value !== 'agree' ? 'can be left empty' : undefined, whenAsked(term, among)].filter(Boolean)
+  const help = term.help?.trim()
+  // What helps with one that ends as no sentence does, as "Address", is a sentence after it.
+  const ends = help && !/[.!?:…]$/.test(term.label) ? '.' : ''
+  return [how.length > 0 ? `${term.label} (${how.join('; ')})${ends}` : `${term.label}${ends}`, help].filter(Boolean).join(' ')
+}
+
+/** A time of day in words: "6:30 pm", "7 pm", "noon". */
+export const timeInEnglish = (time: string): string => {
+  const [hour, minute] = time.split(':').map(Number)
+  if (minute === 0 && hour % 12 === 0) return hour === 12 ? 'noon' : 'midnight'
+  return `${hour % 12 || 12}${minute ? `:${String(minute).padStart(2, '0')}` : ''} ${hour < 12 ? 'am' : 'pm'}`
 }
 
 /** A day in words: "May 1, 2024". */
@@ -506,7 +555,7 @@ export const fillIn = (text: string, terms: readonly Term[] | undefined, options
   if (!terms?.length) return text
   const known = new Map(terms.map((term) => [term.id, term]))
   return text
-    .replace(PLACE, (place, id: Id) => (known.has(id) ? termInEnglish(known.get(id)!, options) : place))
+    .replace(PLACE, (place, id: Id) => (known.has(id) ? termInEnglish(known.get(id)!, options, terms) : place))
     .split(/\n\s*\n/)
     .map((paragraph) => paragraph.replace(/[ \t]{2,}/g, ' ').replace(/ ([.,;])/g, '$1').trim())
     .filter(Boolean)

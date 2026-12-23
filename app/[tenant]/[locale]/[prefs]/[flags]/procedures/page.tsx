@@ -57,7 +57,7 @@ export default async function PoliciesAndProceduresPage({ params }: PageProps) {
       {findable.length > FEW ? <FindPolicy candidates={findable} /> : null}
       {theirs}
       <Contents handbook={handbook} document="procedures" />
-      <ProceduresDocument handbook={handbook} hrefOf={(kind, id) => `/${kind}/${id}`} />
+      <ProceduresDocument handbook={handbook} hrefOf={(kind, id) => `/${kind}/${id}`} printOf={(id) => `/print/chapters/${id}`} />
     </Page>
   )
 }

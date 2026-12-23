@@ -4,14 +4,13 @@ import { Badge } from '@fairgarden/design/feedback/badge'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { followedOf } from '@fairgarden/procedure/lib/followed-page'
 import { homesOf } from '@fairgarden/procedure/lib/handbook/placement'
+import { titledAs } from '@fairgarden/procedure/lib/page-title'
 import { ProcedureSteps, ProcedureReference } from '@fairgarden/procedure/lib/ui/Documents'
 import { Page } from '@fairgarden/procedure/lib/ui/Page'
 
 type Props = { params: Promise<{ tenant: string; locale: string; parent: string; procedure: string }> }
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { title: await Locale.PoliciesAndProcedures.text() }
-}
+export const generateMetadata = async ({ params }: Pick<Props, 'params'>): Promise<Metadata> => titledAs(params, 'procedures', (await params).procedure)
 
 /** One procedure of an organization that this one follows. */
 export default async function ParentProcedurePage({ params }: Props) {

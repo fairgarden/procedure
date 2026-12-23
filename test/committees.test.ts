@@ -76,12 +76,12 @@ describe('a committee’s head', () => {
     item.form!.build(handbook, answering(item.form!.questions))
     const decides = handbook.policies['what-committees-decide']
     expect(fillIn(decides.notes!, decides.terms, { currency: 'USD' })).toContain(
-      'It has a head, chosen by the committee from among the people on it, who chairs its meetings and keeps its minutes. A large committee can name one of the people on it its secretary, to keep the minutes instead.'
+      'It has a head, chosen by the people on it, or by the members if they wish, who chairs its meetings and keeps its minutes. Where these bylaws give the head of one a seat between the members’ meetings, the members elect that head. A large committee can name one of the people on it its secretary, to keep the minutes instead.'
     )
     const again = emptyHandbook()
     writeFirst(again, answering(FIRST_QUESTIONS, { name: 'Maple Street Garden', purpose: 'To look after a garden' }))
     item.form!.build(again, answering(item.form!.questions, { 'own-secretary': 'no' }))
     const notes = fillIn(again.policies['what-committees-decide'].notes!, again.policies['what-committees-decide'].terms, { currency: 'USD' })
-    expect(notes).toContain('who chairs its meetings and keeps its minutes. When it changes')
+    expect(notes).toContain('the members elect that head. When it changes')
   })
 })

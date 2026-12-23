@@ -129,7 +129,7 @@ const SPENDING: Starter = asked({
       options: options({ members: 'The members decide, whatever it costs', executive: 'The executive committee can approve it, up to the same amount' }),
       value: USUAL_SPENDING.unplanned,
     },
-    { id: 'holder', more: true, kind: 'text', label: 'Who looks after the money?', value: USUAL_SPENDING.holder },
+    { id: 'holder', more: true, kind: 'text', who: true, label: 'Who looks after the money?', value: USUAL_SPENDING.holder },
     { id: 'routine', more: true, kind: 'choice', label: 'Are routine, recurring bills, as water or supplies, approved by whoever looks after the money, whatever they cost?', options: options({ yes: 'Yes', no: 'No' }), value: 'no' },
     { id: 'emergency', more: true, kind: 'choice', label: 'Can the executive committee approve an emergency, whatever it costs, and report it at the next meeting?', options: options({ yes: 'Yes', no: 'No' }), value: 'no' },
   ],
@@ -164,7 +164,7 @@ const PAYING_BACK: Starter = asked({
     },
     { id: 'receipt', kind: 'number', label: 'How long do they have to hand in the receipt?', unit: 'days', min: 1, max: 365, value: 30 },
     { id: 'paid', kind: 'number', label: 'How soon after that are they paid?', unit: 'days', min: 1, max: 90, value: 14 },
-    { id: 'holder', more: true, kind: 'text', label: 'Who pays them?', value: 'the treasurer' },
+    { id: 'holder', more: true, kind: 'text', who: true, label: 'Who pays them?', value: 'the treasurer' },
   ],
   fill(answers) {
     const approved = answers.choice('first') === 'yes'
@@ -260,7 +260,7 @@ const GIFTS: Starter = asked({
       value: 'members',
     },
     { id: 'thanks', kind: 'number', label: 'How soon is whoever gave it thanked?', unit: 'days', min: 1, max: 90, value: 14 },
-    { id: 'holder', more: true, kind: 'text', label: 'Who writes it down, and says thank you?', value: 'the treasurer' },
+    { id: 'holder', more: true, kind: 'text', who: true, label: 'Who writes it down, and says thank you?', value: 'the treasurer' },
   ],
   fill(answers) {
     const small = answers.number('small')
@@ -386,7 +386,7 @@ const BUDGET: Starter = asked({
         { id: 'label', label: 'What for' },
         { id: 'amount', label: 'How much' },
         { id: 'category', label: 'Kind of expense' },
-        { id: 'spent-by', label: 'Who spends it' },
+        { id: 'spent-by', label: 'Who spends it', who: true },
         { id: 'reason', label: 'Why' },
       ],
       value: EXPENSES,
@@ -407,7 +407,7 @@ const BUDGET: Starter = asked({
       }),
       value: 'members',
     },
-    { id: 'holder', more: true, kind: 'text', label: 'Who drafts it?', value: 'the treasurer' },
+    { id: 'holder', more: true, kind: 'text', who: true, label: 'Who drafts it?', value: 'the treasurer' },
   ],
   fill(answers, handbook) {
     const theirsToAdopt = answers.choice('adopted-by') === 'members'

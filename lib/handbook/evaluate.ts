@@ -114,7 +114,12 @@ const asTerms = (value: unknown): Record<Id, TermValue> | undefined => {
     typeof term === 'boolean' ||
     (typeof term === 'number' && Number.isFinite(term)) ||
     (Array.isArray(term) && term.every((item) => typeof item === 'string')) ||
-    (isRecord(term) && exactly(term, ['numerator', 'denominator', 'at-least']) && typeof term.numerator === 'number' && typeof term.denominator === 'number' && typeof term['at-least'] === 'boolean')
+    (isRecord(term) &&
+      ((exactly(term, ['numerator', 'denominator', 'at-least']) && typeof term.numerator === 'number' && typeof term.denominator === 'number' && typeof term['at-least'] === 'boolean') ||
+        (exactly(term, ['every', 'unit'], ['months']) && typeof term.every === 'number' && typeof term.unit === 'string') ||
+        (exactly(term, ['starts', 'ends']) && typeof term.starts === 'string' && typeof term.ends === 'string') ||
+        (exactly(term, ['amount', 'flow'], ['category', 'spent-by', 'reason']) && typeof term.amount === 'number' && typeof term.flow === 'string') ||
+        (exactly(term, ['asks', 'answer', 'required'], ['help', 'options', 'when']) && typeof term.asks === 'string' && typeof term.answer === 'string' && typeof term.required === 'boolean')))
   return Object.entries(value).every(([key, term]) => ID_PATTERN.test(key) && fits(term)) ? ({ ...value } as Record<Id, TermValue>) : undefined
 }
 
@@ -128,10 +133,16 @@ const termsIn = (value: Record<string, unknown>): { terms?: Record<Id, TermValue
   return terms && { terms }
 }
 
+const isFormParts = (value: unknown): value is NonNullable<StatementAnswer['form']> =>
+  Array.isArray(value) && value.every((part) => isRecord(part) && Object.keys(part).length === 1 && ['heading', 'words', 'question'].some((key) => typeof part[key] === 'string'))
+
 const asStatement = (result: unknown): StatementAnswer | undefined => {
-  if (!isRecord(result) || !exactly(result, ['statement', 'terms'])) return undefined
+  if (!isRecord(result) || !exactly(result, ['statement', 'terms'], ['form', 'unanswered'])) return undefined
   const terms = asTerms(result.terms)
-  return typeof result.statement === 'string' && terms ? { kind: 'statement', statement: result.statement, terms, missing: [] } : undefined
+  if (typeof result.statement !== 'string' || !terms) return undefined
+  const answer: StatementAnswer = { kind: 'statement', statement: result.statement, terms, missing: [] }
+  if (result.form === undefined && result.unanswered === undefined) return answer
+  return isFormParts(result.form) && isIdList(result.unanswered) ? { ...answer, form: result.form, unanswered: [...result.unanswered].sort() } : undefined
 }
 
 /** A permission's answer, or nothing: a yes has to be a yes with nothing missing and nothing in the way. */

@@ -3,9 +3,9 @@ import { listInEnglish } from '../english.ts'
 import { idFrom, type ChoicePolicy } from '../model.ts'
 import type { Starter } from '../starters.ts'
 import { asked } from './asked.ts'
-import { all, among, amount, answer, atMost, choice, count, duration, holds, yesNo } from './helpers.ts'
+import { all, among, amount, answer, atLeast, atMost, choice, count, duration, holds, yesNo } from './helpers.ts'
 import { enoughOf, must, mustNot, noMoreThan, procedure, step } from './rule.ts'
-import { routine, words } from './terms.ts'
+import { numberOf, routine, words } from './terms.ts'
 
 /**
  * Looking after what a group is trusted with: money given for something,
@@ -24,7 +24,7 @@ const RESTRICTED: Starter = asked({
   topic: 'money',
   chapter: 'Money',
   questions: [
-    { id: 'tracks', kind: 'text', label: 'Who keeps track of it?', value: 'the treasurer' },
+    { id: 'tracks', kind: 'text', who: true, label: 'Who keeps track of it?', value: 'the treasurer' },
     { id: 'reports', kind: 'choice', label: 'Is whoever gave it told how it was spent?', options: yesOrNo, value: 'yes' },
   ],
   fill(answers) {
@@ -276,7 +276,7 @@ const PRIVACY: Starter = asked({
   chapter: 'Records',
   questions: [
     { id: 'within', kind: 'number', label: 'If it gets out, how soon are the people it is about told?', unit: 'days', min: 1, max: 60, value: 3 },
-    { id: 'told', kind: 'text', label: 'Who is told first?', value: 'the secretary' },
+    { id: 'told', kind: 'text', who: true, label: 'Who is told first?', value: 'the secretary' },
     { id: 'less', kind: 'choice', more: true, label: 'Is it thrown away once nobody needs it?', options: yesOrNo, value: 'yes' },
   ],
   fill(answers) {
@@ -286,7 +286,7 @@ const PRIVACY: Starter = asked({
         procedure('when-it-gets-out', 'When something about people gets out', 'So people can protect themselves, and it does not happen again.', 'A list, a laptop or a message with people’s details in it is lost, or goes to the wrong person', 'Everyone it is about knows, and it cannot happen that way again', [
           step('tell', 'Whoever notices', `tells ${told} the same day, whoever’s fault it was`),
           step('stop', capitalize(told), 'stops it going any further: a password changed, a message taken back'),
-          step('say', capitalize(told), `tells everyone it is about within ${days(answers.number('within'))}: what got out, and what they can do`),
+          step('say', capitalize(told), `tells everyone it is about within ${days(answers.number('within'))}: what got out, and what they can do`, ['telling-people-it-got-out', 'Tell them now, and say why it took so long.']),
         ]),
         procedure('somebody-asks-about-somebody', 'Somebody asks about somebody', 'So nobody’s details are passed on because somebody sounded sure of themselves.', 'Somebody asks for something the group knows about a person', 'It was passed on only as it may be', [
           step('check', 'Whoever is asked', 'checks before saying anything, even that the person is known here', ['passing-on-what-we-know', 'Say no, and offer to pass a message on.']),
@@ -306,6 +306,108 @@ const PRIVACY: Starter = asked({
           ],
           { id: 'a-reference', title: 'A reference they asked for' }
         ),
+        permission(
+          { id: 'telling-people-it-got-out', title: 'Telling people that something got out', topic: 'records', purpose: 'People can only protect themselves from what they know about.', subject: 'The people it is about', verb: 'are', action: 'told in time' },
+          [
+            noMoreThan('in-time', duration('days-since-found', 'the time since somebody noticed', 'days'), answers.number('within'), `They are told within ${days(answers.number('within'))} of somebody noticing.`, ['once-it-was-sure', 'Only once it was sure who had it']),
+            must('what', ['told-what-got-out', 'they are told what got out, and what they can do', 'they are told only that something happened'], 'They are told what got out, and what they can do.', ['an-incident', '“There was an incident”']),
+          ],
+          { id: 'the-same-day', title: 'A list sent to the wrong address, and a call the same day', facts: { 'days-since-found': 0 } }
+        ),
+      ],
+    }
+  },
+})
+
+/** What somebody's account is given away of, whatever they agree to. */
+const SHARED = { any: 'Whatever it asks for', basics: 'A name and an email address, unless the service is our own', ours: 'Nothing, unless the service is our own' } as const
+const DETAILS = { email: 'their email address', profile: 'their name', phone: 'their phone number', address: 'where they get mail', residence: 'where they live', membership: 'their membership' }
+
+const SITE_ACCOUNTS: Starter = asked({
+  id: 'accounts-on-our-site',
+  stage: 'running',
+  title: 'Accounts on our site',
+  description: 'Who may have an account to sign in with, what another service is given from it, how long what it did is kept, and how it is closed. With what the group knows about people, this is its privacy policy.',
+  topic: 'records',
+  chapter: 'Records',
+  questions: [
+    { id: 'age', kind: 'number', label: 'How old is somebody who has an account of their own?', note: 'In the United States, a site needs a parent’s yes for anybody under 13.', unit: 'years', min: 0, max: 21, value: 13 },
+    { id: 'shared', kind: 'choice', label: 'Once somebody agrees to it, what may another service be given?', options: options(SHARED), value: 'any' },
+    { id: 'kept', kind: 'number', label: 'How long is it kept what an account did?', unit: 'days', min: 7, max: 3650, value: 365 },
+    { id: 'closed', kind: 'number', label: 'How soon is an account closed once they ask?', unit: 'days', min: 1, max: 90, value: 30 },
+    { id: 'closes', kind: 'text', who: true, label: 'Who closes it?', value: 'the secretary' },
+  ],
+  fill(answers) {
+    const [age, kept, closed, shared] = [answers.number('age'), answers.number('kept'), answers.number('closed'), answers.choice('shared')]
+    const closes = capitalize(phrase(answers.text('closes')))
+    const which = choice('which-detail', 'what it asks for', DETAILS)
+    return {
+      procedures: [
+        procedure('somebody-makes-an-account', 'Somebody makes an account', 'So they know what they are agreeing to before they do.', 'Somebody signs up', 'They have an account, and nobody else is told of it', [
+          step('asks', 'Whoever wants one', 'makes an account with their email address', age > 0 ? ['having-an-account-here', 'Ask a parent or guardian to say yes first.'] : undefined),
+          step('shares', 'Whoever has one', 'sees what a service asks for before it is given anything', ['giving-a-service-what-it-asks', 'It is given nothing. They can still use the rest of the site.']),
+        ]),
+        procedure('somebody-wants-their-account-gone', 'Somebody wants their account gone', 'So leaving is as easy as coming.', 'Somebody asks to have their account closed', 'Nothing is kept of it but what the law requires', [
+          step('ask', closes, 'makes sure that it is them who asks, and never asks why'),
+          step('close', closes, `closes it within ${days(closed)}, and takes out what it had`, ['closing-an-account', 'Close it today, and say sorry.']),
+          step('say', closes, 'writes to them once it is gone, and says what is still kept, and why'),
+        ]),
+      ],
+      policies: [
+        ...(age > 0
+          ? [
+              permission(
+                { id: 'having-an-account-here', title: 'Having an account here', topic: 'records', purpose: 'A child should not have to look after what a site knows about them alone.', subject: 'Somebody', action: 'have an account to sign in with' },
+                [
+                  {
+                    requirement: { id: 'old-enough', condition: all(atLeast('persons-age', age)), unless: all(holds('guardian-agreed')), reason: `They are ${age} or older, or a parent or guardian said yes to it.` },
+                    facts: [count('persons-age', 'their age'), yesNo('guardian-agreed', 'a parent or guardian said yes', 'no parent or guardian has said yes')],
+                    met: { 'persons-age': age, 'guardian-agreed': false },
+                    yes: [{ id: 'with-a-parent', title: 'A child whose mother said yes', facts: { 'persons-age': Math.max(0, age - 3), 'guardian-agreed': true } }],
+                    no: [{ id: 'alone', title: 'A child on their own', facts: { 'persons-age': age - 1 } }],
+                  },
+                ],
+                { id: 'just-old-enough', title: 'Somebody just old enough' }
+              ),
+            ]
+          : []),
+        permission(
+          { id: 'giving-a-service-what-it-asks', title: 'What another service is given', topic: 'records', purpose: 'An account is theirs, and so is what is in it.', notes: 'They see what is asked for each time, and can take back what they agreed to.', subject: 'Another service', action: 'be given something from somebody’s account' },
+          [
+            must('they-agree', ['person-agreed', 'they agreed to it', 'they have not agreed to it'], 'They agreed to it.', ['quietly', 'A partner who asks for the list']),
+            ...(shared === 'any'
+              ? []
+              : [
+                  shared === 'ours'
+                    ? must('is-ours', ['service-is-ours', 'the service is one of our own', 'somebody else runs the service'], 'The service is one of our own.', ['a-game', 'A game that signs people in with us'])
+                    : {
+                        requirement: { id: 'no-more-than-it-needs', condition: { match: 'any' as const, tests: [among('which-detail', 'email', 'profile'), holds('service-is-ours')] }, reason: 'Somebody else’s service is given a name and an email address, and nothing more.' },
+                        facts: [which, yesNo('service-is-ours', 'the service is one of our own', 'somebody else runs the service')],
+                        met: { 'which-detail': 'email', 'service-is-ours': false },
+                        yes: [{ id: 'our-own', title: 'An address, for our own events', facts: { 'which-detail': 'address', 'service-is-ours': true } }],
+                        no: [{ id: 'where-they-live', title: 'Where they live, for somebody else’s app', facts: { 'which-detail': 'residence' } }],
+                      },
+                ]),
+          ],
+          { id: 'signing-in', title: 'Signing in to something with an email address' }
+        ),
+        {
+          id: 'how-long-we-keep-what-you-do',
+          title: 'How long we keep what an account did',
+          topic: 'records',
+          kind: 'statement',
+          purpose: 'What is not kept cannot get out.',
+          text: 'What somebody agreed to share with a service is remembered for {sharing-days}, or until they stop sharing it, and each decision made about their account for {decision-days}. After that it is thrown away.',
+          terms: [numberOf('sharing-days', 'How long what somebody shared is remembered', kept, 'days'), numberOf('decision-days', 'How long a decision about an account is kept', kept, 'days')],
+        },
+        permission(
+          { id: 'closing-an-account', title: 'Closing an account', topic: 'records', purpose: 'Leaving is up to them.', notes: 'What the law says to keep, as a receipt for a gift, is kept for as long as it says, and for nothing else.', subject: 'An account', verb: 'is', action: 'closed as it should be' },
+          [
+            must('they-asked', ['person-asked', 'whoever it is asked for it', 'somebody else asked for it'], 'Whoever it is asks for it.', ['an-ex', 'Somebody’s former partner asks']),
+            noMoreThan('in-time', duration('days-since-asked', 'the time since they asked', 'days'), closed, `It is closed within ${days(closed)} of their asking.`, ['forgotten', 'An email nobody answered']),
+          ],
+          { id: 'moving-away', title: 'A member who moves away' }
+        ),
       ],
     }
   },
@@ -319,7 +421,7 @@ const ACCOUNTS: Starter = asked({
   topic: 'records',
   chapter: 'Records',
   questions: [
-    { id: 'keeps', kind: 'text', label: 'Who keeps the list of accounts, and who is in each?', value: 'the secretary' },
+    { id: 'keeps', kind: 'text', who: true, label: 'Who keeps the list of accounts, and who is in each?', value: 'the secretary' },
     { id: 'within', kind: 'number', label: 'How soon is somebody who leaves taken off them?', unit: 'days', min: 0, max: 30, value: 1 },
     { id: 'second', kind: 'choice', label: 'Does signing in take a second step, as a code from a phone?', options: options({ yes: 'Yes, wherever it can', no: 'No' }), value: 'yes' },
   ],
@@ -402,7 +504,7 @@ const NAME: Starter = asked({
   topic: 'communications',
   chapter: 'Speaking for the group',
   questions: [
-    { id: 'approves', kind: 'text', label: 'Who says yes?', value: 'the secretary' },
+    { id: 'approves', kind: 'text', who: true, label: 'Who says yes?', value: 'the secretary' },
     { id: 'sold', kind: 'choice', more: true, label: 'May it go on something that is sold?', options: options({ group: 'Only where the money comes to the group', no: 'No' }), value: 'group' },
   ],
   fill(answers) {
@@ -437,7 +539,7 @@ const CALLED_OFF: Starter = asked({
   topic: 'safety',
   chapter: 'Safety',
   questions: [
-    { id: 'decides', kind: 'text', label: 'Who decides?', value: 'whoever runs it' },
+    { id: 'decides', kind: 'text', who: true, label: 'Who decides?', value: 'whoever runs it' },
     { id: 'hours', kind: 'number', label: 'How long beforehand, where they can?', unit: 'hours', min: 0, max: 48, value: 3 },
     { id: 'tells', kind: 'text', more: true, label: 'How do people hear of it?', value: 'by a message to everyone who is coming, and a sign on the door' },
   ],
@@ -489,7 +591,7 @@ const LOOKING_OVER: Starter = asked({
   chapter: 'These documents',
   questions: [
     { id: 'often', kind: 'number', label: 'How often is each one looked over?', min: 1, max: 60, value: 1, units: { options: options({ years: 'years', months: 'months' }), value: 'years' } },
-    { id: 'who', kind: 'text', label: 'Who sees that it happens?', value: 'the secretary' },
+    { id: 'who', kind: 'text', who: true, label: 'Who sees that it happens?', value: 'the secretary' },
   ],
   fill(answers) {
     const every = answers.number('often')
@@ -572,7 +674,7 @@ const FUNDRAISER: Starter = asked({
   topic: 'money',
   chapter: 'Money',
   questions: [
-    { id: 'approves', kind: 'text', label: 'Who agrees to it?', value: 'the executive committee' },
+    { id: 'approves', kind: 'text', who: true, label: 'Who agrees to it?', value: 'the executive committee' },
     { id: 'takes', kind: 'several', label: 'What does it take?', options: options({ said: 'People are told what the money is for', counters: 'Two people count the cash together', license: 'Whatever license it needs is there, as for a raffle', keeps: 'The group keeps what is raised, and no fundraiser has a share of it' }), value: ['said', 'counters', 'license', 'keeps'] },
     { id: 'within', kind: 'number', more: true, label: 'How soon is the money in the bank?', unit: 'days', min: 1, max: 14, value: 2 },
   ],
@@ -616,7 +718,7 @@ const CARD: Starter = asked({
   questions: [
     { id: 'most', kind: 'number', money: true, label: 'Up to how much at once, without asking first?', min: 1, max: 100_000, value: 200 },
     { id: 'within', kind: 'number', label: 'How soon does the receipt come in?', unit: 'days', min: 1, max: 60, value: 7 },
-    { id: 'looks', kind: 'text', more: true, label: 'Who goes through what it was used for each month?', note: 'Never somebody who has one of the cards.', value: 'an officer who has no card' },
+    { id: 'looks', kind: 'text', who: true, more: true, label: 'Who goes through what it was used for each month?', note: 'Never somebody who has one of the cards.', value: 'an officer who has no card' },
   ],
   fill(answers) {
     const [most, within] = [answers.number('most'), answers.number('within')]
@@ -653,7 +755,7 @@ const AI: Starter = asked({
   chapter: 'Records',
   questions: [
     { id: 'takes', kind: 'several', label: 'What does it take?', options: options({ private: 'Nothing private about anybody is given to it', read: 'A person reads what it wrote before it is used', decides: 'It never decides about a person by itself, as who gets help or a job', says: 'People are told when it wrote something they are reading' }), value: ['private', 'read', 'decides'] },
-    { id: 'asks', kind: 'text', more: true, label: 'Who is asked before using a new one?', value: 'the secretary' },
+    { id: 'asks', kind: 'text', who: true, more: true, label: 'Who is asked before using a new one?', value: 'the secretary' },
   ],
   fill(answers) {
     const takes = answers.several('takes')
@@ -711,7 +813,7 @@ const COMING_ROUND: Starter = asked({
       value: COMES_ROUND,
       most: 20,
     },
-    { id: 'who', kind: 'text', label: 'Who sees that each is done?', note: 'They do it, or ask somebody to.', value: 'the secretary' },
+    { id: 'who', kind: 'text', who: true, label: 'Who sees that each is done?', note: 'They do it, or ask somebody to.', value: 'the secretary' },
   ],
   fill(answers, handbook) {
     const who = phrase(answers.text('who'))
@@ -750,4 +852,4 @@ const COMING_ROUND: Starter = asked({
   },
 })
 
-export const STEWARDSHIP_STARTERS: readonly Starter[] = [COMING_ROUND, FUNDRAISER, CARD, AI, RESTRICTED, GIVERS, CONTRACTS, BUYING, RESERVE, PRIVACY, ACCOUNTS, SHOWING, NAME, CALLED_OFF, LOOKING_OVER, BOARD_SERVICE]
+export const STEWARDSHIP_STARTERS: readonly Starter[] = [COMING_ROUND, FUNDRAISER, CARD, AI, RESTRICTED, GIVERS, CONTRACTS, BUYING, RESERVE, PRIVACY, SITE_ACCOUNTS, ACCOUNTS, SHOWING, NAME, CALLED_OFF, LOOKING_OVER, BOARD_SERVICE]

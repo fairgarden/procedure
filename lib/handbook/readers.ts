@@ -2,6 +2,9 @@ import { digestOf } from './files.ts'
 import type { Handbook, Id, Policy, Readers } from './model.ts'
 import { standardsIn } from './standards.ts'
 
+/** The founding members, each by name: what it is asked by, and what it is usually called. */
+const FOUNDERS = { standard: 'membership.fairgarden.org/policies/founding-members', usual: 'founding-members' }
+
 /**
  * Who can read a policy once it is adopted. Everything here is for the people
  * of the organization, and two parts of it are for whoever comes by as well:
@@ -20,19 +23,28 @@ import { standardsIn } from './standards.ts'
 /** The service that shows each, by its package, and the standards it is about, as the service asks for them itself. */
 const SHOWN = {
   terms: { service: 'fairgarden.members', about: (standard: string) => standard.startsWith('membership.fairgarden.org/policies/') },
-  privacy: { service: 'fairgarden.id', about: (standard: string) => standard === 'documents.fairgarden.org/policies/personal-information' || standard === 'documents.fairgarden.org/policies/membership-list' },
+  privacy: { service: 'fairgarden.id', about: (standard: string) => standard.startsWith('accounts.fairgarden.org/policies/') || standard === 'documents.fairgarden.org/policies/personal-information' || standard === 'documents.fairgarden.org/policies/membership-list' },
 } as const
 
 /** The service that shows what these readers read to whoever comes by. */
 export const shownBy = (readers: Exclude<Readers, 'members'>): string => SHOWN[readers].service
 
-/** Whether it is about one other organization, or says who signed it: what was agreed with somebody is not for everybody to read. */
+/** Whether it says who the group started with. */
+export const namesFounders = ({ id, standard }: Pick<Policy, 'id' | 'standard'>): boolean => (standard === undefined ? id === FOUNDERS.usual : standard === FOUNDERS.standard)
+
+/**
+ * Whether it is about one other organization, or says who signed it, or who
+ * the group started with: what names somebody is not for everybody to read.
+ */
 export const namesSomebody = (policy: Policy): boolean =>
-  policy.kind === 'statement' && (policy.agrees !== undefined || (policy.binds !== undefined && (policy.binds.who.startsWith('affiliate:') || policy.binds.signings !== undefined)))
+  policy.kind === 'statement' &&
+  (namesFounders(policy) ||
+    policy.agrees !== undefined ||
+    (policy.binds !== undefined && (policy.binds.who.startsWith('affiliate:') || policy.binds.signings !== undefined)))
 
 /** Who reads what fills this standard, where nobody has said otherwise. */
 export const readersOfStandard = (standard: string | undefined): Readers =>
-  standard === undefined ? 'members' : SHOWN.terms.about(standard) ? 'terms' : SHOWN.privacy.about(standard) ? 'privacy' : 'members'
+  standard === undefined || standard === FOUNDERS.standard ? 'members' : SHOWN.terms.about(standard) ? 'terms' : SHOWN.privacy.about(standard) ? 'privacy' : 'members'
 
 const readersOf = (policy: Policy, standard: string | undefined): Readers => (namesSomebody(policy) ? 'members' : (policy.readers ?? readersOfStandard(standard)))
 

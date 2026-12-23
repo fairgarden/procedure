@@ -1,0 +1,1 @@
+ALTER TABLE "procedure_drafts" ADD COLUMN "referrals" jsonb DEFAULT '[]'::jsonb NOT NULL;

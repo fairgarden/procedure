@@ -65,7 +65,9 @@ const merge3 = (
   if (same(base, mine)) return theirs
 
   const name = at.slice(at.lastIndexOf('/') + 1)
-  if (!WHOLE.has(name)) {
+  // What a term lists, as the committees there are, is a list as any other: only a value that is one thing is whole.
+  const lists = name === 'value' && [mine, theirs].every((list) => Array.isArray(list) && list.every(isObject) && keysOf(list))
+  if (!WHOLE.has(name) || lists) {
     if (isObject(mine) && isObject(theirs) && alike([mine, theirs])) {
       const under = isObject(base) ? base : {}
       const keys = [...new Set([...Object.keys(mine), ...Object.keys(theirs)])]

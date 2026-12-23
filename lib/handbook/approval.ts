@@ -29,20 +29,28 @@ export interface Vote {
 export interface Roster {
   /** Whoever looks after what no committee does: the executive committee, or the board and any executive committee of its own. */
   lead: ReadonlySet<string>
+  /** The board alone, where there is one with anybody on it. */
+  board?: ReadonlySet<string>
   seats: ReadonlyMap<Id, ReadonlySet<string>>
 }
 
 /** No committee's id: a name there can be none of. */
 export const LEAD_APPROVES = '(lead)'
+/** The board, and nobody who acts for it. */
+export const BOARD_APPROVES = '(board)'
+
+type Approving = Id | typeof LEAD_APPROVES | typeof BOARD_APPROVES
 
 export type Need =
   | {
       kind: 'approvals'
-      /** The committee that looks after it, or whoever leads where none does. */
-      from: Id | typeof LEAD_APPROVES
+      /** The committee that looks after it, whoever leads where none does, or the board for what it adopts itself. */
+      from: Approving
       needed: number
       given: string[]
       met: boolean
+      /** The committees whose approval it is in place of: they referred it there, and the organization has that decide. */
+      insteadOf?: Id[]
       /** Nobody but its authors could: theirs counts, until there is somebody else. */
       alone: boolean
     }
@@ -93,6 +101,7 @@ export const needsOf = ({
   reviews,
   vote,
   noticeFrom,
+  referred = new Map(),
   effectiveOn,
   now,
 }: {
@@ -106,6 +115,8 @@ export const needsOf = ({
   vote: Vote | undefined
   /** When that version was put in front of people. */
   noticeFrom: Date | null
+  /** The committee each one has referred it to. */
+  referred?: ReadonlyMap<Id, Id>
   /** The day it says it takes effect. */
   effectiveOn?: string | null
   now: Date
@@ -113,20 +124,32 @@ export const needsOf = ({
   const needs: Need[] = []
   const said = standing(reviews)
 
-  const approvals = (from: Id | typeof LEAD_APPROVES) => {
-    const seated = from === LEAD_APPROVES ? roster.lead : (roster.seats.get(from) ?? new Set<string>())
-    // A committee with nobody on it yet: whoever leads stands in.
+  const asked = (from: Approving) => {
+    const seated = from === LEAD_APPROVES ? roster.lead : ((from === BOARD_APPROVES ? roster.board : roster.seats.get(from)) ?? new Set<string>())
+    // A committee, or a board, with nobody on it yet: whoever leads stands in.
     const eligible = seated.size > 0 ? seated : roster.lead
-    const others = [...eligible].filter((person) => !authors.has(person))
+    return { eligible, others: [...eligible].filter((person) => !authors.has(person)) }
+  }
+  const approvals = (from: Approving, insteadOf: Id[] = []) => {
+    const { eligible, others } = asked(from)
     const alone = others.length === 0
     const counting = alone ? [...eligible] : others
     const given = counting.filter((person) => said.get(person) === 'approve')
     // Never more than there are to ask, or nothing could be adopted.
     const needed = Math.max(1, Math.min(inForce.pnp.changes.approvals, counting.length))
-    needs.push({ kind: 'approvals', from, needed, given, met: given.length >= needed, alone })
+    needs.push({ kind: 'approvals', from, needed, given, met: given.length >= needed, alone, ...(insteadOf.length > 0 ? { insteadOf } : {}) })
   }
-  for (const committee of touched.committees) approvals(committee)
+  // Referred to another committee, it is that one's to approve, where the rule in force leaves it to them: and once, however many it answers for.
+  // Not where nobody is on that one but whoever wrote it: the first committee is asked then, or a change could be approved by its author for having been referred.
+  const left = new Map<Id, Id[]>()
+  for (const committee of touched.committees) {
+    const to = inForce.pnp.changes.referredDecide ? referred.get(committee) : undefined
+    const by = to !== undefined && Object.hasOwn(inForce.committees, to) && asked(to).others.length > 0 ? to : committee
+    left.set(by, [...(left.get(by) ?? []), ...(by === committee ? [] : [committee])])
+  }
+  for (const [committee, insteadOf] of left) approvals(committee, insteadOf)
   if (touched.lead) approvals(LEAD_APPROVES)
+  if (touched.board) approvals(BOARD_APPROVES)
 
   if (touched.bylaws) {
     const rule = inForce.bylaws.changes

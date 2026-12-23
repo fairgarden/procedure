@@ -43,12 +43,16 @@ export const people = pgTable(
     name: text('name'),
     /** A member in good standing, as the members service said at their last sign-in: one of the membership. */
     member: boolean('member').notNull().default(false),
+    /** Somebody from outside who helps the group: they read what a member does and write drafts, and are on nothing. */
+    advisor: boolean('advisor').notNull().default(false),
     /**
      * The positions and groups another service says they have, as of their last
      * sign-in and in its words: "Secretary", `tool-committee`. What each means
      * here is the documents' to say: see `positions.ts`.
      */
     roles: jsonb('roles').$type<string[]>().notNull().default([]),
+    /** When the members service said that what they are has changed: a session from before is over, and they sign in again. */
+    sessionsEndedAt: timestamp('sessions_ended_at', { withTimezone: true }),
     createdAt: created(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -158,6 +162,8 @@ export const drafts = pgTable(
     author: text('author').notNull(),
     /** Who else works on it: everyone in these, as they are now. */
     groups: jsonb('groups').$type<GroupRef[]>().notNull().default([]),
+    /** The committees it was referred to by another, which work on it too: see `referrals.ts`. */
+    referrals: jsonb('referrals').$type<Referral[]>().notNull().default([]),
     state: text('state').$type<DraftState>().notNull().default('open'),
     /** Its last saved version; the version in force it started from until there is one. Null off a blank slate. */
     head: text('head'),
@@ -183,6 +189,8 @@ export const drafts = pgTable(
     approvedBy: text('approved_by'),
     /** What it was started for, where the app started it for something: `updates`, to take in what has been improved in the questions and examples. */
     kind: text('kind').$type<DraftKind>(),
+    /** The app that wrote it for its author, who let it, and the standard whose policy it changes: see `apps.ts`. */
+    via: jsonb('via').$type<{ app: string; standard: string }>(),
     createdAt: created(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -193,6 +201,33 @@ export const drafts = pgTable(
 )
 
 export type Draft = typeof drafts.$inferSelect
+
+/** One committee leaves a draft to another. */
+export interface Referral {
+  from: string
+  to: string
+  /** Who wrote it down. */
+  by: string
+  /** When, as ISO 8601. */
+  at: string
+}
+
+/**
+ * Whom somebody lets write drafts for them: an app of the group's that they
+ * look after, and only of the policies it goes by that they were shown, by
+ * their standards. It is theirs to stop at any time: see `apps.ts`.
+ */
+export const appGrants = pgTable(
+  'procedure_app_grants',
+  {
+    tenant: tenant(),
+    sub: text('sub').notNull(),
+    app: text('app').notNull(),
+    standards: jsonb('standards').$type<string[]>().notNull(),
+    grantedAt: timestamp('granted_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.tenant, table.sub, table.app] })]
+)
 
 /**
  * Where a draft that changes what the repository has is proposed there: a
