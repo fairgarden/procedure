@@ -71,6 +71,12 @@ export type DraftErrorCode =
   | 'unknown_key'
   | 'signs_there'
 
+/** The version a draft became, once it was adopted. */
+export const adoptionOfDraft = async (tenant: string, draft: string): Promise<Adoption | undefined> => {
+  const [found] = await (await db()).select().from(adoptions).where(and(eq(adoptions.tenant, tenant), eq(adoptions.draft, draft)))
+  return found
+}
+
 /** How many versions there have been. */
 export const adoptionCount = async (tenant: string): Promise<number> => (await latestAdoption(await db(), tenant))?.number ?? 0
 

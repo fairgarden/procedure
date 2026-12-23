@@ -59,7 +59,7 @@ export default async function AgentChangesPage({ params }: { params: Promise<Dra
               <Locale.AgentTell />
             </CopyButton>
           </Stack>
-          <Folded title={<LocaleDrafts.AgentUnfinishedWhat />}>
+          <Folded title={<LocaleDrafts.AgentUnfinishedWhat />} open>
             <ToFix report={report} handbook={after} named />
             {bare.length > 0 ? (
               <ul className={styles.list}>
@@ -71,7 +71,7 @@ export default async function AgentChangesPage({ params }: { params: Promise<Dra
               </ul>
             ) : null}
           </Folded>
-          <Folded title={<LocaleDrafts.AgentPasteAgain />}>
+          <Folded title={<LocaleDrafts.AgentPasteAgain />} open>
             <PasteReply action={pasteReply.bind(null, place, draft.id)} />
           </Folded>
         </>
@@ -92,6 +92,8 @@ export default async function AgentChangesPage({ params }: { params: Promise<Dra
       ) : null}
       <TakeReply action={takeReply.bind(null, place, draft.id, state)} ready={ready} />
       <Changes before={before} after={after} beforeLabel={<LocaleDrafts.AgentBefore />} afterLabel={<LocaleDrafts.AgentAfter />} nothing={<LocaleDrafts.ChangesNothing />} />
+      {/* Again, where somebody has read to the end of it. */}
+      <TakeReply action={takeReply.bind(null, place, draft.id, state)} ready={ready} />
     </Page>
   )
 }

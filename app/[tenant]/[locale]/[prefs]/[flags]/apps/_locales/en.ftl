@@ -22,16 +22,16 @@ open-app = Open { $app ->
 looked-after-by = Looked after by { $who }.
 # Where the documents do not say.
 looked-after-by-officers = Looked after by the officers. Your documents don't say who else.
-say-who = Say Who in a Draft
+say-who = Choose Who Looks After Our Apps
 who-is-in = Where your documents say so
 
 ## Letting it write drafts
 
-let-title = Let { $app ->
+let-title = Let the { $app ->
     [members] Members
     [id] Accounts
    *[other] { $name }
-} write drafts for you?
+} app write drafts for you?
 let-lede = You can then change these in { $app ->
     [members] Members
     [id] Accounts
@@ -46,7 +46,7 @@ not-now = Not Now
 #   $granted (Date) - The day they let it.
 let-since = Since { DATETIME($granted, dateStyle: "long") }, it can write drafts for you of:
 let-more = It can now write drafts of more than you let it. Look over the list, and let it again if you agree.
-stop-it = Stop It
+stop-it = Stop Letting It Write Drafts
 go-back = Go Back to { $app ->
     [members] Members
     [id] Accounts

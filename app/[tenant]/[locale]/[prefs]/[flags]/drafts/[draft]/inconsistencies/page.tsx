@@ -30,17 +30,22 @@ export default async function DraftInconsistenciesPage({ params }: { params: Pro
   const settled = settledSince(handbook, await baseHandbook(draft))
   return (
     <Page eyebrow={<BackToDraft draft={draft} />} title={<LocaleDrafts.DraftInconsistencies />} lede={<LocaleDrafts.DraftInconsistenciesLede />}>
-      {open.length === 0 && settled.length === 0 ? (
-        <Note>
-          <Locale.InconsistenciesNone />
-        </Note>
+      {open.length === 0 ? (
+        <>
+          <Note>{settled.length > 0 ? <LocaleDrafts.InconsistenciesAllResolved /> : <Locale.InconsistenciesNone />}</Note>
+          <Stack row>
+            <Button variant="solid" icon="chevron_left" render={<Link href={`/drafts/${draft.id}`} />} nativeButton={false}>
+              <LocaleDrafts.BackToDraftButton />
+            </Button>
+          </Stack>
+        </>
       ) : null}
       {open.map((inconsistency) => (
         <InconsistencyDetails key={inconsistency.id} inconsistency={inconsistency} handbook={handbook} hrefOf={(id) => `/drafts/${draft.id}/policies/${id}`}>
           {isFixed(handbook, { kind: 'inconsistencies', id: inconsistency.id }) ? (
             <RepositoryNote handbook={handbook} />
           ) : (
-            <OneButton action={settleInconsistency.bind(null, place, draft.id, inconsistency.id)} intent="settle">
+            <OneButton action={settleInconsistency.bind(null, place, draft.id, inconsistency.id)} intent="settle" icon="check">
               <LocaleDrafts.InconsistencySettle />
             </OneButton>
           )}
@@ -57,7 +62,7 @@ export default async function DraftInconsistenciesPage({ params }: { params: Pro
                 key={inconsistency.id}
                 title={inconsistency.title}
                 action={
-                  <OneButton action={settleInconsistency.bind(null, place, draft.id, inconsistency.id)} intent="reopen">
+                  <OneButton action={settleInconsistency.bind(null, place, draft.id, inconsistency.id)} intent="reopen" small icon="restart_alt">
                     <LocaleDrafts.InconsistencyReopen />
                   </OneButton>
                 }

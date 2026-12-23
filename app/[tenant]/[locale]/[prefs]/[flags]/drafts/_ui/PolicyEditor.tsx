@@ -128,7 +128,7 @@ function FactRow({ fact, index, count, others, currency, words }: { fact: Fact; 
             ))}
           </ul>
           <div>
-            <IntentButton intent={`add:${name}.choices`}>
+            <IntentButton icon="add" intent={`add:${name}.choices`}>
               <LocaleDrafts.AddChoice />
             </IntentButton>
           </div>
@@ -261,7 +261,7 @@ function ConditionFields({ name, path, condition, facts, currency, words }: { na
         ))}
       </ul>
       <div>
-        <IntentButton intent={`add:${path}`} variant="text">
+        <IntentButton icon="add" intent={`add:${path}`} variant="text">
           <LocaleDrafts.AddTest />
         </IntentButton>
       </div>
@@ -334,7 +334,7 @@ export function PolicyEditor({
             ))}
           </ul>
           <div>
-            <IntentButton intent="add:outcomes">
+            <IntentButton icon="add" intent="add:outcomes">
               <LocaleDrafts.AddOutcome />
             </IntentButton>
           </div>
@@ -350,7 +350,7 @@ export function PolicyEditor({
               ))}
             </ul>
             <div>
-              <IntentButton intent="add:facts.yes_no">
+              <IntentButton icon="add" intent="add:facts.yes_no">
                 <LocaleDrafts.AddFact />
               </IntentButton>
             </div>
@@ -395,14 +395,14 @@ export function PolicyEditor({
                             </p>
                             <ConditionFields name={`${name}.unless`} path={`${name}.unless.tests`} condition={rule.unless} facts={policy.facts} currency={currency} words={words} />
                             <div>
-                              <IntentButton intent={`remove:${name}.unless`} variant="text">
+                              <IntentButton icon="close" intent={`remove:${name}.unless`} variant="text" destructive>
                                 <LocaleDrafts.RemoveException />
                               </IntentButton>
                             </div>
                           </div>
                         ) : (
                           <div>
-                            <IntentButton intent={`add:${name}.unless`} variant="text">
+                            <IntentButton icon="add" intent={`add:${name}.unless`} variant="text">
                               <LocaleDrafts.AddUnless />
                             </IntentButton>
                           </div>
@@ -417,7 +417,7 @@ export function PolicyEditor({
             </ol>
             {policy.facts.length > 0 ? (
               <div>
-                <IntentButton intent="add:rules">{policy.kind === 'permission' ? <LocaleDrafts.AddRequirement /> : <LocaleDrafts.AddCase />}</IntentButton>
+                <IntentButton icon="add" intent="add:rules">{policy.kind === 'permission' ? <LocaleDrafts.AddRequirement /> : <LocaleDrafts.AddCase />}</IntentButton>
               </div>
             ) : null}
             {policy.kind === 'choice' ? (

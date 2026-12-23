@@ -48,6 +48,7 @@ theme-dark = Dark
 
 nav-in-force = In force
 nav-changing = Changing it
+nav-more = More
 # In the sidebar, under the name of an organization that this one follows: what it has changed, and nobody here has looked over yet.
 nav-parent-changes = What changed
 nav-overview = Overview
@@ -121,7 +122,7 @@ upkeep-due = { $months ->
    *[other] Nobody has looked at it for over { $months } months. Is it still what people do?
   }
 upkeep-change = Suggest a Change
-upkeep-right = It Is Still Right
+upkeep-right = Mark as Still Right
 upkeep-draft-title = Changing “{ $title }”
 upkeep-versions = The { $count } versions that changed it
 upkeep-list-title = Worth looking over
@@ -230,7 +231,7 @@ copied = Copied
 copy-failed = It could not be copied
 copy-failed-note = Your browser would not do it, or you have been signed out. Try again.
 copy-prompt = Copy the Prompt
-download-prompt = Download It
+download-prompt = Download It as a File
 prompt-note = It is long, with all of your bylaws, policies and procedures in it, and whoever runs the agent gets to see them. If the agent will not take that much at once, download it and attach the file.
 prompt-copied-ask = Paste it into your AI agent, and ask your question under it.
 # For when what an agent wrote will not do.
@@ -264,7 +265,17 @@ overview-lede-unnamed = What is in force, and what is on its way.
 overview-lede-new = Nothing is written down yet. Here is where to start.
 overview-lede-writing = Nothing is in force yet. This is what your group is working on.
 start-lede = Or take one thing at a time. Each asks a few questions, and writes it for you.
-start-other = Something Else
+start-other = Start a Draft About Something Else
+start-examples = Find an Example From Other Groups
+checklist-see-all = See the Whole Checklist
+# Over the overview, for whoever a draft is waiting for.
+waiting-for-you = Waiting for you
+waiting-to-review = Sent for review: it needs your approval
+waiting-to-adopt = Ready: it has everything it takes
+# { $title } is a draft's.
+waiting-review = Review “{ $title }”
+waiting-adopt = Look Over “{ $title }” to Adopt It
+not-written-yet = Not written yet
 # Before anything is in force: the quick way to a first draft, and the way back to it.
 first-title = Write your first bylaws
 first-about = Answer one page of questions, and you have a first draft: the least a group needs, to read and change together. It counts for nothing until your group agrees to it.
@@ -306,7 +317,59 @@ checklist-about-ask = No two groups need the same things written down. Your list
 checklist-about-save = Save
 checklist-about-say = Say what your group does
 checklist-about-change = Change what your group does
-checklist-asked = Asked by { $name }
+# The checklist is in milestones: how far along a group is, and what it comes to need then. See lib/handbook/milestones.ts.
+milestone-starting = A small group
+milestone-starting-about = Who you are, who has a say, and how you meet and decide.
+milestone-sharing = Sharing out the work
+milestone-sharing-about = Once there are enough of you to split things up: committees, and who sees to meetings, new members and money.
+milestone-doing = What you are there to do
+milestone-doing-about = How the things you do get done, and who can take part.
+milestone-growing = As more people join
+milestone-growing-about = Once people you do not know yet ask to join: what they are asked, what each gives, and how an election runs.
+milestone-caring = Looking after each other
+milestone-caring-about = Once not everyone knows everyone: complaints, safety, and what happens when a rule is broken.
+milestone-outside = Money and people from outside
+milestone-outside-about = Once you take gifts, sign contracts or pay anybody: who says yes, and what the law asks of you.
+milestone-lasting = Built to last
+milestone-lasting-about = So that it outlasts whoever started it: records, what comes round every year, and how it would end.
+# { $name } is an organization this one is a part of.
+milestone-asked = What { $name } asks
+milestone-asked-about = What it asks of every group that is a part of it, beside what every group settles.
+# Beside a milestone, where the group is with it.
+milestone-done = Done
+milestone-now = Now
+milestone-later = Later
+milestones-label = Milestones
+# { $number } is which milestone it is, of { $count }.
+milestone-of = Milestone { $number } of { $count }
+milestone-things = { $count ->
+        [one] One thing
+       *[other] { $count } things
+    }{ $settled ->
+        [0] {""}
+       *[other] , { $settled } settled
+    }{ $drafting ->
+        [0] {""}
+       *[other] , { $drafting } being drafted
+    }
+milestone-all-settled = { $count ->
+        [one] Settled
+       *[other] All { $count } settled
+    }
+# Under how much of a milestone is checked off, where some of it is on its way or done without.
+milestone-besides = { $drafting ->
+        [0] {""}
+       *[other] { $drafting } being drafted
+    }{ $unneeded ->
+        [0] {""}
+       *[other] { $drafting ->
+            [0] {""}
+           *[other] {", "}
+        }{ $unneeded } not needed
+    }
+milestone-all-drafted = Everything here is written, and waiting to be adopted.
+milestone-all-written = Nothing is left to write here. It is checked off once the draft is adopted.
+milestone-checked-off = Checked off
 checked-off = { $settled } of { $total }{ $drafting ->
         [0] {""}
        *[other] , { $drafting } being drafted
@@ -334,8 +397,11 @@ bylaws = Bylaws
 policies-and-procedures = Policies and Procedures
 bylaws-of = Bylaws of { $organization }
 policies-and-procedures-of = Policies and Procedures of { $organization }
-bylaws-empty = No bylaws have been adopted yet.
-procedures-empty = No policies or procedures have been adopted yet.
+bylaws-empty = No bylaws are in force yet
+bylaws-empty-about = Bylaws say who belongs, who decides, and how that changes. Once a draft of them is adopted, they are here.
+empty-see-checklist = See the Checklist
+procedures-empty = No policies or procedures are in force yet
+procedures-empty-about = They say how things are done, day to day. Once a draft with some in it is adopted, they are here.
 article-number = Article { $number }
 # A section of the bylaws, as they are cited: Section 2.3.
 section-number = Section { $article }.{ $number }
@@ -463,25 +529,25 @@ ask-that-policy = See whose that is
 goes-by = It goes by
 spending-from-it = Spending from it
 spending-from-it-lede = Whether a cost fits what is left of a line, with what has been spent from it already.
-ask = Ask the Policy
+ask = See the Answer
 answer-yes = Yes.
 answer-no = No.
 answer-is = The answer is: { $outcome }
 answer-missing = It needs to know more: { $facts }.
 answer-unavailable = The policy cannot be run right now. Try again later.
 answered-by = Answered by revision { $revision }
-for-programs = For other programs
-for-programs-lede = What another service is told by this policy, and the name it asks by.
+for-programs = For other apps
+for-programs-lede = What another app is told by this policy, and the name it asks by.
 known-to = Asked as
 no-terms = It answers what it is asked, and settles nothing besides.
 for-auditors = For auditors
 for-auditors-lede = The same rule in the language a computer runs it in.
-read-rego = Read the Rego
-hide-rego = Hide the Rego
+read-rego = Show the Code
+hide-rego = Hide the Code
 read-rego-tests = Read its tests
 hide-rego-tests = Hide its tests
 rego-of = Rego of { $title }
-download-bundle = Download the Bundle
+download-bundle = Download All the Rules as Code
 # For a policy that another app shows people, for whoever looks after that app.
 change-in = Change It in { $app ->
     [members] Members
@@ -493,7 +559,7 @@ change-in = Change It in { $app ->
 
 versions = Past versions
 version-from-repository-title = Changed in the repository
-read-current = Read what is in force
+read-current = Read What Is in Force
 
 ## What one version of the documents changes from another
 
@@ -566,7 +632,7 @@ task-forces-with-board-note = A task force is for a single job, and is done once
 no-task-forces = There are none right now.
 reports-by = Reports by { DATETIME($date, dateStyle: "long") }
 # In a draft, where whoever creates it votes on it.
-start-task-force = Propose one
+start-task-force = Propose a Task Force
 task-force-done = It Has Reported
 # What the draft is called that takes it off the list. { $name } is a task force: "Fence Task Force".
 task-force-done-title = { $name } has reported
@@ -586,6 +652,9 @@ who-does-what = Who does what
 
 print-note = Your browser prints this, or saves it as a PDF.
 print-page = Print This
+print-back-bylaws = Back to the bylaws
+print-back-procedures = Back to the policies and procedures
+print-back-version = Back to version { $number }
 print-draft = Draft, not in force
 print-chapter = Print this chapter
 # The title of one chapter printed by itself: "Founding agreement of Maple Street Garden".
@@ -650,7 +719,7 @@ signing-changed-note = It stays in effect as it was signed on { DATETIME($date, 
 signing-before = As it was signed
 signing-after = As it would be
 signing-before-gone = What it said when it was last signed cannot be shown just now. All of it, as it is now, is here to read.
-signing-same-words = It reads the same. What changed is how a program applies it.
+signing-same-words = It reads the same. What changed is how an app applies it.
 signing-whole = Read all of what is signed
 signing-whole-now = Read all of it, with what changed
 signing-title = What is signed
@@ -669,7 +738,7 @@ signing-attached-note = To read. What is signed is what changed, and this is wha
   }, counting this one.
 signatures = Signatures
 download-pdf = Download PDF
-download-data = Download to Check
+download-data = Download Proof of the Signatures
 line-signature = Signature
 line-name = Name
 line-as = Position
@@ -720,18 +789,21 @@ sign-whose = { $positions } signs for the group.
 sign-nobody = { $positions } signs for the group, and nobody who has signed in here is one yet. Say who is where your members are looked after, and they sign in here.
 sign-whose-officer = An officer signs for the group.
 sign-nobody-officer = An officer signs for the group, and nobody who has signed in here is one yet. Say who is where your members are looked after, and they sign in here.
-paper-title = It was signed on paper
+paper-title = Write down a paper signature
 paper-note = Once you have it, and it says what this does, write down who signed it, that it has their seal, or both.
 paper-name = Who signed it
 paper-as = What they signed as
 paper-on = The day it was signed
 paper-seal = It has the seal of { $organization }
-paper-button = Write It Down
+paper-button = Save This Signature
 paper-file = The signed PDF
-paper-add = Keep the signed PDF
-paper-keep = Keep It
+paper-add = Add the signed PDF
+paper-keep = Add It
 paper-copy = The PDF that was signed
-paper-remove = Take This Out
+paper-remove = Remove This Signature
+paper-remove-ask = Remove this signature?
+paper-remove-about = The record that it was signed is taken out, and the agreement waits to be signed again.
+paper-remove-keep = Keep the Signature
 signed-in-repository = It is kept in the group's files, so signatures are written there.
 they-sign = They agree to it and sign on their own site, and the signature is sent here.
 they-sign-on-paper = They have no site like this one, so they sign on paper.
@@ -777,3 +849,5 @@ program-run-by = Run by the { $committee }
 program-run-by-nobody = Run by the executive committee
 # { $often } is in the documents' own words: "every week from May to October".
 program-held = Held { $often }
+# The way back from any page of a draft, and from a draft on paper.
+back-to-draft = Back to the draft

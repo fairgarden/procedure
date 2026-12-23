@@ -1,3 +1,4 @@
+import { isMilestone, MILESTONE_NAMES } from './milestones.ts'
 import { affiliationsOf } from './affiliates.ts'
 import { boundIn, boundTitle, signatureLine } from './bindings.ts'
 import { headingTitles } from './headings.ts'
@@ -73,7 +74,7 @@ export const textOf = (handbook: Handbook, path: string): string | undefined => 
     const { unneeded = [], because = {}, local = [] } = handbook.checklist ?? {}
     return paragraphs(
       unneeded.length > 0 && `Does without: ${unneeded.map((id) => `${id.replaceAll('-', ' ')}${Object.hasOwn(because, id) ? ` (${because[id]})` : ''}`).join(', ')}`,
-      local.length > 0 && ['Asks of its local groups:', ...local.map(({ title, asks }) => `- ${title}${asks ? `: ${asks}` : ''}`)].join('\n')
+      local.length > 0 && ['Asks of its local groups:', ...local.map(({ title, asks, milestone }) => `- ${title}${asks ? `: ${asks}` : ''}${isMilestone(milestone) ? ` (when: ${MILESTONE_NAMES[milestone]})` : ''}`)].join('\n')
     )
   }
   if (path === INCONSISTENCIES) {
@@ -182,4 +183,17 @@ export const sidesOf = (before: Handbook, after: Handbook, path: string): { befo
     before: parts[0].filter((part) => !has.has(part)).join('\n\n'),
     after: parts[1].filter((part) => !had.has(part)).join('\n\n'),
   }
+}
+
+/**
+ * All of what a file says, where a change to it is better read whole than as
+ * a redline: one that is new, one that is gone, and one that said nothing at
+ * all before, as the bylaws of a group writing its first. Nothing, for any
+ * other change: words taken out of what is there are struck through, and
+ * words put in are marked as put in, so nobody takes one for the other.
+ */
+export const wholeOf = (before: Handbook, after: Handbook, path: string, change: 'added' | 'changed' | 'removed'): { text: string; gone: boolean } | undefined => {
+  if (change === 'removed') return { text: textOf(before, path) ?? '', gone: true }
+  if (change === 'added' || !textOf(before, path)) return { text: textOf(after, path) ?? '', gone: false }
+  return undefined
 }

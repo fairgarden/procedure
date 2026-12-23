@@ -24,7 +24,7 @@ export function PromptButtons({
           <Locale.CopyPrompt />
         </CopyButton>
         {/* A file rather than a page, so never `Link`, which would fetch it. */}
-        <Button render={<a href={from} download />} nativeButton={false}>
+        <Button variant="text" icon="download" render={<a href={from} download />} nativeButton={false}>
           <Locale.DownloadPrompt />
         </Button>
       </Stack>

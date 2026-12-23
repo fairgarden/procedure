@@ -47,7 +47,7 @@ export function AffiliatesEditor({
         </ol>
         <div key={`affiliations-${affiliations.length}`} className={styles.line}>
           <TextField name="wanted.affiliation" label={<LocaleDrafts.NewAffiliation />} optional example={affiliation} />
-          <IntentButton intent="add:affiliations">
+          <IntentButton icon="add" intent="add:affiliations">
             <LocaleDrafts.AddAffiliation />
           </IntentButton>
         </div>
@@ -75,7 +75,7 @@ export function AffiliatesEditor({
         </ol>
         <div key={`affiliates-${affiliates.length}`} className={styles.line}>
           <TextField name="wanted.affiliate" label={<LocaleDrafts.NewAffiliate />} optional example={affiliate} />
-          <IntentButton intent="add:affiliates">
+          <IntentButton icon="add" intent="add:affiliates">
             <LocaleDrafts.AddAffiliate />
           </IntentButton>
         </div>

@@ -27,6 +27,7 @@ export default async function VersionPage({ params }: { params: Promise<{ tenant
   const { adoption, handbook } = found
   // The first has nothing before it to be beside: all of it is new.
   const before = number > 1 ? await versionOf(site.tenant, number - 1) : undefined
+  const latest = current.adoption?.number
   const whole = (
     <>
       <Section title={<Locale.Bylaws />}>
@@ -39,22 +40,36 @@ export default async function VersionPage({ params }: { params: Promise<{ tenant
   )
   return (
     <Page
+      eyebrow={
+        <Link href="/versions">
+          <Locale.Versions />
+        </Link>
+      }
       title={<LocaleVersions.Version number={number} />}
-      lede={<Locale.InForceSince number={number} date={localTo(handbook.organization, adoption.adoptedAt)} />}
+      // What is in force is in force since; what was, from.
+      lede={
+        latest === number ? (
+          <Locale.InForceSince number={number} date={localTo(handbook.organization, adoption.adoptedAt)} />
+        ) : (
+          <Locale.PrintAsOf number={number} date={localTo(handbook.organization, adoption.adoptedAt)} />
+        )
+      }
     >
-      {current.adoption?.number === number ? null : (
+      {latest === number ? null : (
         <Alert status="info" statusLabel={<Locale.StatusInformation />} title={<LocaleVersions.ReadingPast number={number} />}>
-          <Button render={<Link href="/procedures" />} nativeButton={false}>
-            <Locale.ReadCurrent />
-          </Button>
+          <Stack row>
+            <Button icon="arrow_forward" render={<Link href="/procedures" />} nativeButton={false}>
+              <Locale.ReadCurrent />
+            </Button>
+          </Stack>
         </Alert>
       )}
       <Stack row>
-        <Button render={<Link href={`/print/all?version=${number}`} />} nativeButton={false}>
+        <Button icon="description" render={<Link href={`/print/all?version=${number}`} />} nativeButton={false}>
           <Locale.Print />
         </Button>
         {/* A file rather than a page, so never `Link`, which would fetch it. */}
-        <Button render={<a href={href(`/api/v1alpha1/handbooks/${number}`, place)} download />} nativeButton={false}>
+        <Button icon="download" render={<a href={href(`/api/v1alpha1/handbooks/${number}`, place)} download />} nativeButton={false}>
           <LocaleVersions.DownloadHandbook />
         </Button>
       </Stack>
@@ -82,6 +97,19 @@ export default async function VersionPage({ params }: { params: Promise<{ tenant
       ) : (
         whole
       )}
+      {/* On to the one before, and the one after: a version is read beside its neighbors. */}
+      <Stack row>
+        {number > 1 ? (
+          <Button icon="chevron_left" render={<Link href={`/versions/${number - 1}`} />} nativeButton={false}>
+            <LocaleVersions.Version number={number - 1} />
+          </Button>
+        ) : null}
+        {latest !== undefined && number < latest ? (
+          <Button icon="chevron_right" iconPosition="end" render={<Link href={`/versions/${number + 1}`} />} nativeButton={false}>
+            <LocaleVersions.Version number={number + 1} />
+          </Button>
+        ) : null}
+      </Stack>
     </Page>
   )
 }

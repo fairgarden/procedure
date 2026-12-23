@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Button } from '@fairgarden/design/actions/button'
 import { Alert } from '@fairgarden/design/feedback/alert'
 import { checklistNow } from '@fairgarden/procedure/lib/checklist-page'
+import { progressOf } from '@fairgarden/procedure/lib/drafts'
 import { isOpen } from '@fairgarden/procedure/lib/handbook/checklist'
 import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import { signInHref, type Place } from '@fairgarden/procedure/lib/href'
@@ -29,6 +30,9 @@ const ERRORS: Record<string, ReactNode> = {
   expired: <Locale.ErrorExpired />,
   sign_in_failed: <Locale.ErrorSignInFailed />,
 }
+
+/** As many drafts in review as are looked at for whether one waits for whoever is reading: more than that at once, and the page of drafts has them. */
+const WAITING = 10
 
 /** As many as are in view of a list of things to look over; the rest are a press away. */
 const FEW = 3
@@ -71,13 +75,30 @@ export default async function Home({ params, searchParams }: PageProps & { searc
   const due = adoption && standing.drafts ? await worthLookingOver(site.tenant, handbook) : []
   const { organization, bylaws, procedures, policies } = handbook
 
+  // What waits for this person: a draft that others sent, which still takes an approval that is theirs to give; and, for an officer, one that has everything it takes.
+  // Not the first draft of a group with nothing yet: that one leads the page already.
+  const sent = standing.drafts ? drafts.filter(({ id, state }) => state === 'review' && id !== writing?.id).slice(0, WAITING) : []
+  const waiting = (
+    await Promise.all(
+      sent.map(async (draft) => {
+        const { ready, reviews, needs } = await progressOf(draft)
+        const said = reviews.some(({ person, verdict, commit }) => person === standing.sub && verdict !== 'comment' && commit === draft.head)
+        const toAdopt = ready && standing.officer
+        // A vote of the members, or the days of notice, wait for nobody in particular; and an approval, only for those whose own counts.
+        const asked = needs.some((need) => need.kind === 'approvals' && !need.met && need.by.includes(standing.sub))
+        const toReview = !ready && !said && asked
+        return toAdopt || toReview ? [{ draft, toAdopt }] : []
+      })
+    )
+  ).flat()
+
   // A group with nothing yet has one thing to do, and not twenty-five.
   const start =
     adoption || !standing.drafts ? null : writing ? (
       <Section title={writing.title}>
         <p>{writing.state === 'review' ? <Locale.FirstInReview /> : <Locale.FirstUnderway />}</p>
         <Stack row>
-          <Button variant="solid" size="lg" render={<Link href={`/drafts/${writing.id}`} />} nativeButton={false}>
+          <Button variant="solid" size="lg" icon="arrow_forward" render={<Link href={`/drafts/${writing.id}`} />} nativeButton={false}>
             {writing.state === 'review' ? <Locale.FirstSee /> : <Locale.FirstGoOn />}
           </Button>
         </Stack>
@@ -88,10 +109,10 @@ export default async function Home({ params, searchParams }: PageProps & { searc
           <Locale.FirstAbout />
         </p>
         <Stack row>
-          <Button variant="solid" size="lg" render={<Link href="/drafts/start" />} nativeButton={false}>
+          <Button variant="solid" size="lg" icon="arrow_forward" render={<Link href="/drafts/start" />} nativeButton={false}>
             <Locale.FirstStart />
           </Button>
-          <Button size="lg" render={<Link href="/drafts/start/existing" />} nativeButton={false}>
+          <Button size="lg" icon="upload" render={<Link href="/drafts/start/existing" />} nativeButton={false}>
             <Locale.FirstHave />
           </Button>
         </Stack>
@@ -108,8 +129,18 @@ export default async function Home({ params, searchParams }: PageProps & { searc
       {about || !standing.drafts || (!adoption && !writing) ? null : <ChecklistAbout about={about} place={place} />}
       {standing.drafts ? (
         <Stack row>
-          <Button render={<Link href={writing ? `/drafts/${writing.id}/starters` : '/drafts'} />} nativeButton={false}>
-            <Locale.StartOther />
+          {/* Past the list: what others have written, while there is one draft to put it in; and a draft about anything at all, once there is something in force. */}
+          {writing ? (
+            <Button icon="search" render={<Link href={`/drafts/${writing.id}/starters`} />} nativeButton={false}>
+              <Locale.StartExamples />
+            </Button>
+          ) : (
+            <Button icon="add" render={<Link href="/drafts" />} nativeButton={false}>
+              <Locale.StartOther />
+            </Button>
+          )}
+          <Button render={<Link href="/checklist" />} nativeButton={false}>
+            <Locale.ChecklistSeeAll />
           </Button>
         </Stack>
       ) : (
@@ -184,6 +215,20 @@ export default async function Home({ params, searchParams }: PageProps & { searc
       ) : null}
       {standing.drafts ? followed.organizations.map((parent) => <WaitingNotice key={parent.id} parent={parent} organization={organization} now={new Date()} />) : null}
       <ToSign handbook={handbook} followed={followed} session={session} standing={standing} place={place} />
+      {waiting.length > 0 ? (
+        <Section title={<Locale.WaitingForYou />}>
+          <Rows>
+            {waiting.map(({ draft, toAdopt }) => (
+              <Row key={draft.id} level={3} href={`/drafts/${draft.id}`} title={draft.title} meta={toAdopt ? <Locale.WaitingToAdopt /> : <Locale.WaitingToReview />} />
+            ))}
+          </Rows>
+          <Stack row>
+            <Button variant="solid" icon="arrow_forward" render={<Link href={`/drafts/${waiting[0].draft.id}`} />} nativeButton={false}>
+              {waiting[0].toAdopt ? <Locale.WaitingAdopt title={waiting[0].draft.title} /> : <Locale.WaitingReview title={waiting[0].draft.title} />}
+            </Button>
+          </Stack>
+        </Section>
+      ) : null}
       {start}
       {left ? checklist : null}
       {due.length > 0 ? (
@@ -208,7 +253,7 @@ export default async function Home({ params, searchParams }: PageProps & { searc
             <Locale.InForceSince number={adoption.number} date={localTo(organization, adoption.adoptedAt)} />
           </Note>
           <Rows>
-            <Row level={3} href="/bylaws" title={<Locale.Bylaws />} meta={<Locale.CountArticles count={bylaws.articles.length} />} />
+            <Row level={3} href="/bylaws" title={<Locale.Bylaws />} meta={bylaws.articles.length > 0 ? <Locale.CountArticles count={bylaws.articles.length} /> : <Locale.NotWrittenYet />} />
             <Row
               level={3}
               href="/procedures"
@@ -254,7 +299,7 @@ export default async function Home({ params, searchParams }: PageProps & { searc
             </Note>
           )}
           <Stack row>
-            <Button render={<Link href="/drafts" />} nativeButton={false}>
+            <Button icon="arrow_forward" iconPosition="end" render={<Link href="/drafts" />} nativeButton={false}>
               <Locale.AllDrafts />
             </Button>
           </Stack>

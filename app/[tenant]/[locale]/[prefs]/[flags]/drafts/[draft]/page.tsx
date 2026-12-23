@@ -1,20 +1,22 @@
 import { Fragment } from 'react'
 import type { Metadata } from 'next'
 import { Button } from '@fairgarden/design/actions/button'
-import { SpecList, SpecListItem } from '@fairgarden/design/data/spec-list'
 import { Alert } from '@fairgarden/design/feedback/alert'
 import { Badge } from '@fairgarden/design/feedback/badge'
 import type from '@fairgarden/design/utils/type.module.css'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
-import { baseHandbook, draftHandbook, findDraft, historyOf, isFinished, progressOf } from '@fairgarden/procedure/lib/drafts'
+import { adoptionOfDraft, baseHandbook, draftHandbook, findDraft, historyOf, isFinished, progressOf, savedHandbook } from '@fairgarden/procedure/lib/drafts'
 import { draftOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
 import { BOARD, committeeRef, groupName, type KnownGroups, knownIn } from '@fairgarden/procedure/lib/groups'
 import { capitalize, listInEnglish } from '@fairgarden/procedure/lib/handbook/english'
 import { leadOf } from '@fairgarden/procedure/lib/handbook/bodies'
 import { BOARD_APPROVES, LEAD_APPROVES, type Need } from '@fairgarden/procedure/lib/handbook/approval'
-import { listedIn } from '@fairgarden/procedure/lib/checklist-page'
-import { changesBetween } from '@fairgarden/procedure/lib/handbook/changes'
-import { candidatesIn, isOpen, oursIn } from '@fairgarden/procedure/lib/handbook/checklist'
+import { leftIn, listedIn, stageOfDraft, stagesIn } from '@fairgarden/procedure/lib/checklist-page'
+import { changesBeside } from '@fairgarden/procedure/lib/draft-contents'
+import { canonical, type ChangeKind } from '@fairgarden/procedure/lib/handbook/files'
+import { candidatesIn, oursIn } from '@fairgarden/procedure/lib/handbook/checklist'
+import { waitsFor } from '@fairgarden/procedure/lib/handbook/agreed'
+import { bindingsIn } from '@fairgarden/procedure/lib/handbook/bindings'
 import { aYearAgo, localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import { readersBetween } from '@fairgarden/procedure/lib/handbook/readers'
@@ -29,6 +31,7 @@ import { Link } from '@fairgarden/procedure/lib/link'
 import { adHocGroupsOf, bodiesOn, namesOf } from '@fairgarden/procedure/lib/people'
 import { BY_REPOSITORY } from '@fairgarden/procedure/lib/repository'
 import { pullOf } from '@fairgarden/procedure/lib/pulls'
+import { signsFor } from '@fairgarden/procedure/lib/signatures'
 import { refersFor } from '@fairgarden/procedure/lib/referrals'
 import { ReferForm } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Referring'
 import { Checks } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Checks'
@@ -43,7 +46,7 @@ import { Fold, Folded, Folds } from '@fairgarden/procedure/lib/ui/Folds'
 import { Note, Page, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
 import { Prose } from '@fairgarden/procedure/lib/ui/PolicyText'
 import { CHANGES, changedTitle } from '@fairgarden/procedure/lib/ui/Changes'
-import { Checklist } from '@fairgarden/procedure/lib/ui/Checklist'
+import { MilestoneNow } from '@fairgarden/procedure/lib/ui/Checklist'
 import { RepositoryBadge } from '@fairgarden/procedure/lib/ui/InRepository'
 import { Item, Items } from '@fairgarden/procedure/lib/ui/Items'
 import { ForKeepers, OnItsWay } from '@fairgarden/procedure/lib/ui/OnItsWay'
@@ -131,18 +134,9 @@ async function NeedItem({ need, known, names, inForce: { organization, policies 
     )
   }
   return (
-    <SpecListItem label={label}>
-      {need.met ? (
-        <Badge status="success">
-          <LocaleDraft.Met />
-        </Badge>
-      ) : (
-        <Badge variant="static">
-          <LocaleDraft.NotMet />
-        </Badge>
-      )}{' '}
+    <Item title={label} standing={need.met ? 'settled' : 'open'}>
       {detail}
-    </SpecListItem>
+    </Item>
   )
 }
 
@@ -183,45 +177,26 @@ function WhoReads({ draft, before, handbook }: { draft: string; before: Handbook
 }
 
 /** What is written so far, to open and change. */
-async function Written({ draft, handbook }: { draft: string; handbook: Handbook }) {
+function Written({ draft, handbook }: { draft: string; handbook: Handbook }) {
   const at = `/drafts/${draft}`
-  const [procedures, policies] = [inOrder(handbook, 'procedures'), inOrder(handbook, 'policies')]
-  return (
-    <>
-      <Stack tight>
-        <h3 className={type.typeSubhead}>
-          <LocaleDraft.WriteProcedures />
-        </h3>
-        {procedures.length > 0 ? (
-          <Items>
-            {procedures.map(({ id, title }) => (
-              <Item key={id} href={`${at}/procedures/${id}`} title={title || id} />
-            ))}
-          </Items>
-        ) : (
-          <Note>
-            <LocaleDraft.NoProceduresYet />
-          </Note>
-        )}
-      </Stack>
-      <Stack tight>
-        <h3 className={type.typeSubhead}>
-          <LocaleDraft.WritePolicies />
-        </h3>
-        {policies.length > 0 ? (
-          <Items>
-            {policies.map(({ id, title }) => (
-              <Item key={id} href={`${at}/policies/${id}`} title={title || id} />
-            ))}
-          </Items>
-        ) : (
-          <Note>
-            <LocaleDraft.NoPoliciesYet />
-          </Note>
-        )}
-      </Stack>
-    </>
-  )
+  const kinds = [
+    { kind: 'procedures' as const, title: <LocaleDraft.WriteProcedures />, none: <LocaleDraft.NoProceduresYet />, things: inOrder(handbook, 'procedures') },
+    { kind: 'policies' as const, title: <LocaleDraft.WritePolicies />, none: <LocaleDraft.NoPoliciesYet />, things: inOrder(handbook, 'policies') },
+  ]
+  return kinds.map(({ kind, title, none, things }) => (
+    <Stack tight key={kind}>
+      <h3 className={type.typeSubhead}>{title}</h3>
+      {things.length > 0 ? (
+        <Items>
+          {things.map(({ id, title: named }) => (
+            <Item key={id} href={`${at}/${kind}/${id}`} title={named || id} />
+          ))}
+        </Items>
+      ) : (
+        <Note>{none}</Note>
+      )}
+    </Stack>
+  ))
 }
 
 /** Where a file of the documents is changed, for one that is not a policy or a procedure. */
@@ -239,9 +214,24 @@ const EDITORS: readonly (readonly [start: string, page: string])[] = [
 /** How many changes are listed before it is the page of them that says the rest. */
 const LISTED = 12
 
-/** What a draft changes of what is in force, each to go on with. */
-function ChangedSoFar({ draft, before, handbook }: { draft: string; before: Handbook; handbook: Handbook }) {
-  const changes = changesBetween(before, handbook)
+/** What a draft changes of what is in force, each to go on with: all of it, or what is left of it `beside` what is listed over this. */
+function ChangedSoFar({
+  draft,
+  changes,
+  before,
+  handbook,
+  linked = true,
+  beside = false,
+}: {
+  draft: string
+  changes: readonly { path: string; change: ChangeKind }[]
+  before: Handbook
+  handbook: Handbook
+  /** For whoever is writing it: each goes to where it is changed. */
+  linked?: boolean
+  /** Under a line of its own, and with nothing said where there is none. */
+  beside?: boolean
+}) {
   const at = new Map(oursIn(handbook).map(({ start, to }) => [start, to]))
   const hrefOf = (path: string): string | undefined => {
     const [, kind, id] = /^(policies|procedures)\/(.+)\.json$/.exec(path) ?? []
@@ -249,7 +239,7 @@ function ChangedSoFar({ draft, before, handbook }: { draft: string; before: Hand
     return EDITORS.find(([start]) => path.startsWith(start))![1]
   }
   if (changes.length === 0) {
-    return (
+    return beside ? null : (
       <Note>
         <LocaleDraft.ChangedNothing />
       </Note>
@@ -257,9 +247,14 @@ function ChangedSoFar({ draft, before, handbook }: { draft: string; before: Hand
   }
   return (
     <>
+      {beside ? (
+        <h3 className={type.typeSubhead}>
+          <LocaleDraft.AlsoChanged />
+        </h3>
+      ) : null}
       <Items>
         {changes.slice(0, LISTED).map(({ path, change }) => {
-          const to = change === 'removed' ? undefined : hrefOf(path)
+          const to = change === 'removed' || !linked ? undefined : hrefOf(path)
           return <Item key={path} href={to && `/drafts/${draft}/${to}`} title={changedTitle(path, [handbook, before])} meta={CHANGES[change]} />
         })}
       </Items>
@@ -272,31 +267,11 @@ function ChangedSoFar({ draft, before, handbook }: { draft: string; before: Hand
   )
 }
 
-/** Every way to write without questions, for whoever wants one. */
+/** Every way to write without questions, for whoever wants one: what most reach for first, and what only an organization with groups of its own needs folded away. */
 async function ByHand({ draft, handbook, place }: { draft: string; handbook: Handbook; place: Place }) {
   const at = `/drafts/${draft}`
   return (
     <>
-      <Items>
-        <Item href={`${at}/bylaws`} title={<LocaleDraft.EditBylaws />}>
-          <LocaleDraft.EditBylawsNote />
-        </Item>
-        <Item href={`${at}/outline`} title={<LocaleDraft.EditOutline />}>
-          <LocaleDraft.EditOutlineNote />
-        </Item>
-        <Item href={`${at}/structure`} title={<LocaleDraft.EditStructure />}>
-          <LocaleDraft.EditStructureNote />
-        </Item>
-        <Item href={`${at}/inherit`} title={<LocaleDraft.BringIn />}>
-          <LocaleDraft.BringInNote />
-        </Item>
-        <Item href={`${at}/affiliates`} title={<LocaleDraft.EditAffiliates />}>
-          <LocaleDraft.EditAffiliatesNote />
-        </Item>
-        <Item href={`${at}/local`} title={<LocaleDraft.EditLocal />}>
-          <LocaleDraft.EditLocalNote />
-        </Item>
-      </Items>
       <Stack tight>
         <h3 className={type.typeSubhead}>
           <LocaleDraft.NewProcedure />
@@ -309,6 +284,27 @@ async function ByHand({ draft, handbook, place }: { draft: string; handbook: Han
           chapters={handbook.pnp.chapters.filter(({ id }) => !isFixed(handbook, { kind: 'chapters', id })).map(({ id, title }, index) => ({ value: id, label: title || String(index + 1) }))}
         />
       </Stack>
+      <Items>
+        <Item href={`${at}/bylaws`} title={<LocaleDraft.EditBylaws />}>
+          <LocaleDraft.EditBylawsNote />
+        </Item>
+        <Item href={`${at}/structure`} title={<LocaleDraft.EditStructure />}>
+          <LocaleDraft.EditStructureNote />
+        </Item>
+        <Item href={`${at}/outline`} title={<LocaleDraft.EditOutline />}>
+          <LocaleDraft.EditOutlineNote />
+        </Item>
+      </Items>
+      <Folded title={<LocaleDraft.ForGroupsOfYours />}>
+        <Items>
+          <Item href={`${at}/affiliates`} title={<LocaleDraft.EditAffiliates />}>
+            <LocaleDraft.EditAffiliatesNote />
+          </Item>
+          <Item href={`${at}/local`} title={<LocaleDraft.EditLocal />}>
+            <LocaleDraft.EditLocalNote />
+          </Item>
+        </Items>
+      </Folded>
     </>
   )
 }
@@ -379,7 +375,11 @@ export default async function DraftPage({ params }: Props) {
   const written = saved || draft.working !== null
   // What it settles and is not in force yet is still being drafted.
   const listed = listedIn(handbook, draft.id, progress.current)
-  const open = listed.find(({ standing }) => standing !== 'drafting' && isOpen(standing))
+  // One milestone at most: what is left of the one it is about, and not of everything there is.
+  const stage = stagesIn(listed, stageOfDraft(listed)).find(({ state }) => state === 'now')
+  const open = stage ? leftIn(stage.things)[0] : undefined
+  // What it writes of the list, which is not in force yet.
+  const drafted = listed.filter(({ standing }) => standing === 'drafting')
   // After the first, a draft most often changes something there is already: that leads, and the list of what there could be is folded away.
   const later = Boolean(progress.inForce) && draft.kind !== 'checklist' && editable && draft.state === 'open'
   const ours = later && !written ? oursIn(handbook) : []
@@ -415,44 +415,100 @@ export default async function DraftPage({ params }: Props) {
       mayApprove={standing.leads || standing.committees.length > 0}
     />
   ) : null
-  // To the next thing on the list: the one thing to do while there is nothing yet, and one of two after that.
+  // To the next thing in its milestone: the one thing to do while there is nothing yet, and one of two after that.
   const goOn = changing ? (
     written ? null : (
-      <Button variant="solid" render={<Link href={`/drafts/${draft.id}/${meant[0].to}`} />} nativeButton={false}>
+      <Button variant="solid" icon="edit" render={<Link href={`/drafts/${draft.id}/${meant[0].to}`} />} nativeButton={false}>
         <LocaleDraft.ChangeIt title={meant[0].title} />
       </Button>
     )
   ) : editable && open ? (
-      <Button variant={written ? undefined : 'solid'} render={<Link href={open.href} />} nativeButton={false}>
+      <Button variant={written ? undefined : 'solid'} icon={written ? 'add' : 'arrow_forward'} render={<Link href={open.href} />} nativeButton={false}>
         {written ? <LocaleDraft.GoOnWith title={open.item.title} /> : <LocaleDraft.StartWithItem title={open.item.title} />}
       </Button>
     ) : null
   const founding = handbook.pnp.chapters.find(({ policies }) => policies.some((id) => foundersIn(handbook.policies[id]).length > 0))
-  // Among the ways to write, for somebody who is writing; and to read, for anybody else.
-  const agent = (
-    <Button render={<Link href={`/drafts/${draft.id}/agent`} />} nativeButton={false}>
-      <LocaleDrafts.UseAgent />
-    </Button>
-  )
+  // What it started from: what it changes is what differs from that.
+  const base = await baseHandbook(draft)
+  const adoption = draft.state === 'adopted' ? await adoptionOfDraft(site.tenant, draft.id) : undefined
+  // An agreement it wrote, or changed, binds nobody until both have signed it. One that was waiting already is none of this draft's.
+  const wrote = (id: string) => Object.hasOwn(own.policies, id) && (!Object.hasOwn(base.policies, id) || canonical(own.policies[id]) !== canonical(base.policies[id]))
+  const signs = signsFor(progress.current, standing)
+  const unsigned = adoption ? bindingsIn(progress.current).filter((binding) => wrote(binding.id) && (waitsFor(progress.current, binding, 'us') || waitsFor(progress.current, binding, 'them'))) : []
+  // To read all of it, and what it changes: for whoever is writing, and for whoever is asked what they think.
   const reading = (
     <>
-      <Button render={<Link href={`/print/all?draft=${draft.id}`} />} nativeButton={false}>
+      <Button icon="description" render={<Link href={`/print/all?draft=${draft.id}`} />} nativeButton={false}>
         <LocaleDraft.ReadDraft />
       </Button>
       {/* For those it names to sign, where they meet to adopt it. */}
       {founding && !progress.current.pnp.chapters.some(({ id }) => id === founding.id) ? (
-        <Button render={<Link href={`/print/chapters/${founding.id}?draft=${draft.id}`} />} nativeButton={false}>
+        <Button icon="description" render={<Link href={`/print/chapters/${founding.id}?draft=${draft.id}`} />} nativeButton={false}>
           <LocaleDraft.PrintToSign title={founding.title} />
         </Button>
       ) : null}
-      {/* Before anything is in force, all of it is new. */}
-      {progress.inForce ? (
+      {/* Before anything is in force, all of it is new; and once it is in force itself, nothing of it is. What is typed and not saved yet is a change as much as what is. */}
+      {progress.inForce && draft.state !== 'adopted' && (written || changed.length > 0) ? (
         <Button render={<Link href={`/drafts/${draft.id}/changes`} />} nativeButton={false}>
           <LocaleDraft.SeeChanges />
         </Button>
       ) : null}
-      {editable && draft.state === 'open' ? null : agent}
+      {/* For whoever is reading it: to ask an agent of their own about it. Whoever is writing has it among the ways to add to it. */}
+      {editable && draft.state === 'open' ? null : (
+        <Button variant="text" render={<Link href={`/drafts/${draft.id}/agent`} />} nativeButton={false}>
+          <LocaleDraft.AskAgentAbout />
+        </Button>
+      )}
     </>
+  )
+  // In review, what somebody is asked to agree to is what was sent: what has been typed since is not theirs to see yet.
+  const unsent = draft.state === 'review' && draft.working !== null
+  const sentOwn = unsent ? await savedHandbook(draft) : own
+  const sent = unsent ? await asTheyAre(site, sentOwn) : handbook
+  const sentDrafted = unsent ? listedIn(sent, draft.id, progress.current).filter(({ standing }) => standing === 'drafting') : drafted
+  // What it has in it: what it checks off, and whatever else it writes or changes, which no item on the list accounts for.
+  const inside = (linked: boolean) => {
+    const [checked, documents, shown] = linked ? [drafted, own, handbook] : [sentDrafted, sentOwn, sent]
+    return (
+      <>
+        {checked.length > 0 ? (
+          <Items>
+            {checked.map(({ item, href }) => (
+              <Item key={item.id} href={linked ? href : undefined} title={item.title} standing="drafting">
+                {item.asks}
+              </Item>
+            ))}
+          </Items>
+        ) : null}
+        {/* Whatever else it writes or changes, in force or not: before anything is, all of it is new, and most of that is what the list above wrote. */}
+        <ChangedSoFar draft={draft.id} changes={changesBeside(base, documents, shown, checked)} before={base} handbook={documents} linked={linked} beside={checked.length > 0} />
+      </>
+    )
+  }
+  // How much of it anyone who comes by will read: after what is in it, which is what that is about.
+  const whoReads = written && !finished && !(toRepository && handbook.repository?.public) ? <WhoReads draft={draft.id} before={progress.current} handbook={sentOwn} /> : null
+  const at = `/drafts/${draft.id}`
+  // Every other way to add to it, each with what it is: three buttons in a row said too little.
+  const otherWays = (
+    <Stack tight>
+      <h3 className={type.typeSubhead}>
+        <LocaleDraft.OtherWays />
+      </h3>
+      <Items>
+        <Item href={`${at}/checklist`} title={<LocaleDraft.ChecklistAll />}>
+          <LocaleDraft.ChecklistAllNote />
+        </Item>
+        <Item href={`${at}/starters`} title={<LocaleDraft.SomethingElse />}>
+          <LocaleDraft.SomethingElseNote />
+        </Item>
+        <Item href={`${at}/inherit`} title={<LocaleDraft.BringIn />}>
+          <LocaleDraft.BringInNote />
+        </Item>
+        <Item href={`${at}/agent`} title={<LocaleDraft.UseAgentItem />}>
+          <LocaleDraft.UseAgentNote />
+        </Item>
+      </Items>
+    </Stack>
   )
 
   const adding = (
@@ -465,23 +521,15 @@ export default async function DraftPage({ params }: Props) {
           </h3>
           <Items>
             {fitting.map(({ start, title: named, about }) => (
-              <Item key={start} href={start.startsWith('item:') ? `/drafts/${draft.id}/checklist/${start.slice('item:'.length)}` : `/drafts/${draft.id}/starters/${start.slice('starter:'.length)}`} title={named}>
+              <Item key={start} href={start.startsWith('item:') ? `${at}/checklist/${start.slice('item:'.length)}` : `${at}/starters/${start.slice('starter:'.length)}`} title={named}>
                 {about}
               </Item>
             ))}
           </Items>
         </Stack>
       ) : null}
-      <Checklist listed={listed} />
-      <Stack row>
-        <Button render={<Link href={`/drafts/${draft.id}/starters`} />} nativeButton={false}>
-          <LocaleDraft.SomethingElse />
-        </Button>
-        <Button render={<Link href={`/drafts/${draft.id}/checklist`} />} nativeButton={false}>
-          <LocaleDraft.ChecklistAll />
-        </Button>
-        {agent}
-      </Stack>
+      {stage ? <MilestoneNow listed={listed} stage={stage} /> : null}
+      {otherWays}
     </>
   )
 
@@ -497,7 +545,40 @@ export default async function DraftPage({ params }: Props) {
     >
       {draft.state === 'adopted' ? (
         <Alert status="success" statusLabel={<Locale.StatusSuccess />} title={<LocaleDraft.AdoptedTitle />}>
-          <LocaleDraft.AdoptedNote />
+          <Stack>
+            <p>
+              {adoption ? (
+                adoption.number === progress.inForce?.number ? (
+                  <LocaleDraft.AdoptedAs number={adoption.number} date={localTo(organization, adoption.adoptedAt)} />
+                ) : (
+                  <LocaleDraft.AdoptedWas number={adoption.number} date={localTo(organization, adoption.adoptedAt)} />
+                )
+              ) : (
+                <LocaleDraft.AdoptedNote />
+              )}{' '}
+              {unsigned.length > 0 ? <LocaleDraft.AdoptedUnsigned count={unsigned.length} /> : null}
+            </p>
+            {/* One of several that a single update of the site brought has no version of its own to go to: it is read as it was. */}
+            <Stack row>
+              {adoption ? null : reading}
+              {unsigned.map((binding) =>
+                signs && waitsFor(progress.current, binding, 'us') ? (
+                  <Button key={binding.id} variant="solid" icon="edit" render={<Link href={`/policies/${binding.id}`} />} nativeButton={false}>
+                    <LocaleDraft.AdoptedSign title={binding.title} />
+                  </Button>
+                ) : (
+                  <Button key={binding.id} icon="arrow_forward" render={<Link href={`/policies/${binding.id}`} />} nativeButton={false}>
+                    <LocaleDraft.AdoptedSeeAgreement title={binding.title} />
+                  </Button>
+                )
+              )}
+              {adoption ? (
+                <Button icon="arrow_forward" render={<Link href={`/versions/${adoption.number}`} />} nativeButton={false}>
+                  <LocaleDraft.AdoptedSee />
+                </Button>
+              ) : null}
+            </Stack>
+          </Stack>
         </Alert>
       ) : null}
       {needed.length > 0 ? (
@@ -641,6 +722,7 @@ export default async function DraftPage({ params }: Props) {
               action={move}
               intent="review"
               solid
+              icon="arrow_forward"
               beside={
                 <>
                   {goOn}
@@ -674,90 +756,115 @@ export default async function DraftPage({ params }: Props) {
         </Section>
       ) : null}
 
-      {changing && written ? (
-        <Section title={<LocaleDraft.ChangedSoFar />}>
-          <ChangedSoFar draft={draft.id} before={await baseHandbook(draft)} handbook={own} />
+      {draft.state === 'open' && editable && written ? (
+        <Section title={changing && drafted.length === 0 ? <LocaleDraft.ChangedSoFar /> : <LocaleDraft.InThisDraft />}>
+          {drafted.length > 0 ? (
+            <Note>
+              <LocaleDraft.InThisDraftNote />
+            </Note>
+          ) : null}
+          {inside(true)}
         </Section>
       ) : null}
 
-      {written && !finished && !(toRepository && handbook.repository?.public) ? <WhoReads draft={draft.id} before={progress.current} handbook={own} /> : null}
+      {draft.state === 'closed' || draft.state === 'approved' ? <Stack row>{reading}</Stack> : null}
 
-      {finished ? <Stack row>{reading}</Stack> : null}
+      {editable && draft.state === 'open' && !changing ? <Section title={written ? <LocaleDraft.AddToIt /> : <LocaleDraft.StartIt />}>{adding}</Section> : null}
 
-      {editable && draft.state === 'open' && !changing ? <Section title={<Locale.Checklist />}>{adding}</Section> : null}
+      {draft.state === 'review' ? null : whoReads}
 
       {draft.state === 'review' ? (
-        <Section title={<LocaleDraft.Review />}>
-          <p>{progress.ready ? <LocaleDraft.ReviewReady /> : <LocaleDraft.ReviewNote />}</p>
-          {progress.ready && standing.officer ? (
-            <OneButton action={move} intent="adopt" solid beside={reading}>
-              <LocaleDraft.Adopt />
-            </OneButton>
-          ) : (
-            <Stack row>{reading}</Stack>
-          )}
-          {draft.working && editable ? (
-            <Stack tight>
-              <p>
-                <LocaleDraft.ChangedSinceSent />
-              </p>
-              <OneButton action={move} intent="review" solid>
-                <LocaleDraft.SendChanges />
+        <>
+          <Section title={<LocaleDraft.Review />}>
+            <p>{progress.ready ? standing.officer ? toRepository ? <LocaleDraft.ReviewReadyOfficerRepository /> : <LocaleDraft.ReviewReadyOfficer /> : <LocaleDraft.ReviewReady /> : <LocaleDraft.ReviewNote />}</p>
+            {needs.length > 0 && changed.length > 0 ? (
+              <Items>
+                {needs.map((need, index) => (
+                  <NeedItem key={index} need={need} known={known} names={names} inForce={{ ...progress.current, organization }} />
+                ))}
+              </Items>
+            ) : (
+              <Note>
+                <LocaleDraft.NeedsNothing />
+              </Note>
+            )}
+            {progress.ready && standing.officer ? (
+              <OneButton
+                action={move}
+                intent="adopt"
+                solid
+                icon="check"
+                confirm={{ title: <LocaleDraft.AdoptAsk title={draft.title} />, about: toRepository ? <LocaleDraft.AdoptAboutRepository /> : <LocaleDraft.AdoptAbout />, yes: <LocaleDraft.Adopt />, no: <LocaleDraft.AdoptNotYet /> }}
+              >
+                <LocaleDraft.Adopt />
               </OneButton>
-            </Stack>
-          ) : null}
-          {checking ? said : null}
-          {needs.length > 0 && changed.length > 0 ? (
-            <SpecList>
-              {needs.map((need, index) => (
-                <NeedItem key={index} need={need} known={known} names={names} inForce={{ ...progress.current, organization }} />
-              ))}
-            </SpecList>
-          ) : (
-            <Note>
-              <LocaleDraft.NeedsNothing />
-            </Note>
-          )}
-          {draft.state === 'review' && draft.head ? (
-            <>
-              {touched.bylaws && draft.priorAt && draft.announcedCommit === draft.head ? (
-                draft.scopeBy ? (
-                  <Note>
-                    <LocaleDraft.ScopeRuled name={nameOf(draft.scopeBy)} date={localTo(organization, draft.priorAt)} />
-                  </Note>
-                ) : (
-                  <Section title={<LocaleDraft.Scope />}>
-                    <p>
-                      <LocaleDraft.ScopeNote date={localTo(organization, draft.priorAt)} />
-                    </p>
-                    <Stack row>
-                      <Button render={<Link href={`/drafts/${draft.id}/changes?since=announced`} />} nativeButton={false}>
-                        <LocaleDraft.ScopeSee />
-                      </Button>
-                    </Stack>
-                    {standing.officer ? (
-                      <OneButton action={saveScope.bind(null, place, draft.id, draft.head)} intent="within">
-                        <LocaleDraft.ScopeWithin />
-                      </OneButton>
-                    ) : null}
-                  </Section>
-                )
-              ) : null}
-              {standing.officer && (touched.bylaws || touched.members) ? (
-                <Folded title={<LocaleDraft.RecordVote />}>
-                  <VoteForm action={saveVote.bind(null, place, draft.id)} seen={draft.head} vote={vote ?? null} consent={consent && { by: consent.by, since: aYearAgo(handbook.organization) }} />
-                </Folded>
-              ) : null}
-              {standing.drafts && approved ? <Folded title={<LocaleDraft.ReviewAgain />}>{review}</Folded> : null}
-              {standing.drafts && !approved ? <Section title={<LocaleDraft.YourReview />}>{review}</Section> : null}
-              {editable ? (
-                <OneButton action={move} intent="reopen">
-                  <LocaleDraft.TakeBack />
+            ) : null}
+            {draft.working && editable ? (
+              <Stack tight>
+                <p>
+                  <LocaleDraft.ChangedSinceSent />
+                </p>
+                <OneButton action={move} intent="review" solid icon="arrow_forward">
+                  <LocaleDraft.SendChanges />
                 </OneButton>
-              ) : null}
-            </>
+              </Stack>
+            ) : null}
+            {checking ? said : null}
+            {draft.head && touched.bylaws && draft.priorAt && draft.announcedCommit === draft.head ? (
+              draft.scopeBy ? (
+                <Note>
+                  <LocaleDraft.ScopeRuled name={nameOf(draft.scopeBy)} date={localTo(organization, draft.priorAt)} />
+                </Note>
+              ) : (
+                <Stack tight>
+                  <h3 className={type.typeSubhead}>
+                    <LocaleDraft.Scope />
+                  </h3>
+                  <p>
+                    <LocaleDraft.ScopeNote date={localTo(organization, draft.priorAt)} />
+                  </p>
+                  <Stack row>
+                    <Button render={<Link href={`/drafts/${draft.id}/changes?since=announced`} />} nativeButton={false}>
+                      <LocaleDraft.ScopeSee />
+                    </Button>
+                  </Stack>
+                  {standing.officer ? (
+                    <OneButton action={saveScope.bind(null, place, draft.id, draft.head)} intent="within" icon="check">
+                      <LocaleDraft.ScopeWithin />
+                    </OneButton>
+                  ) : null}
+                </Stack>
+              )
+            ) : null}
+            {draft.head && standing.officer && (touched.bylaws || touched.members) ? (
+              <Folded title={<LocaleDraft.RecordVote />}>
+                <VoteForm action={saveVote.bind(null, place, draft.id)} seen={draft.head} vote={vote ?? null} consent={consent && { by: consent.by, since: aYearAgo(handbook.organization) }} />
+              </Folded>
+            ) : null}
+          </Section>
+          {/* What somebody is asked to agree to, before they are asked. */}
+          <Section title={<LocaleDraft.InThisDraft />}>
+            {inside(false)}
+            <Stack row>{reading}</Stack>
+          </Section>
+          {whoReads}
+          {draft.head && standing.drafts ? (
+            approved ? (
+              <Section>
+                <Folded title={<LocaleDraft.ReviewAgain />}>{review}</Folded>
+              </Section>
+            ) : (
+              <Section title={<LocaleDraft.YourReview />}>
+                {standing.leads || standing.committees.length > 0 ? null : (
+                  <Note>
+                    <LocaleDraft.ReviewOnlyComment />
+                  </Note>
+                )}
+                {review}
+              </Section>
+            )
           ) : null}
-        </Section>
+        </>
       ) : null}
 
       {reviews.length > 0 ? (
@@ -849,11 +956,32 @@ export default async function DraftPage({ params }: Props) {
             <ReferForm key={draft.referrals.length} action={referDraft.bind(null, place, draft.id)} from={referring.map(asOption)} to={elsewhere.map(asOption)} />
           </Fold>
         ) : null}
+        {editable && draft.state === 'review' ? (
+          <Fold value="take-back" title={<LocaleDraft.TakeBackFold />} note={<LocaleDraft.TakeBackNote />}>
+            <p>
+              <LocaleDraft.TakeBackAbout />
+            </p>
+            <OneButton
+              action={move}
+              intent="reopen"
+              icon="restart_alt"
+              confirm={{ title: <LocaleDraft.TakeBackAsk />, about: <LocaleDraft.TakeBackAbout />, yes: <LocaleDraft.TakeBack />, no: <LocaleDraft.TakeBackLeave /> }}
+            >
+              <LocaleDraft.TakeBack />
+            </OneButton>
+          </Fold>
+        ) : null}
         {editable ? (
           <Fold value="about" title={<LocaleDraft.EditDetails />} note={<LocaleDraft.EditDetailsNote />}>
             <DraftDetails action={saveDetails.bind(null, place, draft.id)} groups={options} submit={<LocaleDraft.SaveDetails />} draft={draft} />
             {draft.author === standing.sub || standing.officer ? (
-              <OneButton action={move} intent="close" destructive>
+              <OneButton
+                action={move}
+                intent="close"
+                destructive
+                icon="close"
+                confirm={{ title: <LocaleDraft.GiveUpAsk title={draft.title} />, about: <LocaleDraft.GiveUpAbout />, yes: <LocaleDraft.GiveUp />, no: <LocaleDraft.GiveUpKeep /> }}
+              >
                 <LocaleDraft.GiveUp />
               </OneButton>
             ) : null}

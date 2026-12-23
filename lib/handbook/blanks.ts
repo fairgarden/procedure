@@ -216,6 +216,9 @@ const RULE: Blank = {
 /** What a single one is called where nobody says: every program has sessions. */
 const A_SESSION = 'a session'
 
+/** As much of a program's own id as goes into the ids of what it writes: short enough to be a part of each. */
+export const PROGRAM_ID_LENGTH = 44
+
 export const OWN_PROGRAM: Blank = {
   id: 'program',
   title: 'A program of your own',
@@ -231,7 +234,7 @@ export const OWN_PROGRAM: Blank = {
     const one = phrase(answers.text('one'))
     const taken = new Set([...Object.keys(policies), ...Object.keys(procedures)])
     // Every id it has comes from this one, so none of them is anybody else's. It is short enough to be a part of each.
-    const base = idFrom(idFrom(title, [], 'our-own').slice(0, 44))
+    const base = idFrom(idFrom(title, [], 'our-own').slice(0, PROGRAM_ID_LENGTH))
     let id = base
     for (let n = 2; [`coming-to-${id}`, `leading-${id}`, `holding-${id}`].some((each) => taken.has(each)); n++) id = `${base}-${n}`
     return heldAgain({ id, title, one: one === A_SESSION ? sessionOf(title) : one }, answers)

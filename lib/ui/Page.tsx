@@ -34,9 +34,9 @@ export function Page({
 }
 
 /** A titled part of a page. */
-export function Section({ title, id, children }: { title?: ReactNode; /** For a link to it. */ id?: string; children?: ReactNode }) {
+export function Section({ title, id, plain = false, children }: { title?: ReactNode; /** For a link to it. */ id?: string; /** With no rule over it: after folds, whose own last rule is right there. */ plain?: boolean; children?: ReactNode }) {
   return (
-    <section className={styles.section} id={id}>
+    <section className={plain ? styles.stack : styles.section} id={id}>
       {title ? <h2 className={type.typeSubhead}>{title}</h2> : null}
       {children}
     </section>

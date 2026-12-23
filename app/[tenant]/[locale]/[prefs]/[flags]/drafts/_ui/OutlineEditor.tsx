@@ -84,16 +84,7 @@ export function OutlineEditor({
                           {into.length > 1 ? (
                             <SelectField key={chapter.id} name={`moves.${kind}.${id}`} label={<LocaleDraft.MoveTo />} items={into} defaultValue={chapter.id} />
                           ) : null}
-                          {chapter[kind].length > 1 ? (
-                            <div>
-                              <IntentButton intent={`up:${name}.${kind}.${at}`} variant="text" disabled={at === 0}>
-                                <Locale.MoveUp />
-                              </IntentButton>
-                              <IntentButton intent={`down:${name}.${kind}.${at}`} variant="text" disabled={at === chapter[kind].length - 1}>
-                                <Locale.MoveDown />
-                              </IntentButton>
-                            </div>
-                          ) : null}
+                          <RowControls path={`${name}.${kind}`} index={at} count={chapter[kind].length} removable={false} />
                         </div>
                       ))}
                     </div>
@@ -106,23 +97,16 @@ export function OutlineEditor({
                     </p>
                     <RowControls path="chapters" index={index} count={chapters.length} />
                   </>
-                ) : chapters.length > 1 ? (
-                  <div>
-                    <IntentButton intent={`up:chapters.${index}`} variant="text" disabled={index === 0}>
-                      <Locale.MoveUp />
-                    </IntentButton>
-                    <IntentButton intent={`down:chapters.${index}`} variant="text" disabled={index === chapters.length - 1}>
-                      <Locale.MoveDown />
-                    </IntentButton>
-                  </div>
-                ) : null}
+                ) : (
+                  <RowControls path="chapters" index={index} count={chapters.length} removable={false} />
+                )}
               </li>
             )
           })}
         </ol>
         <div key={`chapters-${chapters.length}`} className={styles.line}>
           <TextField name="wanted.chapter" label={<LocaleDraft.NewChapter />} optional />
-          <IntentButton intent="add:chapters">
+          <IntentButton icon="add" intent="add:chapters">
             <LocaleDraft.AddChapter />
           </IntentButton>
         </div>

@@ -41,7 +41,7 @@ function Committees({ name, committees }: { name: string; committees: NonNullabl
 }
 
 /** What an organization asks its local groups to settle, each with something to start from if it has one. `instead` is what everybody's list has, which it can have its own in place of. */
-export function LocalEditor({ local, examples, instead, action, seen }: { local: readonly Ask[]; examples: readonly Option[]; instead: readonly Option[]; action: EditorAction; seen: string }) {
+export function LocalEditor({ local, examples, milestones, instead, action, seen }: { local: readonly Ask[]; examples: readonly Option[]; /** When a group comes to need one: the first is by itself, with the rest of what is asked. */ milestones: readonly Option[]; instead: readonly Option[]; action: EditorAction; seen: string }) {
   const example = useText(LocaleDrafts.LocalTitleExample)
   const pick = useText(LocaleDrafts.LocalInsteadPick)
   const none = useText(LocaleDrafts.LocalExampleNone)
@@ -66,15 +66,18 @@ export function LocalEditor({ local, examples, instead, action, seen }: { local:
                   </p>
                 </>
               ) : (
-                <RadioField
-                  name={`${name}.place`}
-                  label={<LocaleDrafts.LocalPlace />}
-                  items={[
-                    { value: 'bylaws', label: <LocaleDrafts.LocalPlaceBylaws /> },
-                    { value: 'pnp', label: <LocaleDrafts.LocalPlacePnp /> },
-                  ]}
-                  defaultValue={ask.place}
-                />
+                <>
+                  <RadioField
+                    name={`${name}.place`}
+                    label={<LocaleDrafts.LocalPlace />}
+                    items={[
+                      { value: 'bylaws', label: <LocaleDrafts.LocalPlaceBylaws /> },
+                      { value: 'pnp', label: <LocaleDrafts.LocalPlacePnp /> },
+                    ]}
+                    defaultValue={ask.place}
+                  />
+                  <SelectField name={`${name}.milestone`} label={<LocaleDrafts.LocalMilestone />} note={<LocaleDrafts.LocalMilestoneNote />} items={milestones} defaultValue={ask.milestone ?? ''} />
+                </>
               )}
               {ask.id === YOUR_COMMITTEES ? <Committees name={`${name}.committees`} committees={ask.committees ?? []} /> : null}
               <SelectField name={`${name}.example`} label={<LocaleDrafts.LocalExample />} items={[{ value: '', label: none }, ...examples]} defaultValue={exampleOf(ask)} />
@@ -85,13 +88,13 @@ export function LocalEditor({ local, examples, instead, action, seen }: { local:
       </ol>
       <div key={local.length} className={styles.line}>
         <TextField name="wanted.local" label={<LocaleDrafts.LocalTitle />} optional example={example} />
-        <IntentButton intent="add:local">
+        <IntentButton icon="add" intent="add:local">
           <LocaleDrafts.LocalAdd />
         </IntentButton>
       </div>
       <div key={`instead-${local.length}`} className={styles.line}>
         <SelectField name="wanted.instead" label={<LocaleDrafts.LocalInstead />} note={<LocaleDrafts.LocalInsteadNote />} items={left} placeholder={pick} />
-        <IntentButton intent="add:instead">
+        <IntentButton icon="add" intent="add:instead">
           <LocaleDrafts.LocalInsteadAdd />
         </IntentButton>
       </div>

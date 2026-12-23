@@ -39,7 +39,7 @@ export default async function InheritPage({ params }: { params: Promise<DraftPar
               {isFixed(handbook, { kind: 'origins', id }) ? (
                 <RepositoryNote handbook={handbook} />
               ) : kind === 'parent' ? (
-                <OneButton action={action} intent={`stop:${id}`}>
+                <OneButton action={action} intent={`stop:${id}`} destructive quiet icon="close">
                   <LocaleDrafts.StopFollowing />
                 </OneButton>
               ) : null}

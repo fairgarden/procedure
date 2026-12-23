@@ -59,7 +59,7 @@ first-agent-note = An AI agent, if you use one, can talk it through with you ins
 existing = Bring in the bylaws you have
 existing-lede = Either way starts a draft, which counts for nothing until your group agrees to it.
 existing-agent = With an AI agent
-existing-agent-note = It reads them with you, asks about whatever could be read two ways, and makes rules of them: ones that can be tried out, and that other programs can go by. You see all of it before it is in the draft.
+existing-agent-note = It reads them with you, asks about whatever could be read two ways, and makes rules of them: ones that can be tried out, and that other apps can go by. You see all of it before it is in the draft.
 existing-paste = As the words they are
 existing-paste-note = Paste them, and they are put into articles and sections. No rule is made of them until you make one.
 existing-paste-button = Paste Them
@@ -104,6 +104,8 @@ item-have = You have it already
 item-have-label = What settles it?
 item-have-button = Check It Off With This
 item-skip = We Do Not Need This
+item-skip-fold = Our group does without this
+item-skip-note = It is marked as not needed, and you can take it up again whenever you like.
 item-skip-why = Why does your group do without it?
 item-skip-why-note = Optional. Whoever asked for it reads this too.
 question-unit = Counted in
@@ -181,3 +183,5 @@ add-starter = Add It to the Draft
 ## What is wrong, or worth a thought, in the documents. Each follows the name of what it is about.
 
 question-new = New
+# Over an item of the checklist that an organization this one is a part of asks for.
+checklist-asked = Asked by { $name }

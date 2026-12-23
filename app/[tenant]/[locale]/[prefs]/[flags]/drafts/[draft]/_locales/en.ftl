@@ -50,7 +50,7 @@ agent-unfinished = A few things have to be put right
 agent-unfinished-note = Copy what to tell your agent, and paste what it answers. Or put it in the draft as it is, and put them right there.
 agent-unfinished-what = What they are
 # After the title of a section or a rule.
-agent-only-text = It is only words, with no rule behind them that a program could go by.
+agent-only-text = It is only words, with no rule behind them that an app could go by.
 agent-paste-again = Paste its new answer
 agent-over = These have changed since you copied the prompt
 agent-over-note = What your agent wrote would take the place of what they say now:
@@ -73,7 +73,7 @@ worked-on-by = Worked on by
 next = What is next
 next-nothing = Nothing is written yet. Pick something from the checklist, and answer a few questions about it.
 next-more = Everything is kept as you go. Add whatever else your group needs, and send it for review when it says what you mean.
-next-done = Everything on the checklist is done. Read it over, and send it for review.
+next-done = Everything in this milestone is written. Read it over, and send it for review. What comes after can wait for a draft of its own.
 next-fix = A few things have to be put right before anybody else reads it:
 # { $title } is an item of the checklist.
 # A draft of a group that has something in force: what it changes comes before what it could add.
@@ -82,6 +82,18 @@ next-changed = Everything is kept as you go. Send it for review when it says wha
 change-it = Change “{ $title }”
 change-also = You have this about it too
 changed-so-far = Changed so far
+# Under what a draft checks off of the list, where it changes something else as well.
+also-changed = What else it changes
+# What a draft has written of the checklist, which is not in force until it is adopted.
+in-this-draft = In this draft
+in-this-draft-note = Written, and not in force until it is adopted. Open one to read it, or to change your answers.
+add-to-it = Add to it
+start-it = Where to start
+other-ways = Other ways to add to it
+use-agent-item = Use an AI agent
+ask-agent-about = Ask an AI Agent About It
+use-agent-note = Talk it through with an AI agent you already use, and bring back what it writes.
+for-groups-of-yours = If other groups follow you
 # Of what a draft adds or changes, how much is for anyone who comes by. The rest is not.
 opens-title = Who can read this
 opens-count = { $count ->
@@ -99,11 +111,12 @@ changed-more = { $count ->
 add-more = Add something new
 add-more-note = The checklist, and what others have written.
 start-with-item = Start With “{ $title }”
-go-on-with = Go On: { $title }
+go-on-with = Add “{ $title }”
 being-written = { $name } is still writing this. You can read it as it is now.
-read-draft = Read or Print It
+read-draft = Read It All
 print-to-sign = Print “{ $title }” to Sign
-something-else = Something That Is Not Here
+something-else = Examples from other groups
+something-else-note = What others have written down, to start from. Find one by what it is about.
 so-far = Everything written so far
 so-far-note = { $procedures ->
     [one] { $procedures } procedure
@@ -113,8 +126,9 @@ so-far-note = { $procedures ->
    *[other] { $policies } rules
   }, to open and change.
 by-hand = Write by hand
-by-hand-note = The bylaws word for word, chapters, positions and committees, or bringing in what you have.
-checklist-all = See What Each One Asks
+by-hand-note = A procedure step by step, the bylaws word for word, positions and committees, and chapters.
+checklist-all = The whole checklist
+checklist-all-note = Every milestone, and what each thing on it asks.
 for-this-draft = For “{ $title }”
 asked-before = This was written from a few questions.
 asked-again = Change your answers instead
@@ -126,7 +140,9 @@ write-policies = Policies
 write-bylaws = Bylaws
 edit-bylaws = The bylaws
 edit-bylaws-note = Articles and sections, in your own words.
-edit-outline = Chapters
+edit-outline = Your organization and its chapters
+# What a problem is about, where it is the organization itself and that has no name yet.
+your-organization = Your organization
 edit-outline-note = What your group is called, and how its policies and procedures are laid out.
 edit-structure = Positions and committees
 edit-structure-note = What there is to do, and the committees that do it.
@@ -192,10 +208,15 @@ no-policies-yet = No policies yet. They come out of the steps of a procedure.
 new-procedure = A procedure, step by step
 new-procedure-title = What happens?
 new-procedure-example = Someone asks to join
-add-procedure = Write It
+add-procedure = Start the Procedure
 in-chapter = In chapter
 first-chapter = How we do things
-back-to-draft = Back to the draft
+back-to-draft-button = Back to the Draft
+# Before something is deleted from a draft. { $title } is what it is called.
+delete-ask = Delete “{ $title }”?
+delete-about = It is taken out of this draft. What is in force stays as it is until the draft is adopted.
+delete-yes = Delete It
+delete-keep = Keep It
 delete-procedure = Delete This Procedure
 delete-policy = Delete This Policy
 
@@ -250,13 +271,24 @@ nothing-there = Taken out
 review = In review
 review-note = Everyone can read it now. This is what it still takes:
 review-ready = It has everything it takes. Once an officer adopts it, it is in force for everyone.
+review-ready-officer = It has everything it takes. You can put it in force now.
+review-ready-officer-repository = It has everything it takes. You can agree to it now: it is in force once the site has been updated with it.
 ask-for-review = Send It for Review
 changed-since-sent = It has been changed since it was sent, and the others do not see that yet.
 send-changes = Send the Changes
-take-back = Keep Working on It
+take-back = Take It Out of Review
+take-back-fold = Take it out of review
+take-back-note = To go on changing it before anybody decides.
+take-back-about = Nobody can approve or adopt it until it is sent for review again.
+take-back-ask = Take it out of review?
+take-back-leave = Leave It in Review
 # For one that everybody agreed to, before it is in force: an officer's to do.
 take-it-back = Take It Back
 give-up = Give Up This Draft
+# { $title } is the draft's.
+give-up-ask = Give up “{ $title }”?
+give-up-about = Nothing in it is adopted, and it cannot be taken up again. What is in force stays as it is.
+give-up-keep = Keep the Draft
 needs-nothing = It changes nothing yet.
 need-approvals = { $needed ->
     [one] An approval from { $group }
@@ -290,14 +322,14 @@ need-consent = { $by } agrees to it, in writing
 need-consent-on = On { DATETIME($date, dateStyle: "long", timeZone: "UTC") }
 need-consent-none = Written down with the vote, once it has
 need-objections = { $names } asked for changes
-met = Done
-not-met = Not yet
 your-review = Your review
-review-again = You approved it. Say something else about it
+review-only-comment = Anyone can say what they think. Approving it is for those named above.
+review-again = You approved it. Add a comment
 approve = Approve
 ask-for-changes = Ask for Changes
 comment = Comment
 review-body = What do you think?
+review-body-note = You can approve without saying anything. To ask for changes, say which.
 said-approve = { $name } approved it
 said-changes = { $name } asked for changes
 said-comment = { $name } said
@@ -313,6 +345,11 @@ vote-agreed-on = The day { $by } agreed to it, in writing
 vote-agreed-on-note = Left empty until it has.
 save-vote = Save the Vote
 adopt = Adopt It
+# { $title } is the draft's.
+adopt-ask = Adopt “{ $title }”?
+adopt-about = It is in force for everyone as soon as you do, in place of what it changes.
+adopt-about-repository = It goes to where this site is built from. It is in force for everyone once the site has been updated with it, which is usually a few minutes.
+adopt-not-yet = Not Yet
 scope = Does it still say what was announced?
 scope-note = Everyone was told of this on { DATETIME($date, dateStyle: "long") }, and it has been changed since. If the change goes no further than what they were told, their notice still counts: dues that were to go up by $10 can go up by $5, and not by $20. Otherwise notice starts over with this version.
 scope-see = See What Changed Since
@@ -321,6 +358,16 @@ scope-ruled = { $name } said that the changes stay within what was announced on 
 what-changed-since = What changed since it was announced
 adopted-title = This was adopted
 adopted-note = What it changed is in force, or has been changed again since.
+adopted-as = It is in force as version { $number }, since { DATETIME($date, dateStyle: "long") }.
+# Once a later version is in force.
+adopted-was = It became version { $number }, on { DATETIME($date, dateStyle: "long") }.
+adopted-unsigned = { $count ->
+        [one] The agreement in it binds nobody until both sides have signed it.
+       *[other] The agreements in it bind nobody until both sides have signed them.
+    }
+adopted-sign = Sign “{ $title }”
+adopted-see-agreement = See “{ $title }”
+adopted-see = See What It Changed
 closed-title = This draft was given up
 what-changes = What it changes
 # The button that opens it.
@@ -369,13 +416,13 @@ write-policy-kind = What kind of rule?
 kind-permission = Whether someone may do something
 kind-choice = Which of several answers applies
 kind-statement = Something to keep to, in words alone
-write = Write It
+write = Write This Rule
 otherwise = What happens when the answer is no?
 otherwise-example = Tell them what is missing, and that they can ask again
 go-to = Then go to
 go-to-next = Nowhere in particular
 go-to-end = It ends there
-how-it-reads = How it reads
+how-it-reads = How it reads, as last saved
 
 ## The policy editor
 edit-policy-title = Policy
@@ -493,9 +540,9 @@ notes = Anything else that goes with it
 
 ## Changing a policy that is there already
 adjust = Change it
-take-out = Take This Out
+take-out = Remove This
 # Adding to a rule in a line: one more thing it takes, or one more case.
-also-title = Something else it takes
+also-title = Add a requirement
 also-title-choice = Another case
 also-so = It also has to be true that
 also-so-example = they have signed the waiver
@@ -591,6 +638,8 @@ article = Article { $number }
 article-title = Title
 section = Section { $number }
 section-text = In your words
+section-text-instead = Left empty, the rule’s own words are printed, as “How it reads” shows. What you write here is printed in their place, and is what binds.
+section-text-binding = These words are what is printed, and what binds. The rule is how an app reads them.
 add-article = Add an Article
 add-section = Add a Section
 section-has-policy = This section is a policy.
@@ -628,10 +677,14 @@ local-example-library = An example: { $title }
 local-example-ours = Ours: { $title }
 local-add = Add to the List
 # Beside a list of what is on everybody's checklist, to pick one of.
-local-instead = Put yours in place of one everybody has
+local-instead = Replace a standard item with your own
 local-instead-note = Everybody’s checklist has these. The groups that follow you see yours instead, with what you suggest they start from.
 local-instead-pick = Choose one
-local-instead-add = Put Ours There
+local-instead-add = Replace It
+# When a group that follows this one comes to need something it is asked for: the milestone of its checklist it is in.
+local-milestone = When do they need it?
+local-milestone-note = Their checklist is in milestones, from a small group on. This says which one it is in.
+local-milestone-asked = With the rest of what you ask, once they have started
 # { $title } is an item of everybody's checklist: "Your committees".
 local-instead-of = In place of “{ $title }”, which everybody else has.
 local-committees = The committees you suggest
@@ -676,7 +729,7 @@ binding-to-what = To what?
 binding-signed = Signatures
 binding-signed-yes = It takes both sides to sign
 binding-signed-note = As an agreement does. Adopting this authorizes it, and it takes effect once both have signed.
-start-binding = Write It
+start-binding = Write the Agreement
 binding-to = What they keep to
 binding-more = Bind them to something else too
 binding-more-document = A part of the documents
@@ -695,7 +748,7 @@ binding-signed-next = Once this is adopted, it is signed on its own page.
 binding-signed-already = This has been signed. What you change takes effect once both sides have signed the change.
 
 ## Chapters, and positions and committees
-outline = Chapters
+outline = Your organization and its chapters
 outline-lede = How your policies and procedures are laid out, and which committee looks after each part.
 structure = Positions and committees
 structure-lede = The parts there are in running things, whoever has them. Who holds each is said somewhere else, so this stays true when people change.
@@ -744,7 +797,7 @@ chapter-empty = Nothing in it yet.
 move-to = Chapter
 add-chapter = Add a Chapter
 new-chapter = New chapter
-committees-note = A committee does a part of the group's work. It can look after chapters of the policies and procedures besides, which are given to it under Chapters. Each has a head, whom it chooses itself unless the { $voters } elect one.
+committees-note = A committee does a part of the group's work. It can look after chapters of the policies and procedures besides, which are given to it under “Your organization and its chapters”. Each has a head, whom it chooses itself unless the { $voters } elect one.
 committee-name = Name
 committee-made-by = What kind is it?
 # Beside the kinds, for one that nothing says it of yet.
@@ -772,7 +825,7 @@ pnp-referred-back = The committee that referred it, once it is written
 pnp-referred-decide = The committee it was referred to, in its place
 
 ## Examples to start from
-starters-title = Something else
+starters-title = Examples from other groups
 starters-lede = Start from what other groups have written, or fill in a blank one. Nothing here is advice on the law where you are.
 blanks = Fill in a blank one
 starters-others = From other groups
@@ -792,10 +845,13 @@ starters-find-clear = Clear
 starters-find-none = Nothing here is about that. There are blank ones to fill in below.
 use-starter-instead = Use It Instead
 starter-added = In this draft
+# { $title } is what was written from an example.
+starter-done = “{ $title }” is in the draft
+starter-another = Find Another Example
 
 ## What is wrong, or worth a thought, in the documents. Each follows the name of what it is about.
-problem-organization-unnamed = Say what your organization is called, under Chapters.
-problem-organization-without-time-zone = Say which time zone you are in, under Chapters, so an evening meeting is dated the day it was.
+problem-organization-unnamed = Say what your group is called, under “Name and purpose”.
+problem-organization-without-time-zone = Say which time zone you are in, under “Your organization and its chapters”, so an evening meeting is dated the day it was.
 problem-policy-untitled = It needs a title.
 problem-policy-unfinished-sentence = Its sentence is not finished.
 problem-policy-empty = It does not say anything yet.
@@ -835,6 +891,7 @@ inconsistencies-settled-here = { $count ->
    *[other] { $count } resolved in this draft
 }
 inconsistencies-settled-note = They are gone from what is in force once this draft is adopted.
+inconsistencies-all-resolved = All resolved. They come off the list once this draft is adopted.
 inconsistencies-waiting = { $count ->
     [one] One inconsistency to resolve
    *[other] { $count } inconsistencies to resolve

@@ -380,7 +380,7 @@ interface Checklist {
   unneeded?: Id[] // items the group does without, by their id
   because?: Record<Id, string> // why it does without some of them, by the item's id, where it says
   about?: ('space' | 'volunteers' | 'staff' | 'help' | 'programs' | 'children' | 'gifts' | 'awards' | 'shares' | 'grows' | 'homes' | 'animals')[] // what the group does or has, which says what is on its checklist
-  local?: { id: Id; title: string; asks?: string; place: 'bylaws' | 'pnp'; starter?: Id; procedure?: Id; policy?: Id }[] // what it asks of its local groups
+  local?: { id: Id; title: string; asks?: string; place: 'bylaws' | 'pnp'; milestone?: Id; starter?: Id; procedure?: Id; policy?: Id }[] // what it asks of its local groups; "milestone" is how far along one is when it needs each, one of "starting", "sharing", "doing", "growing", "caring", "outside" or "lasting": keep one that is there
 }
 
 ${INCONSISTENCIES_TYPE}`

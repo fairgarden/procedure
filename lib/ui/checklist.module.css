@@ -1,19 +1,44 @@
-/* Side by side while there is room for both, so all of it is in view at once. */
-.columns {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
-  align-items: start;
-  gap: var(--size-px-7);
+/* The milestones, down the page: no wider than the list in each reads well. */
+.milestones {
+  max-inline-size: 100%;
 }
 
-.full {
+/* What is in a milestone, under what it is called. */
+.inside {
   display: flex;
   flex-direction: column;
-  gap: var(--size-px-8);
+  gap: var(--size-px-4);
+  margin-block-start: var(--size-px-3);
 }
 
 .part {
   display: flex;
   flex-direction: column;
-  gap: var(--size-px-3);
+  gap: var(--size-px-2);
+}
+
+.part > p {
+  margin: 0;
+}
+
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-1);
+}
+
+.besides {
+  margin: 0;
+  color: var(--role-muted);
+}
+
+/* What a milestone is called, and when a group comes to it, as one thing. */
+.named {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-1);
+}
+
+.named > * {
+  margin: 0;
 }

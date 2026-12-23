@@ -1,0 +1,16 @@
+/* Something wholly new, or wholly gone, in plain words: a redline of all of it would be every line underlined, or every line struck out. */
+.plain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-3);
+  text-decoration: none;
+}
+
+.plain > p {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.gone {
+  color: var(--role-muted);
+}

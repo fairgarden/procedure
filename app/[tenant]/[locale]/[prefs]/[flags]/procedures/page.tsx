@@ -1,3 +1,4 @@
+import { Empty } from '@fairgarden/procedure/lib/ui/Empty'
 import type { Metadata } from 'next'
 import { Button } from '@fairgarden/design/actions/button'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
@@ -28,9 +29,16 @@ export default async function PoliciesAndProceduresPage({ params }: PageProps) {
   if (!adoption || handbook.pnp.chapters.length === 0) {
     return (
       <Page title={<Locale.PoliciesAndProcedures />}>
-        <Note>
-          <Locale.ProceduresEmpty />
-        </Note>
+        <Empty
+          title={<Locale.ProceduresEmpty />}
+          action={
+            <Button render={<Link href="/checklist" />} nativeButton={false}>
+              <Locale.EmptySeeChecklist />
+            </Button>
+          }
+        >
+          <Locale.ProceduresEmptyAbout />
+        </Empty>
         {theirs}
       </Page>
     )

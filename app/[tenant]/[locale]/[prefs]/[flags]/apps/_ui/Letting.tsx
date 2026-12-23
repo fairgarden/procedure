@@ -24,7 +24,7 @@ export function Letting({ app, place, handbook, grant }: { app: App; place: Plac
     if (app.writes.length === 0) return null
     return (
       <Stack row>
-        <Button render={<Link href={`/apps/${app.name}`} />} nativeButton={false}>
+        <Button icon="edit" render={<Link href={`/apps/${app.name}`} />} nativeButton={false}>
           <LocaleApps.LetIt />
         </Button>
       </Stack>
@@ -45,7 +45,7 @@ export function Letting({ app, place, handbook, grant }: { app: App; place: Plac
         </p>
       ) : null}
       <form action={stopApp.bind(null, place, app.name)}>
-        <Button type="submit" variant="text">
+        <Button type="submit" variant="text" destructive icon="close">
           <LocaleApps.StopIt />
         </Button>
       </form>

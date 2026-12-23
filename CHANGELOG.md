@@ -2,6 +2,14 @@
 
 ## 0.1.0-alpha.6
 
+- The checklist is in milestones: what a small group settles first, and what it comes to need as it grows. The one a group is on is open, with what is left of it, and the rest are a line each. A draft takes on one milestone at most: a first draft is the first, whole. A parent can say which milestone each thing it asks for is in ([#17](https://github.com/fairgarden/procedure/pull/17))
+- A draft's page says what to do next, then what the draft has written, then what is left of its milestone. In review, what it still takes comes first, then what it changes, then the review. Adopting a draft, giving one up, taking one out of review and deleting anything ask first ([#17](https://github.com/fairgarden/procedure/pull/17))
+- Buttons have icons where one helps, and those that add, move and remove a row look like buttons. Several say more plainly what they do: "Take It Out of Review", "Read It All", "Start the Procedure", "Remove This Signature" ([#17](https://github.com/fairgarden/procedure/pull/17))
+- Something wholly new or wholly removed is shown as it reads, under "New" or "Removed". Before, every line of it was underlined or struck through ([#17](https://github.com/fairgarden/procedure/pull/17))
+- The overview leads with a draft that waits for whoever is reading. The sidebar has what is in force, what is changing it, and the rest ([#17](https://github.com/fairgarden/procedure/pull/17))
+- A page printed from a draft, a version or the documents in force has a way back. An address that nothing is at shows the same page as a link that outlived what it was to ([#17](https://github.com/fairgarden/procedure/pull/17))
+- Fixed: "Propose one", under task forces, led to a page that is not there. A situation suggested for a rule could have a number below zero ([#17](https://github.com/fairgarden/procedure/pull/17))
+
 ## 0.1.0-alpha.5
 
 - A rule in a long section can have a page of its own: an item of a list, or a paragraph or more, with the policies read from it. The section keeps its words, whole and in their order, and is adopted, printed and signed as one. Words that say again what a rule elsewhere says link to it, and are linked from it ([#15](https://github.com/fairgarden/procedure/pull/15))

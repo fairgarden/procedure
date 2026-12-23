@@ -1107,6 +1107,8 @@ export const Ask = z.object({
   /** What it wants to know: "How do people in your neighborhood hear of a meeting?" */
   asks: line(400).optional(),
   place: z.enum(['bylaws', 'pnp']),
+  /** How far along a group is when it comes to need this: one of the milestones in `milestones.ts`. Without one, it is when everybody comes to the item it stands in for, or with the rest of what this organization asks. */
+  milestone: Id.optional(),
   starter: Id.optional(),
   procedure: Id.optional(),
   policy: Id.optional(),
