@@ -84,7 +84,7 @@ const CHANGING_A_HOME: Starter = asked({
   chapter: 'Homes',
   questions: [
     { id: 'which', kind: 'text', label: 'For which work do they have to ask?', value: 'anything that can be seen from outside, or that touches a wall, a pipe or a wire' },
-    { id: 'approves', kind: 'text', label: 'Who agrees to it?', value: 'the executive committee' },
+    { id: 'approves', kind: 'text', who: true, label: 'Who agrees to it?', value: 'the executive committee' },
     { id: 'takes', kind: 'several', label: 'What does it take?', options: options({ licensed: 'Whoever does the work is licensed for it', insured: 'Whoever does the work is insured', permit: 'The permits it needs are there', neighbors: 'The neighbors were told' }), value: ['licensed', 'insured', 'permit', 'neighbors'] },
     { id: 'notice', kind: 'number', more: true, label: 'How long beforehand are the neighbors told?', unit: 'days', min: 1, max: 60, value: 7 },
     { id: 'answer', kind: 'number', more: true, label: 'How soon do they have an answer?', unit: 'days', min: 1, max: 90, value: 30 },
@@ -130,7 +130,7 @@ const RENTING_OUT: Starter = asked({
     { id: 'least', kind: 'number', label: 'What is the shortest it can be rented for?', unit: 'months', note: 'This is what keeps out rentals by the night.', min: 1, max: 24, value: 6 },
     { id: 'lived', kind: 'number', label: 'How long do they have to have lived there first?', unit: 'months', note: 'With 0, not at all.', min: 0, max: 60, value: 12 },
     { id: 'most', kind: 'number', more: true, label: 'At most how many homes can be rented out at once?', unit: 'homes', note: 'With 0, any number.', min: 0, max: 1000, value: 0 },
-    { id: 'told', kind: 'text', more: true, label: 'Who is told who is moving in?', value: 'the secretary' },
+    { id: 'told', kind: 'text', who: true, more: true, label: 'Who is told who is moving in?', value: 'the secretary' },
   ],
   fill(answers) {
     const [least, lived, most] = [answers.number('least'), answers.number('lived'), answers.number('most')]

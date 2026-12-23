@@ -100,8 +100,9 @@ for the election of the Directors
   | Under | Says |
   | --- | --- |
   | an article | `id`, and `from` where it came from a parent's |
-  | a section, or a part of a document | `id`; `policy`, the one read from its words, and `also`, any more; `covers`, the checklist item it answers |
-  | a chapter | `id`; `owner`, the committee that looks after it; `adoptedBy: "membership"`, where the members adopted it; `standard`, the standard agreement it is; `policy` and `also`, read from its opening and closing words; `procedures` and `policies`, in the order they are printed; `from` |
+  | a section, or a part of a document | `id`; `policy`, the one read from its words, and `also`, any more; `passages`, those of its words that have [a page of their own](#a-rule-with-a-page-of-its-own); `covers`, the checklist item it answers |
+  | a passage | `id`; `policy` and `also`, read from its own words; `readWith`, those read from other words that these say again; `as: "items"`, where it is several items of a list; `indent`, where its other lines are set in by more or less than its number is wide |
+  | a chapter | `id`; `owner`, the committee that looks after it; `adoptedBy: "membership"`, where the members adopt it, or `"board"`, where their board does; `program: "yes"`, where it is a [program](/overview/programs); `standard`, the standard agreement it is; `policy`, `also` and `passages`, read from its opening and closing words; `procedures` and `policies`, in the order they are printed; `from` |
   | a committee's folder | `id` |
 
 - **The words** are as they were adopted. Where a section has no words of its
@@ -141,6 +142,70 @@ A document with no parts yet keeps the comment alone where they would come,
 same way: words after its list of parts are a note on all of them, as a form's
 “(Check the applicable option and fill in only the relevant details.)” after
 its options.
+
+## A rule with a page of its own
+
+A section is often a list of rules on different things, as a garden's rules are. Each of
+those can have a page, so that somebody can be sent the one that is about them, with its
+words and its policies and nothing else. It is a folder in the section's, and the
+section's page has a link in its place, after its number:
+
+```md
+# Section 7.1: Garden Rules
+
+<!-- section: {
+  id: "garden-rules",
+  passages: ["the-gate", "harvesting"]
+} -->
+
+Everyone in the garden keeps to these:
+
+1. [The gate](./the-gate/page.md)
+2. [Harvesting](./harvesting/page.md)
+```
+
+```md
+# Harvesting
+
+<!-- passage: {id: "harvesting", policy: "harvesting-a-plot"} -->
+
+Harvesting any plot but your own is prohibited.
+
+---
+
+[Item 2 of Section 7.1: Garden Rules. The heading here is only to find it by,
+and is not among the words adopted.](../page.md)
+```
+
+The words are still the section's. They are printed, adopted and signed whole, in the
+order they were, and giving one of them a page is no amendment. The heading is whoever
+splits them's, and says in a few words what the rule is about.
+
+An item of a list can be one, with everything set in under it, and so can a paragraph or
+several. Split where each is a rule of its own that somebody might look for. Leave a list
+that is one rule, such as all that has to be true for somebody to join, what a report has
+to say, the steps of one thing, or the lines of a budget.
+
+Several items that make one rule together have one page: its comment says `as: "items"`,
+and it has them as the list they are. So can a document's own words, before its parts and
+after them: its page says `passages` too, in its `chapter` comment.
+
+Words often say again what another place says, as garden rules repeat the bylaws. A policy
+is read from one place and kept there, and the passage that says it again names it:
+
+```md
+<!-- passage: {id: "neglected-plots", readWith: ["keeping-a-plot"]} -->
+```
+
+Each page then links to the other, so that somebody who is sent either finds the rule and
+everything the documents say of it. A passage with no policy, and none it is read with,
+is one the checks point out: somebody has yet to say what it asks of anyone.
+
+A rule can be made of smaller ones. Where the garden rules ban alcohol in one item and
+smoking in another, each has a policy of its own, and the one a service asks, "What the
+garden allows", goes by both: a yes-or-no fact names the policy that answers it.
+
+`setIn` names a passage as it names a heading: `bylaws/leadership/officers/the-treasurer`.
 
 ## The words
 
@@ -341,9 +406,12 @@ package handbook.mlt.committees.nominations
 ```
 
 A committee's `head` is a position on it, which chairs its meetings and keeps
-its minutes unless the committee names a `secretary` of its own. A procedure
-that carries out a routine says so, as `carriesOut: {policy, term}`, and who
-asks somebody to do it each time, as `assignedBy`. Whose each task and step is
+its minutes unless the committee names a `secretary` of its own. `setIn` says
+where it is created: a section of the bylaws, for an organization committee, or
+the chapter with the members' list or the board's (`of: "board"`). A task force
+is a committee with `taskForce: true`, and `reportsBy` the day it reports by. A
+procedure that carries out a routine says so, as `carriesOut: {policy, term}`,
+and who asks somebody to do it each time, as `assignedBy`. Whose each task and step is
 is worked out from what each record says, and written below it as
 `responsibilities` and `step_responsibilities`: never read, so never changed
 there. See [Positions and groups](/overview/groups).
@@ -377,7 +445,29 @@ A policy's terms are what a program needs of it besides its answer:
   done, as `by`: see [Routines](/overview/compiled#routines);
 - a **budget line**, money expected to come in or go out, with its category,
   its reason, and who may spend it, and the budget's **fiscal year**, by its
-  first day: see [The budget](/overview/compiled#the-budget).
+  first day: see [The budget](/overview/compiled#the-budget);
+- a **time** of day, on a 24-hour clock: `"18:30"`, which reads "6:30 pm".
+
+When a regular meeting is goes by the names `week` and `day`, as choices, with
+`often`, `starts` and `ends` where the policy says them. Any policy that fills
+`meetings.fairgarden.org/policies/when-the-members-meet`, `when-the-board-meets`
+or `regular-meetings` can have them, in an organization's own words too:
+
+```yaml
+terms:
+  - id: "week"
+    label: "In which week of the month"
+    type: "choice"
+    value: "second"
+    choices: [{id: "second", label: "second"}]
+  - id: "day"
+    label: "On which day of the week"
+    type: "choice"
+    value: "monday"
+    choices: [{id: "monday", label: "Monday"}]
+  - {id: "starts", label: "When it starts", type: "time", value: "18:30"}
+  - {id: "ends", label: "When it ends", type: "time", value: "19:30"}
+```
 
 A budget is a policy the members adopt for one fiscal year. Two are kept at
 most, `the-budget` and `the-previous-budget`: adopting another moves the newest

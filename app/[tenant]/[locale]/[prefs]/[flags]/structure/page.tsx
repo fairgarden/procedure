@@ -1,5 +1,5 @@
+import type { ReactNode } from 'react'
 import type { Metadata } from 'next'
-import { Badge } from '@fairgarden/design/feedback/badge'
 import type from '@fairgarden/design/utils/type.module.css'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { inForce } from '@fairgarden/procedure/lib/documents'
@@ -10,19 +10,71 @@ import { askPolicy } from '../policies/actions'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { TryPolicy } from '@fairgarden/procedure/lib/ui/TryPolicy'
 import { boardName, hasBoard, hasExecutive } from '@fairgarden/procedure/lib/handbook/bodies'
+import { votersOf } from '@fairgarden/procedure/lib/handbook/calling'
+import { COMMITTEE_KINDS, committeeKind } from '@fairgarden/procedure/lib/handbook/committee-names'
+import { YOUR_COMMITTEES } from '@fairgarden/procedure/lib/handbook/limits'
+import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
+import type { Committee, Handbook } from '@fairgarden/procedure/lib/handbook/model'
+import { isFixed } from '@fairgarden/procedure/lib/handbook/repository'
 import { positionsOn } from '@fairgarden/procedure/lib/handbook/positions'
-import { adHocGroupsOf } from '@fairgarden/procedure/lib/people'
+import { adHocGroupsOf, advisorsOf, type AdHocGroup } from '@fairgarden/procedure/lib/people'
 import { Affiliates, hasAffiliates } from '@fairgarden/procedure/lib/ui/Affiliates'
 import { Handles } from '@fairgarden/procedure/lib/ui/Handles'
-import { EndGroup, NewGroup } from '@fairgarden/procedure/lib/ui/NewGroup'
+import { CommitteeKind } from '@fairgarden/procedure/lib/ui/CommitteeKind'
+import { EndGroup, EndTaskForce, NewGroup } from '@fairgarden/procedure/lib/ui/NewGroup'
 import { Note, Page, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
 import { Prose } from '@fairgarden/procedure/lib/ui/PolicyText'
 import { Positions } from '@fairgarden/procedure/lib/ui/Positions'
 import { readerOf, type PageProps } from '@fairgarden/procedure/lib/viewer'
+import { startFinishing, type EditorAction } from '../drafts/actions'
 import { finishGroup, startGroup } from './actions'
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: await Locale.Structure.text() }
+}
+
+/** A committee, or a task force, as the documents have it. */
+function OneCommittee({ handbook, committee, children }: { handbook: Handbook; committee: Committee; children?: ReactNode }) {
+  const { id, name, purpose, reportsBy } = committee
+  const chapters = handbook.pnp.chapters.filter(({ owner }) => owner === id).map(({ title }) => title)
+  return (
+    <Stack tight>
+      <h3 className={type.typeSubhead}>
+        {name} <CommitteeKind organization={handbook.organization} committee={committee} />
+      </h3>
+      <Prose>{purpose}</Prose>
+      <Handles committee={committee} />
+      {reportsBy ? (
+        <Note>
+          <Locale.ReportsBy date={localTo({}, new Date(reportsBy))} />
+        </Note>
+      ) : null}
+      {chapters.length > 0 ? (
+        <Note>
+          <Locale.LooksAfter chapters={chapters.join(', ')} />
+        </Note>
+      ) : null}
+      <Note>
+        <Locale.KnownAs /> <code>{id}</code>
+      </Note>
+      <Positions positions={positionsOn(handbook, `committee:${id}`)} named />
+      {children}
+    </Stack>
+  )
+}
+
+/** A group that is in no document. */
+function OneGroup({ group: { id, name, purpose }, end }: { group: AdHocGroup; end?: EditorAction }) {
+  return (
+    <Stack tight>
+      <h3 className={type.typeSubhead}>{name}</h3>
+      <Prose>{purpose ?? undefined}</Prose>
+      <Note>
+        <Locale.KnownAs /> <code>{id}</code>
+      </Note>
+      {end ? <EndGroup action={end} /> : null}
+    </Stack>
+  )
 }
 
 /**
@@ -32,13 +84,19 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function StructurePage({ params }: PageProps) {
   const { site, place, standing } = await readerOf(params, '/structure')
-  const [{ adoption, handbook }, groups] = await Promise.all([inForce(site.tenant), adHocGroupsOf(site.tenant)])
-  const { organization, committees, pnp } = handbook
+  const [{ adoption, handbook }, groups, advisors] = await Promise.all([inForce(site.tenant), adHocGroupsOf(site.tenant), advisorsOf(site.tenant)])
+  const { organization, committees } = handbook
   const officers = positionsOn(handbook, 'officers')
   const whose = adoption && simulationOf(handbook, WHO_DOES_WHAT)
   const [board, executive] = [positionsOn(handbook, 'board'), positionsOn(handbook, 'executive')]
   const direct = board.filter(({ on }) => on.includes('officers')).map(({ title }) => title)
-  const working = groups.filter(({ endedAt }) => endedAt === null)
+  const [before, working] = (['task_force', 'working_group'] as const).map((kind) => groups.filter((group) => group.kind === kind && group.endedAt === null))
+  const ends = (id: string) => standing.officer || standing.groups.includes(adHocRef(id))
+  const withBoard = hasBoard(organization) && !organization.boardRun
+  const kinds = Object.values(committees).map((committee) => ({ committee, kind: COMMITTEE_KINDS.indexOf(committeeKind(organization, committee)) })).sort((one, other) => one.kind - other.kind)
+  const standingOnes = kinds.flatMap(({ committee }) => (committee.taskForce ? [] : [committee]))
+  const taskForces = await Promise.all(kinds.flatMap(({ committee }) => (committee.taskForce ? [committee] : [])).map(async (committee) => ({ committee, title: await Locale.TaskForceDoneTitle.text({ name: committee.name }) })))
+  const unnamed = await Locale.Unnamed.text()
   const held = [
     ...standing.positions.map(({ title }) => title),
     ...standing.committees.flatMap((id) => (standing.positions.some(({ on }) => on.includes(`committee:${id}`)) ? [] : (committees[id]?.name ?? []))),
@@ -50,7 +108,7 @@ export default async function StructurePage({ params }: PageProps) {
       <Note>
         <Locale.StructureWho />
       </Note>
-      <p>{held.length > 0 ? <Locale.YouHold positions={held.join(', ')} /> : <Locale.YouHoldNothing />}</p>
+      <p>{held.length > 0 ? <Locale.YouHold positions={held.join(', ')} /> : standing.advisor ? <Locale.YouAdvise /> : <Locale.YouHoldNothing />}</p>
 
       {whose && whose.policy.kind === 'choice' ? (
         <Section title={<Locale.WhoseIsIt />}>
@@ -117,38 +175,41 @@ export default async function StructurePage({ params }: PageProps) {
 
       <Section title={<Locale.Committees />}>
         <Note>
-          <Locale.CommitteesNote />
+          <Locale.CommitteesNote /> {withBoard ? <Locale.KindsWithBoardNote voter={votersOf(organization).one} voters={votersOf(organization).many} /> : organization.boardRun ? null : <Locale.KindsNote voters={votersOf(organization).many} />}
         </Note>
-        {Object.keys(committees).length === 0 ? (
+        {standingOnes.length === 0 ? (
           <Note>
             <Locale.NoCommittees />
           </Note>
         ) : null}
-        {Object.values(committees).map((committee) => {
-          const { id, name, purpose } = committee
-          const chapters = pnp.chapters.filter(({ owner }) => owner === id).map(({ title }) => title)
-          return (
-            <Stack tight key={id}>
-              <h3 className={type.typeSubhead}>{name}</h3>
-              {committee.of ? (
-                <Note>
-                  <Locale.OfTheBoard name={boardName(organization)} />
-                </Note>
-              ) : null}
-              <Prose>{purpose}</Prose>
-              <Handles committee={committee} />
-              {chapters.length > 0 ? (
-                <Note>
-                  <Locale.LooksAfter chapters={chapters.join(', ')} />
-                </Note>
-              ) : null}
-              <Note>
-                <Locale.KnownAs /> <code>{id}</code>
-              </Note>
-              <Positions positions={positionsOn(handbook, `committee:${id}`)} named />
-            </Stack>
-          )
-        })}
+        {standingOnes.map((committee) => (
+          <OneCommittee key={committee.id} handbook={handbook} committee={committee} />
+        ))}
+      </Section>
+
+      <Section title={<Locale.TaskForces />}>
+        <Note>{withBoard ? <Locale.TaskForcesWithBoardNote voters={votersOf(organization).many} /> : <Locale.TaskForcesNote voters={votersOf(organization).many} />}</Note>
+        {taskForces.length + before.length === 0 ? (
+          <Note>
+            <Locale.NoTaskForces />
+          </Note>
+        ) : null}
+        {taskForces.map(({ committee, title }) => (
+          <OneCommittee key={committee.id} handbook={handbook} committee={committee}>
+            {standing.drafts && !isFixed(handbook, { kind: 'committees', id: committee.id }) ? <EndTaskForce action={startFinishing.bind(null, place, committee.id, title)} /> : null}
+          </OneCommittee>
+        ))}
+        {/* From before they were in the documents. */}
+        {before.map((group) => (
+          <OneGroup key={group.id} group={group} end={ends(group.id) ? finishGroup.bind(null, place, group.id) : undefined} />
+        ))}
+        {standing.drafts ? (
+          <p>
+            <Link href={`/checklist/${YOUR_COMMITTEES}`}>
+              <Locale.StartTaskForce />
+            </Link>
+          </p>
+        ) : null}
       </Section>
 
       {hasAffiliates(handbook) ? (
@@ -169,19 +230,10 @@ export default async function StructurePage({ params }: PageProps) {
             <Locale.NoAdHoc />
           </Note>
         ) : null}
-        {working.map(({ id, kind, name, purpose }) => (
-          <Stack tight key={id}>
-            <h3 className={type.typeSubhead}>
-              {name} <Badge variant="static">{kind === 'task_force' ? <Locale.KindTaskForce /> : <Locale.KindWorkingGroup />}</Badge>
-            </h3>
-            <Prose>{purpose ?? undefined}</Prose>
-            <Note>
-              <Locale.KnownAs /> <code>{id}</code>
-            </Note>
-            {standing.officer || standing.groups.includes(adHocRef(id)) ? <EndGroup action={finishGroup.bind(null, place, id)} /> : null}
-          </Stack>
+        {working.map((group) => (
+          <OneGroup key={group.id} group={group} end={ends(group.id) ? finishGroup.bind(null, place, group.id) : undefined} />
         ))}
-        {standing.drafts ? (
+        {standing.drafts && !standing.advisor ? (
           <Stack tight>
             <h3 className={type.typeSubhead}>
               <Locale.NewAdHoc />
@@ -196,6 +248,16 @@ export default async function StructurePage({ params }: PageProps) {
           <Locale.MembershipNote />
         </Note>
       </Section>
+
+      {/* Of the people here, only these are named: they are from outside, and read all of this. */}
+      {advisors.length > 0 ? (
+        <Section title={<Locale.Advisors />}>
+          <Note>
+            <Locale.AdvisorsNote />
+          </Note>
+          <p>{advisors.map(({ name }) => name ?? unnamed).join(', ')}</p>
+        </Section>
+      ) : null}
     </Page>
   )
 }

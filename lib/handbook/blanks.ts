@@ -1,6 +1,7 @@
 import { always, capitalize, clause, days, options, permission, phrase, sentence, type Part } from './basics/write.ts'
 import { IN_GOOD_STANDING } from './library/facts.ts'
 import { all, atLeast, duration, holds, yesNo } from './library/helpers.ts'
+import { heldAgain, questionsAbout, sessionOf } from './library/our-programs.ts'
 import { oneOf } from './library/terms.ts'
 import { idFrom, type Handbook, type Id, type Policy, type Step } from './model.ts'
 import type { Answers, Question } from './questions.ts'
@@ -40,7 +41,7 @@ const REQUEST: Blank = {
       most: 8,
     },
     { id: 'decides', kind: 'choice', label: 'Does somebody have to say yes?', options: options({ yes: 'Yes', no: 'No: whoever has done all that may go ahead' }), value: 'yes' },
-    { id: 'decider', kind: 'text', label: 'Who?', when: { question: 'decides', is: ['yes'] }, value: 'the executive committee' },
+    { id: 'decider', kind: 'text', who: true, label: 'Who?', when: { question: 'decides', is: ['yes'] }, value: 'the executive committee' },
     { id: 'ahead', more: true, kind: 'number', label: 'How long beforehand do they ask?', unit: 'days', note: 'With 0, it does not matter.', min: 0, max: 365, value: 0 },
     { id: 'within', more: true, kind: 'number', label: 'How soon do they get an answer?', unit: 'days', min: 1, max: 90, value: 7 },
   ],
@@ -129,7 +130,7 @@ const JOB: Blank = {
   questions: [
     { id: 'name', kind: 'text', needed: true, label: 'What is the job?', example: 'Opening up', value: '' },
     { id: 'when', kind: 'text', optional: true, label: 'When is it done?', example: 'Every Saturday at nine', value: '' },
-    { id: 'who', kind: 'text', label: 'Who does it?', value: 'whoever is on duty' },
+    { id: 'who', kind: 'text', who: true, label: 'Who does it?', value: 'whoever is on duty' },
     {
       id: 'steps',
       kind: 'rows',
@@ -137,7 +138,7 @@ const JOB: Blank = {
       note: 'Think of the last time. Say who only where it is somebody else. A line left empty is left out.',
       columns: [
         { id: 'what', label: 'What happens' },
-        { id: 'who', label: 'Who, if it is somebody else' },
+        { id: 'who', label: 'Who, if it is somebody else', who: true },
       ],
       value: [],
       most: 20,
@@ -212,11 +213,42 @@ const RULE: Blank = {
   },
 }
 
-export const BLANKS: readonly Blank[] = [REQUEST, JOB, RULE]
+/** What a single one is called where nobody says: every program has sessions. */
+const A_SESSION = 'a session'
+
+export const OWN_PROGRAM: Blank = {
+  id: 'program',
+  title: 'A program of your own',
+  description: 'Something you put on for people, again and again: a class, a film night, a repair café. What it is, who can come, who may help, and how one is held.',
+  chapter: 'Programs',
+  questions: [
+    { id: 'name', kind: 'text', needed: true, label: 'What is it called?', example: 'Repair Café', value: '', most: 100 },
+    { id: 'one', kind: 'text', label: 'What is one of them called?', example: 'a repair evening', value: A_SESSION, most: 100 },
+    ...questionsAbout({ about: '', suits: ['Programs Committee', 'Events Committee'], often: 'month', season: 'all' }),
+  ],
+  fill(answers, { policies, procedures }) {
+    const title = capitalize(answers.text('name'))
+    const one = phrase(answers.text('one'))
+    const taken = new Set([...Object.keys(policies), ...Object.keys(procedures)])
+    // Every id it has comes from this one, so none of them is anybody else's. It is short enough to be a part of each.
+    const base = idFrom(idFrom(title, [], 'our-own').slice(0, 44))
+    let id = base
+    for (let n = 2; [`coming-to-${id}`, `leading-${id}`, `holding-${id}`].some((each) => taken.has(each)); n++) id = `${base}-${n}`
+    return heldAgain({ id, title, one: one === A_SESSION ? sessionOf(title) : one }, answers)
+  },
+}
+
+export const BLANKS: readonly Blank[] = [REQUEST, JOB, RULE, OWN_PROGRAM]
+
+/** Changes `handbook`: write what one is filled in with. Answers what it wrote. */
+export const writeBlank = (handbook: Handbook, blank: Blank, answers: Answers): Written => {
+  const written = blank.fill(answers, handbook)
+  put(handbook, blank, written, [])
+  return written
+}
 
 /** Fill one in. Answers where what it wrote is, under `drafts/…`. */
 export const addBlank = (handbook: Handbook, blank: Blank, answers: Answers): string => {
-  const written = blank.fill(answers, handbook)
-  put(handbook, blank, written, [])
+  const written = writeBlank(handbook, blank, answers)
   return written.procedures[0] ? `procedures/${written.procedures[0].id}` : `policies/${written.policies[0].id}`
 }

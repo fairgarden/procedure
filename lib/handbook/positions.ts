@@ -26,12 +26,14 @@ export const bodiesOf = (
 ): GroupRef[] => {
   const names = new Set(roles.map(nameOf))
   const bodies = new Set<GroupRef>(positionsHeld(handbook, roles).flatMap(({ on }) => on.filter((body) => bodyExists(handbook, body))))
-  for (const id of Object.keys(handbook.committees)) if (names.has(id)) bodies.add(committeeRef(id))
+  for (const { id, name } of Object.values(handbook.committees)) if (names.has(id) || names.has(nameOf(name))) bodies.add(committeeRef(id))
   // Whoever brought a group together is in it, before anybody has been assigned to it.
   for (const { id, createdBy } of adHoc) if (names.has(id) || createdBy === sub) bodies.add(adHocRef(id))
   // A body itself, for somebody on it in no position: the first officers, before
   // the documents have any positions to assign, are an `officers` role.
   const { organization } = handbook
+  // Documents that put nobody among the officers have an executive body that is all of them (as policies/roles.rego has it).
+  if (bodies.has(EXECUTIVE) && !Object.values(handbook.positions).some(({ on }) => on.includes('officers'))) bodies.add(OFFICERS)
   if (names.has('officers') || names.has('officer')) bodies.add(OFFICERS)
   if (hasBoard(organization) && (names.has('board') || names.has(nameOf(boardName(organization))))) bodies.add(BOARD)
   if (hasExecutive(organization) && (names.has('executive') || names.has(nameOf(executiveName(organization))))) bodies.add(EXECUTIVE)

@@ -4,6 +4,8 @@ import { BackToDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]
 import { LocalEditor } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/LocalEditor'
 import { saveLocal } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { editorOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
+import { REPLACEABLE } from '@fairgarden/procedure/lib/handbook/checklist'
+import { digestOf } from '@fairgarden/procedure/lib/handbook/files'
 import { isFixed } from '@fairgarden/procedure/lib/handbook/repository'
 import { STARTERS } from '@fairgarden/procedure/lib/handbook/starters'
 import { Item, Items } from '@fairgarden/procedure/lib/ui/Items'
@@ -42,7 +44,7 @@ export default async function LocalPage({ params }: { params: Promise<DraftParam
           </Items>
         </>
       ) : (
-        <LocalEditor local={handbook.checklist?.local ?? []} examples={examples} action={saveLocal.bind(null, place, draft.id)} />
+        <LocalEditor local={handbook.checklist?.local ?? []} examples={examples} instead={REPLACEABLE.map(({ id, title }) => ({ value: id, label: title }))} action={saveLocal.bind(null, place, draft.id)} seen={digestOf(handbook.checklist?.local ?? [])} />
       )}
     </Page>
   )

@@ -1,9 +1,12 @@
 import type { Basic } from '../basics.ts'
 import { boardName, hasBoard, hasExecutive, USUAL_BOARD, USUAL_EXECUTIVE, type Leads } from '../bodies.ts'
 import { actingBetweenMeetings, type Between } from '../library/between.ts'
+import { whenTheBoardMeets } from '../library/meeting.ts'
 import type { Handbook, Position } from '../model.ts'
-import { saidFor } from '../questions.ts'
+import { inFull } from '../committee-names.ts'
+import { saidFor, type Question } from '../questions.ts'
 import { appointedAsked, appointedIn } from './directors.ts'
+import { dayAnswered, WHEN_IT_MEETS } from './meetings.ts'
 import { options } from './write.ts'
 
 /** The basic about who acts between the members' meetings: a board, an executive committee, or both. */
@@ -52,8 +55,30 @@ export const LEADING_BASIC: Basic = {
       label: 'Who sits on the executive committee besides the officers?',
       when: WITH_EXECUTIVE,
       note: 'With nobody, it is the officers alone.',
-      options: options({ heads: 'The head of each committee', 'at-large': 'Members elected to it at large' }),
+      options: options({ heads: ['The heads of some committees', 'The bylaws name those, and the members elect their heads.'], 'at-large': 'Members elected to it at large' }),
       value: ['heads'],
+    },
+    {
+      id: 'seated-committees',
+      kind: 'rows',
+      label: 'Which committees’ heads sit on it?',
+      note: 'Only these are in the bylaws. Any other is for the members to create by a vote, whenever they need one, and chooses its own head.',
+      when: { question: 'seated', is: ['heads'] },
+      columns: [{ id: 'name', label: 'Committee', who: 'committees' }],
+      value: [{ name: 'Membership Committee' }, { name: 'Events Committee' }],
+      most: 12,
+    },
+    {
+      id: 'heads-chosen',
+      kind: 'choice',
+      label: 'How do the members choose those heads?',
+      when: { question: 'seated', is: ['heads'] },
+      options: options({
+        officers: ['Elected one by one, as the officers are', 'Whoever wants to head a committee stands for it.'],
+        committee: ['The committee names somebody, and the members vote on them', 'For work that takes knowing: it is done by people the committee has seen do it.'],
+        shared: ['Elected to the executive committee, and they share the committees out', 'For when it matters more to the members who leads than what each one does.'],
+      }),
+      value: 'officers',
     },
     {
       id: 'meets',
@@ -64,6 +89,8 @@ export const LEADING_BASIC: Basic = {
       options: options({ monthly: 'Every month', quarterly: 'Four times a year', called: 'Only when it is called together' }),
       value: 'monthly',
     },
+    // A board has a regular day, as the members do; the officers find one between them.
+    ...WHEN_IT_MEETS({ week: 'third', day: 'tuesday' }).map((question): Question => ({ ...question, more: true, when: { question: 'leads', is: ['board', 'both'] }, unless: { question: 'meets', is: ['called'] } })),
     {
       id: 'limits',
       more: true,
@@ -78,7 +105,10 @@ export const LEADING_BASIC: Basic = {
     const leads = answers.choice('leads') as Leads
     const [withBoard, withExecutive] = [leads !== 'executive', leads !== 'board']
     const seated = withExecutive ? answers.several('seated') : []
+    const committees = seated.includes('heads') ? [...new Set(answers.rows('seated-committees').flatMap(({ name = '' }) => (bare(name) ? [inFull(bare(name))] : [])))] : []
     const named = bare(answers.text('executive')) || USUAL_EXECUTIVE
+    const meets = answers.choice('meets') as Between['meets']
+    const regular = withBoard && meets !== 'called' ? dayAnswered(answers, meets) : undefined
     const choices: Between = {
       leads,
       board: bare(answers.text('board')) || USUAL_BOARD,
@@ -86,13 +116,15 @@ export const LEADING_BASIC: Basic = {
       direct: answers.choice('officers-direct') === 'yes',
       // As everything else says it, unless it has a name of its own.
       executive: named.toLowerCase() === USUAL_EXECUTIVE ? USUAL_EXECUTIVE : named,
-      heads: seated.includes('heads'),
+      ...(committees.length > 0 ? { heads: { of: committees, chosen: answers.choice('heads-chosen') as NonNullable<Between['heads']>['chosen'] } } : {}),
       atLarge: seated.includes('at-large'),
-      meets: answers.choice('meets') as Between['meets'],
+      meets,
+      ...(regular ? { regular } : {}),
       full: answers.choice('limits') === 'full',
     }
     const appointed = withBoard ? appointedIn(answers) : undefined
     const acting = actingBetweenMeetings({ ...choices, ...(appointed ? { appointed } : {}) })
+    const written = [acting, ...(regular ? [whenTheBoardMeets(choices.board, regular)] : [])]
     const positions: Position[] = []
     if (withBoard) {
       positions.push({ id: 'director', title: 'Director', duties: `Sits on the ${choices.board}, and decides with the others what is best for the organization.`, chosen: 'elected', on: ['board'] })
@@ -102,18 +134,20 @@ export const LEADING_BASIC: Basic = {
     }
     return {
       article: 'Between the members’ meetings',
-      sections: [{ id: acting.id, title: acting.title, policy: acting.id }],
-      policies: [acting],
+      sections: written.map(({ id, title }) => ({ id, title, policy: id })),
+      policies: written,
       positions,
+      seats: committees,
       leads: { leads, board: choices.board, executive: choices.executive, officersApart: withBoard && !choices.direct },
     }
   },
   policies: ['acting-between-meetings'],
+  more: ['when-the-board-meets'],
   prompts: [
     'Who acts between the members’ meetings: an executive committee, a board of directors, or both',
     'Who sits on it, and how they come to',
     'What it may decide, and that it cannot go against the members',
-    'How often it meets, who can call it together, and how many have to be there',
+    'How often it meets, on which day and from when to when, who can call it together, and how many have to be there',
     'What it tells the members afterwards',
   ],
 }

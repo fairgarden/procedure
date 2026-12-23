@@ -1,0 +1,65 @@
+# Apps that write drafts
+
+A service that goes by the documents can put a change to them together for
+somebody, where they do the work it is about: in Members, what somebody who
+wants to join is asked.
+
+What it makes is a draft here, in that person's name. It is looked over, approved and
+adopted as [any other draft](/overview/drafts), and nothing the service says can change
+that.
+
+## Who looks after each app
+
+A policy says who does: the *Who looks after our apps* item of the checklist writes it,
+with the secretary for each unless a group picks a committee. It answers
+`procedure.fairgarden.org/policies/apps`, given the app as the fact `which-app`:
+`members`, `id`, `procedure` or `another`.
+
+Whoever that is can have the app write drafts for them, and an officer always can. So can
+nobody else, whatever a service asks. Services ask
+`procedure.fairgarden.org/policies/administering` whether somebody with these roles is one
+of them, to know whom to show their editor to.
+
+## Letting it
+
+The *Apps* page has each service, who looks after it, and what whoever is reading lets it
+do. A service sends people to `/apps/members` when they first want it to write something.
+They see which policies it can write drafts of, and that it can do nothing else. They go
+back to it from there, whichever they say, and can stop it on the same page at any time.
+
+What they let it do is kept for each person, by the policies they were shown. A service
+that can write more after an update has to ask again.
+
+| Service | Can write drafts of |
+| --- | --- |
+| Members | `membership.fairgarden.org/policies/application`: what somebody who wants to join is asked |
+
+## A form
+
+The application is a [statement](/overview/writing#three-kinds-of-policy) with questions
+among its terms. In the documents it reads as a list of what is asked:
+
+> - Why do you want to be a member? A sentence or two is enough.
+> - Did a member tell you about us? (yes or no)
+> - Who was it? (can be left empty; asked only after “yes” to “Did a member tell you about us?”)
+
+Its decision has the questions as `terms`, the page from its top to its foot as `form`,
+and `unanswered`: those that still need an answer, given the ones it is told as facts.
+
+It can be written here too, from the *What somebody who wants to join is asked* item of
+the checklist, or by an agent. A parent can put a form of its own in its place, as with any
+[item it suggests](/overview/inheriting).
+
+## How a service asks
+
+`GET /api/v1alpha1/policydrafts` answers whether somebody lets the service write, the
+policy as it is in force, and any draft of it that is underway. Where there is no such
+policy yet, it suggests a form to start from. `POST` sends one: it starts a draft, or goes
+on with the one that is underway, gives it to whoever looks after the app, and sends it
+for review. Where a check finds something wrong, it stays a draft until somebody puts that
+right here.
+
+Each request is signed by the service with a key at its `/auth/jwks`, and good for one
+person, one policy and one body. It names the version it was written from, and is refused
+with the reason `Conflict` where that has changed since. The contract is in the docs of
+[@fairgarden/policy](https://github.com/fairgarden/policy), under *Drafts from a service*.

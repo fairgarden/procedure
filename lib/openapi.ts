@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { API_VERSION, PolicyReview } from './api.ts'
+import { SentDraft } from './apps.ts'
 import { Handbook, Policy, Procedure } from './handbook/model.ts'
 import type { Site } from './site.ts'
 
@@ -43,6 +44,36 @@ export const openApiFor = ({ url, issuer }: Pick<Site, 'url' | 'issuer'>) => {
       apiVersion: { const: 'policy.fairgarden.org/v1alpha1' },
       kind: { const: 'PolicyDelivery' },
       request: { type: 'object', properties: { service: { type: 'string', description: 'The service asking, by its URL, so that it is told whatever it said before.' } } },
+    },
+  }
+  const sent = schemaOf(SentDraft) as { properties: Record<string, unknown> }
+  const draft = {
+    ...sent,
+    properties: {
+      ...sent.properties,
+      status: {
+        type: 'object',
+        readOnly: true,
+        properties: { state: { enum: ['open', 'review', 'approved'] }, title: { type: 'string' }, url: { type: 'string', format: 'uri' } },
+      },
+    },
+  }
+  const form = { type: 'array', items: { type: 'object' }, description: 'As `spec.form` of a draft.' }
+  const draftList = {
+    type: 'object',
+    properties: {
+      apiVersion: { const: 'policy.fairgarden.org/v1alpha1' },
+      kind: { const: 'PolicyDraftList' },
+      items: { type: 'array', items: draft },
+      status: {
+        type: 'object',
+        properties: {
+          granted: { type: 'boolean' },
+          grantUrl: { type: 'string', format: 'uri' },
+          inForce: { type: 'object', properties: { form, resourceVersion: { type: 'string' }, url: { type: 'string', format: 'uri' } } },
+          suggested: { type: 'object', properties: { form } },
+        },
+      },
     },
   }
   const signature = {
@@ -178,6 +209,48 @@ export const openApiFor = ({ url, issuer }: Pick<Site, 'url' | 'issuer'>) => {
           'x-kubernetes-group-version-kind': { group: 'procedure.fairgarden.org', version: 'v1alpha1', kind: 'Signature' },
         },
       },
+      '/api/v1alpha1/policydrafts': {
+        get: {
+          operationId: 'listPolicyDrafts',
+          summary: 'What there is for somebody to go on with, in a service that writes drafts for them',
+          description:
+            'Whether they let it, in `status.granted`, and where they do; the policy as it is in force, in `status.inForce`, or what others ask in `status.suggested` where there is none; and the drafts of it that are underway, once they do. Authorized by a token the service signs for this person and this policy.',
+          security: [{ app: [] }],
+          parameters: [{ name: 'standard', in: 'query', required: true, description: 'The policy, by the standard it fills.', schema: { type: 'string' } }],
+          responses: { 200: { description: 'The drafts', content: { 'application/json': { schema: draftList } } }, default: { description: 'An error', content: { 'application/json': { schema: statusSchema } } } },
+          'x-kubernetes-action': 'list',
+          'x-kubernetes-group-version-kind': { group: 'policy.fairgarden.org', version: 'v1alpha1', kind: 'PolicyDraft' },
+        },
+        post: {
+          operationId: 'createPolicyDraft',
+          summary: 'Send what somebody put together in a service, as a draft of theirs',
+          description:
+            'It is sent for review like any other draft, and stays `open` where a check finds something wrong. `metadata.name` goes on with the one that is underway. `metadata.resourceVersion` is what it was written from, and where that has changed since it is refused with the reason `Conflict`. Refused with `NotGranted` where they have not let the service, and `NotTheirs` where the documents leave it to somebody else. The token has the digest of the body.',
+          security: [{ app: [] }],
+          requestBody: { required: true, content: { 'application/json': { schema: draft } } },
+          responses: {
+            200: { description: 'The draft that was underway, changed', content: { 'application/json': { schema: draft } } },
+            201: { description: 'A new draft', content: { 'application/json': { schema: draft } } },
+            default: { description: 'An error', content: { 'application/json': { schema: statusSchema } } },
+          },
+          'x-kubernetes-action': 'create',
+          'x-kubernetes-group-version-kind': { group: 'policy.fairgarden.org', version: 'v1alpha1', kind: 'PolicyDraft' },
+        },
+      },
+      '/api/v1alpha1/securityevents': {
+        post: {
+          operationId: 'createSecurityEvent',
+          summary: 'Say that somebody has to sign in again',
+          description:
+            'For the members service, where what somebody is to the organization has changed. A security event token as the OpenID Shared Signals Framework has them, pushed as RFC 8935 says: CAEP’s `session-revoked`, about one person, signed with the keys that service publishes at its `/auth/jwks`. Any session they have from before is over, and they are told anew who they are here as they sign in. An event of another kind is taken, and nothing comes of it.',
+          security: [],
+          requestBody: { required: true, content: { 'application/secevent+jwt': { schema: { type: 'string' } } } },
+          responses: {
+            202: { description: 'Taken' },
+            400: { description: 'Not an event of this site’s, as `err` says', content: { 'application/json': { schema: { type: 'object', required: ['err'], properties: { err: { type: 'string' }, description: { type: 'string' } } } } } },
+          },
+        },
+      },
       '/api/v1alpha1/policydeliveries': {
         post: {
           operationId: 'createPolicyDelivery',
@@ -215,6 +288,7 @@ export const openApiFor = ({ url, issuer }: Pick<Site, 'url' | 'issuer'>) => {
     components: {
       securitySchemes: {
         delivery: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'The token this service sent with a PolicyDelivery, for five minutes.' },
+        app: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'A token that one of the group’s services signs for this one, with a key it publishes: for one person and one policy, for a few minutes.' },
         affiliate: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'A token an affiliated organization’s service signs for this one, with a key it publishes, for a few minutes.' },
         operator: {
           type: 'http',
@@ -256,7 +330,7 @@ export const openApiFor = ({ url, issuer }: Pick<Site, 'url' | 'issuer'>) => {
             signs: { type: 'boolean', description: 'Signs for the organization.' },
           },
         }),
-        Committee: object('Committee', { type: 'object', properties: { title: { type: 'string' }, of: { enum: ['organization', 'board'] }, purpose: { type: 'string' }, handles: { type: 'array', items: { type: 'string' } } } }, {
+        Committee: object('Committee', { type: 'object', properties: { title: { type: 'string' }, of: { enum: ['organization', 'member', 'board'] }, taskForce: { type: 'boolean' }, reportsBy: { type: 'string', format: 'date' }, purpose: { type: 'string' }, handles: { type: 'array', items: { type: 'string' } } } }, {
           positions: { type: 'array', items: { type: 'string' } },
           chapters: { type: 'array', items: { type: 'string' } },
         }),

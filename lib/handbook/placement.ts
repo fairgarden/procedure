@@ -1,5 +1,6 @@
 import { notesInEnglish, policyText } from './english.ts'
-import { decides, partsOf, policiesIn, type Handbook, type Id, type Policy, type Procedure, type Topic } from './model.ts'
+import { decides, ownPoliciesIn, partsOf, type Handbook, type Id, type Passage, type Policy, type Procedure, type Section, type Topic } from './model.ts'
+import { numberOf } from './passages.ts'
 
 /**
  * Where each policy is, and where it ought to be.
@@ -92,33 +93,84 @@ export interface Home {
   /** In a chapter that is a document, the parts whose words it is read from, outermost first, and the heading of the last, as it is printed. */
   parts?: Id[]
   heading?: string
+  /** The passage of those words it is read from, and its number in their list, as "7" for `(7)`. */
+  passage?: Id
+  item?: string
+}
+
+/** A passage of some words, as where a policy is. */
+const inPassage = (home: Home, { id, text }: Passage): Home => {
+  const item = numberOf(text)
+  return { ...home, passage: id, ...(item ? { item } : {}) }
 }
 
 /** Where every policy is printed in full: its first place, if it has been given two. */
 export const homesOf = (handbook: Handbook): Map<Id, Home> => {
   const homes = new Map<Id, Home>()
+  const put = (policies: readonly Id[], home: Home) => {
+    for (const policy of policies) if (!homes.has(policy)) homes.set(policy, home)
+  }
+  const putWords = (words: Pick<Section, 'policy' | 'also' | 'passages'>, home: Home) => {
+    put(ownPoliciesIn(words), home)
+    for (const passage of words.passages ?? []) put(ownPoliciesIn(passage), inPassage(home, passage))
+  }
   handbook.bylaws.articles.forEach((article, a) =>
-    article.sections.forEach((section, s) => {
-      for (const policy of policiesIn(section)) {
-        if (!homes.has(policy)) homes.set(policy, { place: 'bylaws', part: article.id, section: section.id, number: [a + 1, s + 1] })
-      }
-    })
+    article.sections.forEach((section, s) => putWords(section, { place: 'bylaws', part: article.id, section: section.id, number: [a + 1, s + 1] }))
   )
   handbook.pnp.chapters.forEach((chapter, c) => {
     // Read from a document's own words, beside them.
-    for (const policy of policiesIn(chapter)) {
-      if (!homes.has(policy)) homes.set(policy, { place: 'pnp', part: chapter.id, number: [c + 1, 0], parts: [], heading: chapter.title })
-    }
-    for (const { part, above } of partsOf(chapter)) {
-      for (const policy of policiesIn(part)) {
-        if (!homes.has(policy)) homes.set(policy, { place: 'pnp', part: chapter.id, number: [c + 1, 0], parts: [...above, part].map(({ id }) => id), heading: part.title })
-      }
-    }
-    chapter.policies.forEach((policy, p) => {
-      if (!homes.has(policy)) homes.set(policy, { place: 'pnp', part: chapter.id, number: [c + 1, p + 1] })
-    })
+    putWords(chapter, { place: 'pnp', part: chapter.id, number: [c + 1, 0], parts: [], heading: chapter.title })
+    for (const { part, above } of partsOf(chapter)) putWords(part, { place: 'pnp', part: chapter.id, number: [c + 1, 0], parts: [...above, part].map(({ id }) => id), heading: part.title })
+    chapter.policies.forEach((policy, p) => put([policy], { place: 'pnp', part: chapter.id, number: [c + 1, p + 1] }))
   })
   return homes
+}
+
+/** How a home is named, as `setIn` in `model.ts` names one: `bylaws/membership/dues`, `pnp/license-agreement/garden-use`. */
+export const placeName = ({ place, part, section, parts, passage }: Home): string => [place, part, ...(section ? [section] : []), ...(parts ?? []), ...(passage ? [passage] : [])].join('/')
+
+/** The other passages a policy is read with: where its rule is said again, or the rest of it is. In the order they are printed. */
+export const saidAgainIn = (handbook: Pick<Handbook, 'bylaws' | 'pnp'>, policy: Id): Home[] => {
+  const inWords = ({ passages }: Pick<Section, 'passages'>, home: Home): Home[] =>
+    (passages ?? []).flatMap((passage) => (passage.readWith?.includes(policy) ? [inPassage(home, passage)] : []))
+  return [
+    ...handbook.bylaws.articles.flatMap((article, a) => article.sections.flatMap((section, s) => inWords(section, { place: 'bylaws', part: article.id, section: section.id, number: [a + 1, s + 1] }))),
+    ...handbook.pnp.chapters.flatMap((chapter, c) => [
+      ...inWords(chapter, { place: 'pnp', part: chapter.id, number: [c + 1, 0], parts: [], heading: chapter.title }),
+      ...partsOf(chapter).flatMap(({ part, above }) => inWords(part, { place: 'pnp', part: chapter.id, number: [c + 1, 0], parts: [...above, part].map(({ id }) => id), heading: part.title })),
+    ]),
+  ]
+}
+
+/** The words a policy is read from, as adopted: its passage's, or else its section's or part's; and what they are under. Undefined where its own words are printed. */
+export interface WordsAt {
+  text: string
+  /** Where it is a passage: its title, and the words it is in. */
+  passage?: Passage
+  /** The section, or part, or document. */
+  id: Id
+  title: string
+  policy?: Id
+  also?: Id[]
+  passages?: Passage[]
+}
+
+export const wordsAt = (handbook: Pick<Handbook, 'bylaws' | 'pnp'>, home: Home | undefined): WordsAt | undefined => {
+  if (!home) return undefined
+  const at = ({ id, title, text, policy, also, passages }: { id: Id; title: string; text?: string; policy?: Id; also?: Id[]; passages?: Passage[] }): WordsAt | undefined => {
+    if (text === undefined) return undefined
+    const passage = home.passage ? passages?.find((each) => each.id === home.passage) : undefined
+    return { id, title, policy, also, passages, text: passage?.text ?? text, ...(passage ? { passage } : {}) }
+  }
+  if (home.place === 'bylaws') {
+    const section = handbook.bylaws.articles.find(({ id }) => id === home.part)?.sections.find(({ id }) => id === home.section)
+    return section && at(section)
+  }
+  const chapter = handbook.pnp.chapters.find(({ id }) => id === home.part)
+  if (!chapter || !home.parts) return undefined
+  if (home.parts.length === 0) return at({ ...chapter, text: [chapter.intro, chapter.closing].filter(Boolean).join('\n\n') || undefined })
+  const found = partsOf(chapter).find(({ part, above }) => [...above, part].map(({ id }) => id).join('/') === home.parts!.join('/'))
+  return found && at(found.part)
 }
 
 /**

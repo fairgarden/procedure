@@ -157,7 +157,7 @@ const USING_THE_SPACE: Starter = asked({
   questions: [
     { id: 'who', kind: 'choice', label: 'Who can book it?', options: options({ members: 'Members', anyone: 'Anyone, as long as a member is there' }), value: 'members' },
     { id: 'ahead', kind: 'number', label: 'How long beforehand do they ask?', unit: 'days', note: 'With 0, they can ask on the day.', min: 0, max: 180, value: 7 },
-    { id: 'keeper', kind: 'text', label: 'Who keeps the calendar, and says yes?', value: 'the secretary' },
+    { id: 'keeper', kind: 'text', who: true, label: 'Who keeps the calendar, and says yes?', value: 'the secretary' },
     { id: 'answer', more: true, kind: 'number', label: 'How soon do they get an answer?', unit: 'days', min: 1, max: 60, value: 3 },
   ],
   fill(answers) {

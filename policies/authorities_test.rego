@@ -154,3 +154,26 @@ test_the_nearer_of_two_it_follows_says_first if {
 	register.outcome == "assessor"
 	organizations.rank == {"garden": 0, "trust": 1, "a-state": 2} with data.handbook as chain
 }
+
+test_another_tenants_documents_say_nothing if {
+	# Two gardens side by side, each for a tenant of its own, that follow the same trust.
+	gardens := {
+		"garden": json.patch(handbook.garden, [{"op": "add", "path": "/organization/tenants", "value": ["garden"]}]),
+		"meadow": {
+			"organization": {
+				"tenants": ["meadow"],
+				"origins": [{"id": "trust", "name": "The Land Trust", "kind": "parent"}],
+				"responsible_otherwise": {"outcome": "a-meeting", "label": "a meeting", "authority": "membership"},
+			},
+			"positions": {},
+		},
+		"trust": handbook.trust,
+	}
+	asked := object.union(task("lends-tools"), {"tenant": "meadow"})
+	tools := responsibilities.decision with data.handbook as gardens with input as asked
+	tools.outcome == "a-meeting"
+	at_the_garden := object.union(asked, {"tenant": "garden"})
+	theirs := responsibilities.decision with data.handbook as gardens with input as at_the_garden
+	theirs.outcome == "tools"
+	organizations.rank == {"meadow": 0, "trust": 1} with data.handbook as gardens with input as asked
+}

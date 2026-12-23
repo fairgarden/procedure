@@ -6,6 +6,7 @@ import { useText } from '@fairgarden/localization/locale'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import type { Policy, Procedure } from '@fairgarden/procedure/lib/handbook/model'
+import type { Who } from '@fairgarden/procedure/lib/handbook/who'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { EditorForm, IntentButton, RowControls, SaveButton } from '@fairgarden/procedure/lib/ui/EditorForm'
 import { SelectField, TextField } from '@fairgarden/procedure/lib/ui/fields'
@@ -24,15 +25,15 @@ export type KnownPolicy = Pick<Policy, 'id' | 'title' | 'kind'>
 export function ProcedureEditor({
   procedure,
   policies,
-  roles,
+  who,
   draft,
   action,
   seen,
 }: {
   procedure: Procedure
   policies: readonly KnownPolicy[]
-  /** The positions there are, and the parts other steps have somebody play. */
-  roles: readonly string[]
+  /** Whoever there is to do a step, and the parts other steps have somebody play. */
+  who: Who
   draft: string
   action: EditorAction
   seen: string
@@ -71,7 +72,7 @@ export function ProcedureEditor({
                   <LocaleDrafts.Step number={index + 1} />
                 </p>
                 <div className={styles.inner}>
-                  <TextField name={`${name}.actor`} label={<LocaleDrafts.StepActor />} note={index === 0 ? <LocaleDrafts.StepActorNote /> : undefined} suggestions={roles} example={words.actor} defaultValue={step.actor} />
+                  <TextField name={`${name}.actor`} label={<LocaleDrafts.StepActor />} note={index === 0 ? <LocaleDrafts.StepActorNote /> : undefined} who={who} example={words.actor} defaultValue={step.actor} />
                   <TextField name={`${name}.action`} label={<LocaleDrafts.StepAction />} lines={2} example={words.action} defaultValue={step.action} />
                 </div>
                 {step.policies.length > 0 ? (

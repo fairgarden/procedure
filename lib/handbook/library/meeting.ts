@@ -1,12 +1,12 @@
 import { capitalize, days, options, phrase } from '../basics/write.ts'
 import { quantityInEnglish } from '../english.ts'
-import type { PermissionPolicy, Procedure, Section, StatementPolicy } from '../model.ts'
+import type { PermissionPolicy, Procedure, Section, StatementPolicy, Term } from '../model.ts'
 import type { Starter } from '../starters.ts'
 import { asked } from './asked.ts'
 import { MEMBERS_PRESENT, VOTES_AGAINST, VOTES_CAST, VOTES_FOR, VOTING_MEMBERS } from './facts.ts'
 import { all, count, moreThanFact, no, share, yes } from './helpers.ts'
 import { CHANGING_A_DECISION_STARTER } from './order.ts'
-import { days as daysTerm, numberOf, oneOf, words } from './terms.ts'
+import { days as daysTerm, numberOf, oneOf, timeOf, words } from './terms.ts'
 
 /**
  * Meeting: how the members come together, and what it takes for them to
@@ -22,10 +22,40 @@ export const HOW_OFTEN = {
   yearly: 'of January, once a year',
 } as const
 
-export interface MeetingDay {
+/** When a regular meeting is: the same day every time, and from when to when. */
+export interface RegularDay {
   often: keyof typeof HOW_OFTEN
   week: keyof typeof WEEKS
   day: keyof typeof WEEKDAYS
+  /** On a 24-hour clock: "18:30". */
+  starts: string
+  /** In minutes. */
+  lasts: number
+}
+
+/** After work, and over before anybody's evening is. */
+export const USUAL_START = '18:30'
+export const USUAL_LENGTH = 60
+/** How long a meeting can be planned for, by its minutes. */
+export const LENGTHS = { 30: 'Half an hour', 45: '45 minutes', 60: 'An hour', 90: 'An hour and a half', 120: 'Two hours', 180: 'Three hours' } as const
+
+/** So many minutes on from a time of day. */
+export const minutesOn = (time: string, minutes: number): string => {
+  const [hour, minute] = time.split(':').map(Number)
+  const on = (hour * 60 + minute + minutes) % (24 * 60)
+  return [Math.floor(on / 60), on % 60].map((part) => String(part).padStart(2, '0')).join(':')
+}
+
+/** What the words of a regular day are written with. */
+const dayTerms = (who: string, { often, week, day, starts, lasts }: RegularDay): Term[] => [
+  oneOf('often', `How often ${who}`, often, HOW_OFTEN),
+  oneOf('week', 'In which week of the month', week, WEEKS),
+  oneOf('day', 'On which day of the week', day, WEEKDAYS),
+  timeOf('starts', 'When it starts', starts),
+  timeOf('ends', 'When it is planned to end', minutesOn(starts, lasts)),
+]
+
+export interface MeetingDay extends RegularDay {
   /** Days beforehand that every member is told; 0 for no number. */
   notice: number
   /** The percentage of the members who can call a special meeting together; 0 for none. */
@@ -34,23 +64,21 @@ export interface MeetingDay {
   minutes: string
 }
 
-export const whenTheMembersMeet = ({ often, week, day, notice, special, runs, minutes }: MeetingDay): StatementPolicy => ({
+export const whenTheMembersMeet = ({ notice, special, runs, minutes, ...regular }: MeetingDay): StatementPolicy => ({
   id: 'monthly-meeting-day',
   title: 'When the members meet',
   topic: 'meetings',
   kind: 'statement',
   purpose: 'So nobody has to ask when the next meeting is, and everyone has time to come to the ones that matter to them.',
   text: [
-    'The members meet on the {week} {day} {often}, at a time and place the last meeting chose. Every member may come and speak.',
+    'The members meet on the {week} {day} {often}, from {starts} to {ends}, at a place the last meeting chose. Every member may come and speak. A meeting goes on past {ends} only if the members there vote to.',
     `Every member is told the time and the place${notice > 0 ? ' at least {notice} ahead' : ''}, with anything these bylaws say has to be announced first. Other business can come up at the meeting.`,
     `A special meeting can be called by {runs}${special > 0 ? ', or by {special} of the members together' : ''}. Every member is told of it in the same way, and what it is for, and it decides nothing else.`,
     'The meetings are run by {runs}; when they are away, by a vice president, or someone the members there choose. The minutes are taken by {minutes} and shared with every member, who approve them at the next meeting.',
-    'The members can move the meetings to another day; the change starts with the meeting after.',
+    'The members can move the meetings to another day or time; the change starts with the meeting after.',
   ].join(' '),
   terms: [
-    oneOf('often', 'How often the members meet', often, HOW_OFTEN),
-    oneOf('week', 'In which week of the month', week, WEEKS),
-    oneOf('day', 'On which day of the week', day, WEEKDAYS),
+    ...dayTerms('the members meet', regular),
     ...(notice > 0 ? [daysTerm('notice', 'How long beforehand every member is told', notice)] : []),
     ...(special > 0 ? [numberOf('special', 'What percentage of the members can call a special meeting', special, '%')] : []),
     words('runs', 'Who runs the meetings', phrase(runs)),
@@ -58,7 +86,21 @@ export const whenTheMembersMeet = ({ often, week, day, notice, special, runs, mi
   ],
 })
 
-export const MONTHLY_MEETING_DAY = whenTheMembersMeet({ often: 'monthly', week: 'first', day: 'tuesday', notice: 7, special: 10, runs: 'the president', minutes: 'the secretary' })
+/** When the board that the members elect has its regular meeting, as `board` is called: a section of its own, since the members come to know it by. */
+export const whenTheBoardMeets = (board: string, regular: RegularDay): StatementPolicy => ({
+  id: 'when-the-board-meets',
+  title: `When the ${board} meets`,
+  topic: 'meetings',
+  kind: 'statement',
+  purpose: 'So every director keeps the time free, and anybody with something to bring before the board knows when it meets.',
+  text: [
+    `The ${board} has its regular meeting on the {week} {day} {often}, from {starts} to {ends}, at a place it chose at the last one.`,
+    'It can move its regular meetings to another day or time; every director and every member is told, and the change starts with the meeting after.',
+  ].join(' '),
+  terms: dayTerms('the board meets', regular),
+})
+
+export const MONTHLY_MEETING_DAY = whenTheMembersMeet({ often: 'monthly', week: 'first', day: 'tuesday', starts: USUAL_START, lasts: USUAL_LENGTH, notice: 7, special: 10, runs: 'the president', minutes: 'the secretary' })
 
 const MOST_THERE = {
   id: 'quorum',
@@ -373,8 +415,8 @@ export const MEETING_STARTERS: Starter[] = [
       { id: 'ahead', kind: 'number', label: 'How long beforehand is everyone told?', unit: 'days', min: 1, max: 60, value: 7 },
       { id: 'after', kind: 'number', label: 'How soon afterwards do they get the minutes?', unit: 'days', min: 1, max: 60, value: 7 },
       { id: 'minutes', more: true, kind: 'number', label: 'How long can someone speak at a time?', unit: 'minutes', note: 'Robert’s Rules has ten.', min: 1, max: 60, value: 10 },
-      { id: 'chair', more: true, kind: 'text', label: 'Who runs it?', value: 'the president' },
-      { id: 'secretary', more: true, kind: 'text', label: 'Who sends the notice, and takes the minutes?', value: 'the secretary' },
+      { id: 'chair', more: true, kind: 'text', who: true, label: 'Who runs it?', value: 'the president' },
+      { id: 'secretary', more: true, kind: 'text', who: true, label: 'Who sends the notice, and takes the minutes?', value: 'the secretary' },
     ],
     fill: (answers) => ({
       procedures: [

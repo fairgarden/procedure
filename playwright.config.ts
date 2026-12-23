@@ -41,6 +41,7 @@ export default defineConfig({
         FG_PROCEDURE_URL: PROCEDURE,
         FG_PROCEDURE_SECRET: 'e2e-session-secret',
         FG_PROCEDURE_API_TOKEN: 'e2e-api-token',
+        FG_PROCEDURE_SERVICE_MEMBERS_URL: `${MOCK_ID}/members`,
         FG_PROCEDURE_DATA_DIR: 'e2e/.data',
         FG_PROCEDURE_EMBEDDED_DATABASE_PORT: '54430',
         FG_PROCEDURE_EMBEDDED_S3_PORT: '54431',

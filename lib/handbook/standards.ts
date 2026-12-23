@@ -29,6 +29,7 @@ import { decides, field, partsOf, policiesIn, type FactType, type Handbook, type
 export const MODULES = {
   membership: 'Membership Management',
   growth: 'Membership Growth and Recruiting',
+  accounts: 'Accounts and Sign-In',
   documents: 'Flexible Document Management',
   www: 'Public Interface',
   procedure: 'Procedure, Bylaws, and Policies',
@@ -132,7 +133,7 @@ export const STANDARDS: readonly Standard[] = [
     { 'dues-paid': yes, 'dues-waived': yes, 'dues-waived-by-executive': yes, 'member-hours': number, 'follows-rules': yes, 'agreement-kept': yes, 'takes-part': yes, 'meetings-attended': number, 'meetings-missed-in-a-row': number },
     { usual: 'member-in-good-standing' }
   ),
-  standard('membership', 'voting', 'Who may vote', 'permission', { ...MEMBER, 'voting-member': yes, present: yes, 'through-representative': yes, 'bylaws-amendment': yes, 'at-the-meeting': yes }, { usual: 'who-may-vote' }),
+  standard('membership', 'voting', 'Who may vote', 'permission', { ...MEMBER, 'voting-member': yes, present: yes, 'through-representative': yes, 'by-absentee-ballot': yes, 'bylaws-amendment': yes, 'at-the-meeting': yes }, { usual: 'who-may-vote' }),
   standard(
     'membership',
     'holding-office',
@@ -147,7 +148,9 @@ export const STANDARDS: readonly Standard[] = [
   standard('membership', 'leaving', 'Leaving', 'permission', { 'notice-days': number, 'in-writing': yes }),
   standard('membership', 'grievance-timing', 'The first steps of a grievance, in time', 'permission', { 'days-taken': number, extended: yes }),
   standard('membership', 'officers', 'The officers', 'statement', {}, { terms: ['offices', 'term'], usual: 'the-officers' }),
-  standard('membership', 'board', 'The board', 'statement', {}, { terms: ['directors', 'term', 'in-a-row', 'meets'], usual: 'acting-between-meetings' }),
+  // Who a new group starts with: Members puts each on its list, to be invited.
+  standard('membership', 'founding-members', 'The founding members', 'statement', {}, { terms: ['members'], usual: 'founding-members' }),
+  standard('membership', 'board', 'The board', 'statement', {}, { terms: ['directors', 'term', 'in-a-row'], usual: 'acting-between-meetings' }),
   standard('membership', 'dues', 'Dues', 'statement', {}, { terms: ['amount', 'annual-fee'], usual: 'dues' }),
 
   // Growth.
@@ -224,7 +227,7 @@ export const STANDARDS: readonly Standard[] = [
 
   // Operations: the places a group looks after.
   standard('operations', 'public-hours', 'Open to the public', 'permission', { 'weekly-open-hours': number, 'in-season': yes, 'bad-weather': yes, 'hours-posted': yes, 'posted-hours': number, 'weekend-posted-hours': number }, { usual: 'keeping-the-garden-open' }),
-  standard('operations', 'space-use', 'Using the space', 'permission', { 'for-private-gain': yes, alcohol: yes, 'illegal-or-nuisance': yes, litter: yes, stealing: yes, loud: yes, respectful: yes, smoking: yes }, { usual: 'what-the-space-allows' }),
+  standard('operations', 'space-use', 'Using the space', 'permission', { 'for-private-gain': yes, alcohol: yes, 'illegal-or-nuisance': yes, litter: yes, stealing: yes, loud: yes, respectful: yes, smoking: yes, 'illicit-drugs': yes, gambling: yes }, { usual: 'what-the-space-allows' }),
   standard('operations', 'space-changes', 'Changing the space', 'choice', { change: choice, 'tree-height': number }),
   standard('operations', 'hazardous-storage', 'Storing hazardous substances', 'permission', { hazardous: yes, 'small-fuel': yes, 'garden-chemical': yes, 'locked-away': yes }),
   standard('operations', 'animals', 'Animals', 'permission', { 'group-allows-dogs': yes, 'on-a-leash': yes, 'guardian-responsible': yes, 'cleans-up': yes, 'is-a-pet': yes }, { usual: 'pets-in-the-garden' }),
@@ -247,6 +250,8 @@ export const STANDARDS: readonly Standard[] = [
   standard('documents', 'records', 'The organization’s records', 'permission', { 'has-certificate': yes, 'has-bylaws': yes, 'has-policies': yes, 'has-minutes': yes, 'has-contact-lists': yes }),
 
   // Meetings any nonprofit holds.
+  standard('meetings', 'when-the-members-meet', 'When the members meet', 'statement', {}, { terms: ['often', 'week', 'day', 'starts', 'ends'], usual: 'monthly-meeting-day' }),
+  standard('meetings', 'when-the-board-meets', 'When the board meets', 'statement', {}, { terms: ['often', 'week', 'day', 'starts', 'ends'], usual: 'when-the-board-meets' }),
   standard('meetings', 'annual-meeting', 'The annual meeting', 'permission', { 'days-before-year-end': number, 'before-the-board': yes }),
   standard('meetings', 'special-meetings', 'Calling a special meeting', 'permission', { 'directors-calling': number, 'officer-calling': yes, 'members-demanding': number, 'voting-members': number, 'officers-agree': yes, 'notice-days': number }, { usual: 'calling-a-special-meeting' }),
   standard('meetings', 'presiding', 'Who presides', 'choice', { 'president-present': yes, 'vice-president-present': yes, 'treasurer-present': yes, 'secretary-present': yes }),
@@ -266,6 +271,12 @@ export const STANDARDS: readonly Standard[] = [
   standard('membership', 'officer-removal', 'Removing an officer', 'permission', { 'votes-for': number, 'entire-body': number }),
   standard('membership', 'sanctions', 'Suspending a member’s rights', 'permission', { 'on-probation': yes, 'weeks-on-probation': number, 'members-written-to': yes, heard: yes }),
   standard('membership', 'grievances', 'Hearing a member’s grievance', 'permission', { 'brought-to-committee': yes, 'president-told': yes, 'president-referred': yes, 'votes-to-hear': number, 'votes-cast': number }),
+  // Asked as somebody applies: who sees to it, and what they are at first. Whether somebody may is worked out from the first, by their role: see policies/applicants.rego.
+  standard('membership', 'applicants', 'Who looks over somebody who wants to join', 'choice', {}, { usual: 'who-looks-over-an-applicant' }),
+  standard('membership', 'confirming', 'Who may welcome somebody who asks to join', 'permission', { roles: choice }),
+  // What Members asks somebody who wants to join, before anybody looks them over: a form, see form.ts.
+  standard('membership', 'application', 'What somebody who wants to join is asked', 'statement', {}, { usual: 'membership-application' }),
+  standard('membership', 'starting-status', 'What a newcomer is at first', 'choice', {}, { usual: 'what-a-newcomer-is' }),
   standard('membership', 'renewal', 'Renewing a member’s agreement', 'permission', { 'days-before-expiry': number }),
   standard('membership', 'non-discrimination', 'Treating everyone fairly', 'permission', { 'protected-grounds': yes }, { usual: 'treating-everyone-fairly' }),
   // What each member gives, how a newcomer joins on trial, and what happens when a rule is broken.
@@ -318,7 +329,7 @@ export const STANDARDS: readonly Standard[] = [
     'expulsion',
     'Expelling a member',
     'permission',
-    { 'notice-given': number, 'offered-hearing': yes, 'votes-for': number, 'votes-cast': number, stole: yes, harassed: yes, 'raised-money-unapproved': yes, 'results-unreported': yes, consensus: yes, 'cure-period-over': yes, 'told-in-writing': yes },
+    { 'notice-given': number, 'offered-hearing': yes, 'votes-for': number, 'votes-cast': number, stole: yes, harassed: yes, 'raised-money-unapproved': yes, 'results-unreported': yes, consensus: yes, 'cure-period-over': yes, 'told-in-writing': yes, 'members-present': number, 'voting-members': number },
     { usual: 'ending-a-membership' }
   ),
   standard('membership', 'due-process', 'Due process', 'statement', {}, { usual: 'the-right-to-be-heard' }),
@@ -362,6 +373,9 @@ export const STANDARDS: readonly Standard[] = [
   standard('meetings', 'veto', 'Vetoing a decision of the members', 'permission', { 'votes-for': number, 'executive-members': number }, { usual: 'vetoing-a-decision' }),
   standard('meetings', 'nominations', 'Nominating a candidate', 'permission', { 'at-the-nominating-meeting': yes, 'for-a-vacancy': yes, seconded: yes, 'candidate-may-serve': yes, nominated: yes }, { usual: 'nominating-a-candidate' }),
   // Procedure: the parliamentary authority, the committees, and the rules above the group's own.
+  // The services: whose each is to look after, and whether somebody with these roles may put a change together for one: see policies/administering.rego.
+  standard('procedure', 'apps', 'Who looks after each app', 'choice', { 'which-app': choice }, { usual: 'who-looks-after-each-app' }),
+  standard('procedure', 'administering', 'Who may change what an app goes by', 'permission', { 'which-app': choice, roles: choice }),
   standard('procedure', 'parliamentary-authority', 'The parliamentary authority', 'statement', {}, { usual: 'rules-of-order' }),
   standard(
     'procedure',
@@ -421,6 +435,7 @@ export const STANDARDS: readonly Standard[] = [
   standard('finances', 'signing-authority', 'Signing for the organization', 'permission', { 'board-authorized': yes, 'extra-signature-required': yes, 'extra-signature-given': yes }),
   standard('finances', 'investments', 'Investing the organization’s funds', 'permission', { 'board-approved': yes }),
   standard('finances', 'annual-report', 'The annual financial report', 'permission', { 'verified-or-certified': yes, 'presented-at-annual-meetings': yes, complete: yes, 'months-since-period-end': number }),
+  standard('finances', 'kind-of-organization', 'What kind of non-profit it is', 'statement', {}, { terms: ['kind', 'support', 'supports', 'tie', 'under'], usual: 'kind-of-organization' }),
   standard('finances', 'fiscal-year', 'The fiscal year', 'statement', {}, { terms: ['starts-in', 'starts-on'], usual: 'the-fiscal-year' }),
   standard('finances', 'indemnification', 'Indemnifying someone', 'permission', { 'bad-faith-or-dishonesty': yes, 'personal-gain': yes }),
   standard('finances', 'remaining-funds', 'Where a member’s remaining funds go', 'choice', { 'new-sponsor-or-charity': yes, 'fits-the-mission': yes }),
@@ -554,6 +569,12 @@ export const STANDARDS: readonly Standard[] = [
   standard('finances', 'large-purchases', 'Choosing who to buy from', 'permission', { 'prices-asked-for': number, 'only-one-sells-it': yes, 'purchase-cannot-wait': yes, 'decider-gains-from-it': yes }, { usual: 'choosing-a-seller' }),
   standard('finances', 'reserve', 'Using what is set aside', 'permission', { 'could-not-be-seen-coming': yes, 'reserve-use-agreed': yes, 'months-to-put-back': number }, { usual: 'using-the-reserve' }),
   standard('documents', 'personal-information', 'Passing on what we know about somebody', 'permission', { 'person-said-yes': yes, 'needs-it-to-help-them': yes, 'law-requires-it': yes }, { usual: 'passing-on-what-we-know' }),
+  // Accounts: what the id service asks of an account somebody has on the organization's own sites, and what it says of their privacy.
+  standard('accounts', 'eligibility', 'Who may have an account', 'permission', { 'persons-age': number, 'guardian-agreed': yes }, { usual: 'having-an-account-here' }),
+  standard('accounts', 'sharing', 'What a service is given from an account', 'permission', { 'which-detail': choice, 'person-agreed': yes, 'service-is-ours': yes }, { usual: 'giving-a-service-what-it-asks' }),
+  standard('accounts', 'retention', 'How long what an account did is kept', 'statement', {}, { terms: ['sharing-days', 'decision-days'], usual: 'how-long-we-keep-what-you-do' }),
+  standard('accounts', 'closing', 'Closing an account', 'permission', { 'person-asked': yes, 'days-since-asked': number }, { usual: 'closing-an-account' }),
+  standard('accounts', 'leaks', 'Telling people that something got out', 'permission', { 'days-since-found': number, 'told-what-got-out': yes }, { usual: 'telling-people-it-got-out' }),
   standard('documents', 'account-access', 'Getting into the group’s accounts', 'permission', { 'needs-the-account': yes, 'sign-in-of-their-own': yes, 'second-step-on': yes }, { usual: 'having-an-account' }),
   standard('documents', 'disclosure', 'Who may see the group’s papers', 'choice', { 'which-paper': choice }, { usual: 'who-may-see-a-paper' }),
   standard('www', 'name-use', 'Putting our name on something', 'permission', { 'name-use-agreed': yes, 'for-a-candidate': yes, 'money-comes-to-the-group': yes, 'name-on-something-sold': yes }, { usual: 'putting-our-name-on-something' }),
@@ -617,6 +638,11 @@ export const standardPackage = ({ module, id }: Pick<Standard, 'module' | 'id'>)
 export const standardEntrypoint = ({ module, id }: Standard): string => `org/fairgarden/${module}/policies/${id}/decision`
 /** Where a standard's package is kept in a folder of documents. */
 export const standardFolder = ({ module, id }: Standard): string => `standards/${module}/${id}`
+
+/** Whose each app is to look after, which only the apps ask: no step has to. */
+export const LOOKED_AFTER = 'procedure.fairgarden.org/policies/apps'
+/** What somebody who wants to join is asked. */
+export const APPLICATION = 'membership.fairgarden.org/policies/application'
 
 /**
  * Which policy fills each standard in these documents, by the standard's

@@ -10,8 +10,9 @@ import { releaseOfStarter } from './releases.ts'
 import { STARTERS } from './library/index.ts'
 import { readAnswers, remember, saidFor, usualAnswers, type Answers, type Question } from './questions.ts'
 import { keepSteps, stepsBefore } from './steps.ts'
-import { decides, idFrom, type Handbook, type Id, type Policy, type Procedure, type Readers, type Section, type Source, type Topic } from './model.ts'
-import { homesOf } from './placement.ts'
+import { decides, idFrom, type Chapter, type Handbook, type Id, type Policy, type Procedure, type Readers, type Section, type Source, type Topic } from './model.ts'
+import { committeeNamed } from './committee-names.ts'
+import { homesOf, wordsAt } from './placement.ts'
 import { readersOfStandard } from './readers.ts'
 import { STANDARDS, standardsIn } from './standards.ts'
 import { knowUsual, knowWriter } from './usual.ts'
@@ -31,7 +32,16 @@ export interface Written {
   policies: Policy[]
   bylaws?: { article: string; sections: Section[] }
   /** The chapter is the members' to adopt, at a meeting, rather than the board's or a committee's: as a budget. */
-  adoptedBy?: 'membership'
+  adoptedBy?: Chapter['adoptedBy']
+  /** The chapter is a program: see `programs.ts`. */
+  program?: {
+    /** What it is called, which is the chapter's title. */
+    title: string
+    /** Who runs it: a committee, where the group has one of that name. */
+    keeper: string
+    /** What it is, which is what its chapter opens with. */
+    about: string
+  }
 }
 
 /** What a group has said already, for what is written to agree with. */
@@ -231,25 +241,6 @@ export const noteWords = (handbook: Handbook, starter: Pick<Starter, 'title'>, r
   }
 }
 
-/** The words a policy is read from, where it has its own: its section's in the bylaws, or its part's or chapter's in the P&P. */
-const wordsAt = (handbook: Handbook, home: ReturnType<ReturnType<typeof homesOf>['get']>): string | undefined =>
-  home?.place === 'bylaws' ? handbook.bylaws.articles.find(({ id: article }) => article === home.part)?.sections.find(({ id: section }) => section === home.section)?.text : home ? wordsOfChapter(handbook, home.part, home.parts ?? []) : undefined
-
-/** The words a policy in the P&P is read from: a part's, or its chapter's own. */
-const wordsOfChapter = (handbook: Handbook, chapter: Id, parts: readonly Id[]): string | undefined => {
-  const found = handbook.pnp.chapters.find(({ id }) => id === chapter)
-  if (!found) return undefined
-  if (parts.length === 0) return found.intro ?? found.closing
-  let level = found.parts ?? []
-  let text: string | undefined
-  for (const id of parts) {
-    const part = level.find((each) => each.id === id)
-    text = part?.text
-    level = part?.parts ?? []
-  }
-  return text
-}
-
 /**
  * What another template writes too is not one's own to write over, nor what
  * a bylaws question set wrote, which says what the bylaws do: nor, so, a rule
@@ -280,7 +271,8 @@ export const buildStarter = (handbook: Handbook, starter: Starter, given: Answer
   const { written, ids } = sameNamed(handbook, taken.written)
   // Whose the chapter is to adopt is said again only by another answer: they may have settled it on the chapter itself since.
   const said = saidFor(handbook, saidAs(starter))
-  const again = Boolean(said && starter.fill(readAnswers(starter.questions, (id) => said[id]), handbook).adoptedBy === written.adoptedBy)
+  const answered = said && starter.fill(readAnswers(starter.questions, (id) => said[id]), handbook)
+  const again = Boolean(answered && answered.adoptedBy === written.adoptedBy)
   const renamed = new Map([...taken.renamed, ...[...ids].filter(([id]) => !settled.has(id))])
   remember(handbook, saidAs(starter), starter.questions, answers)
   const own = ({ id }: { id: Id }) => !settled.has(id)
@@ -293,7 +285,7 @@ export const buildStarter = (handbook: Handbook, starter: Starter, given: Answer
     else delete handbook.procedures[id].carriesOut
   }
   for (const { id } of written.procedures) if (!isFixed(handbook, { kind: 'procedures', id })) delete handbook.procedures[id]
-  put(handbook, starter, written, written.policies.filter(own).map(({ id }) => id), { by, of: releaseOfStarter(starter), again })
+  put(handbook, starter, written, written.policies.filter(own).map(({ id }) => id), { by, of: releaseOfStarter(starter), again, before: answered?.program })
   keepSteps(handbook, worked, written.procedures.flatMap(({ id }) => handbook.procedures[id] ?? []))
   noteWords(handbook, starter, renamed)
   // What it wrote for another answer, and does not for this one: as usually answered, or as it was answered before. Only its own: never a rule of the group's it wrote over, nor one of theirs in the bylaws that it never wrote.
@@ -359,7 +351,7 @@ export const put = (
   written: Written,
   over: readonly Id[],
   /** `again` where it is answered as it was before as to who adopts it. */
-  from?: { by: Source; of: string; again?: boolean }
+  from?: { by: Source; of: string; again?: boolean; /** The program it wrote as it was answered before. */ before?: Written['program'] }
 ): void => {
   const { procedures, policies: made, bylaws } = inTheirWords(handbook, structuredClone({ procedures: written.procedures, policies: written.policies, bylaws: written.bylaws }))
   // With whatever the group had added to one that is written over.
@@ -387,12 +379,12 @@ export const put = (
   for (const procedure of wanted) handbook.procedures[procedure.id] = procedure
   if (from) noteWritten(handbook, from.by, from.of, { policies, procedures })
   const unplaced = wanted.filter(({ id }) => !handbook.pnp.chapters.some((chapter) => chapter.procedures.includes(id)))
-  const name = title ?? named
+  const name = written.program?.title ?? title ?? named
   const its = new Set([...policies, ...procedures].map(({ id }) => id))
   const { chapters } = handbook.pnp
   const called = chapters.find((candidate) => candidate.title === name && !isFixed(handbook, { kind: 'chapters', id: candidate.id }))
   // Whose it is to adopt is said of the chapter it is in, whatever that is called by now.
-  const holds = 'adoptedBy' in written ? chapters.find((candidate) => candidate.policies.some((id) => its.has(id)) && !isFixed(handbook, { kind: 'chapters', id: candidate.id })) : undefined
+  const holds = 'adoptedBy' in written || written.program ? chapters.find((candidate) => candidate.policies.some((id) => its.has(id)) && !isFixed(handbook, { kind: 'chapters', id: candidate.id })) : undefined
   let there = holds ?? called
   // As it is answered now, where that is asked: and of nothing else the group keeps there, which stays as it is.
   if (there && 'adoptedBy' in written && !from?.again && there.adoptedBy !== written.adoptedBy) {
@@ -407,10 +399,30 @@ export const put = (
     }
     adoptedAs(handbook, there, written.adoptedBy)
   }
+  if (there && written.program) asProgram(handbook, there, written.program, from?.before)
   if (loose.length + unplaced.length === 0) return
   const chapter = there ?? adoptedAs(handbook, addChapter(handbook, name), written.adoptedBy)
+  if (!there && written.program) asProgram(handbook, chapter, written.program)
   for (const { id } of unplaced) chapter.procedures.push(id)
   for (const policy of loose) placePolicy(handbook, policy.id, { place: 'pnp', chapter: chapter.id })
+}
+
+/**
+ * Changes `handbook`: a chapter is a program, opened with what it is and
+ * looked after by whoever runs it. What somebody has said on the chapter
+ * itself since it was last answered, as another committee, stays.
+ */
+const asProgram = (handbook: Handbook, chapter: Chapter, written: NonNullable<Written['program']>, before?: Written['program']): void => {
+  // In the words the rest of it is written in.
+  const { about } = inTheirWords(handbook, { about: written.about })
+  const was = before && inTheirWords(handbook, { about: before.about }).about
+  chapter.program = true
+  if (chapter.intro === undefined || chapter.intro === was) chapter.intro = about
+  const keeper = committeeNamed(handbook, written.keeper)
+  if (!chapter.adoptedBy && (chapter.owner === undefined || (before && chapter.owner === committeeNamed(handbook, before.keeper)))) {
+    if (keeper) chapter.owner = keeper
+    else delete chapter.owner
+  }
 }
 
 /** Take away what was written for another answer, and is not for this one, unless a procedure turns on it. */

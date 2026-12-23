@@ -11,7 +11,8 @@ import { routine } from './terms.ts'
 /** The months from one to another, both included. */
 const monthsFrom = (first: Month, last: Month): Month[] => MONTHS.slice(MONTHS.indexOf(first), MONTHS.indexOf(last) + 1)
 
-const SEASONS = { summer: monthsFrom('may', 'october'), longer: monthsFrom('april', 'november'), all: undefined } as const
+/** The months something is done in, as most who grow things have them. */
+export const SEASONS = { summer: monthsFrom('may', 'october'), longer: monthsFrom('april', 'november'), all: undefined } as const
 
 /**
  * What has to be done again and again: how often is the policy's to say, and
@@ -109,7 +110,7 @@ const TOOLS: Starter = asked({
       options: options({ risky: 'For power tools and ladders', all: 'For every tool', none: 'No' }),
       value: 'risky',
     },
-    { id: 'holder', more: true, kind: 'text', label: 'Who lends them out?', value: 'a key holder' },
+    { id: 'holder', more: true, kind: 'text', who: true, label: 'Who lends them out?', value: 'a key holder' },
     { id: 'ask-first', more: true, kind: 'choice', label: 'Does a member ask before borrowing one?', options: options({ yes: 'Yes', no: 'No' }), value: 'no' },
   ],
   fill(answers) {

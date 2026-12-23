@@ -223,6 +223,17 @@ const said = { id: Id, /** As it goes in the policy's words, which may be a sent
  * The policy's words are written with it, as `{notice}`, so that what people
  * read and what a program is told are one thing and cannot come to differ.
  */
+/**
+ * How a question of a form is answered: with a few words, or a paragraph; a
+ * telephone or a postal address; yes or no; one of several, or as many of them
+ * as fit; or by agreeing to what it says, which only a yes does.
+ */
+export const ANSWERS = ['line', 'paragraph', 'phone', 'address', 'yes-no', 'one', 'several', 'agree'] as const
+export type AnswerKind = (typeof ANSWERS)[number]
+
+/** A time of day, on a 24-hour clock, where the organization is: "18:30". */
+export const TimeOfDay = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/)
+
 export const Term = z.discriminatedUnion('type', [
   z.object({ ...term, type: z.literal('number'), value: z.number(), /** In the plural: "days". */ unit: line(40).optional() }),
   z.object({ ...term, type: z.literal('money'), value: z.number() }),
@@ -257,7 +268,7 @@ export const Term = z.discriminatedUnion('type', [
     flow: z.enum(BUDGET_FLOWS),
     /** What kind of income or expense it is: "Events", "Supplies". */
     category: line().optional(),
-    /** Who may spend it, where it is given to somebody: a position, a committee, or a task force by name. */
+    /** Who may spend it, where it is given to somebody: a position, a committee or a task force. */
     spentBy: line().optional(),
     /** Why it is there, and why so much. */
     reason: prose(1000).optional(),
@@ -268,6 +279,27 @@ export const Term = z.discriminatedUnion('type', [
    * organization's fiscal year does: see `fiscalYearOf` in `budget.ts`.
    */
   z.object({ ...term, type: z.literal('fiscal-year'), value: Day }),
+  z.object({ ...term, type: z.literal('time'), value: TimeOfDay }),
+  /**
+   * A question of a form somebody fills in, as an application to join: its
+   * label is what is asked, and its value how it is answered. The policy's
+   * words are the form, with a question wherever its name is. See `form.ts`.
+   */
+  z.object({
+    ...term,
+    type: z.literal('question'),
+    /** The question, or what is agreed to. */
+    label: line(600),
+    value: z.enum(ANSWERS),
+    /** It can be left empty. */
+    optional: z.literal(true).optional(),
+    /** A word more, beside it: "It is alright to say no." */
+    help: prose(600).optional(),
+    /** What there is to pick from, where it is one of several, or several of them. */
+    options: z.array(z.object({ id: Id, label: line() })).min(1).max(30).optional(),
+    /** Asked only where another was answered with one of these: an option of it, or `yes` or `no`. */
+    when: z.object({ question: Id, is: z.array(Id).min(1).max(30) }).optional(),
+  }),
 ])
 export type Term = z.infer<typeof Term>
 
@@ -281,6 +313,17 @@ export type TermValue =
   | { every: number; unit: (typeof SCHEDULE_UNITS)[number]; months?: Month[] }
   | { amount: number; flow: (typeof BUDGET_FLOWS)[number]; category?: string; 'spent-by'?: string; reason?: string }
   | { starts: string; ends: string }
+  | AskedQuestion
+
+/** A question of a form as a program is told it. */
+export interface AskedQuestion {
+  asks: string
+  answer: AnswerKind
+  required: boolean
+  help?: string
+  options?: { id: Id; label: string }[]
+  when?: { question: Id; is: Id[] }
+}
 
 export const termValue = (term: Term): TermValue => {
   switch (term.type) {
@@ -299,6 +342,15 @@ export const termValue = (term: Term): TermValue => {
         ...(term.category ? { category: term.category } : {}),
         ...(term.spentBy ? { 'spent-by': term.spentBy } : {}),
         ...(term.reason ? { reason: term.reason } : {}),
+      }
+    case 'question':
+      return {
+        asks: term.label,
+        answer: term.value,
+        required: !term.optional,
+        ...(term.help ? { help: term.help } : {}),
+        ...(term.options ? { options: term.options } : {}),
+        ...(term.when ? { when: term.when } : {}),
       }
     default:
       return term.value
@@ -345,7 +397,7 @@ export type Topic = z.infer<typeof Topic>
 export const SetIn = z
   .string()
   .max(400)
-  .regex(/^(bylaws\/[a-z][a-z0-9-]*\/[a-z][a-z0-9-]*|pnp\/[a-z][a-z0-9-]*(\/[a-z][a-z0-9-]*)*)$/)
+  .regex(/^(bylaws(?:\/[a-z][a-z0-9-]*){2,3}|pnp\/[a-z][a-z0-9-]*(\/[a-z][a-z0-9-]*)*)$/)
 export type SetIn = z.infer<typeof SetIn>
 
 /**
@@ -492,7 +544,7 @@ export type ChoicePolicy = z.infer<typeof ChoicePolicy>
 export const BoundTo = z
   .string()
   .max(400)
-  .regex(/^(bylaws(\/[a-z][a-z0-9-]*){0,2}|pnp(\/[a-z][a-z0-9-]*)+|policies\/[a-z][a-z0-9-]*)$/)
+  .regex(/^(bylaws(\/[a-z][a-z0-9-]*){0,3}|pnp(\/[a-z][a-z0-9-]*)+|policies\/[a-z][a-z0-9-]*)$/)
 export type BoundTo = z.infer<typeof BoundTo>
 
 /** What a policy that binds somebody comes to, told apart by what it says. */
@@ -664,7 +716,34 @@ export type Procedure = z.infer<typeof Procedure>
  * The two documents, and who looks after them.
  */
 
-/** A part of the P&P, which may be a committee's to look after. */
+/**
+ * A piece of a section's words, or a part's, that is a rule of its own: an
+ * item of a list, as "2. Harvesting any plot but your own is prohibited", a
+ * few items that make one rule, or a paragraph or more. It has a page of its own, with its words and the policies
+ * read from them, so that it can be pointed at without all that is around it.
+ *
+ * `text` is whole lines of those words exactly, its mark in a list with them:
+ * the words stay the section's, which prints and is agreed to as one, and this
+ * only says which of them are read together. Its title is no part of them.
+ * See `passages.ts`.
+ */
+export const Passage = z.object({
+  id: Id,
+  title: line(),
+  text: prose(),
+  /** The policy read from it, and any more it sets: a passage may only make a position, or a committee, which is set in it. */
+  policy: Id.optional(),
+  also: z.array(Id).max(20).optional(),
+  /**
+   * The policies it is read with, which are read from other words: where a
+   * rule is said twice, as in the bylaws and again in the rules on the gate,
+   * or in two places a little at a time. There is one of it, and these words
+   * lead to it.
+   */
+  readWith: z.array(Id).max(20).optional(),
+})
+export type Passage = z.infer<typeof Passage>
+
 /**
  * A part of a document adopted as it is written, as an agreement: its heading
  * exactly as it is printed, number and all ("§ 2.2.1 Checks", "(D) GARDEN
@@ -678,6 +757,8 @@ export const Part = z.object({
   /** The policy read from its words, and any more they set: how a program reads them. */
   policy: Id.optional(),
   also: z.array(Id).max(20).optional(),
+  /** What of its words are rules of their own. */
+  passages: z.array(Passage).max(60).optional(),
   /** Which item of the checklist it settles: see `checklist.ts`. */
   covers: Id.optional(),
   get parts() {
@@ -699,12 +780,24 @@ export const Chapter = z.object({
   /** The policies read from a document's own words, its opening and closing ones: how a program reads them. */
   policy: Id.optional(),
   also: z.array(Id).max(20).optional(),
+  /** What of its opening words, or its closing ones, are rules of their own. */
+  passages: z.array(Passage).max(60).optional(),
   /** The standard agreement a document is, for the services that apply it, clause by clause: see `standards.ts`. */
   standard: z.string().max(200).regex(/^[a-z0-9.-]+\/policies\/[a-z0-9-]+$/).optional(),
   /** The committee whose approval a change to it takes. */
   owner: Id.optional(),
-  /** The members adopted it, at a meeting, rather than the board or a committee: where it is kept, and who it is said to be by. */
-  adoptedBy: z.literal('membership').optional(),
+  /**
+   * Who adopted it, where only they change it: the members, at a meeting; or
+   * the board, and no executive committee that acts for it. It is where it is
+   * kept, and who it is said to be by.
+   */
+  adoptedBy: z.enum(['membership', 'board']).optional(),
+  /**
+   * It is a program: something the group puts on for people, as a weekly
+   * concert or a class, with the policies and procedures it runs by. The
+   * committee that looks after it starts and ends it. See `programs.ts`.
+   */
+  program: z.literal(true).optional(),
   procedures: z.array(Id),
   /** The policies printed in full here. Each is in one place, and referred to from any other. */
   policies: z.array(Id),
@@ -725,20 +818,27 @@ export const Section = z.object({
   policy: Id.optional(),
   /** More policies its words set, besides `policy`: each kept with it, and printed nowhere else. Only for a section with words. */
   also: z.array(Id).max(20).optional(),
+  /** What of its words are rules of their own. */
+  passages: z.array(Passage).max(60).optional(),
   /** Which item of the checklist it settles: see `checklist.ts`. */
   covers: Id.optional(),
 })
 export type Section = z.infer<typeof Section>
 
-/** Every policy a section holds: its own, then any more its words set. */
-export const policiesIn = (section: Pick<Section, 'policy' | 'also'>): Id[] => [...(section.policy ? [section.policy] : []), ...(section.also ?? [])]
+/** The policies read from a section's words as a whole, or a passage's: its own, then any more they set. */
+export const ownPoliciesIn = (section: Pick<Section, 'policy' | 'also'>): Id[] => [...(section.policy ? [section.policy] : []), ...(section.also ?? [])]
 
-/** Every heading something can be set in, as `setIn` names it: each section of the bylaws, and each part of a document in the P&P. */
-export const headingsOf = (handbook: Pick<Handbook, 'bylaws' | 'pnp'>): Set<string> =>
-  new Set([
-    ...handbook.bylaws.articles.flatMap((article) => article.sections.map((section) => `bylaws/${article.id}/${section.id}`)),
-    ...handbook.pnp.chapters.flatMap((chapter) => [`pnp/${chapter.id}`, ...partsOf(chapter).map(({ part, above }) => ['pnp', chapter.id, ...above.map(({ id }) => id), part.id].join('/'))]),
+/** Every policy a section holds: those of its words as a whole, then each passage's. */
+export const policiesIn = (section: Pick<Section, 'policy' | 'also' | 'passages'>): Id[] => [...ownPoliciesIn(section), ...(section.passages ?? []).flatMap(ownPoliciesIn)]
+
+/** Every heading something can be set in, as `setIn` names it: each section of the bylaws, each document in the P&P and each part of one, and each passage of any. */
+export const headingsOf = (handbook: Pick<Handbook, 'bylaws' | 'pnp'>): Set<string> => {
+  const withPassages = (at: string, { passages }: Pick<Section, 'passages'>) => [at, ...(passages ?? []).map(({ id }) => `${at}/${id}`)]
+  return new Set([
+    ...handbook.bylaws.articles.flatMap((article) => article.sections.flatMap((section) => withPassages(`bylaws/${article.id}/${section.id}`, section))),
+    ...handbook.pnp.chapters.flatMap((chapter) => [...withPassages(`pnp/${chapter.id}`, chapter), ...partsOf(chapter).flatMap(({ part, above }) => withPassages(['pnp', chapter.id, ...above.map(({ id }) => id), part.id].join('/'), part))]),
   ])
+}
 
 /** Every part of a chapter's document, in the order it is printed, each with the parts it is under, outermost first. */
 export const partsOf = (chapter: Pick<Chapter, 'parts'>): Array<{ part: Part; above: Part[] }> => {
@@ -798,6 +898,8 @@ export const ProceduresChanges = z.object({
   approvals: z.number().int().min(1).max(20),
   /** The days an organization that follows these documents has to look over a change to them, and go by it. No set time when left out. */
   affiliatesWithin: z.number().int().min(1).max(730).optional(),
+  /** A committee can leave a change to another one's say, by referring it there. Without this it is written there, and comes back for its own. See `referrals.ts`. */
+  referredDecide: z.literal(true).optional(),
 })
 export type ProceduresChanges = z.infer<typeof ProceduresChanges>
 
@@ -849,6 +951,10 @@ export const Committee = z.object({
   purpose: prose(2000).optional(),
   /** Whose it is, where there is a board: the board's, made from its directors and answering to it. The organization's own when left out. */
   of: z.literal('board').optional(),
+  /** A task force: created by a vote for a single job, which its purpose says, and done once it has reported on that. */
+  taskForce: z.literal(true).optional(),
+  /** The day a task force is to report by, where one was set. */
+  reportsBy: Day.optional(),
   /** What it handles, a line for each: "Books the hall", "Spends up to its budget". */
   handles: z.array(line(300)).max(40).optional(),
   /**
@@ -980,10 +1086,20 @@ export const namespaceOf = (organization: Pick<Organization, 'name' | 'namespace
   return made && isNamespace(made) ? made : 'organization'
 }
 
+/** A committee to pick, before it is one. */
+export const SuggestedCommittee = Committee.pick({ name: true, purpose: true, handles: true }).extend({
+  /** One whose head would have a seat on the executive committee, and so one for the bylaws to name. */
+  seated: z.literal(true).optional(),
+})
+export type SuggestedCommittee = z.infer<typeof SuggestedCommittee>
+
 /**
  * Something an organization asks its local groups to settle, each in its own
  * way: in their bylaws, or as a procedure. With something to start from, if
  * it has one: an example of the library's, or a rule or procedure of its own.
+ *
+ * One that goes by the name of an item everybody has on their list is there in
+ * its place: so a land trust can say which committees a garden usually has.
  */
 export const Ask = z.object({
   id: Id,
@@ -994,6 +1110,10 @@ export const Ask = z.object({
   starter: Id.optional(),
   procedure: Id.optional(),
   policy: Id.optional(),
+  /** Which committees to start from, for the item that makes them. */
+  committees: z.array(SuggestedCommittee).max(20).optional(),
+  /** What the questions of its template start from, by each one's id, where a group like theirs would say something else than most: a list, for one with something on each line. */
+  answers: z.record(Id, z.union([z.string().max(5000), z.array(line(400)).max(60)])).optional(),
 })
 export type Ask = z.infer<typeof Ask>
 
@@ -1045,6 +1165,23 @@ export type Inconsistency = z.infer<typeof Inconsistency>
 /** Where a parent's documents are, as files, from an organization's own: up out of them, and down into the parent's. */
 const PARENT_FOLDER = /^(?:\.\.\/)+[a-z0-9._-]+(?:\/[a-z0-9._-]+)*$/
 
+/**
+ * When an organization has a regular meeting, as its documents settle it: see
+ * `meeting-days.ts`.
+ */
+export const RegularMeeting = z.object({
+  /** Whose it is: those who vote on everything, or a board. */
+  who: z.enum(['members', 'board']),
+  /** The policy that says so, there. */
+  policy: Id,
+  often: z.enum(['monthly', 'every-two-months', 'quarterly', 'yearly']),
+  week: z.enum(['first', 'second', 'third', 'fourth', 'last']),
+  day: z.enum(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']),
+  starts: TimeOfDay.optional(),
+  ends: TimeOfDay.optional(),
+})
+export type RegularMeeting = z.infer<typeof RegularMeeting>
+
 export const Origin = z.object({
   /** A parent's namespace, as its documents keep it; a previous organization's id. */
   id: Namespace,
@@ -1059,6 +1196,8 @@ export const Origin = z.object({
   holds: z.record(z.string(), z.string()).optional(),
   /** For a parent: what it asks of the groups that follow it. */
   asks: z.array(Ask).max(60).optional(),
+  /** For a parent: when it has its regular meetings, for the groups that follow it to keep clear of. */
+  meetings: z.array(RegularMeeting).max(10).optional(),
   /**
    * For a parent whose documents are kept beside these as files, as a
    * submodule: where they are, from these: `../parents/manhattanlandtrust/org/policies`.
@@ -1197,6 +1336,10 @@ export interface StatementAnswer {
   statement: string
   terms: Record<Id, TermValue>
   missing: []
+  /** A form, in parts, from the top of the page to its foot: see `form.ts`. */
+  form?: ({ heading: string } | { words: string } | { question: Id })[]
+  /** The questions of it that still need an answer. */
+  unanswered?: Id[]
 }
 
 export type Answer = PermissionAnswer | ChoiceAnswer | StatementAnswer

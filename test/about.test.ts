@@ -18,7 +18,7 @@ const idsOf = (handbook: Handbook) => checklistOf(handbook).map(({ id }) => id)
 describe('what a group does', () => {
   it('leaves the list as it was for one that never said', () => {
     const list = checklistOf(emptyHandbook('Test'))
-    expect([list.filter(({ place }) => place === 'bylaws').length, list.filter(({ place }) => place === 'pnp').length]).toEqual([16, 16])
+    expect([list.filter(({ place }) => place === 'bylaws').length, list.filter(({ place }) => place === 'pnp').length]).toEqual([17, 19])
     expect(doing().checklist).toBeUndefined()
   })
 

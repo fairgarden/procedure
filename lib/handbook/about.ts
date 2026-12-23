@@ -84,6 +84,10 @@ export const STARTERS_FOR: Readonly<Record<Id, readonly About[]>> = {
   'calling-something-off': ['programs', 'help', 'space', 'children'],
   events: ['programs', 'space'],
   'live-music': ['programs', 'space'],
+  'live-music-program': ['programs', 'space'],
+  'arts-and-crafts-program': ['programs', 'space', 'children'],
+  'community-gardening-program': ['grows'],
+  'workshops-program': ['programs', 'space', 'children', 'grows'],
   'food-in-the-space': ['programs', 'space', 'help'],
   'activity-proposals': ['programs', 'space'],
   'charging-for-activities': ['programs'],
@@ -119,8 +123,10 @@ export type Subject = keyof typeof SUBJECTS
 export const subjectOf = (topic: Topic): Subject => (Object.keys(SUBJECTS) as Subject[]).find((subject) => (SUBJECTS[subject] as readonly Topic[]).includes(topic)) ?? 'records'
 
 /** The examples about members of its own, which a group its board runs, or a federation, has none of. */
-export const MEMBERS_ONLY: ReadonlySet<Id> = new Set(['doing-ones-share', 'dues-each-year', 'steps-of-discipline', 'kinds-of-member', 'members-and-volunteers', 'organizations-as-members', 'joining-on-trial', 'who-comes-first', 'when-membership-is-at-risk'])
+export const MEMBERS_ONLY: ReadonlySet<Id> = new Set(['mentorship-program', 'doing-ones-share', 'dues-each-year', 'steps-of-discipline', 'kinds-of-member', 'members-and-volunteers', 'organizations-as-members', 'joining-on-trial', 'who-comes-first', 'when-membership-is-at-risk'])
+
+/** Whether an example could be this group's, whatever it says it does. */
+export const starterFits = ({ organization }: Pick<Handbook, 'organization'>, id: Id): boolean => !((organization.boardRun || organization.sends) && MEMBERS_ONLY.has(id))
 
 /** Whether an example is for a group like this one. */
-export const starterIsFor = (handbook: Pick<Handbook, 'checklist' | 'organization'>, id: Id): boolean =>
-  !((handbook.organization.boardRun || handbook.organization.sends) && MEMBERS_ONLY.has(id)) && isFor(handbook, { for: STARTERS_FOR[id] })
+export const starterIsFor = (handbook: Pick<Handbook, 'checklist' | 'organization'>, id: Id): boolean => starterFits(handbook, id) && isFor(handbook, { for: STARTERS_FOR[id] })

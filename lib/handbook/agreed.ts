@@ -2,7 +2,7 @@ import { concerning } from './affiliates.ts'
 import { bindingsIn, bindingsOn, isBinding, lastSigned, policiesHeldTo, type BindingPolicy } from './bindings.ts'
 import { policyText } from './english.ts'
 import { digestOf, sha256Of } from './files.ts'
-import { partsOf, policiesIn, type Affiliate, type Handbook, type Id, type Part, type Policy, type Procedure, type Section, type Signing, type StatementPolicy } from './model.ts'
+import { ownPoliciesIn, partsOf, policiesIn, type Affiliate, type Handbook, type Id, type Part, type Passage, type Policy, type Procedure, type Section, type Signing, type StatementPolicy } from './model.ts'
 import { paragraphs, procedureText } from './text.ts'
 
 /**
@@ -64,6 +64,10 @@ export const agreedPieces = (documents: Documents, binding: BindingPolicy): Agre
     words(key, [above, section.title].filter(Boolean).join(': '), section.text)
     policiesIn(section).forEach(putPolicy)
   }
+  const putPassage = (key: string, above: string, passage: Passage) => {
+    words(key, [above, passage.title].filter(Boolean).join(': '), passage.text)
+    ownPoliciesIn(passage).forEach(putPolicy)
+  }
   const putPart = (key: string, above: string, part: Part) => {
     const title = [above, part.title].filter(Boolean).join(': ')
     words(key, title, part.text, part.closing)
@@ -79,7 +83,12 @@ export const agreedPieces = (documents: Documents, binding: BindingPolicy): Agre
     else if (document === 'bylaws') {
       for (const article of bylaws.articles) {
         if (first !== undefined && article.id !== first) continue
-        for (const section of article.sections) if (rest[0] === undefined || section.id === rest[0]) putSection(`bylaws/${article.id}/${section.id}`, article.title, section)
+        for (const section of article.sections) {
+          if (rest[0] !== undefined && section.id !== rest[0]) continue
+          const passage = rest[1] === undefined ? undefined : section.passages?.find(({ id }) => id === rest[1])
+          if (passage) putPassage(at, [article.title, section.title].filter(Boolean).join(': '), passage)
+          else if (rest[1] === undefined) putSection(`bylaws/${article.id}/${section.id}`, article.title, section)
+        }
       }
     } else {
       const chapter = pnp.chapters.find(({ id }) => id === first)
@@ -88,6 +97,15 @@ export const agreedPieces = (documents: Documents, binding: BindingPolicy): Agre
       if (rest.length > 0) {
         const found = partsOf(chapter).find(({ part, above }) => [...above, part].map(({ id }) => id).join('/') === rest.join('/'))
         if (found) putPart(at, [chapter, ...found.above].map(({ title }) => title).join(': '), found.part)
+        else {
+          // A passage of a part's words, or of the document's own, which is named under it as its own parts are.
+          const [last, ...before] = rest.toReversed()
+          const holder = partsOf(chapter).find(({ part, above }) => [...above, part].map(({ id }) => id).join('/') === before.toReversed().join('/'))
+          const own = rest.length === 1 ? chapter.passages?.find(({ id }) => id === last) : undefined
+          if (own) putPassage(at, chapter.title, own)
+          const passage = holder?.part.passages?.find(({ id }) => id === last)
+          if (holder && passage) putPassage(at, [chapter, ...holder.above, holder.part].map(({ title }) => title).join(': '), passage)
+        }
         continue
       }
       words(key, chapter.title, chapter.intro, chapter.closing)
@@ -104,11 +122,24 @@ export const agreedPieces = (documents: Documents, binding: BindingPolicy): Agre
   return [...pieces.values()]
 }
 
-/** What some pieces come to, told apart by what they say: whoever signs signs this. */
-export const digestOfPieces = (pieces: readonly SignedPiece[]): string => sha256Of(pieces.map(({ key, of }) => [key, of]))
+/**
+ * What some pieces come to, told apart by what they say: whoever signs signs
+ * this. In no order but their names': which page each is kept on is not what
+ * is signed. Up to 0.1.0-alpha.4 it was in the order they are read. Where that
+ * is one of those `signed` already it is still what they come to: nobody signs
+ * the same words again for how they were counted.
+ */
+export const digestOfPieces = (pieces: readonly SignedPiece[], signed: readonly string[] = []): string => {
+  const read = pieces.map(({ key, of }) => [key, of] as const)
+  const digest = sha256Of(read.toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+  if (signed.length === 0 || signed.includes(digest)) return digest
+  const before = sha256Of(read)
+  return signed.includes(before) ? before : digest
+}
 
-/** What it comes to. */
-export const agreedDigest = (handbook: Documents, binding: BindingPolicy): string => digestOfPieces(agreedPieces(handbook, binding))
+/** What it comes to: by what it was `signed` as elsewhere too, where that is known. */
+export const agreedDigest = (handbook: Documents, binding: BindingPolicy, signed: readonly string[] = []): string =>
+  digestOfPieces(agreedPieces(handbook, binding), [...signed, ...(binding.binds.signings ?? []).map(({ digest }) => digest)])
 
 /** The words of what was signed, put together from it and nothing else: whoever reads them reads what the signatures are of. */
 export const wordsOf = (pieces: readonly SignedPiece[]): { title: string; text: string }[] => {

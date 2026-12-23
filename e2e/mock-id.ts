@@ -2,6 +2,7 @@ import { generateKeyPairSync } from 'node:crypto'
 import http from 'node:http'
 import type { JWK } from 'jose'
 import Provider from 'oidc-provider'
+import { mockMembers } from './mock-members.ts'
 
 /**
  * Stands in for the id service, so this service's browser tests need nothing
@@ -10,7 +11,9 @@ import Provider from 'oidc-provider'
  *
  * Whatever login is typed is the account and its email address. The name is
  * what comes before the `-`, and they are a member in good standing unless it
- * is `guest`. `pat` is the Secretary, wherever there is such a position.
+ * is `guest`, or `ada`, who is an advisor and no member. `pat` is the
+ * Secretary, wherever there is such a position.
+ * Members is under `/members`: see `mock-members.ts`.
  *
  * Run with `node e2e/mock-id.ts`; Playwright starts it.
  */
@@ -24,6 +27,9 @@ const LOGO = '0123456789abcdef0123456789abcdef.svg'
 
 const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
 const jwk = { ...(privateKey.export({ format: 'jwk' }) as JWK), kid: 'mock-id', alg: 'ES256', use: 'sig' }
+
+/** What each has been given, as the members service would say. Ana and Sam are the first officers. */
+const ROLES: Record<string, string[]> = { ana: ['officers'], sam: ['officers'], pat: ['Secretary'], eve: ['Events Committee Head'], pru: ['Programs Committee Head'] }
 
 const provider = new Provider(ISSUER, {
   // As strict as the id service is: FAPI 2.0, for every client.
@@ -64,8 +70,7 @@ const provider = new Provider(ISSUER, {
           email: sub,
           email_verified: true,
           name: name.charAt(0).toUpperCase() + name.slice(1),
-          // Ana and Sam are the first officers, as the members service would say.
-          ...(name === 'guest' ? {} : { membership: { status: 'active', since: '2026-01-01T00:00:00Z', roles: name === 'pat' ? ['Secretary'] : name === 'ana' || name === 'sam' ? ['officers'] : [] } }),
+          ...(name === 'guest' ? {} : { membership: { status: name === 'ada' ? 'advisor' : 'active', since: '2026-01-01T00:00:00Z', roles: ROLES[name] ?? [] } }),
         }
       },
     }
@@ -75,10 +80,12 @@ const provider = new Provider(ISSUER, {
 provider.on('server_error', (_ctx, error) => console.error('[mock-id]', error))
 
 const callback = provider.callback()
+const members = mockMembers(`${ISSUER}/members`, SERVERS.procedure)
 
 http
   .createServer((req, res) => {
     if (req.url === '/health') return res.end('ok')
+    if (members(req, res)) return
     // What this service goes by on this site, as the id service keeps it for every app.
     if (Object.keys(SERVERS).some((id) => req.url === `/api/v1alpha1/brands/${id}`)) {
       res.setHeader('content-type', 'application/json')

@@ -3,6 +3,7 @@ import { removePolicy, removeProcedure } from '../forms/outline.ts'
 import { canonical } from '../handbook/files.ts'
 import { holderOf } from '../handbook/inherit.ts'
 import { amongFixed, isFixed } from '../handbook/repository.ts'
+import { enlist, keepListed } from '../handbook/committee-list.ts'
 import { keepInStep, stepOf } from '../handbook/in-step.ts'
 import { Handbook, type Id } from '../handbook/model.ts'
 import { MANY, ONE, partAt, partsOf, thingAt, type Many } from './parts.ts'
@@ -228,6 +229,9 @@ export const withReply = (handbook: Handbook, { put, remove }: Reply): Handbook 
   after.pnp.chapters = amongFixed(after, 'chapters', own(after.pnp.chapters, 'chapters'))
 
   keepInStep(after, stepOf(handbook))
+  // One it adds is made the way they are: by the bylaws where it says so, and otherwise by the list that whoever votes adopts.
+  for (const id of Object.keys(after.committees)) if (!Object.hasOwn(handbook.committees, id)) enlist(after, id)
+  keepListed(after, handbook.committees)
   // Each is right by itself: what is left is how many there can be.
   const read = Handbook.safeParse(after)
   if (!read.success) throw new ReplyError(explain(read.error.issues))

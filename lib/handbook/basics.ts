@@ -1,5 +1,6 @@
 import { addChapter, placePolicy } from '../forms/outline.ts'
 import { carryOver } from './additions.ts'
+import { seatCommittees } from './committee-list.ts'
 import { articleFor } from './articles.ts'
 import { drop, noteWords, sameNamed, takenOver, type Written } from './starters.ts'
 import { BASICS } from './basics/index.ts'
@@ -50,6 +51,8 @@ export interface Built {
   leads?: { leads: Leads; board?: string; executive?: string; officersApart?: boolean }
   /** The parts in running things it names, whoever has them. */
   positions?: Position[]
+  /** The committees it gives a seat between meetings, by name, which makes them the bylaws' own. */
+  seats?: readonly string[]
 }
 
 /** What a group is, as far as who decides in it goes. */
@@ -150,8 +153,15 @@ const CHANGING = 'changing-the-bylaws'
 /** The one about the people on a board, which is about another board once that is chosen another way. */
 const DIRECTORS = 'directors'
 
-/** Which questions of one an organization like this is not asked: how many directors its members elect is asked with who acts between their meetings, and on a board alone nobody else could fill a seat. */
-export const notAsked = ({ boardRun }: Pick<Organization, 'boardRun'>, id: Id): readonly Id[] => (id !== DIRECTORS ? [] : boardRun ? ['fills'] : ['fewest', 'most'])
+/** The one about committees, which asks of the board's own only where there is a board, and it is not everybody who votes. */
+const COMMITTEES = 'committees'
+const boardBeside = (organization: Pick<Organization, 'boardRun' | 'leads'>): boolean => hasBoard(organization) && !organization.boardRun
+
+/** Which questions of one an organization like this is not asked: how many directors its members elect is asked with who acts between their meetings, and on a board alone nobody else could fill a seat. Nor what a board has, where there is none beside whoever votes. */
+export const notAsked = (organization: Pick<Organization, 'boardRun' | 'leads'>, id: Id): readonly Id[] => {
+  if (id === COMMITTEES) return boardBeside(organization) ? [] : ['board-committees']
+  return id !== DIRECTORS ? [] : organization.boardRun ? ['fills'] : ['fewest', 'most']
+}
 
 /**
  * The answers as they are for this group. Where its board alone votes, the
@@ -161,6 +171,7 @@ export const notAsked = ({ boardRun }: Pick<Organization, 'boardRun'>, id: Id): 
  */
 export const answersHere = ({ organization }: Pick<Handbook, 'organization'>, basic: Pick<Basic, 'id'>, answers: Answers): Answers => {
   if (organization.boardRun && basic.id === 'leading') return { ...answers, choice: (id) => (id === 'leads' ? 'executive' : answers.choice(id)) }
+  if (basic.id === COMMITTEES && !boardBeside(organization)) return { ...answers, choice: (id) => (id === 'board-committees' ? 'no' : answers.choice(id)) }
   if (basic.id !== DIRECTORS) return answers
   if (organization.boardRun) return { ...answers, choice: (id) => (id === 'fills' ? 'chose' : answers.choice(id)) }
   const usual = usualAnswers(BASICS.find(({ id }) => id === DIRECTORS)!.questions)
@@ -389,7 +400,7 @@ export const buildBasic = (handbook: Handbook, basic: Basic, given: Answers): vo
     seatOfficers(handbook)
   }
   directorsAsLed(handbook, board)
-  const { article: title, sections: own, chapter: name, changes, positions = [], ...made } = inTheirWords(handbook, built)
+  const { article: title, sections: own, chapter: name, changes, positions = [], seats, ...made } = inTheirWords(handbook, built)
   // A rule of the group's own for the same thing is written over in its place, words and all left as they are: see `takenOver`.
   // Not how the bylaws change, which is kept with them too, and in step with them.
   const { written: taken, renamed } = basic.id === CHANGING
@@ -436,6 +447,8 @@ export const buildBasic = (handbook: Handbook, basic: Basic, given: Answers): vo
       home.sections.splice(next ? home.sections.indexOf(next) : after < 0 ? home.sections.length : after + 1, 0, { ...written, id })
     }
   }
+
+  if (seats) seatCommittees(handbook, basic.policies[0], seats)
 
   const inBylaws = new Set([...placed, ...sections.flatMap(({ policy }) => policy ?? [])])
   const loose = policies.filter(({ id }) => !inBylaws.has(id) && !handbook.pnp.chapters.some((chapter) => chapter.policies.includes(id)))

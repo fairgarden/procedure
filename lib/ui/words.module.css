@@ -1,0 +1,84 @@
+.words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-3);
+  max-inline-size: var(--fgd-measure-reading);
+}
+
+.words p {
+  margin: 0;
+  /* An address keeps its lines. */
+  white-space: pre-line;
+}
+
+.words ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-2);
+  margin: 0;
+  padding-inline-start: 1.25em;
+  list-style: disc;
+}
+
+.words li > ul,
+.words li > p {
+  margin-block-start: var(--size-px-2);
+}
+
+.words [id] {
+  /* Clear of the bar, when gone to. */
+  scroll-margin-block-start: var(--size-px-10);
+}
+
+/* The marks are the words' own, as they are cited by: never numbered again here. */
+.words .marked {
+  padding-inline-start: 0;
+  list-style: none;
+}
+
+.words .marked > li {
+  position: relative;
+  padding-inline-start: 2.25em;
+}
+
+.mark {
+  position: absolute;
+  inset-inline-start: 0;
+}
+
+/* No part of the words, and so set apart from them. */
+.passageLink {
+  color: var(--role-muted);
+  text-decoration-color: var(--role-rule);
+  text-underline-offset: 0.2em;
+}
+
+.titleLink {
+  color: inherit;
+  text-decoration-color: var(--role-rule);
+  text-underline-offset: 0.2em;
+}
+
+/* Words quoted on a page about them. */
+.adopted {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-3);
+  margin: 0;
+  padding-inline-start: var(--size-px-4);
+  border-inline-start: var(--border-size-2) solid var(--role-rule);
+}
+
+.adopted figcaption {
+  color: var(--role-muted);
+}
+
+@media print {
+  .passageLink {
+    display: none;
+  }
+
+  .titleLink {
+    text-decoration: none;
+  }
+}

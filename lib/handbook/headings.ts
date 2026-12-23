@@ -1,4 +1,4 @@
-import { headingsOf, partsOf, type Handbook } from './model.ts'
+import { headingsOf, partsOf, type Handbook, type Section } from './model.ts'
 
 /**
  * The documents' headings, by the names that things are set in, or bound to, by
@@ -10,13 +10,15 @@ import { headingsOf, partsOf, type Handbook } from './model.ts'
 /** Every heading that something can be set in, by how `setIn` names it, with the headings above it: "Members: Membership". */
 export const headingTitles = (handbook: Handbook): Map<string, string> => {
   const known = headingsOf(handbook)
-  const titles = [
+  type Titles = readonly [string, readonly (string | undefined)[]]
+  const withPassages = (at: string, words: readonly (string | undefined)[], { passages }: Pick<Section, 'passages'>): Titles[] => [[at, words], ...(passages ?? []).map(({ id, title }): Titles => [`${at}/${id}`, [...words, title]])]
+  const titles: Titles[] = [
     ...handbook.bylaws.articles.flatMap((article) =>
-      article.sections.map((section) => [`bylaws/${article.id}/${section.id}`, [article.title, section.title || (section.policy && handbook.policies[section.policy]?.title)]] as const)
+      article.sections.flatMap((section) => withPassages(`bylaws/${article.id}/${section.id}`, [article.title, section.title || (section.policy && handbook.policies[section.policy]?.title)], section))
     ),
     ...handbook.pnp.chapters.flatMap((chapter) => [
-      [`pnp/${chapter.id}`, [chapter.title]] as const,
-      ...partsOf(chapter).map(({ part, above }) => [['pnp', chapter.id, ...above.map(({ id }) => id), part.id].join('/'), [chapter.title, ...above.map(({ title }) => title), part.title]] as const),
+      ...withPassages(`pnp/${chapter.id}`, [chapter.title], chapter),
+      ...partsOf(chapter).flatMap(({ part, above }) => withPassages(['pnp', chapter.id, ...above.map(({ id }) => id), part.id].join('/'), [chapter.title, ...above.map(({ title }) => title), part.title], part)),
     ]),
   ]
   return new Map(titles.flatMap(([where, words]) => (known.has(where) ? [[where, words.filter(Boolean).join(': ')]] : [])))

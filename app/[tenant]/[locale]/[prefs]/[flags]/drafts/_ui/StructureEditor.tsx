@@ -6,6 +6,11 @@ import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs
 import { LocaleDrafts as LocaleDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { boardName, hasBoard, hasExecutive } from '@fairgarden/procedure/lib/handbook/bodies'
+import { capitalize } from '@fairgarden/procedure/lib/handbook/english'
+import { votersOf } from '@fairgarden/procedure/lib/handbook/calling'
+import { listOf, madeByOn } from '@fairgarden/procedure/lib/handbook/committee-names'
+import { headingTitles } from '@fairgarden/procedure/lib/handbook/headings'
+import { ON_LIST } from '@fairgarden/procedure/lib/handbook/limits'
 import type { Committee, Handbook, Position } from '@fairgarden/procedure/lib/handbook/model'
 import { isFixed } from '@fairgarden/procedure/lib/handbook/repository'
 import { EditorForm, IntentButton, RowControls, SaveButton } from '@fairgarden/procedure/lib/ui/EditorForm'
@@ -39,6 +44,8 @@ export function StructureEditor({ handbook, action, seen }: { handbook: Handbook
     steering: useText(LocaleDraft.ExecutiveNameExample),
     noHead: useText(LocaleDraft.CommitteeHeadNone),
     noSecretary: useText(LocaleDraft.CommitteeSecretaryNone),
+    byBylaws: useText(Locale.KindOrganization),
+    unmade: useText(LocaleDraft.CommitteeMadeByUnsaid),
   }
   const ways = [
     { value: '', label: useText(LocaleDraft.ChosenUnsaid) },
@@ -52,6 +59,18 @@ export function StructureEditor({ handbook, action, seen }: { handbook: Handbook
     { value: 'both', label: useText(LocaleDraft.LeadsBoth) },
   ]
   const { organization } = handbook
+  const voter = capitalize(votersOf(organization).one)
+  const members = [
+    { value: ON_LIST.members, label: useText(Locale.KindMember, { voter }) },
+    { value: ON_LIST['members-task-forces'], label: useText(Locale.KindMemberTaskForce, { voter }) },
+  ]
+  const boards = [
+    { value: ON_LIST.board, label: useText(Locale.KindBoard) },
+    { value: ON_LIST['board-task-forces'], label: useText(Locale.KindBoardTaskForce) },
+  ]
+  // A board that is everybody who votes creates its own as the members of another group do.
+  const kinds = organization.boardRun ? boards.map(({ label }, index) => ({ value: members[index].value, label })) : [...members, ...(hasBoard(organization) ? boards : [])]
+  const sections = [...headingTitles(handbook)].flatMap(([value, label]) => (value.startsWith('bylaws/') ? [{ value, label: `${words.byBylaws}: ${label}` }] : []))
   const [everyPosition, everyCommittee] = [Object.values(handbook.positions), Object.values(handbook.committees)]
   // Those the repository has are changed there: to sit on, and not to edit.
   const positions = everyPosition.filter(({ id }) => !isFixed(handbook, { kind: 'positions', id }))
@@ -106,23 +125,21 @@ export function StructureEditor({ handbook, action, seen }: { handbook: Handbook
         </div>
       </Part>
 
-      <Part title={<Locale.Committees />} note={<LocaleDraft.CommitteesNote />}>
+      <Part title={<Locale.Committees />} note={<LocaleDraft.CommitteesNote voters={votersOf(organization).many} />}>
         <ul className={styles.rows}>
           {committees.map((committee, index) => (
             <li key={committee.id} className={styles.row}>
               <input type="hidden" name={`committees.${index}.id`} value={committee.id} />
               <TextField name={`committees.${index}.name`} label={<LocaleDraft.CommitteeName />} defaultValue={committee.name} />
-              {hasBoard(organization) ? (
-                <RadioField
-                  name={`committees.${index}.of`}
-                  label={<LocaleDraft.CommitteeOf />}
-                  items={[
-                    { value: 'organization', label: <LocaleDraft.CommitteeOfOrganization /> },
-                    { value: 'board', label: <LocaleDraft.CommitteeOfBoard /> },
-                  ]}
-                  defaultValue={committee.of ?? 'organization'}
-                />
-              ) : null}
+              <SelectField
+                key={`${committee.id}-${committee.setIn ?? ''}-${listOf(committee)}`}
+                name={`committees.${index}.madeBy`}
+                label={<LocaleDraft.CommitteeMadeBy />}
+                note={<LocaleDraft.CommitteeMadeByNote />}
+                items={[...(committee.setIn ? [] : [{ value: '', label: words.unmade }]), ...kinds, ...sections]}
+                defaultValue={madeByOn(committee)}
+                saves
+              />
               <TextField name={`committees.${index}.purpose`} label={<LocaleDraft.CommitteePurpose />} optional lines={3} defaultValue={committee.purpose} />
               <TextField
                 name={`committees.${index}.handles`}
@@ -132,6 +149,9 @@ export function StructureEditor({ handbook, action, seen }: { handbook: Handbook
                 lines={4}
                 defaultValue={committee.handles?.join('\n')}
               />
+              {committee.taskForce ? (
+                <TextField name={`committees.${index}.reportsBy`} type="date" label={<LocaleDraft.CommitteeReportsBy />} note={<LocaleDraft.CommitteeReportsByNote />} optional defaultValue={committee.reportsBy} />
+              ) : null}
               <CommitteeRoles committee={committee} index={index} positions={positions} none={{ head: words.noHead, secretary: words.noSecretary }} />
               <RowControls path="committees" index={index} count={1} />
             </li>

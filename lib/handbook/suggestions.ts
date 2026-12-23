@@ -41,7 +41,7 @@ export const moveKey = (article: Id, section: Id): string => `move:${article}/${
 /** What is set in a section, as a position or a procedure set by its words: it would have to move too. */
 const setIn = (handbook: Handbook, article: Id, section: Id): boolean => {
   const at = `bylaws/${article}/${section}`
-  return [...Object.values(handbook.procedures), ...Object.values(handbook.positions), ...Object.values(handbook.committees), ...Object.values(handbook.affiliations)].some((thing) => 'setIn' in thing && thing.setIn === at)
+  return [...Object.values(handbook.procedures), ...Object.values(handbook.positions), ...Object.values(handbook.committees), ...Object.values(handbook.affiliations)].some((thing) => 'setIn' in thing && (thing.setIn === at || thing.setIn?.startsWith(`${at}/`) === true))
 }
 
 /** Each section of the bylaws that would be easier to keep in the P&P, in the bylaws' order, but what was put aside. */
@@ -83,7 +83,7 @@ export const moveToPnp = (handbook: Handbook, article: Id, section: Id): Id | un
   // Its words become the chapter's own, read as they were; with none, its policies' own words are printed in full there.
   handbook.pnp.chapters.push(
     found.text
-      ? { id, title, intro: found.text, ...(found.policy ? { policy: found.policy } : {}), ...(found.also?.length ? { also: found.also } : {}), procedures: [], policies: [] }
+      ? { id, title, intro: found.text, ...(found.policy ? { policy: found.policy } : {}), ...(found.also ? { also: found.also } : {}), ...(found.passages ? { passages: found.passages } : {}), procedures: [], policies: [] }
       : { id, title, procedures: [], policies: policiesIn(found) }
   )
   from.sections = from.sections.filter(({ id: other }) => other !== section)

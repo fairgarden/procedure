@@ -113,7 +113,7 @@ export const checkAgreement = async ({ metadata: { name }, spec }: SignedAgreeme
     const signer = signature && signerOf(signature)
     return signer ? parties[side].url === signer.url && parties[side].name === (signer.organization ?? parties[side].name) : parties[side].url === undefined
   })
-  return { whole: named && digestOfPieces(pieces) === signings.at(-1)!.digest, signatures }
+  return { whole: named && digestOfPieces(pieces, [signings.at(-1)!.digest]) === signings.at(-1)!.digest, signatures }
 }
 
 /** What it says, in words, from what was signed. Only of one that is `whole`. */

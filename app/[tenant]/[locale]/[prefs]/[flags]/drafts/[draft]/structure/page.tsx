@@ -4,6 +4,8 @@ import { BackToDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]
 import { StructureEditor } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/StructureEditor'
 import { saveStructure } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { editorOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
+import { structureIn } from '@fairgarden/procedure/lib/forms/outline'
+import { digestOf } from '@fairgarden/procedure/lib/handbook/files'
 import { onlyThere } from '@fairgarden/procedure/lib/handbook/repository'
 import { Note, Page } from '@fairgarden/procedure/lib/ui/Page'
 
@@ -25,7 +27,7 @@ export default async function StructurePage({ params }: { params: Promise<DraftP
           <LocaleDrafts.RepositoryStructure titles={new Intl.ListFormat(place.locale).format(kept)} />
         </Note>
       ) : null}
-      <StructureEditor handbook={handbook} action={saveStructure.bind(null, place, draft.id)} seen="" />
+      <StructureEditor handbook={handbook} action={saveStructure.bind(null, place, draft.id)} seen={digestOf(structureIn(handbook))} />
     </Page>
   )
 }

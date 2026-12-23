@@ -2,6 +2,7 @@ import { headingTitles, hrefOfHeading } from './headings.ts'
 import {
   decides,
   namespaceOf,
+  ownPoliciesIn,
   partsOf,
   policiesIn,
   type Affiliate,
@@ -19,6 +20,7 @@ import {
   type Signing,
   type StatementPolicy,
   type Term,
+  type Section,
 } from './model.ts'
 
 /**
@@ -88,6 +90,12 @@ export const boundIn = ({ affiliations, affiliates }: Affiliated, who: Binds['wh
 
 const inParts = (parts: readonly Part[]): Id[] => parts.flatMap((part) => [...policiesIn(part), ...inParts(part.parts ?? [])])
 
+/** The policies of the passage of that name in what a heading holds: undefined where it has none. */
+const inPassage = (holders: readonly Pick<Section, 'passages'>[], id: Id, known: (ids: Id[]) => Id[]): Id[] | undefined => {
+  const passage = holders.flatMap(({ passages }) => passages ?? []).find((each) => each.id === id)
+  return passage && known(ownPoliciesIn(passage))
+}
+
 /** Every policy it binds somebody to, by the name of where they are: undefined where there is no such place, or policy. */
 export const policiesAt = ({ policies, bylaws, pnp }: Documents, to: string): Id[] | undefined => {
   const known = (ids: Id[]) => [...new Set(ids)].filter((id) => Object.hasOwn(policies, id) && !isBinding(policies[id]))
@@ -96,13 +104,17 @@ export const policiesAt = ({ policies, bylaws, pnp }: Documents, to: string): Id
   if (document === 'bylaws') {
     const articles = first === undefined ? bylaws.articles : bylaws.articles.filter(({ id }) => id === first)
     const sections = articles.flatMap((article) => article.sections).filter(({ id }) => rest[0] === undefined || id === rest[0])
+    if (rest[1] !== undefined) return inPassage(sections, rest[1], known)
     return first !== undefined && sections.length === 0 ? undefined : known(sections.flatMap(policiesIn))
   }
   const chapter: Chapter | undefined = pnp.chapters.find(({ id }) => id === first)
   if (!chapter) return undefined
   if (rest.length === 0) return known([...policiesIn(chapter), ...inParts(chapter.parts ?? []), ...chapter.policies])
   const found = partsOf(chapter).find(({ part, above }) => [...above, part].map(({ id }) => id).join('/') === rest.join('/'))
-  return found && known(inParts([found.part]))
+  if (found) return known(inParts([found.part]))
+  const above = rest.slice(0, -1).join('/')
+  if (above === '') return inPassage([chapter], rest[0], known)
+  return inPassage(partsOf(chapter).flatMap(({ part, above: over }) => ([...over, part].map(({ id }) => id).join('/') === above ? [part] : [])), rest.at(-1)!, known)
 }
 
 /** Every policy that a binding policy binds somebody to, once each. */

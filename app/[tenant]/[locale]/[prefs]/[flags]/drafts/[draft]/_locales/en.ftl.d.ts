@@ -534,6 +534,14 @@ export interface Messages {
   ReadDraft: Message<Record<never, never>>
   /**
    * ```ftl
+   * print-to-sign = Print “{ $title }” to Sign
+   * ```
+   */
+  PrintToSign: Message<{
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
    * something-else = Something That Is Not Here
    * ```
    */
@@ -3415,6 +3423,84 @@ export interface Messages {
    */
   LocalAdd: Message<Record<never, never>>
   /**
+   * Beside a list of what is on everybody's checklist, to pick one of.
+   *
+   * ```ftl
+   * local-instead = Put yours in place of one everybody has
+   * ```
+   */
+  LocalInstead: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * local-instead-note = Everybody’s checklist has these. The groups that follow you see yours instead, with what you suggest they start from.
+   * ```
+   */
+  LocalInsteadNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * local-instead-pick = Choose one
+   * ```
+   */
+  LocalInsteadPick: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * local-instead-add = Put Ours There
+   * ```
+   */
+  LocalInsteadAdd: Message<Record<never, never>>
+  /**
+   * { $title } is an item of everybody's checklist: "Your committees".
+   *
+   * ```ftl
+   * local-instead-of = In place of “{ $title }”, which everybody else has.
+   * ```
+   */
+  LocalInsteadOf: Message<{
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * local-committees = The committees you suggest
+   * ```
+   */
+  LocalCommittees: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * local-committees-note = Each group picks from these, and can add its own. Its members create a member committee by a vote. Its bylaws create an organization committee, whose head has a seat on the executive committee. Clear a name to take one off.
+   * ```
+   */
+  LocalCommitteesNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * local-committee-name = Committee
+   * ```
+   */
+  LocalCommitteeName: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * local-committee-purpose = What it does
+   * ```
+   */
+  LocalCommitteePurpose: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * local-committee-seat = What kind is it?
+   * ```
+   */
+  LocalCommitteeSeat: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * local-committee-unseated = Member committee
+   * ```
+   */
+  LocalCommitteeUnseated: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * local-committee-seated = Organization committee
+   * ```
+   */
+  LocalCommitteeSeated: Message<Record<never, never>>
+  /**
    * ```ftl
    * affiliates = Affiliated organizations
    * ```
@@ -3928,6 +4014,30 @@ export interface Messages {
    */
   ChapterOwnerEveryone: Message<Record<never, never>>
   /**
+   * In the same list: the board and not its executive committee. { $board } is what the board is called.
+   *
+   * ```ftl
+   * chapter-owner-board = Only the { $board }, which adopts it
+   * ```
+   */
+  ChapterOwnerBoard: Message<{
+    board: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * chapter-kind = What kind is it?
+   * ```
+   */
+  ChapterKind: Message<Record<never, never>>
+  /**
+   * A box to tick, on a chapter.
+   *
+   * ```ftl
+   * chapter-is-program = A program: something you put on for people
+   * ```
+   */
+  ChapterIsProgram: Message<Record<never, never>>
+  /**
    * ```ftl
    * chapter-empty = Nothing in it yet.
    * ```
@@ -3953,10 +4063,12 @@ export interface Messages {
   NewChapter: Message<Record<never, never>>
   /**
    * ```ftl
-   * committees-note = A committee does a part of the group's work. It can look after chapters of the policies and procedures besides, which are given to it under Chapters. Each starts with a head.
+   * committees-note = A committee does a part of the group's work. It can look after chapters of the policies and procedures besides, which are given to it under Chapters. Each has a head, whom it chooses itself unless the { $voters } elect one.
    * ```
    */
-  CommitteesNote: Message<Record<never, never>>
+  CommitteesNote: Message<{
+    voters: string | number | NumberValue | Date | DateValue
+  }>
   /**
    * ```ftl
    * committee-name = Name
@@ -3965,22 +4077,36 @@ export interface Messages {
   CommitteeName: Message<Record<never, never>>
   /**
    * ```ftl
-   * committee-of = Whose committee is it?
+   * committee-made-by = What kind is it?
    * ```
    */
-  CommitteeOf: Message<Record<never, never>>
+  CommitteeMadeBy: Message<Record<never, never>>
+  /**
+   * Beside the kinds, for one that nothing says it of yet.
+   *
+   * ```ftl
+   * committee-made-by-unsaid = Not said yet
+   * ```
+   */
+  CommitteeMadeByUnsaid: Message<Record<never, never>>
   /**
    * ```ftl
-   * committee-of-organization = The organization's: it answers to everyone who votes
+   * committee-made-by-note = The bylaws create an organization committee, and give it a power that others do not have, such as a seat for its head on the executive committee. Any other is created by a vote, with no change to the bylaws. A task force is for a single job.
    * ```
    */
-  CommitteeOfOrganization: Message<Record<never, never>>
+  CommitteeMadeByNote: Message<Record<never, never>>
   /**
    * ```ftl
-   * committee-of-board = The board's: it does a part of the board's work, and answers to the board
+   * committee-reports-by = When does it report by?
    * ```
    */
-  CommitteeOfBoard: Message<Record<never, never>>
+  CommitteeReportsBy: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * committee-reports-by-note = It is done once it has reported.
+   * ```
+   */
+  CommitteeReportsByNote: Message<Record<never, never>>
   /**
    * ```ftl
    * committee-purpose = What it is for
@@ -4059,6 +4185,32 @@ export interface Messages {
    * ```
    */
   PnpApprovals: Message<Record<never, never>>
+  /**
+   * Of a change that one committee hands to another, as an events committee does to a programs committee.
+   *
+   * ```ftl
+   * pnp-referred = When a committee refers a change to another one, who approves it?
+   * ```
+   */
+  PnpReferred: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * pnp-referred-note = Either way, the other one writes it, and the first can take it back until it is adopted.
+   * ```
+   */
+  PnpReferredNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * pnp-referred-back = The committee that referred it, once it is written
+   * ```
+   */
+  PnpReferredBack: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * pnp-referred-decide = The committee it was referred to, in its place
+   * ```
+   */
+  PnpReferredDecide: Message<Record<never, never>>
   /**
    * ```ftl
    * starters-title = Something else
@@ -4594,6 +4746,30 @@ export interface Messages {
   }>
   /**
    * ```ftl
+   * problem-question-unplaced = Nobody would be asked “{ $what }”: the words of the form have no place for it.
+   * ```
+   */
+  ProblemQuestionUnplaced: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-question-without-options = “{ $what }” has nothing to pick from.
+   * ```
+   */
+  ProblemQuestionWithoutOptions: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-question-after-nothing = “{ $what }” is asked only after an answer that nobody can have given by then.
+   * ```
+   */
+  ProblemQuestionAfterNothing: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
    * problem-budget-without-year = It has lines of a budget, and no fiscal year that it is for.
    * ```
    */
@@ -4652,7 +4828,7 @@ export interface Messages {
   ProblemSpendingRuleKind: Message<Record<never, never>>
   /**
    * ```ftl
-   * problem-budget-spender-unknown = { $what } is no position or committee here. A task force can have it until it reports; otherwise name a role.
+   * problem-budget-spender-unknown = { $what } is no position, committee or task force here. Name one there is, or take it off once a task force has reported.
    * ```
    */
   ProblemBudgetSpenderUnknown: Message<{
@@ -4908,6 +5084,38 @@ export interface Messages {
   }>
   /**
    * ```ftl
+   * problem-passage-not-in-words = “{ $what }” is about words that are not here any more. Put the words back, or take it out.
+   * ```
+   */
+  ProblemPassageNotInWords: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-passage-unknown-policy = “{ $what }” goes with a policy that is not here.
+   * ```
+   */
+  ProblemPassageUnknownPolicy: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-passage-without-rule = “{ $what }” has a page of its own, and no policy says how it is read.
+   * ```
+   */
+  ProblemPassageWithoutRule: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-passage-named-twice = Two pieces of the same words are both kept as “{ $what }”.
+   * ```
+   */
+  ProblemPassageNamedTwice: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
    * problem-inconsistency-twice = “{ $what }” is noted twice as an inconsistency.
    * ```
    */
@@ -4932,6 +5140,202 @@ export interface Messages {
     otherSays: string | number | NumberValue | Date | DateValue
     says: string | number | NumberValue | Date | DateValue
     what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * On the page of a draft that an app wrote for its author.
+   *
+   * ```ftl
+   * written-in = Written in { $app ->
+   *     [members] Members
+   *     [id] Accounts
+   *    *[other] { $name }
+   * }, where its author let it write drafts.
+   * ```
+   */
+  WrittenIn: Message<{
+    app: 'members' | 'id' | 'other' | (string & {})
+    name: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * program-answers = Change Your Answers
+   * ```
+   */
+  ProgramAnswers: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * program-runs-by = What it runs by
+   * ```
+   */
+  ProgramRunsBy: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * program-about = Its name, and who runs it
+   * ```
+   */
+  ProgramAbout: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * program-about-note = What it is called, what it is, and the committee behind it.
+   * ```
+   */
+  ProgramAboutNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * program-more = Add to it
+   * ```
+   */
+  ProgramMore: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * program-more-note = Something else that is done for it, step by step.
+   * ```
+   */
+  ProgramMoreNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * program-end = End it
+   * ```
+   */
+  ProgramEnd: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * program-end-note = When it is over for good.
+   * ```
+   */
+  ProgramEndNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * program-end-about = Its policies and procedures go with it. What it was stays in your past versions.
+   * ```
+   */
+  ProgramEndAbout: Message<Record<never, never>>
+  /**
+   * { $title } is what the program is called.
+   *
+   * ```ftl
+   * program-end-button = End { $title }
+   * ```
+   */
+  ProgramEndButton: Message<{
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * program-title = What is it called?
+   * ```
+   */
+  ProgramTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * program-what = What is it?
+   * ```
+   */
+  ProgramWhat: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * program-keeper = Which committee runs it?
+   * ```
+   */
+  ProgramKeeper: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * program-keeper-note = It approves every change to it. Handing it to another committee takes both, and whoever leads.
+   * ```
+   */
+  ProgramKeeperNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * program-no-committee = None of them
+   * ```
+   */
+  ProgramNoCommittee: Message<Record<never, never>>
+  /**
+   * { $from } and { $to } are committees, by name; { $name } is who wrote it down.
+   *
+   * ```ftl
+   * referred = The { $from } referred this to the { $to }, on { DATETIME($date, dateStyle: "medium") } ({ $name }).
+   * ```
+   */
+  Referred: Message<{
+    date: Date | number | DateValue
+    from: string | number | NumberValue | Date | DateValue
+    name: string | number | NumberValue | Date | DateValue
+    to: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * referred-decides = They write it, and theirs is the approval it takes.
+   * ```
+   */
+  ReferredDecides: Message<Record<never, never>>
+  /**
+   * { $from } is the committee that referred it.
+   *
+   * ```ftl
+   * referred-comes-back = They write it, and it comes back to the { $from } to approve.
+   * ```
+   */
+  ReferredComesBack: Message<{
+    from: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * refer-take-back = Take It Back
+   * ```
+   */
+  ReferTakeBack: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * refer = Refer it to another committee
+   * ```
+   */
+  Refer: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * refer-note = They write it for you, as a programs committee does for the others.
+   * ```
+   */
+  ReferNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * refer-about = They can write in this draft from then on. What comes of it is still your committee's to approve, and you can take it back until it is adopted.
+   * ```
+   */
+  ReferAbout: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * refer-about-decides = They can write in this draft from then on, and approve it in your committee's place. You can take it back until it is adopted.
+   * ```
+   */
+  ReferAboutDecides: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * refer-from = Which committee refers it?
+   * ```
+   */
+  ReferFrom: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * refer-to = To which one?
+   * ```
+   */
+  ReferTo: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * refer-button = Refer It
+   * ```
+   */
+  ReferButton: Message<Record<never, never>>
+  /**
+   * After who has approved: { $committee } is the committee, or committees, by name.
+   *
+   * ```ftl
+   * need-instead-of = In place of the { $committee }, which referred it.
+   * ```
+   */
+  NeedInsteadOf: Message<{
+    committee: string | number | NumberValue | Date | DateValue
   }>
 }
 

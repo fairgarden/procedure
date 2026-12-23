@@ -53,3 +53,45 @@
     break-before: page;
   }
 }
+
+/* A line for each to sign above, with room for the day beside it. */
+.signing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-3);
+  max-inline-size: 70ch;
+}
+
+.signing h2 {
+  margin: 0;
+  break-after: avoid;
+}
+
+.signing p {
+  margin: 0;
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.line {
+  display: flex;
+  gap: var(--size-px-6);
+  margin-block-start: var(--size-px-10);
+  break-inside: avoid;
+}
+
+.line > * {
+  flex: 1;
+  padding-block-start: var(--size-px-1);
+  border-block-start: 1px solid currentcolor;
+}
+
+.line > .date {
+  flex: 0 1 12ch;
+}

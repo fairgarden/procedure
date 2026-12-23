@@ -2,14 +2,22 @@ import { aboutOf, isFor, starterIsFor } from './about.ts'
 import { inTheirWords } from './bodies.ts'
 import { addArticle, addChapter, addProcedure } from '../forms/outline.ts'
 import { BASICS, boardOf, buildBasic, builtHere, notAsked, standingIn, usualAnswers, without, type Basic, type Standing } from './basics.ts'
-import { BOARD_SPECIAL } from './basics/meetings.ts'
+import { KIND_OF_ORGANIZATION, kindOf } from './basics/kind.ts'
+import { LEADING_BASIC } from './basics/board.ts'
+import { BOARD_SPECIAL, MEETINGS_BASIC } from './basics/meetings.ts'
 import { BLANKS } from './blanks.ts'
+import { committeesForm, describe, seatedIn } from './committees.ts'
 import { canonical } from './files.ts'
 import { holderOf } from './inherit.ts'
+import { YOUR_COMMITTEES, YOUR_PROGRAMS } from './limits.ts'
+import { programsForm, programsIn, suiting } from './programs.ts'
+import { keepingClear, regularMeetingsOf } from './meeting-days.ts'
 import { isFixed } from './repository.ts'
-import { idFrom, policiesHeld, policiesIn, type About, type Handbook, type Id, type Origin, type Policy, type Procedure, type Readers, type Section } from './model.ts'
+import { idFrom, policiesHeld, policiesIn, type About, type Ask, type Chapter, type Committee, type Handbook, type Id, type Origin, type Policy, type Procedure, type Readers, type Section } from './model.ts'
 import { withArticle } from './calling.ts'
 import { saidOfSenders, USUAL_SENDER, type Sender } from './library/delegates.ts'
+import { MEMBERSHIP_APPLICATION, WRITING_THE_APPLICATION } from './library/apps.ts'
+import { FOUNDING_AGREEMENT } from './library/founding.ts'
 import { everywhere } from './naming.ts'
 import { homesOf, inOrder, type Place } from './placement.ts'
 import { answeredAs, forThem, saidFor, saidNow, type Answers, type Question } from './questions.ts'
@@ -54,6 +62,12 @@ export interface Item {
   members?: true
   /** Only for one with a board, whether it is all there is or its members elect it. */
   board?: true
+  /** Only for one that is any of these kinds of non-profit, or a part of one that is. */
+  kinds?: readonly string[]
+  /** Only for one that is just starting: for as long as it has nothing written. */
+  starting?: true
+  /** What it makes is a part of how the group is run, and not words: its questions add to what is there. */
+  makes?: 'committees' | 'programs'
 }
 
 /** A few questions, and what is done with the answers to them. */
@@ -105,7 +119,7 @@ const theirNameIn = (handbook: Handbook): string => {
 const fitting = (handbook: Handbook, questions: readonly Question[]): Question[] => {
   const about = aboutOf(handbook)
   const { name } = handbook.organization
-  return forThem(handbook, questions).map((question): Question => {
+  return suiting(handbook, forThem(handbook, questions)).map((question): Question => {
     if (question.kind === 'text' && question.named) return name ? { ...question, value: name } : question
     if (question.kind === 'text' && question.theirs) return { ...question, value: theirNameIn(handbook) }
     if (!about || about.includes('grows') || !('elsewhere' in question) || question.elsewhere === undefined) return question
@@ -113,15 +127,29 @@ const fitting = (handbook: Handbook, questions: readonly Question[]): Question[]
   })
 }
 
-/** The same, in this group's own words for whoever votes, and acts, in it. */
-export const questionsIn = (handbook: Handbook, form: Form): Question[] => inTheirWords(handbook, asAsked(handbook, form))
+/**
+ * The same, in this group's own words for whoever votes, and acts, in it. When
+ * it meets starts from a day that nothing else is on, and says which are
+ * taken, in its parent's words and not in its own.
+ */
+export const questionsIn = (handbook: Handbook, form: Form): Question[] => {
+  const asked = inTheirWords(handbook, asAsked(handbook, form))
+  if (form.saidAs !== MEETINGS_BASIC.id && form.saidAs !== LEADING_BASIC.id) return asked
+  // What they said already is theirs to say again.
+  const answered = saidFor(handbook, form.saidAs)?.day !== undefined
+  // A board of its own keeps clear of when the members meet as well.
+  const besides = form.saidAs === LEADING_BASIC.id ? regularMeetingsOf(handbook).filter(({ who }) => who === 'members') : []
+  return keepingClear(handbook, asked, { besides, answered })
+}
 
 const starter = (id: Id): Starter[] => STARTERS.filter((candidate) => candidate.id === id)
 
 /** The procedures nearly every group comes to need, in the order it does. */
-const PROCEDURES: readonly ({ starter: Id } & Pick<Item, 'id' | 'title' | 'asks' | 'prompts' | 'for' | 'known' | 'members'>)[] = [
+const PROCEDURES: readonly ({ starter: Id } & Pick<Item, 'id' | 'title' | 'asks' | 'why' | 'prompts' | 'for' | 'known' | 'members' | 'kinds' | 'starting'>)[] = [
+  { id: FOUNDING_AGREEMENT, title: 'Your founding agreement', asks: 'What are you starting, and who are its first members?', why: 'Articles of incorporation name the people who start a corporation. Every new group needs that said, whether or not it ever files any: until it is, nobody can tell who may vote on the bylaws.', starter: FOUNDING_AGREEMENT, prompts: ['What is it called, and what is it for?', 'Who starts it, and which of them takes an office?', 'Is it, or will it be, a corporation?'], starting: true },
   { id: 'holding-a-meeting', title: 'Holding a meeting', asks: 'What happens, from the notice to the minutes?', starter: 'monthly-meeting', prompts: ['Who sends the notice, and when?', 'How is something put on the agenda?', 'How are votes counted, and who writes them down?', 'Who gets the minutes?'] },
   { id: 'welcoming-a-member', title: 'Welcoming a new member', asks: 'What happens between somebody asking to join and being a member?', starter: 'who-belongs', prompts: ['Who answers somebody who asks?', 'What do they do first?', 'Who decides, and when?', 'What happens on their first day?'] },
+  { id: MEMBERSHIP_APPLICATION, title: 'Your membership application', asks: 'What do you ask somebody who wants to join, and what do they agree to?', why: 'Without one, everybody is asked something else, and nobody is told what is expected of them until they are in.', starter: WRITING_THE_APPLICATION, prompts: ['What do you want to know about them?', 'What do they have to agree to?', 'What about somebody who cannot agree to all of it?'], members: true },
   { id: 'holding-an-election', title: 'Holding an election', asks: 'How do people stand, and how are the votes counted?', starter: 'officers', prompts: ['How is somebody nominated?', 'Who counts?', 'What happens in a tie?', 'When do they start?'] },
   { id: 'spending', title: 'Spending money', asks: 'Who says yes to a purchase, and how is it paid?', starter: 'spending-money', prompts: ['Who is asked first?', 'Up to how much can one person say yes?', 'Where does the receipt go?'] },
   { id: 'adopting-a-budget', title: 'Adopting a budget', asks: 'What does the group expect to take in and spend this year, and who may spend each part?', starter: 'budget', prompts: ['What comes in, and from where?', 'What is spent, on what kinds of thing?', 'Which lines are given to a committee, an officer or a task force to spend?', 'Why each line is there, and why so much'] },
@@ -147,6 +175,7 @@ const PROCEDURES: readonly ({ starter: Id } & Pick<Item, 'id' | 'title' | 'asks'
   { id: 'what-the-leader-is-paid', title: 'Paying whoever is in charge', asks: 'Who sets it, and what is it compared with?', starter: 'paying-whoever-runs-it', prompts: ['Who sets it?', 'What is it compared with?'], for: ['staff'], known: true },
   { id: 'accepting-gifts', title: 'Accepting a gift', asks: 'Who says yes to money, or anything else, and to what comes with it?', starter: 'gifts', prompts: ['Who can say yes?', 'What if it comes with conditions?'], for: ['gifts'], known: true },
   { id: 'money-for-something', title: 'Gifts meant for one thing', asks: 'How does the group see that it is spent on that?', starter: 'money-given-for-something', prompts: ['Who keeps track?', 'Is whoever gave it told?'], for: ['gifts'], known: true },
+  { id: 'no-side-in-politics', title: 'Within our purposes, and no side in elections', asks: 'Who checks that what is done in our name is what we are for, and takes nobody’s side?', starter: 'purposes-and-politics', prompts: ['Who checks, and when?', 'What about a sign on the fence, or a candidate who asks to speak?', 'What can somebody do in their own name?'], kinds: ['charity', 'under'] },
   { id: 'giving-out-money', title: 'Giving out grants', asks: 'How does the group choose who has them?', starter: 'giving-out-money', prompts: ['Who chooses?', 'By what?', 'Who may not have one?'], for: ['awards'], known: true },
   { id: 'raising-money', title: 'Raising money', asks: 'Who says yes to a bake sale, a raffle or an appeal, and who counts the cash?', starter: 'a-fundraiser', prompts: ['Who says yes?', 'Who counts the cash?', 'Does it need a license?'], for: ['gifts'], known: true },
   { id: 'paying-late', title: 'When somebody pays late', asks: 'What happens when a monthly charge does not come?', starter: 'paying-late', prompts: ['How long is nothing said?', 'Is there a late fee?', 'What if they cannot pay?'], for: ['homes'], known: true },
@@ -156,10 +185,35 @@ const PROCEDURES: readonly ({ starter: Id } & Pick<Item, 'id' | 'title' | 'asks'
   { id: 'animals-staying', title: 'Looking after an animal for a while', asks: 'Who can have one at home until it has a home of its own?', starter: 'fostering-an-animal', prompts: ['How many at once?', 'Who pays for what?'], for: ['animals'], known: true },
   { id: 'what-comes-round-again', title: 'What comes round again', asks: 'What has to be done every week, month or year, and who sees that it is?', starter: 'what-comes-round', prompts: ['What has to be filed, renewed, cleaned or checked?', 'How often is each?', 'Who sees that it is done?'], known: true },
   { id: 'signing-contracts', title: 'Signing a contract', asks: 'Who can sign the group up to something, for how much and how long?', starter: 'signing-a-contract', prompts: ['Who can sign alone, and up to how much?', 'Who reads it first?', 'How may it be sent to the other side?'], known: true },
+  { id: 'looking-after-our-apps', title: 'Who looks after our apps', asks: 'Who can change how people join, sign in, or read these documents?', starter: 'looking-after-our-apps', prompts: ['Who looks after each?', 'Who agrees to a change?'], known: true },
   { id: 'speaking-up', title: 'Reporting something serious', asks: 'Who is told when money is missing, or the law is being broken?', starter: 'something-serious', prompts: ['Who do they tell?', 'And if it is about that person?'], known: true },
   { id: 'peoples-details', title: 'What we know about people', asks: 'Who sees it, and what happens if it gets out?', starter: 'what-we-know-about-people', prompts: ['When may it be passed on?', 'Who is told if it gets out?'], known: true },
   { id: 'looking-over-policies', title: 'Looking over our policies', asks: 'How often is each one read again, and by whom?', starter: 'looking-over-our-policies', prompts: ['How often?', 'Who sees that it happens?'], known: true },
 ]
+
+const COMMITTEES: Item = {
+  id: YOUR_COMMITTEES,
+  title: 'Your committees',
+  asks: 'Which parts of the work have a few people of their own, and what does each do?',
+  why: 'A few people who care about something get further with it than a meeting of everybody does. Most groups start with two or three. The members adopt the list as a policy, so adding another takes a vote and no change to the bylaws.',
+  place: 'pnp',
+  makes: 'committees',
+  starters: [],
+  prompts: ['Which parts of the work take more than one person?', 'What does each committee do, and what does it leave to others?', 'Who heads it?'],
+}
+
+const PROGRAMS: Item = {
+  id: YOUR_PROGRAMS,
+  title: 'Your programs',
+  asks: 'What do you put on for people, who runs each, and who can come?',
+  why: 'A program is what people outside know a group by: the concerts, the workshops, the workdays. Each has a page with what it is, when it is on, who may help and how one is held, and whichever committee runs it can change it without asking anybody else.',
+  place: 'pnp',
+  makes: 'programs',
+  starters: [],
+  prompts: ['What do people come to you for?', 'Which committee runs each?', 'Who can lead one, or help at it?'],
+  for: ['programs', 'space', 'grows', 'children', 'help'],
+  known: true,
+}
 
 const DEFAULT: readonly Item[] = [
   ...BASICS.map(
@@ -176,13 +230,21 @@ const DEFAULT: readonly Item[] = [
       ...(basic.id === 'directors' ? { board: true as const } : {}),
     })
   ),
-  ...PROCEDURES.map(({ starter: example, ...item }): Item => {
+  ...PROCEDURES.flatMap(({ starter: example, ...item }): Item[] => {
     const starters = starter(example)
     // Grievances are one set of questions, which write what the bylaws say and the steps.
     const form = item.id === 'handling-a-complaint' ? formOf(BASICS.find(({ id }) => id === 'grievances')!) : formFor(starters[0])
-    return { ...item, place: 'pnp', starters, ...(form ? { form } : {}) }
+    const written: Item = { ...item, place: 'pnp', starters, ...(form ? { form } : {}) }
+    // The committees there are come before how there is another.
+    // And what a group puts on, before how any one thing it puts on is agreed to.
+    return item.id === 'starting-a-committee' ? [COMMITTEES, written] : item.id === 'holding-an-event' ? [PROGRAMS, written] : [written]
   }),
 ]
+
+const EVERYBODYS: ReadonlyMap<Id, Item> = new Map(DEFAULT.map((item) => [item.id, item]))
+
+/** Everything on everybody's list that a parent can have something of its own in place of. */
+export const REPLACEABLE: readonly Pick<Item, 'id' | 'title' | 'place'>[] = DEFAULT
 
 /** What a few of the items are, where nobody but the board votes: the same questions, asked of its directors. */
 const OF_A_BOARD: Readonly<Record<Id, Partial<Pick<Item, 'title' | 'asks' | 'why'>>>> = {
@@ -199,8 +261,15 @@ const ofAFederation = ({ one }: Sender): Readonly<Record<Id, Partial<Pick<Item, 
   'membership-ends': { title: `When ${withArticle(one)} leaves`, asks: `How does ${withArticle(one)} stop belonging, and how can the delegates end it?` },
 })
 
+/** What it said it is for, where it was asked. */
+const purposeOf = (handbook: Handbook): string => {
+  const said = saidFor(handbook, 'name-and-purpose')?.purpose
+  return typeof said === 'string' ? said : ''
+}
+
 /** What a question starts from, where the documents say already: what they call whoever votes. */
-const asSaid = ({ organization }: Pick<Handbook, 'organization'>, item: Item): Item => {
+const asSaid = (handbook: Handbook, item: Item): Item => {
+  const { organization } = handbook
   const said: Record<Id, Question['value']> = {
     ...(item.id === 'who-belongs'
       ? {
@@ -213,6 +282,10 @@ const asSaid = ({ organization }: Pick<Handbook, 'organization'>, item: Item): I
     ...(item.id === 'good-standing' && organization.sends ? { hours: 0 } : {}),
     ...(item.id === 'good-standing' && organization.boardRun ? { dues: 'no' } : {}),
     ...(item.id === 'meetings' && organization.boardRun ? { special: BOARD_SPECIAL } : {}),
+    // One that is there to support another has it named already, by itself or as what it has goes to.
+    ...(item.id === 'ending-or-dividing' && kindOf(handbook)?.supports ? { assets: 'named' } : {}),
+    ...(item.id === FOUNDING_AGREEMENT ? { purpose: purposeOf(handbook) } : {}),
+    ...(item.id === KIND_OF_ORGANIZATION ? { kind: Object.keys(handbook.origins).length > 0 ? 'under' : 'charity' } : {}),
   }
   if (item.form && item.id === 'leading' && organization.boardRun) {
     // Its board is who meets already.
@@ -221,7 +294,13 @@ const asSaid = ({ organization }: Pick<Handbook, 'organization'>, item: Item): I
   }
   if (item.form && item.id === 'ending-or-dividing' && organization.boardRun) {
     // A board does not divide into local groups.
-    const questions = item.form.questions.map((question) => (question.kind === 'choice' && question.id === 'by' ? { ...question, options: question.options.filter(({ value }) => value === 'whole'), value: 'whole' } : question))
+    const questions = item.form.questions.map((question) =>
+      question.kind === 'choice' && question.id === 'by'
+        ? { ...question, options: question.options.filter(({ value }) => value === 'whole'), value: 'whole' }
+        : Object.hasOwn(said, question.id)
+          ? ({ ...question, value: said[question.id] } as Question)
+          : question
+    )
     return { ...item, form: { ...item.form, questions } }
   }
   const elsewhere = notAsked(organization, item.id)
@@ -232,12 +311,25 @@ const asSaid = ({ organization }: Pick<Handbook, 'organization'>, item: Item): I
   return { ...item, form: { ...item.form, questions: sent ? everywhere(questions, sent) : questions } }
 }
 
+/** An item whose questions start from what a parent would say: the rest of them stay as they are for everybody. */
+const startedFrom = (item: Item, answers: Ask['answers']): Item => {
+  if (!item.form || !answers) return item
+  const said = (question: Question): Question => {
+    if (!Object.hasOwn(answers, question.id)) return question
+    const answer = answers[question.id]
+    return answeredAs([question], { [question.id]: question.kind === 'text' && Array.isArray(answer) ? answer.join('\n') : answer })[0]
+  }
+  return { ...item, form: { ...item.form, questions: item.form.questions.map(said) } }
+}
+
 /** Everything there is to settle, as it is kept: enough to tell what is settled, and not yet in the group's words. */
 const itemsOf = (handbook: Handbook): Item[] => {
   const { organization, origins } = handbook
+  const instead = new Map<Id, Ask>()
   const asked = Object.values(origins).flatMap((origin) =>
-    (origin.asks ?? []).map(
-      ({ id, title, asks = '', place, starter: example, procedure, policy }): Item => ({
+    (origin.asks ?? []).map((ask): Item => {
+      const { id, title, asks = '', place, starter: example, procedure, policy } = ask
+      const own: Item = {
         id,
         title,
         asks,
@@ -247,12 +339,37 @@ const itemsOf = (handbook: Handbook): Item[] => {
         ...(example && place === 'pnp' && starter(example)[0]?.questions ? { form: formFor(starter(example)[0]) } : {}),
         ...(procedure || policy ? { theirs: { procedure, policy } } : {}),
         prompts: asks ? [asks] : [],
-      })
-    )
+      }
+      // Everybody's, in the parent's words, and with what it has to start from: where the item is kept and what settles it stay as they are for everybody.
+      const everybodys = DEFAULT.find((item) => item.id === id)
+      if (!everybodys) return startedFrom(own, ask.answers)
+      instead.set(id, ask)
+      const { for: _for, known: _known, members: _members, board: _board, kinds: _kinds, starting: _starting, ...item } = asSaid(handbook, everybodys)
+      return startedFrom({ ...item, ...own, place: item.place, asks: asks || item.asks, starters: example ? own.starters : item.starters, prompts: item.prompts }, ask.answers)
+    })
   )
   const about = aboutOf(handbook)
   const called = (item: Item): Item => ({ ...item, ...(organization.boardRun ? OF_A_BOARD[item.id] : {}), ...(organization.sends ? ofAFederation(organization.sends)[item.id] : {}), ...(about && !about.includes('children') ? WITHOUT_CHILDREN[item.id] : {}) })
-  return [...asked, ...DEFAULT.map((item) => asSaid(handbook, called(item)))]
+  const suggested = instead.get(YOUR_COMMITTEES)?.committees
+  const made = (item: Item): Item => {
+    if (item.makes === 'committees') return { ...item, form: committeesForm(handbook, suggested) }
+    if (item.makes === 'programs') return { ...item, form: programsForm(handbook) }
+    if (item.id !== 'leading' || !item.form) return item
+    // Those the bylaws would name are the ones a parent suggests for it, and each says what it does.
+    const [{ questions, build, ...form }, seated] = [item.form, seatedIn(suggested).map((name) => ({ name }))]
+    return {
+      ...item,
+      form: {
+        ...form,
+        questions: seated.length > 0 ? questions.map((question) => (question.kind === 'rows' && question.id === 'seated-committees' ? { ...question, value: seated } : question)) : questions,
+        build(draft, answers) {
+          build(draft, answers)
+          describe(draft, suggested)
+        },
+      },
+    }
+  }
+  return [...asked, ...DEFAULT.filter(({ id }) => !instead.has(id)).map((item) => asSaid(handbook, called(item)))].map(made)
 }
 
 /** An item in the group's own words. Saying a whole list of them takes a while: only what somebody is shown is. */
@@ -280,7 +397,7 @@ const WITHOUT_CHILDREN: Readonly<Record<Id, Partial<Pick<Item, 'title' | 'asks'>
 
 /** Whether an item is for a group like this one: what its parent asks always is. */
 const isTheirs = (handbook: Handbook, item: Item): boolean =>
-  item.from !== undefined || (isFor(handbook, item) && !(item.known && !aboutOf(handbook)) && !(item.members && (handbook.organization.boardRun || handbook.organization.sends)) && !(item.board && !boardOf(handbook.organization)))
+  item.from !== undefined || (isFor(handbook, item) && !(item.starting && Object.keys(handbook.policies).length > 0) && !(item.known && !aboutOf(handbook)) && !(item.members && (handbook.organization.boardRun || handbook.organization.sends)) && !(item.board && !boardOf(handbook.organization)) && !(item.kinds && !item.kinds.includes(kindOf(handbook)?.kind ?? '')))
 
 /** What is on an organization's list: what is for a group like it, and anything else it has settled. */
 export const checklistOf = (handbook: Handbook): Item[] => {
@@ -333,9 +450,10 @@ export const settledIn = (handbook: Handbook): Set<Id> =>
 const SETTLED_BY: Readonly<Record<Id, readonly string[]>> = {
   'name-and-purpose': ['procedure/mission'],
   'who-belongs': ['membership/joining', 'membership/trial-membership'],
+  [FOUNDING_AGREEMENT]: ['membership/founding-members'],
   'membership-ends': ['membership/expulsion', 'membership/leaving', 'membership/discipline'],
   electing: ['meetings/elections', 'meetings/nominations'],
-  meetings: ['meetings/regular-meetings', 'meetings/annual-meeting'],
+  meetings: ['meetings/when-the-members-meet', 'meetings/regular-meetings', 'meetings/annual-meeting'],
   'from-elsewhere': ['meetings/remote-participation'],
   'conflicts-of-interest': ['procedure/conflicts-of-interest', 'meetings/conflicts-at-a-meeting'],
   leading: ['membership/board', 'meetings/executive-committee', 'meetings/executive-meetings', 'meetings/board-quorum'],
@@ -347,14 +465,16 @@ const SETTLED_BY: Readonly<Record<Id, readonly string[]>> = {
   'handling-a-complaint': ['membership/due-process', 'membership/grievance-timing', 'membership/grievance-presiding'],
   'when-someone-is-hurt': ['operations/children', 'operations/incident-reports'],
   'keeping-records': ['documents/records'],
+  'opening-and-closing': ['operations/hours-of-use', 'operations/public-hours', 'operations/open-hours', 'operations/locking-up'],
 }
 
 const nameOf = (short: string) => short.replace('/', '.fairgarden.org/policies/')
 
 const standardsFor = (item: Item): Set<string> => {
-  if (item.from) return new Set()
   if (Object.hasOwn(SETTLED_BY, item.id)) return new Set(SETTLED_BY[item.id].map(nameOf))
-  const usual = item.basic ? item.basic.policies : item.starters.flatMap(({ policies }) => policies.map(({ id }) => id))
+  // One in place of everybody's is settled by what settles theirs as well.
+  const starters = [...item.starters, ...((item.from && EVERYBODYS.get(item.id)?.starters) || [])]
+  const usual = item.basic ? item.basic.policies : starters.flatMap(({ policies }) => policies.map(({ id }) => id))
   return new Set(STANDARDS.flatMap((standard) => (standard.usual && usual.includes(standard.usual) ? [standard.name] : [])))
 }
 
@@ -379,7 +499,9 @@ const fillingFor = (handbook: Handbook, item: Item): { sections: Set<Section>; p
   }
   const procedures = Object.values(handbook.procedures).filter((procedure) => !procedure.covers && procedure.steps.length > 0 && goesBy(procedure).some(fills))
   const alone = inPnp.filter(({ standard }) => !(standard && OF_THE_BYLAWS.has(standard)))
-  return { sections: new Set(), procedures: new Set(procedures.map(({ id }) => id)), policies: new Set(alone.map(({ id }) => id)) }
+  // What a parent asks is answered wherever the group says it, its bylaws as much as anywhere.
+  const sections = item.from ? handbook.bylaws.articles.flatMap((article) => article.sections.filter((section) => !section.covers && policiesIn(section).some(fills))) : []
+  return { sections: new Set(sections), procedures: new Set(procedures.map(({ id }) => id)), policies: new Set(alone.map(({ id }) => id)) }
 }
 
 /** Whether it has been settled, by whichever way. */
@@ -395,6 +517,8 @@ const movedOf = ({ pnp }: Handbook, rules: readonly Id[] = []): Id[] => (rules.l
 
 /** By its own questions or example, or by what was said to settle it. */
 const standingAsWritten = (handbook: Handbook, item: Item): Standing => {
+  if (item.makes === 'committees' && Object.values(handbook.committees).some(({ taskForce }) => !taskForce)) return 'settled'
+  if (item.makes === 'programs' && programsIn(handbook).length > 0) return 'settled'
   const written = item.basic ? standingIn(handbook, item.basic) : 'open'
   if (written === 'settled') return 'settled'
   const sections = handbook.bylaws.articles.flatMap((article) => article.sections).filter(({ covers }) => covers === item.id)
@@ -416,6 +540,10 @@ interface Written {
   procedures: ({ procedure: Procedure } & Whose)[]
   /** Those in no section, which are in the P&P. */
   policies: ({ policy: Policy } & Whose)[]
+  /** For the item that makes them. */
+  committees: { committee: Committee; fixed: boolean }[]
+  /** For the item that starts them. */
+  programs: { program: Chapter; fixed: boolean }[]
 }
 
 /** The parent's it is, where it is one's; and whether it is not to be changed here, for that or because the repository has it. */
@@ -434,6 +562,8 @@ export const readersOfItem = (handbook: Handbook, { basic, starters }: Item): Se
 export const writtenFor = (handbook: Handbook, item: Item): Written => {
   const rules = new Set([...(item.basic?.policies ?? []), ...(item.basic?.more ?? []), ...item.starters.flatMap(({ bylaws }) => bylaws?.sections.flatMap(({ policy }) => policy ?? []) ?? [])])
   const examples = new Set(item.place === 'pnp' ? item.starters.flatMap(({ procedures }) => procedures.map(({ id }) => id)) : [])
+  // Where there are no steps to go by them, its rules are all that it writes.
+  const alone = new Set(item.place === 'pnp' ? item.starters.flatMap(({ procedures, policies }) => (procedures.length > 0 ? [] : policies.map(({ id }) => id))) : [])
   // Only where nothing else settles it: beside its own answers, a rule like it is another matter.
   const filling = standingAsWritten(handbook, item) === 'settled' ? undefined : fillingFor(handbook, item)
   const sections = handbook.bylaws.articles.flatMap(({ id, sections }) =>
@@ -449,8 +579,10 @@ export const writtenFor = (handbook: Handbook, item: Item): Written => {
       .filter(({ id, covers }) => covers === item.id || examples.has(id) || filling?.procedures.has(id))
       .map((procedure) => ({ procedure, ...whoseIs(handbook, { kind: 'procedures', id: procedure.id }) })),
     policies: inOrder(handbook, 'policies')
-      .filter(({ id, covers }) => (covers === item.id || moved.has(id) || filling?.policies.has(id)) && !sections.some(({ section }) => policiesIn(section).includes(id)))
+      .filter(({ id, covers }) => (covers === item.id || moved.has(id) || alone.has(id) || filling?.policies.has(id)) && !sections.some(({ section }) => policiesIn(section).includes(id)))
       .map((policy) => ({ policy, ...whoseIs(handbook, { kind: 'policies', id: policy.id }) })),
+    committees: item.makes === 'committees' ? Object.values(handbook.committees).map((committee) => ({ committee, fixed: isFixed(handbook, { kind: 'committees', id: committee.id }) })) : [],
+    programs: item.makes === 'programs' ? programsIn(handbook).map((program) => ({ program, fixed: isFixed(handbook, { kind: 'chapters', id: program.id }) })) : [],
   }
 }
 
@@ -459,9 +591,9 @@ export const goesBy = ({ carriesOut, steps }: Procedure): Id[] => [...new Set([.
 
 /** All an item says, with the rules its sections and steps turn on, to compare. */
 const inFull = (handbook: Handbook, item: Item) => {
-  const { sections, procedures, policies } = writtenFor(handbook, item)
+  const { sections, procedures, policies, committees, programs } = writtenFor(handbook, item)
   const rules = [...new Set([...sections.flatMap(({ section }) => policiesIn(section)), ...procedures.flatMap(({ procedure }) => goesBy(procedure))])].sort()
-  return { sections, procedures, policies, rules: rules.map((id) => (Object.hasOwn(handbook.policies, id) ? handbook.policies[id] : id)) }
+  return { sections, procedures, policies, committees, programs, rules: rules.map((id) => (Object.hasOwn(handbook.policies, id) ? handbook.policies[id] : id)) }
 }
 
 /** Whether a draft has an item just as what it started from has it, and has it at all. */
@@ -566,17 +698,17 @@ export const settleWith = (handbook: Handbook, item: Item, value: string): void 
   if (found) found.covers = item.id
 }
 
-/** Start from the parent's own: a copy, which is this organization's to change. */
-export const copyTheirs = (handbook: Handbook, item: Item): void => {
+/** Start from the parent's own: a copy, which is this organization's to change. `from` is the parent's documents, where they are not in these. */
+export const copyTheirs = (handbook: Handbook, item: Item, from: Handbook = handbook): void => {
   without(handbook, item.id)
   const { procedure, policy } = item.theirs ?? {}
-  if (procedure && Object.hasOwn(handbook.procedures, procedure)) {
-    const { from, ...theirs } = structuredClone(handbook.procedures[procedure])
-    const copy: Procedure = { ...theirs, id: idFrom(theirs.title, Object.keys(handbook.procedures), 'procedure'), covers: item.id, ...(from ? { from } : {}) }
+  if (procedure && Object.hasOwn(from.procedures, procedure)) {
+    const { from: origin, ...theirs } = structuredClone(from.procedures[procedure])
+    const copy: Procedure = { ...theirs, id: idFrom(theirs.title, Object.keys(handbook.procedures), 'procedure'), covers: item.id, ...(origin ? { from: origin } : {}) }
     handbook.procedures[copy.id] = copy
     chapterOfOurs(handbook, item.title).procedures.push(copy.id)
-  } else if (policy && Object.hasOwn(handbook.policies, policy)) {
-    const theirs = structuredClone(handbook.policies[policy])
+  } else if (policy && Object.hasOwn(from.policies, policy)) {
+    const theirs = structuredClone(from.policies[policy])
     const id = idFrom(theirs.title, Object.keys(handbook.policies), 'policy')
     handbook.policies[id] = { ...theirs, id, covers: item.id }
     if (item.place === 'pnp') chapterOfOurs(handbook, item.title).policies.push(id)

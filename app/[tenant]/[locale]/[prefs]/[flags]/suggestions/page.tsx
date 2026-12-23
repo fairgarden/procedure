@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function SuggestionsPage({ params }: PageProps) {
   const { site, place, standing } = await readerOf(params, '/suggestions')
-  const { suggestions, writing } = await checklistNow(site.tenant, standing)
+  const { suggestions, writing } = await checklistNow(site, standing)
   const draft = writing?.id ?? null
   return (
     <Page title={<Locale.SuggestionsTitle />} lede={<Locale.SuggestionsAbout />}>

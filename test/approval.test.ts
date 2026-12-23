@@ -125,12 +125,32 @@ describe('what adopting it takes', () => {
     expect(find(needs(next, { reviews: [approve('lee')] }), 'approvals')).toMatchObject({ met: true, given: ['lee'] })
   })
 
+  it('is the board’s own approval for what the board adopts, and not that of who acts for it', () => {
+    const touched = { bylaws: false, committees: [], lead: false, board: true as const, chapters: [] }
+    const both: Roster = { lead: new Set(['ana', 'sam', 'bo']), board: new Set(['bo']), seats: new Map() }
+    expect(find(needs(handbook(), { touched, roster: both, reviews: [approve('sam')] }), 'approvals')).toMatchObject({ from: '(board)', met: false })
+    expect(find(needs(handbook(), { touched, roster: both, reviews: [approve('bo')] }), 'approvals')).toMatchObject({ met: true, given: ['bo'] })
+    // With nobody on it yet, whoever leads stands in.
+    expect(find(needs(handbook(), { touched, roster: { ...both, board: new Set() }, reviews: [approve('sam')] }), 'approvals').met).toBe(true)
+  })
+
   it('is never its authors own approval, unless there is nobody else', () => {
     const next = after(say('spending', 'Go ahead.'))
     const authors = new Set(['lee'])
     expect(find(needs(next, { authors, reviews: [approve('lee')] }), 'approvals').met).toBe(false)
     const alone: Roster = { lead: new Set(['ana']), seats: new Map() }
     expect(find(needs(next, { roster: alone, reviews: [approve('ana')] }), 'approvals')).toMatchObject({ met: true, alone: true })
+  })
+
+  it('is not left to a committee that nobody but its authors is on, whoever referred it there', () => {
+    const inForce = { ...handbook(), pnp: { ...handbook().pnp, changes: { approvals: 1, referredDecide: true as const } } }
+    const referred = new Map([['finance', 'garden']])
+    const seats = (garden: string[]) => ({ ...roster, seats: new Map([['finance', new Set(['lee', 'kim'])], ['garden', new Set(garden)]]) })
+    const approvals = (garden: string[], authors: string[]) => find(needs(after(say('spending', 'Go ahead.')), { inForce, referred, roster: seats(garden), authors: new Set(authors) }), 'approvals')
+    expect(approvals(['gil', 'gus'], ['gil'])).toMatchObject({ from: 'garden', insteadOf: ['finance'] })
+    const alone = approvals(['gil'], ['gil'])
+    expect(alone).toMatchObject({ from: 'finance', alone: false })
+    expect(alone.insteadOf).toBeUndefined()
   })
 
   it('goes by the last thing each person said, and waits for whoever asked for changes', () => {

@@ -1,6 +1,7 @@
 import { withoutBindings } from './bindings.ts'
 import { digestOf } from './files.ts'
-import { decides, Handbook, idFrom, policiesIn, type Article, type Chapter, type Id, type Origin, type Part, type Policy, type Procedure } from './model.ts'
+import { regularMeetingsOf } from './meeting-days.ts'
+import { decides, Handbook, idFrom, policiesIn, type Article, type Chapter, type Id, type Origin, type Part, type Passage, type Policy, type Procedure } from './model.ts'
 
 /**
  * Rules that come from another organization. There are two ways they do, and
@@ -204,6 +205,7 @@ export const follow = (handbook: Handbook, { name, version, handbook: all }: Sen
         ...section,
         ...(section.policy ? { policy: names.get(section.policy) ?? section.policy } : {}),
         ...(section.also ? { also: section.also.map((policy) => names.get(policy) ?? policy) } : {}),
+        ...(section.passages ? { passages: renamedPassages(section.passages, names) } : {}),
       })),
       from,
     })
@@ -221,6 +223,7 @@ export const follow = (handbook: Handbook, { name, version, handbook: all }: Sen
       ...(chapter.parts ? { parts: renamedParts(chapter.parts, names) } : {}),
       ...(chapter.policy ? { policy: names.get(chapter.policy) ?? chapter.policy } : {}),
       ...(chapter.also ? { also: chapter.also.map((policy) => names.get(policy) ?? policy) } : {}),
+      ...(chapter.passages ? { passages: renamedPassages(chapter.passages, names) } : {}),
       from,
     })
     hold({ kind: 'chapters', id })
@@ -232,7 +235,8 @@ export const follow = (handbook: Handbook, { name, version, handbook: all }: Sen
     ...(ask.policy ? { policy: names.get(ask.policy) } : {}),
     ...(ask.procedure ? { procedure: procedureNames.get(ask.procedure) } : {}),
   }))
-  handbook.origins[from] = { id: from, name, kind: 'parent', ...(version ? { version } : {}), holds, ...(asks?.length ? { asks } : {}) }
+  const meetings = regularMeetingsOf(theirs)
+  handbook.origins[from] = { id: from, name, kind: 'parent', ...(version ? { version } : {}), holds, ...(asks?.length ? { asks } : {}), ...(meetings.length > 0 ? { meetings } : {}) }
 }
 
 /** Stop following a parent: what was its is gone from here, and what was made one's own stays. */
@@ -245,12 +249,22 @@ export const stopFollowing = (handbook: Handbook, id: Id): void => {
   else delete handbook.origins[id]
 }
 
+/** The passages of some words, with the policies read from them called what they are called here. */
+const renamedPassages = (passages: readonly Passage[], names: ReadonlyMap<Id, Id>): Passage[] =>
+  passages.map((passage) => ({
+    ...passage,
+    ...(passage.policy ? { policy: names.get(passage.policy) ?? passage.policy } : {}),
+    ...(passage.also ? { also: passage.also.map((policy) => names.get(policy) ?? policy) } : {}),
+    ...(passage.readWith ? { readWith: passage.readWith.map((policy) => names.get(policy) ?? policy) } : {}),
+  }))
+
 /** A document's parts, with the policies read from them called what they are called here. */
 const renamedParts = (parts: readonly Part[], names: ReadonlyMap<Id, Id>): Part[] =>
   parts.map((part) => ({
     ...part,
     ...(part.policy ? { policy: names.get(part.policy) ?? part.policy } : {}),
     ...(part.also ? { also: part.also.map((policy) => names.get(policy) ?? policy) } : {}),
+    ...(part.passages ? { passages: renamedPassages(part.passages, names) } : {}),
     ...(part.parts ? { parts: renamedParts(part.parts, names) } : {}),
   }))
 

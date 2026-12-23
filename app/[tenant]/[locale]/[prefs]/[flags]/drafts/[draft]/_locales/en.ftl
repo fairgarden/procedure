@@ -102,6 +102,7 @@ start-with-item = Start With “{ $title }”
 go-on-with = Go On: { $title }
 being-written = { $name } is still writing this. You can read it as it is now.
 read-draft = Read or Print It
+print-to-sign = Print “{ $title }” to Sign
 something-else = Something That Is Not Here
 so-far = Everything written so far
 so-far-note = { $procedures ->
@@ -626,6 +627,20 @@ local-example-none = Nothing
 local-example-library = An example: { $title }
 local-example-ours = Ours: { $title }
 local-add = Add to the List
+# Beside a list of what is on everybody's checklist, to pick one of.
+local-instead = Put yours in place of one everybody has
+local-instead-note = Everybody’s checklist has these. The groups that follow you see yours instead, with what you suggest they start from.
+local-instead-pick = Choose one
+local-instead-add = Put Ours There
+# { $title } is an item of everybody's checklist: "Your committees".
+local-instead-of = In place of “{ $title }”, which everybody else has.
+local-committees = The committees you suggest
+local-committees-note = Each group picks from these, and can add its own. Its members create a member committee by a vote. Its bylaws create an organization committee, whose head has a seat on the executive committee. Clear a name to take one off.
+local-committee-name = Committee
+local-committee-purpose = What it does
+local-committee-seat = What kind is it?
+local-committee-unseated = Member committee
+local-committee-seated = Organization committee
 
 ## The organizations affiliated with this one, and what in the documents makes them so
 
@@ -720,15 +735,23 @@ chapter-intro = Introduction
 chapter-owner = Changes are approved by
 # In a list with the committees: whoever has a vote, at a meeting.
 chapter-owner-everyone = Everyone who votes, at a meeting
+# In the same list: the board and not its executive committee. { $board } is what the board is called.
+chapter-owner-board = Only the { $board }, which adopts it
+chapter-kind = What kind is it?
+# A box to tick, on a chapter.
+chapter-is-program = A program: something you put on for people
 chapter-empty = Nothing in it yet.
 move-to = Chapter
 add-chapter = Add a Chapter
 new-chapter = New chapter
-committees-note = A committee does a part of the group's work. It can look after chapters of the policies and procedures besides, which are given to it under Chapters. Each starts with a head.
+committees-note = A committee does a part of the group's work. It can look after chapters of the policies and procedures besides, which are given to it under Chapters. Each has a head, whom it chooses itself unless the { $voters } elect one.
 committee-name = Name
-committee-of = Whose committee is it?
-committee-of-organization = The organization's: it answers to everyone who votes
-committee-of-board = The board's: it does a part of the board's work, and answers to the board
+committee-made-by = What kind is it?
+# Beside the kinds, for one that nothing says it of yet.
+committee-made-by-unsaid = Not said yet
+committee-made-by-note = The bylaws create an organization committee, and give it a power that others do not have, such as a seat for its head on the executive committee. Any other is created by a vote, with no change to the bylaws. A task force is for a single job.
+committee-reports-by = When does it report by?
+committee-reports-by-note = It is done once it has reported.
 committee-purpose = What it is for
 committee-handles = What does it handle?
 committee-handles-note = A line for each: booking the hall, keeping the tool shed, spending up to its budget.
@@ -742,6 +765,11 @@ new-committee = New committee
 new-committee-example = Membership Committee
 add-committee = Add a Committee
 pnp-approvals = Approvals a change takes, for each part it touches
+# Of a change that one committee hands to another, as an events committee does to a programs committee.
+pnp-referred = When a committee refers a change to another one, who approves it?
+pnp-referred-note = Either way, the other one writes it, and the first can take it back until it is adopted.
+pnp-referred-back = The committee that referred it, once it is written
+pnp-referred-decide = The committee it was referred to, in its place
 
 ## Examples to start from
 starters-title = Something else
@@ -836,6 +864,9 @@ problem-set-by-unknown = It says { $what } sets what it leaves open, which is no
 problem-routine-twice = Another policy has a routine called { $what } too. Give one of them another name.
 problem-routine-without-procedure = Nothing says how “{ $what }” is done yet. Whoever it is left to can adopt a procedure that carries it out.
 problem-carries-out-unknown = It says it carries out { $what }, which is no routine a policy here sets.
+problem-question-unplaced = Nobody would be asked “{ $what }”: the words of the form have no place for it.
+problem-question-without-options = “{ $what }” has nothing to pick from.
+problem-question-after-nothing = “{ $what }” is asked only after an answer that nobody can have given by then.
 problem-budget-without-year = It has lines of a budget, and no fiscal year that it is for.
 problem-budget-off-fiscal-year = Its year starts on { $what }, which is not when the fiscal year starts. A budget covers one whole fiscal year.
 problem-budget-without-fiscal-year = Nothing says when the fiscal year starts. Say so, and each budget is held to it.
@@ -844,7 +875,7 @@ problem-budgets-kept = { $what } is older than the budget before the newest. The
 problem-spending-rule-unknown = It says who approves spending for { $what }, which is no committee here.
 problem-spending-rule-twice = Another policy says who approves spending for { $what } too. A committee has one rule for it.
 problem-spending-rule-kind = A rule on who approves a committee's spending answers with who: make it a choice.
-problem-budget-spender-unknown = { $what } is no position or committee here. A task force can have it until it reports; otherwise name a role.
+problem-budget-spender-unknown = { $what } is no position, committee or task force here. Name one there is, or take it off once a task force has reported.
 problem-standard-twice = Another policy says it fills “{ $what }” too. Only one can: the services would not know which to ask.
 problem-standard-kind = “{ $what }” asks a different kind of question than this policy answers, so the services could not read its answer.
 problem-standard-untold = It fills a standard policy, and the services that ask it never tell it these: { $what }. Without them its answer is always no.
@@ -880,6 +911,54 @@ problem-chapter-unknown-content = Something in it is gone.
 problem-section-empty = The section “{ $what }” is empty.
 problem-section-unknown-policy = The section “{ $what }” is a policy that is gone.
 problem-section-also-without-words = The section “{ $what }” has more than one policy and no words of its own. Only a section with words can have more, each read from them.
+problem-passage-not-in-words = “{ $what }” is about words that are not here any more. Put the words back, or take it out.
+problem-passage-unknown-policy = “{ $what }” goes with a policy that is not here.
+problem-passage-without-rule = “{ $what }” has a page of its own, and no policy says how it is read.
+problem-passage-named-twice = Two pieces of the same words are both kept as “{ $what }”.
 problem-inconsistency-twice = “{ $what }” is noted twice as an inconsistency.
 problem-inconsistency-unknown-policy = The inconsistency “{ $what }” is about a policy that is gone. If taking it out resolved it, mark it resolved.
 problem-policies-disagree = In “{ $what }”, it has { $says } decide, and “{ $other }” has { $otherSays }. Both are your own: change one, or note it as an inconsistency to resolve later.
+
+# On the page of a draft that an app wrote for its author.
+written-in = Written in { $app ->
+    [members] Members
+    [id] Accounts
+   *[other] { $name }
+}, where its author let it write drafts.
+
+## One program
+
+program-answers = Change Your Answers
+program-runs-by = What it runs by
+program-about = Its name, and who runs it
+program-about-note = What it is called, what it is, and the committee behind it.
+program-more = Add to it
+program-more-note = Something else that is done for it, step by step.
+program-end = End it
+program-end-note = When it is over for good.
+program-end-about = Its policies and procedures go with it. What it was stays in your past versions.
+# { $title } is what the program is called.
+program-end-button = End { $title }
+program-title = What is it called?
+program-what = What is it?
+program-keeper = Which committee runs it?
+program-keeper-note = It approves every change to it. Handing it to another committee takes both, and whoever leads.
+program-no-committee = None of them
+
+## Leaving it to another committee
+
+# { $from } and { $to } are committees, by name; { $name } is who wrote it down.
+referred = The { $from } referred this to the { $to }, on { DATETIME($date, dateStyle: "medium") } ({ $name }).
+referred-decides = They write it, and theirs is the approval it takes.
+# { $from } is the committee that referred it.
+referred-comes-back = They write it, and it comes back to the { $from } to approve.
+refer-take-back = Take It Back
+refer = Refer it to another committee
+refer-note = They write it for you, as a programs committee does for the others.
+refer-about = They can write in this draft from then on. What comes of it is still your committee's to approve, and you can take it back until it is adopted.
+refer-about-decides = They can write in this draft from then on, and approve it in your committee's place. You can take it back until it is adopted.
+refer-from = Which committee refers it?
+refer-to = To which one?
+refer-button = Refer It
+# After who has approved: { $committee } is the committee, or committees, by name.
+need-instead-of = In place of the { $committee }, which referred it.

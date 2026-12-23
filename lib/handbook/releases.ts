@@ -36,6 +36,8 @@ const othersOf = (question: Question): unknown[] => {
       return [String(question.min), String(question.max)]
     case 'rows':
       return question.value.length > 0 ? [[]] : []
+    case 'time':
+      return ['09:00']
     default:
       return []
   }

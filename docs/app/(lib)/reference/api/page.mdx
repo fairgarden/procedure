@@ -19,6 +19,7 @@ organization that follows this one signs for itself, and may read `/handbooks/cu
 | `GET /revisions/{name}/bundle` | The OPA bundle itself |
 | `POST /policyreviews` | [Ask a policy](/overview/compiled#asking) |
 | `POST /signatures` | An affiliate [signing a policy that binds it](/overview/binding#between-two-sites), from its own service |
+| `POST /securityevents` | Members saying that somebody has to [sign in again](/overview/signing-in#signing-in-again), since what they are has changed |
 | `POST /policydeliveries` | A service asking which version is in force, or an organization this one follows [saying it has another](/overview/following) |
 | `POST /policybundles` | One of this organization's own services that was told, [fetching its part of the policy](/overview/delivering) |
 | `POST /keyrotations` | Replace the keys it signs in with, with `FG_OPERATOR_TOKEN` |

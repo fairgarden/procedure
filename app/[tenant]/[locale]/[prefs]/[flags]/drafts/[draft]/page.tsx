@@ -8,10 +8,10 @@ import type from '@fairgarden/design/utils/type.module.css'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { baseHandbook, draftHandbook, findDraft, historyOf, isFinished, progressOf } from '@fairgarden/procedure/lib/drafts'
 import { draftOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
-import { committeeRef, type KnownGroups, knownIn } from '@fairgarden/procedure/lib/groups'
-import { capitalize } from '@fairgarden/procedure/lib/handbook/english'
+import { BOARD, committeeRef, groupName, type KnownGroups, knownIn } from '@fairgarden/procedure/lib/groups'
+import { capitalize, listInEnglish } from '@fairgarden/procedure/lib/handbook/english'
 import { leadOf } from '@fairgarden/procedure/lib/handbook/bodies'
-import { LEAD_APPROVES, type Need } from '@fairgarden/procedure/lib/handbook/approval'
+import { BOARD_APPROVES, LEAD_APPROVES, type Need } from '@fairgarden/procedure/lib/handbook/approval'
 import { listedIn } from '@fairgarden/procedure/lib/checklist-page'
 import { changesBetween } from '@fairgarden/procedure/lib/handbook/changes'
 import { candidatesIn, isOpen, oursIn } from '@fairgarden/procedure/lib/handbook/checklist'
@@ -20,14 +20,17 @@ import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import { readersBetween } from '@fairgarden/procedure/lib/handbook/readers'
 import { goesToRepository, isFixed } from '@fairgarden/procedure/lib/handbook/repository'
 import { inconsistenciesOf, settledSince } from '@fairgarden/procedure/lib/handbook/inconsistencies'
+import { foundersIn } from '@fairgarden/procedure/lib/handbook/library/founding'
 import { inOrder } from '@fairgarden/procedure/lib/handbook/placement'
 import { problemsIn } from '@fairgarden/procedure/lib/handbook/structure'
 import { suggest, suggestOurs } from '@fairgarden/procedure/lib/handbook/suggest'
 import type { Place } from '@fairgarden/procedure/lib/href'
 import { Link } from '@fairgarden/procedure/lib/link'
-import { namesOf, adHocGroupsOf } from '@fairgarden/procedure/lib/people'
+import { adHocGroupsOf, bodiesOn, namesOf } from '@fairgarden/procedure/lib/people'
 import { BY_REPOSITORY } from '@fairgarden/procedure/lib/repository'
 import { pullOf } from '@fairgarden/procedure/lib/pulls'
+import { refersFor } from '@fairgarden/procedure/lib/referrals'
+import { ReferForm } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Referring'
 import { Checks } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Checks'
 import { ReadByShort } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/ReadBy'
 import { DraftDetails } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/DraftDetails'
@@ -49,7 +52,7 @@ import { countOf, updatesIn } from '@fairgarden/procedure/lib/handbook/updates'
 import { asTheyAre, keptIn } from '@fairgarden/procedure/lib/kept'
 import { LocaleDrafts } from '../_locales'
 import { LocaleDrafts as LocaleDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
-import { catchUp, moveDraft, saveDetails, saveReview, saveScope, saveVersion, saveVote, sendAlso, writeProcedure } from '../actions'
+import { catchUp, moveDraft, referDraft, saveDetails, saveReview, saveScope, saveVersion, saveVote, sendAlso, writeProcedure } from '../actions'
 import { settlingOf } from './settling'
 import styles from './draft.module.css'
 
@@ -67,11 +70,17 @@ async function NeedItem({ need, known, names, inForce: { organization, policies 
   let label
   let detail
   if (need.kind === 'approvals') {
-    const group = await groupInSentence(need.from === LEAD_APPROVES ? leadOf(organization) : committeeRef(need.from), known)
+    const group = await groupInSentence(need.from === LEAD_APPROVES ? leadOf(organization) : need.from === BOARD_APPROVES ? BOARD : committeeRef(need.from), known)
     label = <LocaleDraft.NeedApprovals needed={need.needed} group={group} />
     detail = (
       <>
         {need.given.length > 0 ? called(need.given) : <LocaleDraft.NeedApprovalsGiven given={0} needed={need.needed} />}
+        {need.insteadOf ? (
+          <>
+            {' '}
+            <LocaleDraft.NeedInsteadOf committee={listInEnglish(need.insteadOf.map((id) => groupName(committeeRef(id), known) ?? id), 'and')} />
+          </>
+        ) : null}
         {need.alone ? (
           <>
             {' '}
@@ -317,8 +326,10 @@ const REVIEWED = {
  */
 export default async function DraftPage({ params }: Props) {
   const { site, place, standing, draft, editable } = await draftOf(params)
+  // The documents it has, and the same with what its checklist goes by: only the first is what it changes.
+  const own = await draftHandbook(draft)
   const [handbook, progress, history, adHoc, kept, pull] = await Promise.all([
-    draftHandbook(draft).then((written) => asTheyAre(site.tenant, written)),
+    asTheyAre(site, own),
     progressOf(draft),
     historyOf(draft),
     adHocGroupsOf(site.tenant),
@@ -337,6 +348,7 @@ export default async function DraftPage({ params }: Props) {
     ...history.flatMap(({ author, contributors }) => [author, ...contributors]),
     ...reviews.map(({ person }) => person),
     ...(draft.scopeBy ? [draft.scopeBy] : []),
+    ...draft.referrals.map(({ by }) => by),
   ], await Locale.Unnamed.text())
   names.set(BY_REPOSITORY, await LocaleDrafts.AnUpdate.text())
   // The draft's own, for a blank slate: there is none in force to go by.
@@ -346,18 +358,24 @@ export default async function DraftPage({ params }: Props) {
   const known = knownIn({ ...handbook, committees: { ...progress.current.committees, ...handbook.committees } }, adHoc)
   const finished = isFinished(draft)
   // Where what it changes is kept, which is the one thing about it that is any different.
-  const toRepository = goesToRepository(handbook)
+  const toRepository = goesToRepository(own)
   // What it goes by that is not there, and nobody has said may be.
   const needed = (draft.state !== 'adopted' && draft.state !== 'closed' && toRepository && pull?.needs) || []
   const behind = !finished && draft.base !== (progress.inForce?.commit ?? null)
   const options = groupsIn(known).map((group) => ({ value: group, label: <GroupName group={group} known={known} /> }))
-  const mine = draft.groups.filter((group) => standing.groups.includes(group))
+  const mine = bodiesOn(draft).filter((group) => standing.groups.includes(group))
+  // What somebody's own committee can leave to another: of those in force, which is whose approval counts.
+  const refers = await refersFor(site.tenant, progress.current, standing)
+  const committeeName = (id: string) => groupName(committeeRef(id), known) ?? id
+  const asOption = (id: string) => ({ value: id, label: committeeName(id) })
+  const referring = refers.filter((id) => !draft.referrals.some(({ from }) => from === id))
+  const elsewhere = Object.keys(progress.current.committees).filter((id) => referring.length > 1 || id !== referring[0])
   const saved = draft.head !== null && draft.head !== draft.base
   const move = moveDraft.bind(null, place, draft.id, await LocaleDraft.VersionSent.text())
-  const inSentence = new Map(await Promise.all(draft.groups.concat(history.flatMap(({ group }) => group ?? [])).map(async (group) => [group, await groupInSentence(group, known)] as const)))
+  const inSentence = new Map(await Promise.all(bodiesOn(draft).concat(history.flatMap(({ group }) => group ?? [])).map(async (group) => [group, await groupInSentence(group, known)] as const)))
 
   // What is wrong with it as it is now, rather than when it was last saved.
-  const errors = finished || !editable ? [] : problemsIn(handbook).filter(({ level }) => level === 'error')
+  const errors = finished || !editable ? [] : problemsIn(own).filter(({ level }) => level === 'error')
   const written = saved || draft.working !== null
   // What it settles and is not in force yet is still being drafted.
   const listed = listedIn(handbook, draft.id, progress.current)
@@ -409,6 +427,7 @@ export default async function DraftPage({ params }: Props) {
         {written ? <LocaleDraft.GoOnWith title={open.item.title} /> : <LocaleDraft.StartWithItem title={open.item.title} />}
       </Button>
     ) : null
+  const founding = handbook.pnp.chapters.find(({ policies }) => policies.some((id) => foundersIn(handbook.policies[id]).length > 0))
   // Among the ways to write, for somebody who is writing; and to read, for anybody else.
   const agent = (
     <Button render={<Link href={`/drafts/${draft.id}/agent`} />} nativeButton={false}>
@@ -420,6 +439,12 @@ export default async function DraftPage({ params }: Props) {
       <Button render={<Link href={`/print/all?draft=${draft.id}`} />} nativeButton={false}>
         <LocaleDraft.ReadDraft />
       </Button>
+      {/* For those it names to sign, where they meet to adopt it. */}
+      {founding && !progress.current.pnp.chapters.some(({ id }) => id === founding.id) ? (
+        <Button render={<Link href={`/print/chapters/${founding.id}?draft=${draft.id}`} />} nativeButton={false}>
+          <LocaleDraft.PrintToSign title={founding.title} />
+        </Button>
+      ) : null}
       {/* Before anything is in force, all of it is new. */}
       {progress.inForce ? (
         <Button render={<Link href={`/drafts/${draft.id}/changes`} />} nativeButton={false}>
@@ -521,6 +546,11 @@ export default async function DraftPage({ params }: Props) {
         <Alert status="info" statusLabel={<Locale.StatusInformation />} title={<LocaleDraft.ClosedTitle />} />
       ) : null}
       <Prose>{draft.summary ?? undefined}</Prose>
+      {draft.via ? (
+        <Note>
+          <LocaleDraft.WrittenIn app={draft.via.app} name={capitalize(draft.via.app)} />
+        </Note>
+      ) : null}
       {toRepository && !finished ? (
         <Note>
           {handbook.repository?.public ? <LocaleDraft.PublicDraft /> : <LocaleDraft.ProtectedDraft />}
@@ -537,6 +567,19 @@ export default async function DraftPage({ params }: Props) {
           ))}
         </Note>
       ) : null}
+      {draft.referrals.map(({ from, to, by, at }) => (
+        <Stack key={from} tight>
+          <Note>
+            <LocaleDraft.Referred from={committeeName(from)} to={committeeName(to)} name={nameOf(by)} date={localTo(organization, new Date(at))} />{' '}
+            {progress.current.pnp.changes.referredDecide ? <LocaleDraft.ReferredDecides /> : <LocaleDraft.ReferredComesBack from={committeeName(from)} />}
+          </Note>
+          {!finished && refers.includes(from) ? (
+            <OneButton action={referDraft.bind(null, place, draft.id)} intent={`back:${from}`}>
+              <LocaleDraft.ReferTakeBack />
+            </OneButton>
+          ) : null}
+        </Stack>
+      ))}
       {behind ? (
         <Section title={<LocaleDraft.BehindTitle />}>
           <Note>
@@ -633,11 +676,11 @@ export default async function DraftPage({ params }: Props) {
 
       {changing && written ? (
         <Section title={<LocaleDraft.ChangedSoFar />}>
-          <ChangedSoFar draft={draft.id} before={await baseHandbook(draft)} handbook={handbook} />
+          <ChangedSoFar draft={draft.id} before={await baseHandbook(draft)} handbook={own} />
         </Section>
       ) : null}
 
-      {written && !finished && !(toRepository && handbook.repository?.public) ? <WhoReads draft={draft.id} before={progress.current} handbook={handbook} /> : null}
+      {written && !finished && !(toRepository && handbook.repository?.public) ? <WhoReads draft={draft.id} before={progress.current} handbook={own} /> : null}
 
       {finished ? <Stack row>{reading}</Stack> : null}
 
@@ -800,6 +843,12 @@ export default async function DraftPage({ params }: Props) {
 
           {checking ? null : said}
         </Fold>
+        {editable && referring.length > 0 && elsewhere.length > 0 ? (
+          <Fold value="refer" title={<LocaleDraft.Refer />} note={<LocaleDraft.ReferNote />}>
+            <Note>{progress.current.pnp.changes.referredDecide ? <LocaleDraft.ReferAboutDecides /> : <LocaleDraft.ReferAbout />}</Note>
+            <ReferForm key={draft.referrals.length} action={referDraft.bind(null, place, draft.id)} from={referring.map(asOption)} to={elsewhere.map(asOption)} />
+          </Fold>
+        ) : null}
         {editable ? (
           <Fold value="about" title={<LocaleDraft.EditDetails />} note={<LocaleDraft.EditDetailsNote />}>
             <DraftDetails action={saveDetails.bind(null, place, draft.id)} groups={options} submit={<LocaleDraft.SaveDetails />} draft={draft} />

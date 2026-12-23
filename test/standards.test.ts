@@ -43,7 +43,7 @@ describe('a standard policy', () => {
   it('is named the same everywhere, and filled by what the checklist’s templates write', () => {
     expect(STANDARDS.map(({ name }) => name)).toContain('membership.fairgarden.org/policies/good-standing')
     // Each module's, as the service that asks it.
-    expect(new Set(STANDARDS.map(({ name }) => name.split('.')[0]))).toEqual(new Set(['membership', 'growth', 'documents', 'www', 'procedure', 'finances', 'donations', 'meetings', 'events', 'operations', 'projects', 'authorities', 'staff', 'programs', 'delivery']))
+    expect(new Set(STANDARDS.map(({ name }) => name.split('.')[0]))).toEqual(new Set(['membership', 'growth', 'documents', 'www', 'procedure', 'finances', 'donations', 'meetings', 'events', 'operations', 'projects', 'authorities', 'staff', 'programs', 'delivery', 'accounts']))
     const filled = standardsIn(written())
     expect(Object.fromEntries([...filled].map(([standard, policy]) => [standard, policy.id]))).toMatchObject({
       'membership.fairgarden.org/policies/joining': 'becoming-a-member',
@@ -93,7 +93,8 @@ describe('a standard policy', () => {
     const rego = linked(files).get('org.fairgarden.membership.policies.joining')!
     expect(rego).toContain('import data.handbook["maple-street-garden"].policies["becoming-a-member"] as answer_1')
     expect(rego).toContain('# entrypoint: true')
-    expect(rego).toContain('decision := answer if answer := answer_1.decision with input as told')
+    // One it cannot answer yet is a no, not nobody having said: a service would go by its own rule otherwise.
+    expect(rego).toContain('decision := answer if {\n\tanswer := answer_1.decision with input as told\n} else := {"allow": false')
     // The organization's own namespace is its root; the build adds the standards'.
     expect(JSON.parse(files.get('.manifest')!).roots).toEqual(['handbook/maple-street-garden'])
   })

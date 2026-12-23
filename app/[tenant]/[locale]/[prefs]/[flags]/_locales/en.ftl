@@ -48,11 +48,16 @@ theme-dark = Dark
 
 nav-in-force = In force
 nav-changing = Changing it
+# In the sidebar, under the name of an organization that this one follows: what it has changed, and nobody here has looked over yet.
+nav-parent-changes = What changed
 nav-overview = Overview
 nav-policies-and-procedures = Policies and procedures
+nav-programs = Programs
 nav-bylaws = Bylaws
 nav-drafts = Drafts
 nav-structure = Positions and groups
+# The other services the group uses, which go by these documents.
+nav-apps = Apps
 nav-updates = Updates
 updates-count = { $count ->
     [one] { $count } update to look over
@@ -91,6 +96,22 @@ inconsistencies-row-none = None noted. An AI agent can look for them.
 disagreement-title = { $policy } and { $other }
 disagreement-says = In “{ $example }”, { $policy } has { $says } decide, and { $other } has { $otherSays }.
 disagreement-other = The other:
+# A regular meeting on the same day as another that some of the same people go to.
+clashes-title = { $count ->
+    [one] A meeting to move to another day
+   *[other] { $count } meetings to move to another day
+}
+clashes-about = Somebody who has to be at both would have to choose. Pick another day, or ask for the other to move.
+clash-ours = Yours is on { $when }.
+# Variables:
+#   $name (String) - An organization this one is a part of.
+#   $who (String) - Whose meeting it is there: members, or its board.
+#   $when (String) - "the first Tuesday of every month, from 6:30 pm to 7:30 pm"
+clash-theirs = { $who ->
+    [board] At { $name }, the board meets on { $when }.
+   *[members] At { $name }, the members meet on { $when }.
+}
+clash-own = “{ $title }” says it is on { $when }.
 # Keeping a policy up to date: when it changed, and when somebody last read it and said that it is right.
 upkeep-title = Keeping it up to date
 upkeep-changed = It was last changed on { DATETIME($date, dateStyle: "long") }, in version { $number }: “{ $title }”.
@@ -148,7 +169,7 @@ sign-in = Sign In
 # The page for somebody who signed in, and is not a member as far as this site
 # was told.
 members-only = This is for members
-members-only-lede = Only members can read the bylaws, the policies and the drafts here.
+members-only-lede = Only members, and whoever they have advise them, can read the bylaws, the policies and the drafts here.
 # Variables:
 #   $who (String) - The address they signed in with, or their name.
 members-only-who = You are signed in as { $who }, and this site was not told that you are a member.
@@ -318,6 +339,10 @@ procedures-empty = No policies or procedures have been adopted yet.
 article-number = Article { $number }
 # A section of the bylaws, as they are cited: Section 2.3.
 section-number = Section { $article }.{ $number }
+# One item of a list in it.
+section-item-number = Section { $article }.{ $number }, item { $item }
+# The same, under a document's own heading: (D) GARDEN USE, item 7.
+heading-item-number = { $heading }, item { $item }
 chapter-number = Chapter { $number }
 procedure-number = Procedure { $chapter }.{ $number }
 policy-number = Policy { $chapter }.{ $number }
@@ -365,6 +390,10 @@ for-keepers = For whoever keeps the site
 looked-after-by = Looked after by the { $committee }
 # Of a chapter, such as the budget. $voters is whoever votes at its meetings: members, or directors.
 adopted-by-voters = Adopted by the { $voters }, who vote on every change to it.
+# { $board } is what the board is called. Not even its executive committee changes this for it.
+adopted-by-board = Adopted by the { $board }, which makes every change to it itself.
+# Of a chapter, before who looks after it.
+is-program = A program.
 nobody-looks-after = Looked after by the executive committee
 starts-when = Starts when
 # Before how often: "Done every year".
@@ -374,6 +403,12 @@ why = Why
 if-not = If not:
 go-to-step = Go to step { $number }.
 stops-here = It ends there.
+# On a policy's page, under the words it is read from. A link to where they are comes after it.
+adopted-in = As adopted, in
+# Over what a policy does, under the words it is read from.
+how-it-is-read = How it is read
+how-it-is-read-lede = Only the words above are binding. What follows is how they are read here, and used.
+also-read = Also read from these words
 used-in = Used in
 not-used = No procedure uses it yet.
 
@@ -401,6 +436,7 @@ pnp-change-approvals = { $count ->
     [one] A change takes the approval of { $count } person who looks after each part it touches, and did not write it.
    *[other] A change takes the approval of { $count } people who look after each part it touches, and did not write it.
   }
+pnp-referred-decide = Where a committee refers a change to another one, that one's approval is what it takes, in place of its own.
 pnp-under-bylaws = Where this document and the bylaws disagree, the bylaws are followed.
 pnp-affiliates-within = { $days ->
     [one] An affiliated organization looks over a change to these documents, and goes by it, within { $days } day.
@@ -446,6 +482,12 @@ read-rego-tests = Read its tests
 hide-rego-tests = Hide its tests
 rego-of = Rego of { $title }
 download-bundle = Download the Bundle
+# For a policy that another app shows people, for whoever looks after that app.
+change-in = Change It in { $app ->
+    [members] Members
+    [id] Accounts
+   *[other] { $name }
+}
 
 ## Past versions
 
@@ -478,6 +520,10 @@ structure-lede = The parts there are in running your organization, and the bodie
 structure-who = This says what there is, and not who has it. Another service, such as the one you sign in with, says which position is whose, by its name here.
 you-hold = You hold: { $positions }
 you-hold-nothing = You hold no position here.
+# For somebody from outside who helps the organization: on its first page, and in place of what they hold.
+you-advise = You're an advisor here: you read what members read, and write drafts. Members decide what becomes of them.
+advisors = Advisors
+advisors-note = They help from outside the organization. They read what members read and write drafts, and have no vote or approval in any of it. Whoever lets people join can end that at any time, where the members are listed.
 # The part that answers whose something is to do.
 whose-is-it = Whose is it?
 whose-is-it-note = Pick something that has to be done, and see which role it is for.
@@ -489,13 +535,19 @@ board-note = Its directors look after the organization between meetings, and app
 # { $positions } is a list of titles.
 also-on = And, as officers: { $positions }
 executive-of-board-note = It acts for the board between the board's meetings.
-# { $name } is what the board is called.
-of-the-board = A committee of the { $name }, which it answers to.
 executive-note = It acts between meetings, and approves changes to what no committee looks after.
 no-positions = None yet. A draft adds them, under Positions and committees.
 committees = Committees
 committees-note = A committee does a part of the group's work: the tool shed, the events, the books. Some look after a part of the policies and procedures besides, and then their approval is needed to change it.
 no-committees = There are no committees in the documents yet.
+kind-organization = Organization committee
+# { $voter } is what somebody who votes is called: "Member", "Resident".
+kind-member = { $voter } committee
+kind-member-task-force = { $voter } task force
+kind-board = Board committee
+kind-board-task-force = Board task force
+kinds-note = The bylaws create an organization committee. The { $voters } create any other by a vote.
+kinds-with-board-note = The bylaws create an organization committee. The { $voters } create a { $voter } committee by a vote, and the board creates a board committee for a part of its own work.
 # The chapters a committee looks after.
 looks-after = Looks after, in the policies and procedures: { $chapters }
 # Before a list of what a committee does.
@@ -508,16 +560,23 @@ affiliates = Affiliated organizations
 affiliates-note = They go by your documents as well. What each is to you is set out in them.
 # Before the heading that says so: "Licensee, as set out in:" License Agreement.
 affiliation-set-in = { $name }, as set out in:
-ad-hoc = Task forces and working groups
-ad-hoc-note = A task force is brought together for one thing, and ends when that is done. A working group goes on looking after something, such as a tutorial. Neither approves changes, and neither is in the documents.
+task-forces = Task forces
+task-forces-note = A task force is for a single job, and is done once it has reported on it. The { $voters } create one by a vote.
+task-forces-with-board-note = A task force is for a single job, and is done once it has reported on it. The { $voters } create one by a vote, and so can the board.
+no-task-forces = There are none right now.
+reports-by = Reports by { DATETIME($date, dateStyle: "long") }
+# In a draft, where whoever creates it votes on it.
+start-task-force = Propose one
+task-force-done = It Has Reported
+# What the draft is called that takes it off the list. { $name } is a task force: "Fence Task Force".
+task-force-done-title = { $name } has reported
+ad-hoc = Working groups
+ad-hoc-note = A working group looks after something for as long as it needs looking after, such as a tutorial. Anybody here can start one: it is in no document, and approves nothing.
 no-ad-hoc = There are none right now.
-kind-task-force = Task force
-kind-working-group = Working group
 membership = Everyone who votes
 membership-note = Everyone in good standing, as Members knows them.
 end-group = End This Group
 new-ad-hoc = Start one
-ad-hoc-kind = What kind of group?
 ad-hoc-name = Name
 ad-hoc-purpose = What it is for
 create-ad-hoc = Create It
@@ -528,6 +587,12 @@ who-does-what = Who does what
 print-note = Your browser prints this, or saves it as a PDF.
 print-page = Print This
 print-draft = Draft, not in force
+print-chapter = Print this chapter
+# The title of one chapter printed by itself: "Founding agreement of Maple Street Garden".
+chapter-of = { $chapter } of { $organization }
+founders-sign = Signed by
+founders-sign-note = Each of the people it names signs beside their own name, on the day that they adopt it.
+signed-date = Date
 print-as-of = Version { $number }, in force from { DATETIME($date, dateStyle: "long") }
 
 ## Finding one
@@ -536,6 +601,15 @@ find = Find a policy or a procedure
 find-example = refunds, keys, who can spend
 find-clear = Clear
 find-none = Nothing is about that. Try another word for it.
+
+## Whoever there is, where a form asks who does something
+
+who-show = Show who there is
+who-positions = Positions
+who-committees = Committees
+who-groups = Everyone together
+who-others = In other steps
+who-none = Nobody here is called that yet. It is written as you typed it.
 
 ## A link to what is not there
 
@@ -691,3 +765,15 @@ page-previous = Previous
 page-next = Next
 page-number = Page { $number }
 page-of = Page { $number } of { $count }
+
+## Programs
+
+programs = Programs
+programs-lede = What you put on for people, who runs each, and how it is done.
+programs-none = None are written down yet. A program is something you put on again and again: concerts, workshops, workdays, a mentor for whoever is new.
+start-program = Start a Program
+# { $committee } is its name: "Events Committee".
+program-run-by = Run by the { $committee }
+program-run-by-nobody = Run by the executive committee
+# { $often } is in the documents' own words: "every week from May to October".
+program-held = Held { $often }

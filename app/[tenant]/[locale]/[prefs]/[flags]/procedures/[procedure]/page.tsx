@@ -3,6 +3,7 @@ import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[fla
 import { inForce } from '@fairgarden/procedure/lib/drafts'
 import { homesOf } from '@fairgarden/procedure/lib/handbook/placement'
 import { inRepository, isFixed } from '@fairgarden/procedure/lib/handbook/repository'
+import { titledAs } from '@fairgarden/procedure/lib/page-title'
 import { ProcedureReference, ProcedureSteps } from '@fairgarden/procedure/lib/ui/Documents'
 import { RepositoryBadge } from '@fairgarden/procedure/lib/ui/InRepository'
 import { Page } from '@fairgarden/procedure/lib/ui/Page'
@@ -12,9 +13,7 @@ import { readerOf } from '@fairgarden/procedure/lib/viewer'
 
 type Props = { params: Promise<{ tenant: string; locale: string; procedure: string }> }
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { title: await Locale.PoliciesAndProcedures.text() }
-}
+export const generateMetadata = async ({ params }: Pick<Props, 'params'>): Promise<Metadata> => titledAs(params, 'procedures', (await params).procedure)
 
 /** One procedure in force: its steps, by itself for whoever is doing it, and how it is kept up to date. */
 export default async function ProcedurePage({ params }: Props) {
@@ -34,7 +33,7 @@ export default async function ProcedurePage({ params }: Props) {
       title={title}
     >
       <ProcedureSteps handbook={handbook} id={id} homes={homesOf(handbook)} hrefOf={(kind, thing) => `/${kind}/${thing}`} />
-      <UpkeepSection tenant={site.tenant} place={place} handbook={handbook} kind="procedures" id={id} title={title} writes={standing.drafts && !isFixed(handbook, thing)} />
+      <UpkeepSection tenant={site.tenant} place={place} handbook={handbook} kind="procedures" id={id} title={title} writes={standing.drafts && !isFixed(handbook, thing)} confirms={!standing.advisor} />
     </Page>
   )
 }

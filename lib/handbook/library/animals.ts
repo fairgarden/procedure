@@ -21,7 +21,7 @@ const ADOPTING: Starter = asked({
     { id: 'age', kind: 'number', label: 'How old does whoever takes it home have to be?', unit: 'years', min: 16, max: 30, value: 21 },
     { id: 'takes', kind: 'several', label: 'What else does it take?', options: options({ met: 'They met the animal, and so did everyone at home', allowed: 'Their home allows animals', references: 'Somebody was asked about them, such as a vet', vet: 'The animal has seen a vet, with its shots', fixed: 'The animal cannot have young, or will be seen to once it is old enough' }), value: ['met', 'allowed', 'vet', 'fixed'] },
     { id: 'back', kind: 'choice', more: true, label: 'Does an animal always come back to the group if it does not work out?', options: options({ yes: ['Yes, whenever that is', 'It is never sold, or given to somebody else.'], no: 'No' }), value: 'yes' },
-    { id: 'decides', kind: 'text', more: true, label: 'Who says yes?', value: 'whoever knows the animal best' },
+    { id: 'decides', kind: 'text', who: true, more: true, label: 'Who says yes?', value: 'whoever knows the animal best' },
   ],
   fill(answers) {
     const age = answers.number('age')

@@ -90,7 +90,7 @@ export const heldAsSigned = async (handbook: Handbook, affiliate: Id, read: Read
     if (ids.length === 0) continue
     const then = await read(last.asOf)
     const was = then && Object.hasOwn(then.handbook.policies, binding.id) ? then.handbook.policies[binding.id] : undefined
-    if (!then || !was || !isBinding(was) || agreedDigest(then.handbook, was) !== last.digest) throw new BundleUnavailableError(last.digest, new Error(`${binding.id} is not to be had as it was signed as of ${last.asOf}`))
+    if (!then || !was || !isBinding(was) || agreedDigest(then.handbook, was, [last.digest]) !== last.digest) throw new BundleUnavailableError(last.digest, new Error(`${binding.id} is not to be had as it was signed as of ${last.asOf}`))
     for (const id of ids) {
       const policy = Object.hasOwn(then.handbook.policies, id) ? then.handbook.policies[id] : undefined
       if (!policy) continue

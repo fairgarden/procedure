@@ -57,7 +57,7 @@ const LEAVING_AN_OFFICE: Starter = asked({
   description: 'How an officer resigns: in writing, and with notice where they can.',
   topic: 'officers',
   questions: [
-    { id: 'to', kind: 'text', label: 'Who does an officer write to, to resign?', value: 'the executive committee' },
+    { id: 'to', kind: 'text', who: true, label: 'Who does an officer write to, to resign?', value: 'the executive committee' },
     { id: 'notice', kind: 'number', unit: 'days', label: 'How much notice does an officer give, where they can?', min: 2, max: 90, value: 14 },
   ],
   fill(answers) {
@@ -164,7 +164,7 @@ const SETTLING_DISPUTES: Starter = asked({
   title: 'Settling a dispute',
   description: 'The steps a disagreement goes through: talking it over, someone mediating, and then the members.',
   topic: 'grievances',
-  questions: [{ id: 'mediator', kind: 'text', label: 'Who tries to settle a dispute that talking has not?', value: 'the executive committee' }],
+  questions: [{ id: 'mediator', kind: 'text', who: true, label: 'Who tries to settle a dispute that talking has not?', value: 'the executive committee' }],
   fill(answers) {
     const mediator = phrase(answers.text('mediator'))
     const policy: ChoicePolicy = {
@@ -426,7 +426,7 @@ const DONATIONS_AND_PETTY_CASH: Starter = asked({
   chapter: 'Money',
   questions: [
     { id: 'payee', kind: 'text', label: 'Who are donation checks made out to?', value: 'the group' },
-    { id: 'approver', kind: 'text', label: 'Who approves keeping a petty cash fund?', value: 'the treasurer' },
+    { id: 'approver', kind: 'text', who: true, label: 'Who approves keeping a petty cash fund?', value: 'the treasurer' },
     { id: 'most', kind: 'number', money: true, label: 'How much may the petty cash fund hold?', min: 10, max: 10_000, value: 100 },
     { id: 'portable', kind: 'choice', label: 'Is a box taken to events, approved first and watched the whole time?', options: yesOrNo, value: 'no', more: true },
   ],

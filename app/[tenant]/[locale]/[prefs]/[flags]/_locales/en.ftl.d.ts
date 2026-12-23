@@ -198,6 +198,14 @@ export interface Messages {
    */
   NavChanging: Message<Record<never, never>>
   /**
+   * In the sidebar, under the name of an organization that this one follows: what it has changed, and nobody here has looked over yet.
+   *
+   * ```ftl
+   * nav-parent-changes = What changed
+   * ```
+   */
+  NavParentChanges: Message<Record<never, never>>
+  /**
    * ```ftl
    * nav-overview = Overview
    * ```
@@ -209,6 +217,12 @@ export interface Messages {
    * ```
    */
   NavPoliciesAndProcedures: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * nav-programs = Programs
+   * ```
+   */
+  NavPrograms: Message<Record<never, never>>
   /**
    * ```ftl
    * nav-bylaws = Bylaws
@@ -227,6 +241,14 @@ export interface Messages {
    * ```
    */
   NavStructure: Message<Record<never, never>>
+  /**
+   * The other services the group uses, which go by these documents.
+   *
+   * ```ftl
+   * nav-apps = Apps
+   * ```
+   */
+  NavApps: Message<Record<never, never>>
   /**
    * ```ftl
    * nav-updates = Updates
@@ -429,6 +451,69 @@ export interface Messages {
    * ```
    */
   DisagreementOther: Message<Record<never, never>>
+  /**
+   * A regular meeting on the same day as another that some of the same people go to.
+   *
+   * ```ftl
+   * clashes-title = { $count ->
+   *     [one] A meeting to move to another day
+   *    *[other] { $count } meetings to move to another day
+   * }
+   * ```
+   */
+  ClashesTitle: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * clashes-about = Somebody who has to be at both would have to choose. Pick another day, or ask for the other to move.
+   * ```
+   */
+  ClashesAbout: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * clash-ours = Yours is on { $when }.
+   * ```
+   */
+  ClashOurs: Message<{
+    when: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * Variables:
+   *   $name (String) - An organization this one is a part of.
+   *   $who (String) - Whose meeting it is there: members, or its board.
+   *   $when (String) - "the first Tuesday of every month, from 6:30 pm to 7:30 pm"
+   *
+   * ```ftl
+   * clash-theirs = { $who ->
+   *     [board] At { $name }, the board meets on { $when }.
+   *    *[members] At { $name }, the members meet on { $when }.
+   * }
+   * ```
+   */
+  ClashTheirs: Message<{
+    /**
+     * An organization this one is a part of.
+     */
+    name: string
+    /**
+     * "the first Tuesday of every month, from 6:30 pm to 7:30 pm"
+     */
+    when: string
+    /**
+     * Whose meeting it is there: members, or its board.
+     */
+    who: 'board' | 'members' | (string & {})
+  }>
+  /**
+   * ```ftl
+   * clash-own = “{ $title }” says it is on { $when }.
+   * ```
+   */
+  ClashOwn: Message<{
+    title: string | number | NumberValue | Date | DateValue
+    when: string | number | NumberValue | Date | DateValue
+  }>
   /**
    * Keeping a policy up to date: when it changed, and when somebody last read it and said that it is right.
    *
@@ -732,7 +817,7 @@ export interface Messages {
   MembersOnly: Message<Record<never, never>>
   /**
    * ```ftl
-   * members-only-lede = Only members can read the bylaws, the policies and the drafts here.
+   * members-only-lede = Only members, and whoever they have advise them, can read the bylaws, the policies and the drafts here.
    * ```
    */
   MembersOnlyLede: Message<Record<never, never>>
@@ -1568,6 +1653,29 @@ export interface Messages {
     number: string | number | NumberValue | Date | DateValue
   }>
   /**
+   * One item of a list in it.
+   *
+   * ```ftl
+   * section-item-number = Section { $article }.{ $number }, item { $item }
+   * ```
+   */
+  SectionItemNumber: Message<{
+    article: string | number | NumberValue | Date | DateValue
+    item: string | number | NumberValue | Date | DateValue
+    number: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * The same, under a document's own heading: (D) GARDEN USE, item 7.
+   *
+   * ```ftl
+   * heading-item-number = { $heading }, item { $item }
+   * ```
+   */
+  HeadingItemNumber: Message<{
+    heading: string | number | NumberValue | Date | DateValue
+    item: string | number | NumberValue | Date | DateValue
+  }>
+  /**
    * ```ftl
    * chapter-number = Chapter { $number }
    * ```
@@ -1801,6 +1909,24 @@ export interface Messages {
     voters: string | number | NumberValue | Date | DateValue
   }>
   /**
+   * { $board } is what the board is called. Not even its executive committee changes this for it.
+   *
+   * ```ftl
+   * adopted-by-board = Adopted by the { $board }, which makes every change to it itself.
+   * ```
+   */
+  AdoptedByBoard: Message<{
+    board: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * Of a chapter, before who looks after it.
+   *
+   * ```ftl
+   * is-program = A program.
+   * ```
+   */
+  IsProgram: Message<Record<never, never>>
+  /**
    * ```ftl
    * nobody-looks-after = Looked after by the executive committee
    * ```
@@ -1852,6 +1978,34 @@ export interface Messages {
    * ```
    */
   StopsHere: Message<Record<never, never>>
+  /**
+   * On a policy's page, under the words it is read from. A link to where they are comes after it.
+   *
+   * ```ftl
+   * adopted-in = As adopted, in
+   * ```
+   */
+  AdoptedIn: Message<Record<never, never>>
+  /**
+   * Over what a policy does, under the words it is read from.
+   *
+   * ```ftl
+   * how-it-is-read = How it is read
+   * ```
+   */
+  HowItIsRead: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * how-it-is-read-lede = Only the words above are binding. What follows is how they are read here, and used.
+   * ```
+   */
+  HowItIsReadLede: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * also-read = Also read from these words
+   * ```
+   */
+  AlsoRead: Message<Record<never, never>>
   /**
    * ```ftl
    * used-in = Used in
@@ -1987,6 +2141,12 @@ export interface Messages {
   PnpChangeApprovals: Message<{
     count: number | NumberValue
   }>
+  /**
+   * ```ftl
+   * pnp-referred-decide = Where a committee refers a change to another one, that one's approval is what it takes, in place of its own.
+   * ```
+   */
+  PnpReferredDecide: Message<Record<never, never>>
   /**
    * ```ftl
    * pnp-under-bylaws = Where this document and the bylaws disagree, the bylaws are followed.
@@ -2225,6 +2385,21 @@ export interface Messages {
    */
   DownloadBundle: Message<Record<never, never>>
   /**
+   * For a policy that another app shows people, for whoever looks after that app.
+   *
+   * ```ftl
+   * change-in = Change It in { $app ->
+   *     [members] Members
+   *     [id] Accounts
+   *    *[other] { $name }
+   * }
+   * ```
+   */
+  ChangeIn: Message<{
+    app: 'members' | 'id' | 'other' | (string & {})
+    name: string | number | NumberValue | Date | DateValue
+  }>
+  /**
    * ```ftl
    * versions = Past versions
    * ```
@@ -2356,6 +2531,26 @@ export interface Messages {
    */
   YouHoldNothing: Message<Record<never, never>>
   /**
+   * For somebody from outside who helps the organization: on its first page, and in place of what they hold.
+   *
+   * ```ftl
+   * you-advise = You're an advisor here: you read what members read, and write drafts. Members decide what becomes of them.
+   * ```
+   */
+  YouAdvise: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * advisors = Advisors
+   * ```
+   */
+  Advisors: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * advisors-note = They help from outside the organization. They read what members read and write drafts, and have no vote or approval in any of it. Whoever lets people join can end that at any time, where the members are listed.
+   * ```
+   */
+  AdvisorsNote: Message<Record<never, never>>
+  /**
    * The part that answers whose something is to do.
    *
    * ```ftl
@@ -2416,16 +2611,6 @@ export interface Messages {
    */
   ExecutiveOfBoardNote: Message<Record<never, never>>
   /**
-   * { $name } is what the board is called.
-   *
-   * ```ftl
-   * of-the-board = A committee of the { $name }, which it answers to.
-   * ```
-   */
-  OfTheBoard: Message<{
-    name: string | number | NumberValue | Date | DateValue
-  }>
-  /**
    * ```ftl
    * executive-note = It acts between meetings, and approves changes to what no committee looks after.
    * ```
@@ -2455,6 +2640,59 @@ export interface Messages {
    * ```
    */
   NoCommittees: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * kind-organization = Organization committee
+   * ```
+   */
+  KindOrganization: Message<Record<never, never>>
+  /**
+   * { $voter } is what somebody who votes is called: "Member", "Resident".
+   *
+   * ```ftl
+   * kind-member = { $voter } committee
+   * ```
+   */
+  KindMember: Message<{
+    voter: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * kind-member-task-force = { $voter } task force
+   * ```
+   */
+  KindMemberTaskForce: Message<{
+    voter: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * kind-board = Board committee
+   * ```
+   */
+  KindBoard: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * kind-board-task-force = Board task force
+   * ```
+   */
+  KindBoardTaskForce: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * kinds-note = The bylaws create an organization committee. The { $voters } create any other by a vote.
+   * ```
+   */
+  KindsNote: Message<{
+    voters: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * kinds-with-board-note = The bylaws create an organization committee. The { $voters } create a { $voter } committee by a vote, and the board creates a board committee for a part of its own work.
+   * ```
+   */
+  KindsWithBoardNote: Message<{
+    voter: string | number | NumberValue | Date | DateValue
+    voters: string | number | NumberValue | Date | DateValue
+  }>
   /**
    * The chapters a committee looks after.
    *
@@ -2521,13 +2759,73 @@ export interface Messages {
   }>
   /**
    * ```ftl
-   * ad-hoc = Task forces and working groups
+   * task-forces = Task forces
+   * ```
+   */
+  TaskForces: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * task-forces-note = A task force is for a single job, and is done once it has reported on it. The { $voters } create one by a vote.
+   * ```
+   */
+  TaskForcesNote: Message<{
+    voters: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * task-forces-with-board-note = A task force is for a single job, and is done once it has reported on it. The { $voters } create one by a vote, and so can the board.
+   * ```
+   */
+  TaskForcesWithBoardNote: Message<{
+    voters: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * no-task-forces = There are none right now.
+   * ```
+   */
+  NoTaskForces: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * reports-by = Reports by { DATETIME($date, dateStyle: "long") }
+   * ```
+   */
+  ReportsBy: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * In a draft, where whoever creates it votes on it.
+   *
+   * ```ftl
+   * start-task-force = Propose one
+   * ```
+   */
+  StartTaskForce: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * task-force-done = It Has Reported
+   * ```
+   */
+  TaskForceDone: Message<Record<never, never>>
+  /**
+   * What the draft is called that takes it off the list. { $name } is a task force: "Fence Task Force".
+   *
+   * ```ftl
+   * task-force-done-title = { $name } has reported
+   * ```
+   */
+  TaskForceDoneTitle: Message<{
+    name: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * ad-hoc = Working groups
    * ```
    */
   AdHoc: Message<Record<never, never>>
   /**
    * ```ftl
-   * ad-hoc-note = A task force is brought together for one thing, and ends when that is done. A working group goes on looking after something, such as a tutorial. Neither approves changes, and neither is in the documents.
+   * ad-hoc-note = A working group looks after something for as long as it needs looking after, such as a tutorial. Anybody here can start one: it is in no document, and approves nothing.
    * ```
    */
   AdHocNote: Message<Record<never, never>>
@@ -2537,18 +2835,6 @@ export interface Messages {
    * ```
    */
   NoAdHoc: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * kind-task-force = Task force
-   * ```
-   */
-  KindTaskForce: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * kind-working-group = Working group
-   * ```
-   */
-  KindWorkingGroup: Message<Record<never, never>>
   /**
    * ```ftl
    * membership = Everyone who votes
@@ -2573,12 +2859,6 @@ export interface Messages {
    * ```
    */
   NewAdHoc: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * ad-hoc-kind = What kind of group?
-   * ```
-   */
-  AdHocKind: Message<Record<never, never>>
   /**
    * ```ftl
    * ad-hoc-name = Name
@@ -2623,6 +2903,41 @@ export interface Messages {
   PrintDraft: Message<Record<never, never>>
   /**
    * ```ftl
+   * print-chapter = Print this chapter
+   * ```
+   */
+  PrintChapter: Message<Record<never, never>>
+  /**
+   * The title of one chapter printed by itself: "Founding agreement of Maple Street Garden".
+   *
+   * ```ftl
+   * chapter-of = { $chapter } of { $organization }
+   * ```
+   */
+  ChapterOf: Message<{
+    chapter: string | number | NumberValue | Date | DateValue
+    organization: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * founders-sign = Signed by
+   * ```
+   */
+  FoundersSign: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * founders-sign-note = Each of the people it names signs beside their own name, on the day that they adopt it.
+   * ```
+   */
+  FoundersSignNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * signed-date = Date
+   * ```
+   */
+  SignedDate: Message<Record<never, never>>
+  /**
+   * ```ftl
    * print-as-of = Version { $number }, in force from { DATETIME($date, dateStyle: "long") }
    * ```
    */
@@ -2654,6 +2969,42 @@ export interface Messages {
    * ```
    */
   FindNone: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * who-show = Show who there is
+   * ```
+   */
+  WhoShow: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * who-positions = Positions
+   * ```
+   */
+  WhoPositions: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * who-committees = Committees
+   * ```
+   */
+  WhoCommittees: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * who-groups = Everyone together
+   * ```
+   */
+  WhoGroups: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * who-others = In other steps
+   * ```
+   */
+  WhoOthers: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * who-none = Nobody here is called that yet. It is written as you typed it.
+   * ```
+   */
+  WhoNone: Message<Record<never, never>>
   /**
    * ```ftl
    * nothing-here = There is nothing here
@@ -3553,6 +3904,56 @@ export interface Messages {
   PageOf: Message<{
     count: string | number | NumberValue | Date | DateValue
     number: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * programs = Programs
+   * ```
+   */
+  Programs: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * programs-lede = What you put on for people, who runs each, and how it is done.
+   * ```
+   */
+  ProgramsLede: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * programs-none = None are written down yet. A program is something you put on again and again: concerts, workshops, workdays, a mentor for whoever is new.
+   * ```
+   */
+  ProgramsNone: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * start-program = Start a Program
+   * ```
+   */
+  StartProgram: Message<Record<never, never>>
+  /**
+   * { $committee } is its name: "Events Committee".
+   *
+   * ```ftl
+   * program-run-by = Run by the { $committee }
+   * ```
+   */
+  ProgramRunBy: Message<{
+    committee: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * program-run-by-nobody = Run by the executive committee
+   * ```
+   */
+  ProgramRunByNobody: Message<Record<never, never>>
+  /**
+   * { $often } is in the documents' own words: "every week from May to October".
+   *
+   * ```ftl
+   * program-held = Held { $often }
+   * ```
+   */
+  ProgramHeld: Message<{
+    often: string | number | NumberValue | Date | DateValue
   }>
 }
 

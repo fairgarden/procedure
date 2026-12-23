@@ -121,6 +121,24 @@ item-again-note = It is written again from these, over what it says now.
 item-from = From { $name }, and binding here too.
 # Beside what settles something on the checklist: it is one of the files that the site is built from.
 item-in-repository = Kept in the repository, and changed there.
+## The item that makes committees, once there are some
+
+item-committees = { $count ->
+    [one] { $count } committee
+   *[other] { $count } committees
+}
+# On a list of drafts: { $committee } is the one that works on it now, by name.
+referred-to = Referred to the { $committee }
+item-programs = { $count ->
+    [one] { $count } program
+   *[other] { $count } programs
+}
+item-more = Add others
+item-more-note = They come beside the ones you have, which stay as they are.
+item-add-more = Add Others in a Draft
+
+## A parent’s
+
 item-own = Write one of your own as well
 item-own-note = It goes in your own bylaws, beside theirs.
 item-change = Change It in a Draft

@@ -561,7 +561,7 @@ export const BYLAWS_STARTERS: Starter[] = [
     topic: 'membership',
     chapter: 'Membership',
     questions: [
-      { id: 'greeter', kind: 'text', label: 'Who answers someone who asks to join?', value: 'the secretary' },
+      { id: 'greeter', kind: 'text', who: true, label: 'Who answers someone who asks to join?', value: 'the secretary' },
       { id: 'within', kind: 'number', label: 'How soon do they hear back?', unit: 'days', min: 1, max: 60, value: 7 },
       {
         id: 'first',

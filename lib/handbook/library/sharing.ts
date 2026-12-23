@@ -25,7 +25,7 @@ const SHARED_RESOURCE: Starter = asked({
     { id: 'what', kind: 'text', label: 'What does the group share out?', value: 'a plot', elsewhere: 'a locker' },
     { id: 'who', kind: 'choice', label: 'Who can have one?', options: options({ full: 'Full members', members: 'Any member in good standing', anyone: 'Any member' }), value: 'full' },
     { id: 'one', kind: 'choice', label: 'Can someone have more than one?', options: options({ one: 'One each', sharing: 'One each, though they may share someone else’s too', more: 'More than one' }), value: 'one' },
-    { id: 'approver', kind: 'text', label: 'Who looks after them, and approves each one?', value: 'the executive committee' },
+    { id: 'approver', kind: 'text', who: true, label: 'Who looks after them, and approves each one?', value: 'the executive committee' },
     { id: 'approves', more: true, kind: 'choice', label: 'Does each one need their approval?', options: options({ yes: 'Yes', no: 'No: the next on the list has it' }), value: 'yes' },
     { id: 'warned', kind: 'choice', label: 'Is someone told in writing first, with time to put a neglected one right?', options: options({ yes: 'Yes', no: 'No: one that is let go goes back' }), value: 'yes' },
     { id: 'notice', kind: 'number', label: 'How long after written notice does a neglected one go back?', unit: 'days', min: 1, max: 90, value: 10, when: { question: 'warned', is: ['yes'] } },
@@ -1152,7 +1152,7 @@ const PROJECTS: Starter = asked({
   topic: 'spaces',
   chapter: 'Projects',
   questions: [
-    { id: 'approver', kind: 'text', label: 'Who approves a project?', value: 'the special projects committee' },
+    { id: 'approver', kind: 'text', who: true, label: 'Who approves a project?', value: 'the special projects committee' },
     { id: 'funded', kind: 'choice', label: 'Must it be paid for before work starts?', options: options({ yes: 'Yes', no: 'No' }), value: 'yes' },
   ],
   fill(answers) {
@@ -1252,7 +1252,7 @@ const AGENDA: Starter = asked({
   chapter: 'Meetings',
   questions: [
     { id: 'ahead', kind: 'number', label: 'How long before the meeting is the agenda set?', unit: 'days', min: 1, max: 60, value: 14 },
-    { id: 'keeper', kind: 'text', label: 'Who keeps the agenda?', value: 'the chair' },
+    { id: 'keeper', kind: 'text', who: true, label: 'Who keeps the agenda?', value: 'the chair' },
   ],
   fill(answers) {
     const ahead = answers.number('ahead')

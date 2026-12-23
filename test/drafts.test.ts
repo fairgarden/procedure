@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { PermissionPolicy } from '@fairgarden/procedure/lib/handbook/model'
+import type { Site } from '@fairgarden/procedure/lib/site'
 import { useDatabase } from './helpers/database'
 
 /** The whole way round, against a real Postgres, the real compiler, and storage: what a group does, from a blank slate. */
@@ -7,6 +8,7 @@ import { useDatabase } from './helpers/database'
 // eslint-disable-next-line react-hooks/rules-of-hooks -- no hook of React’s
 useDatabase()
 const TENANT = 'maple.example'
+const SITE = { tenant: TENANT, url: `https://${TENANT}` } as Site
 
 type Modules = {
   drafts: typeof import('@fairgarden/procedure/lib/drafts')
@@ -231,6 +233,15 @@ describe('groups', () => {
     const rename = (title: string) => drafts.editDraft(TENANT, draft.id, 'sam', (handbook) => void (handbook.policies['borrowing-tools'].title = title), seen)
     await rename('Borrowing a tool')
     await expect(rename('Lending')).rejects.toEqual(refused('changed_meanwhile'))
+
+    // Nor where the form is of more than one file.
+    const { structureIn } = await import('@fairgarden/procedure/lib/forms/outline')
+    const shown = { of: structureIn, digest: digestOf(structureIn(await drafts.draftHandbook((await drafts.findDraft(TENANT, draft.id))!))) }
+    const retitle = (title: string) => drafts.editDraft(TENANT, draft.id, 'sam', (handbook) => void (handbook.positions.secretary.title = title), shown)
+    // What is on no form of theirs can change meanwhile.
+    await drafts.editDraft(TENANT, draft.id, 'ana', (handbook) => void (handbook.policies['borrowing-tools'].title = 'Borrowing'))
+    await retitle('Scribe')
+    await expect(retitle('Clerk')).rejects.toEqual(refused('changed_meanwhile'))
   })
 })
 
@@ -520,20 +531,20 @@ describe('where what is in force disagrees with itself', () => {
     await drafts.promote(TENANT, noting.id, 'ana')
 
     const ana = await people.standingOf(TENANT, 'ana')
-    expect((await checklistNow(TENANT, ana)).inconsistencies).toEqual([{ inconsistency: noted, standing: 'open', href: '/inconsistencies#borrowing-age' }])
+    expect((await checklistNow(SITE, ana)).inconsistencies).toEqual([{ inconsistency: noted, standing: 'open', href: '/inconsistencies#borrowing-age' }])
 
     const resolving = await drafts.createDraft(TENANT, 'ana', { title: noted.title })
     await drafts.editDraft(TENANT, resolving.id, 'ana', (handbook) => settleInconsistency(handbook, noted.id))
-    expect((await checklistNow(TENANT, ana)).inconsistencies).toEqual([
+    expect((await checklistNow(SITE, ana)).inconsistencies).toEqual([
       { inconsistency: noted, standing: 'drafting', draft: noted.title, href: `/drafts/${resolving.id}/inconsistencies` },
     ])
     // Someone who does not work on it is shown the draft.
     const lee = await people.standingOf(TENANT, 'lee')
-    expect((await checklistNow(TENANT, lee)).inconsistencies[0].href).toBe(`/drafts/${resolving.id}`)
+    expect((await checklistNow(SITE, lee)).inconsistencies[0].href).toBe(`/drafts/${resolving.id}`)
 
     // Not resolved after all: back as what it started from has it.
     const base = await drafts.baseHandbook((await drafts.findDraft(TENANT, resolving.id))!)
     await drafts.editDraft(TENANT, resolving.id, 'ana', (handbook) => reopenInconsistency(handbook, noted.id, base))
-    expect((await checklistNow(TENANT, ana)).inconsistencies.map(({ standing }) => standing)).toEqual(['open'])
+    expect((await checklistNow(SITE, ana)).inconsistencies.map(({ standing }) => standing)).toEqual(['open'])
   })
 })

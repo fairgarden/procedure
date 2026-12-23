@@ -167,7 +167,14 @@ the policy every service runs, the build writes the standard's own package,
 imports the policy that fills it, and its `decision` is that policy's. A
 service asks `org/fairgarden/membership/policies/good-standing/decision` and
 never needs the organization's names for things. Where nothing fills one, a
-service goes by its own rules.
+service goes by its own rules. Where one that decides whether somebody may is
+asked without everything it has to know, its answer is no, with what is `missing`.
+
+The id and members services decide by these. Who may join is `joining`; what a service is
+given from an account is `sharing`; and who looks somebody over who asks to join is
+`applicants`, which procedure answers `confirming` from: may somebody with these roles say
+what an applicant has done? The templates *Somebody asks to join* and *Accounts on our
+site* write those a group has not written yet.
 
 The checks refuse a standard that does not exist, one filled twice, or by the
 wrong kind of policy, and advise where a policy that says it fills one reads a
@@ -360,7 +367,7 @@ that does not.
 
 Each line is a term too: money expected to come in or to go out, with what
 kind of expense it is, why it is there, and who may spend it where the members
-give it to somebody: a position, a committee, or a task force by name. So
+give it to somebody: a position, a committee or a task force. So
 `who-does-what` knows `spending-the-spring-fair-2025`, as the Events
 Committee's; and `approving-the-spring-fair-2025`, as its head's. A committee
 can adopt a rule of its own on who approves what it spends, a choice that says
@@ -411,8 +418,8 @@ expenses by category and a reason for each line.
 The checks refuse a budget with no fiscal year, one off the fiscal year, two
 for one year, and a committee's rule for a committee there is not, or two for
 one. They advise where nothing says when the fiscal year starts, where more
-than two budgets are kept, and where a line is given to no position or
-committee there is: a task force, which no document has.
+than two budgets are kept, and where a line is given to no position,
+committee or task force there is.
 
 ## With an OPA of your own
 

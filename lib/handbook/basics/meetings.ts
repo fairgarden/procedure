@@ -1,8 +1,8 @@
-import type { Basic } from '../basics.ts'
+import type { Answers, Basic, Question } from '../basics.ts'
 import type { ChoicePolicy, PermissionPolicy, StatementPolicy } from '../model.ts'
 import { MEMBERS_PRESENT, VOTES_AGAINST, VOTES_CAST, VOTES_FOR, VOTING_MEMBERS } from '../library/facts.ts'
 import { all, answer, fails, holds, moreThanFact, share } from '../library/helpers.ts'
-import { DECIDING_AT_A_BOARD_MEETING, DECIDING_AT_A_MEETING, DECIDING_WITH_FEWER, DECIDING_WITH_THE_COMMITTEE, WEEKDAYS, whenTheMembersMeet, type MeetingDay } from '../library/meeting.ts'
+import { DECIDING_AT_A_BOARD_MEETING, DECIDING_AT_A_MEETING, DECIDING_WITH_FEWER, DECIDING_WITH_THE_COMMITTEE, LENGTHS, USUAL_LENGTH, USUAL_START, WEEKDAYS, whenTheMembersMeet, type MeetingDay, type RegularDay } from '../library/meeting.ts'
 import { TAKING_PART_IN_A_DECISION } from '../library/officers.ts'
 import { CHANGING_A_DECISION } from '../library/order.ts'
 import { either, oneOf } from '../library/terms.ts'
@@ -17,6 +17,30 @@ export const BOARD_SPECIAL = 20
  * something there, and stepping back from a decision.
  */
 
+/** What says when a regular meeting is, besides how often: asked of the members' meetings, and of a board's. */
+export const WHEN_IT_MEETS = (day: { week: RegularDay['week']; day: RegularDay['day'] }): Question[] => [
+  {
+    id: 'week',
+    kind: 'choice',
+    label: 'In which week of the month?',
+    note: 'A fixed weekday, like “the first Tuesday”, is easy to remember. A date like the 2nd falls on a different day every month, and “the second or third Tuesday” leaves people guessing.',
+    options: options({ first: 'The first', second: 'The second', third: 'The third', fourth: 'The fourth', last: 'The last' }),
+    value: day.week,
+  },
+  { id: 'day', kind: 'choice', label: 'On which day of the week?', options: options(WEEKDAYS), value: day.day },
+  { id: 'starts', kind: 'time', label: 'At what time does it start?', note: 'Early evening suits most people who work during the day.', value: USUAL_START },
+  { id: 'lasts', more: true, kind: 'choice', label: 'How long is it planned for?', note: 'It can go on longer when whoever is there votes to.', options: Object.entries(LENGTHS).map(([value, label]) => ({ value, label })), value: String(USUAL_LENGTH) },
+]
+
+/** A regular day, as those were answered. */
+export const dayAnswered = (answers: Answers, often: RegularDay['often']): RegularDay => ({
+  often,
+  week: answers.choice('week') as RegularDay['week'],
+  day: answers.choice('day') as RegularDay['day'],
+  starts: answers.time('starts'),
+  lasts: Number(answers.choice('lasts')),
+})
+
 export const MEETINGS_BASIC: Basic = {
   id: 'meetings',
   title: 'Meetings',
@@ -30,15 +54,7 @@ export const MEETINGS_BASIC: Basic = {
       options: options({ monthly: 'Every month', 'every-two-months': 'Every two months', quarterly: 'Four times a year', yearly: 'Once a year' }),
       value: 'monthly',
     },
-    {
-      id: 'week',
-      kind: 'choice',
-      label: 'In which week of the month?',
-      note: 'A fixed weekday, like “the first Tuesday”, is easy to remember. A date like the 2nd falls on a different day every month, and “the second or third Tuesday” leaves people guessing.',
-      options: options({ first: 'The first', second: 'The second', third: 'The third', fourth: 'The fourth', last: 'The last' }),
-      value: 'first',
-    },
-    { id: 'day', kind: 'choice', label: 'On which day of the week?', options: options(WEEKDAYS), value: 'tuesday' },
+    ...WHEN_IT_MEETS({ week: 'first', day: 'tuesday' }),
     {
       id: 'notice',
       more: true,
@@ -60,14 +76,12 @@ export const MEETINGS_BASIC: Basic = {
       max: 100,
       value: 10,
     },
-    { id: 'runs', more: true, kind: 'text', label: 'Who runs the meetings?', example: 'the president', value: 'the president' },
-    { id: 'minutes', more: true, kind: 'text', label: 'Who takes the minutes?', example: 'the secretary', value: 'the secretary' },
+    { id: 'runs', more: true, kind: 'text', who: true, label: 'Who runs the meetings?', example: 'the president', value: 'the president' },
+    { id: 'minutes', more: true, kind: 'text', who: true, label: 'Who takes the minutes?', example: 'the secretary', value: 'the secretary' },
   ],
   build(answers) {
     const policy = whenTheMembersMeet({
-      often: answers.choice('often') as MeetingDay['often'],
-      week: answers.choice('week') as MeetingDay['week'],
-      day: answers.choice('day') as MeetingDay['day'],
+      ...dayAnswered(answers, answers.choice('often') as MeetingDay['often']),
       notice: answers.number('notice'),
       special: answers.number('special'),
       runs: answers.text('runs'),
@@ -81,7 +95,7 @@ export const MEETINGS_BASIC: Basic = {
   },
   policies: ['monthly-meeting-day'],
   prompts: [
-    'How often the members meet, on a fixed weekday',
+    'How often the members meet, on a fixed weekday, and from when to when',
     'How much notice members get, and of what',
     'Who can call a special meeting',
     'Who runs the meetings, and who takes the minutes',

@@ -107,7 +107,7 @@ const KEYS: Starter = asked({
       value: ['orientation', 'vouched'],
     },
     { id: 'rules', kind: 'text', lines: 3, optional: true, label: 'What do they agree to?', note: 'Leave it empty where nobody agrees to key rules.', value: 'Lock up when you leave, never lend the key, and say so at once if it is lost.' },
-    { id: 'keeper', more: true, kind: 'text', label: 'Who keeps the list of keys?', value: 'the secretary' },
+    { id: 'keeper', more: true, kind: 'text', who: true, label: 'Who keeps the list of keys?', value: 'the secretary' },
   ],
   fill(answers) {
     const hours = answers.number('hours')
@@ -255,7 +255,7 @@ const WAITING: Starter = asked({
       options: options({ once: 'They move to the end of the list the first time, and come off it the second', end: 'They move to the end of the list', off: 'They come off the list' }),
       value: 'once',
     },
-    { id: 'keeper', more: true, kind: 'text', label: 'Who keeps the list?', value: 'the secretary' },
+    { id: 'keeper', more: true, kind: 'text', who: true, label: 'Who keeps the list?', value: 'the secretary' },
   ],
   fill(answers) {
     const open = answers.number('open')

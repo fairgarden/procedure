@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Button } from '@fairgarden/design/actions/button'
 import { Link as TextLink } from '@fairgarden/design/actions/link'
 import { Badge } from '@fairgarden/design/feedback/badge'
+import type from '@fairgarden/design/utils/type.module.css'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import type { AskState } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/policies/actions'
 import { affiliatesIn } from '@fairgarden/procedure/lib/handbook/affiliates'
@@ -9,8 +10,9 @@ import { isWorkedOut } from '@fairgarden/procedure/lib/handbook/authority'
 import { bindingsOn, policiesHeldTo } from '@fairgarden/procedure/lib/handbook/bindings'
 import { budgetsOf, SPENDING_FROM_THE_BUDGET } from '@fairgarden/procedure/lib/handbook/budget'
 import { policyInEnglish, situationInEnglish } from '@fairgarden/procedure/lib/handbook/english'
-import { decides, type Handbook, type Id } from '@fairgarden/procedure/lib/handbook/model'
-import { homesOf, usesOf } from '@fairgarden/procedure/lib/handbook/placement'
+import { headingTitles, hrefOfHeading } from '@fairgarden/procedure/lib/handbook/headings'
+import { decides, ownPoliciesIn, type Handbook, type Id } from '@fairgarden/procedure/lib/handbook/model'
+import { homesOf, placeName, saidAgainIn, usesOf, wordsAt, type Home } from '@fairgarden/procedure/lib/handbook/placement'
 import { policyTestRego, policyToRego, regoOptions } from '@fairgarden/procedure/lib/handbook/rego'
 import { simulationOf, type Simulation } from '@fairgarden/procedure/lib/handbook/simulation'
 import { Link } from '@fairgarden/procedure/lib/link'
@@ -25,6 +27,11 @@ import styles from './policy-details.module.css'
 import { Rego } from './Rego'
 import { Terms } from './Terms'
 import { TryPolicy } from './TryPolicy'
+import { Words } from './Words'
+import wordStyles from './words.module.css'
+
+/** The heading its words are under, as `headingTitles` names it: a passage has none that was adopted, only the one it is in. */
+const headingOf = ({ passage: _passage, ...home }: Home): string => placeName(home)
 
 /** The affiliates that something in effect binds to any of these policies, to ask them about. */
 const boundTo = (handbook: Handbook, policies: readonly Id[]) =>
@@ -71,6 +78,15 @@ export async function PolicyDetails({
   const budget = budgetsOf(handbook).some((one) => one.policy === id) ? simulationOf(handbook, SPENDING_FROM_THE_BUDGET)?.policy : undefined
   const goesBy = Object.keys(titles).filter((other) => other !== id)
   const { currency } = handbook.organization
+  const home = homesOf(handbook).get(id)
+  // Where its own words are printed, those are what is binding: there are no others to show over them.
+  const words = wordsAt(handbook, home)
+  // Where the rule is said again, or the rest of it is: as binding as where it is said first.
+  const again = saidAgainIn(handbook, id).flatMap((there) => {
+    const found = wordsAt(handbook, there)
+    return found ? [{ home: there, words: found }] : []
+  })
+  const beside = (words ? ownPoliciesIn(words.passage ?? words) : []).filter((other) => other !== id && Object.hasOwn(handbook.policies, other))
   const uses = usesOf(handbook, id)
   const english = policyInEnglish(policy, { currency })
   const reason = (requirement: string) =>
@@ -82,13 +98,44 @@ export async function PolicyDetails({
     <Page
       eyebrow={
         <>
-          <Reference home={homesOf(handbook).get(id)} /> {marks}
+          <Reference home={home} /> {marks}
         </>
       }
       title={policy.title}
     >
-      <PolicyText policy={policy} currency={currency} />
+      {/* What was adopted comes first, for whoever is pointed here to read it: how it is read is only said of it. */}
+      {words && home ? (
+        <>
+          {[{ home, words }, ...again].map((said) => (
+            <figure key={placeName(said.home)} className={wordStyles.adopted}>
+              <Words passages={said.words.passage ? undefined : said.words.passages} handbook={handbook} hrefOf={(kind, other) => `${from}/${kind}/${other}`}>
+                {said.words.text}
+              </Words>
+              <figcaption className={type.typeSmall}>
+                <Locale.AdoptedIn /> <TextLink render={<Link href={`${from}${hrefOfHeading(placeName(said.home))}`} />}>{headingTitles(handbook).get(headingOf(said.home))}</TextLink>
+              </figcaption>
+            </figure>
+          ))}
+          <Section title={<Locale.HowItIsRead />}>
+            <Note>
+              <Locale.HowItIsReadLede />
+            </Note>
+            <PolicyText policy={policy} currency={currency} />
+          </Section>
+        </>
+      ) : (
+        <PolicyText policy={policy} currency={currency} />
+      )}
       <InNumbers policy={policy} />
+      {beside.length > 0 ? (
+        <Section title={<Locale.AlsoRead />}>
+          <Items>
+            {beside.map((other) => (
+              <Item key={other} href={`${from}/policies/${other}`} title={handbook.policies[other].title} />
+            ))}
+          </Items>
+        </Section>
+      ) : null}
       {binding}
       {policy.purpose ? (
         <Section title={<Locale.Why />}>

@@ -7,10 +7,10 @@ import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs
 import { LocaleDrafts as LocaleDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { boardName, hasBoard } from '@fairgarden/procedure/lib/handbook/bodies'
-import { MEMBERS_ADOPT } from '@fairgarden/procedure/lib/handbook/limits'
+import { BOARD_ADOPTS, MEMBERS_ADOPT } from '@fairgarden/procedure/lib/handbook/limits'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import { EditorForm, IntentButton, RowControls, SaveButton } from '@fairgarden/procedure/lib/ui/EditorForm'
-import { SelectField, TextField } from '@fairgarden/procedure/lib/ui/fields'
+import { ChecksField, SelectField, TextField } from '@fairgarden/procedure/lib/ui/fields'
 import { Part } from './PolicyEditor'
 import styles from '@fairgarden/procedure/lib/ui/editor.module.css'
 
@@ -35,6 +35,8 @@ export function OutlineEditor({
 }) {
   const executive = useText(LocaleDrafts.GroupExecutive)
   const everyone = useText(LocaleDraft.ChapterOwnerEveryone)
+  const [referredBack, referredDecide] = [useText(LocaleDraft.PnpReferredBack), useText(LocaleDraft.PnpReferredDecide)]
+  const onlyBoard = useText(LocaleDraft.ChapterOwnerBoard, { board: boardName(handbook.organization) })
   const { organization } = handbook
   // Whoever leads, by its own name.
   const nobody = (hasBoard(organization) ? boardName(organization) : organization.executive) ?? executive
@@ -66,10 +68,11 @@ export function OutlineEditor({
                     key={committees.map(({ id }) => id).join()}
                     name={`${name}.owner`}
                     label={<LocaleDraft.ChapterOwner />}
-                    items={[{ value: '', label: nobody }, { value: MEMBERS_ADOPT, label: everyone }, ...committees.map(({ id, name: called }) => ({ value: id, label: called || id }))]}
-                    defaultValue={chapter.adoptedBy === 'membership' ? MEMBERS_ADOPT : (chapter.owner ?? '')}
+                    items={[{ value: '', label: nobody }, { value: MEMBERS_ADOPT, label: everyone }, ...(hasBoard(organization) ? [{ value: BOARD_ADOPTS, label: onlyBoard }] : []), ...committees.map(({ id, name: called }) => ({ value: id, label: called || id }))]}
+                    defaultValue={chapter.adoptedBy === 'membership' ? MEMBERS_ADOPT : chapter.adoptedBy === 'board' ? BOARD_ADOPTS : (chapter.owner ?? '')}
                   />
                 </div>
+                <ChecksField name={`${name}.program`} label={<LocaleDraft.ChapterKind />} items={[{ value: 'yes', label: <LocaleDraft.ChapterIsProgram /> }]} defaultValue={chapter.program ? ['yes'] : []} />
                 <TextField name={`${name}.intro`} label={<LocaleDraft.ChapterIntro />} optional lines={3} defaultValue={chapter.intro} />
                 {(['procedures', 'policies'] as const).map((kind) =>
                   chapter[kind].length > 0 ? (
@@ -126,6 +129,15 @@ export function OutlineEditor({
       </Part>
 
       {changing ? <TextField name="changes.approvals" label={<LocaleDraft.PnpApprovals />} numeric chars={4} defaultValue={changes.approvals} /> : null}
+      {changing && committees.length > 1 ? (
+        <SelectField
+          name="changes.referred"
+          label={<LocaleDraft.PnpReferred />}
+          note={<LocaleDraft.PnpReferredNote />}
+          items={[{ value: 'back', label: referredBack }, { value: 'decide', label: referredDecide }]}
+          defaultValue={changes.referredDecide ? 'decide' : 'back'}
+        />
+      ) : null}
       <SaveButton>
         <LocaleDraft.Save />
       </SaveButton>

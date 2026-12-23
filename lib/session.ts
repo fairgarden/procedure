@@ -1,7 +1,7 @@
 import { EncryptJWT, jwtDecrypt, type JWTPayload } from 'jose'
 import { cookies } from 'next/headers'
 import { getConfig } from './config.ts'
-import { isMember } from './people.ts'
+import { readsHere } from './people.ts'
 import type { Site } from './site.ts'
 
 /**
@@ -26,6 +26,8 @@ export interface Session {
   name: string | null
   /** Sent back to the id service when signing out, to say who. */
   idToken: string
+  /** When it was made, in milliseconds. */
+  at?: number
 }
 
 export interface Flow {
@@ -70,29 +72,45 @@ const cookieOptions = (site: Site) => ({
 })
 
 /**
- * Who signed in on this site, whether or not they are a member: for telling
- * them so, and signing them out. A session made on another site is none.
+ * Who signed in on this site, whether or not they are a member and it still
+ * counts: for signing them out. A session made on another site is none.
  */
 export const signedIn = async (site: Site): Promise<Session | undefined> => {
   const session = await open<Session>((await cookies()).get(SESSION_COOKIE)?.value)
   return session?.tenant === site.tenant ? session : undefined
 }
 
-/**
- * The session on this site of somebody who may use it, which is a member.
- * Everything here goes by this one, and so is closed to anybody else: anyone
- * at all can have an account with the id service. It is asked each time, so
- * one who is no longer a member as they sign in again is out everywhere.
- */
-export const currentSession = async (site: Site): Promise<Session | undefined> => {
-  const session = await signedIn(site)
-  return session && (await isMember(site.tenant, session.sub)) ? session : undefined
+export interface Known {
+  /** The session of somebody who may use this. */
+  session?: Session
+  /** Somebody who signed in and may not, to be told so. */
+  outsider?: Session
 }
 
-export const startSession = async (site: Site, session: Omit<Session, 'tenant'>) => {
+/**
+ * Who signed in, and whether this is for them. It is asked each time, so one
+ * who is no longer a member as they sign in again is out everywhere; and one
+ * whose session was ended meanwhile is nobody until they do.
+ */
+export const knownSession = async (site: Site): Promise<Known> => {
+  const session = await signedIn(site)
+  if (!session) return {}
+  const { reads, since } = await readsHere(site.tenant, session.sub)
+  if (since && (session.at ?? 0) < since.getTime()) return {}
+  return reads ? { session } : { outsider: session }
+}
+
+/**
+ * The session on this site of somebody who may use it, which is a member, or
+ * an advisor. Everything here goes by this one, and so is closed to anybody
+ * else: anyone at all can have an account with the id service.
+ */
+export const currentSession = async (site: Site): Promise<Session | undefined> => (await knownSession(site)).session
+
+export const startSession = async (site: Site, session: Omit<Session, 'tenant' | 'at'>) => {
   ;(await cookies()).set(
     SESSION_COOKIE,
-    await seal({ ...session, tenant: site.tenant }, `${SESSION_HOURS}h`),
+    await seal({ ...session, tenant: site.tenant, at: Date.now() }, `${SESSION_HOURS}h`),
     { ...cookieOptions(site), maxAge: SESSION_HOURS * 60 * 60 }
   )
 }

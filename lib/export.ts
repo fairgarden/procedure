@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { folderOf, MANIFEST, ownedIn } from './handbook/folder.ts'
+import { folderOf, handbookFromFolder, MANIFEST, ownedIn } from './handbook/folder.ts'
 import type { Handbook } from './handbook/model.ts'
+import { inOrderOf } from './handbook/order.ts'
 
 /**
  * The documents as files, a folder for each part and each policy, with their
@@ -38,14 +39,23 @@ export const manifestHome = (dir: string): string => {
   return own
 }
 
+/** What a folder says already; undefined where it cannot be read as documents. */
+const saidIn = (folder: Map<string, string>): Handbook | undefined => {
+  try {
+    return ownedIn(folder).length > 0 ? handbookFromFolder(folder) : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /** Write the documents to `out`. Returns the files written. */
 export const exportHandbook = (handbook: Handbook, out: string): string[] => {
   // The folder's manifest gains what the documents need, and keeps the rest: the distribution's, for one tenant's documents of several.
   const home = manifestHome(out)
   const manifest = existsSync(path.join(home, MANIFEST)) ? readFileSync(path.join(home, MANIFEST), 'utf8') : undefined
   const there = existsSync(out) ? readFolder(out) : new Map<string, string>()
-  // Words that are there already keep the line breaks they have.
-  const files = folderOf(handbook, { manifest, existing: there })
+  // Words that are there already keep the line breaks they have, and what is named there its order.
+  const files = folderOf(inOrderOf(saidIn(there), handbook), { manifest, existing: there })
   const before = new Set(ownedIn(there))
   // Before anything is changed, so it is all or nothing.
   for (const file of files.keys()) {

@@ -17,7 +17,7 @@ const RECORDS: Starter = asked({
     { id: 'leavers', kind: 'number', label: 'How long after someone leaves are their details kept?', unit: 'years', min: 1, max: 20, value: 1 },
     { id: 'messages', more: true, kind: 'number', label: 'How long are everyday messages and notes kept?', unit: 'years', min: 1, max: 20, value: 1 },
     { id: 'month', more: true, kind: 'choice', label: 'In which month are old records cleared out?', options: MONTHS.map((month) => ({ value: month.toLowerCase(), label: month })), value: 'december' },
-    { id: 'keeper', more: true, kind: 'text', label: 'Who keeps the records?', value: 'the secretary' },
+    { id: 'keeper', more: true, kind: 'text', who: true, label: 'Who keeps the records?', value: 'the secretary' },
   ],
   fill(answers) {
     const keeper = capitalize(phrase(answers.text('keeper')))
@@ -103,7 +103,7 @@ const SPEAKING: Starter = asked({
       options: options({ no: ['No: only plain facts, such as opening hours', 'They say that the group has not decided, and will get back to them.'], yes: 'Yes, if they think the group would agree' }),
       value: 'no',
     },
-    { id: 'finds', more: true, kind: 'text', label: 'Who finds somebody to answer?', value: 'the president' },
+    { id: 'finds', more: true, kind: 'text', who: true, label: 'Who finds somebody to answer?', value: 'the president' },
   ],
   fill(answers) {
     const officers = answers.choice('speaker') === 'officers'

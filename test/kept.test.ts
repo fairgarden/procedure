@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
+import type { Site } from '@fairgarden/procedure/lib/site'
 import { answering } from './helpers/answering'
 import { useDatabase } from './helpers/database'
 
@@ -8,6 +9,7 @@ import { useDatabase } from './helpers/database'
 // eslint-disable-next-line react-hooks/rules-of-hooks -- no hook of React’s
 useDatabase()
 const TENANT = 'elm.example'
+const SITE = { tenant: TENANT, url: `https://${TENANT}` } as Site
 
 type Modules = {
   drafts: typeof import('@fairgarden/procedure/lib/drafts')
@@ -99,9 +101,9 @@ describe('what a group says it does', () => {
   it('goes for whatever is open, over what the documents say, and changes none of them', async () => {
     const { handbook } = await on.drafts.inForce(TENANT)
     const listed = (documents: Handbook) => on.checklist.checklistOf(documents).map(({ id }) => id)
-    expect(listed(await on.kept.asTheyAre(TENANT, handbook))).toEqual(listed(handbook))
+    expect(listed(await on.kept.asTheyAre(SITE, handbook))).toEqual(listed(handbook))
     await on.kept.keepAbout(TENANT, 'ana', ['animals'])
-    const theirs = await on.kept.asTheyAre(TENANT, handbook)
+    const theirs = await on.kept.asTheyAre(SITE, handbook)
     expect(listed(theirs)).toContain('animals-going-home')
     expect(listed(handbook)).not.toContain('animals-going-home')
     await on.kept.keepAbout(TENANT, 'ana', ['homes'])

@@ -1,5 +1,5 @@
 import { parse } from 'yaml'
-import { dataRule, fileLink, WITHHELD_LINE, wordsRule, yamlEntry, yamlItems, yamlKey, yamlString } from './rego.ts'
+import { dataRule, fileLink, longAsItIs, WITHHELD_LINE, wordsRule, yamlEntry, yamlItems, yamlKey, yamlString } from './rego.ts'
 
 /**
  * Everything in the documents that is not a policy, kept the way a policy is:
@@ -74,7 +74,7 @@ export const recordRego = (record: Record<string, unknown>, { kind, pkg, title, 
   // And what is worked out from it, which is written from it, as the rest is.
   const worked = Object.entries(besides).filter(([, value]) => value !== undefined)
   if (worked.length > 0) lines.push('', '# Worked out from it: never read back.', ...worked.flatMap(([key, value]) => ['', ...dataRule(ruleName(key), value)]))
-  return `${lines.join('\n').replace(/\n{3,}/g, '\n\n')}\n`
+  return longAsItIs(`${lines.join('\n').replace(/\n{3,}/g, '\n\n')}\n`)
 }
 
 /** The record a Rego file keeps, with each part `onPage` read from where it links to. */

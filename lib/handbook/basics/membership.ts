@@ -110,15 +110,14 @@ export const WHO_BELONGS_BASIC: Basic = {
   asks: 'Who can become a member, and who says yes?',
   why: 'Without it, membership is whatever whoever is there that day thinks it is, and someone is always turned away, or let in, unfairly.',
   questions: [
-    // Worded without the word itself: what is asked here is what everybody is called from then on.
     {
       id: 'votes',
       kind: 'choice',
-      label: 'Who has a vote in the big decisions?',
+      label: 'Who runs it, in the end?',
       options: options({
-        members: ['Everyone who belongs to it', 'As in an association, a club, a co-op or a congregation.'],
-        board: ['Its board, and nobody else', 'As in most charities: people give, volunteer or are helped, and a board answers for it.'],
-        delegates: ['The organizations that belong to it, through people they send', 'As in a federation of clubs, a coalition or a council of churches.'],
+        members: ['Its members', 'Everyone who belongs to it has a vote in the big decisions, as in an association, a club, a co-op or a congregation.'],
+        board: ['Its board', 'The directors vote and nobody else does, as in most charities: people give, volunteer or are helped, and a board answers for it.'],
+        delegates: ['The organizations that belong to it', 'Each sends people to vote for it, as in a federation of clubs, a coalition or a council of churches.'],
       }),
       value: 'members',
     },

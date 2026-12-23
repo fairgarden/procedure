@@ -9,13 +9,14 @@ import { signedOnto } from './handbook/agreed.ts'
 import { bindingsIn, signedAsIn } from './handbook/bindings.ts'
 import { check, type Checked, type Report } from './handbook/checks.ts'
 import { changedFiles, digestOf, filesOf, handbookOf, sameTree, treeOf, type ChangeKind } from './handbook/files.ts'
+import { committeesNow, keepListed } from './handbook/committee-list.ts'
 import { keepInStep, stepOf } from './handbook/in-step.ts'
 import { retitled } from './handbook/checklist.ts'
 import { mergeHandbooks, type Conflict, type Side } from './handbook/merge.ts'
 import { emptyHandbook, type Handbook } from './handbook/model.ts'
 import { asInRepository, changedInRepository, goesToRepository } from './handbook/repository.ts'
 import type { GroupRef } from './groups.ts'
-import { rosterOf, standingOf, worksOn, type Standing } from './people.ts'
+import { bodiesOn, rosterOf, standingOf, worksOn, type Standing } from './people.ts'
 import { adoptions, checkRuns, commits, drafts, pulls, reviews, votes, type Draft, type DraftKind, type DraftState, type Verdict } from './schema.ts'
 
 /**
@@ -100,14 +101,15 @@ export const adoptionsOf = async (tenant: string, { limit, offset = 0 }: { limit
 export const createDraft = async (
   tenant: string,
   author: string,
-  { title, summary, groups = [], kind }: { title: string; summary?: string | null; groups?: GroupRef[]; kind?: DraftKind }
+  { title, summary, groups = [], kind, via }: { title: string; summary?: string | null; groups?: GroupRef[]; kind?: DraftKind; via?: Draft['via'] },
+  executor?: Executor
 ): Promise<Draft> => {
-  if (!(await standingOf(tenant, author)).drafts) throw new DraftError('not_allowed')
-  const database = await db()
+  const database = executor ?? (await db())
+  if (!(await standingOf(tenant, author, database)).drafts) throw new DraftError('not_allowed')
   const base = (await latestAdoption(database, tenant))?.commit ?? null
   const [draft] = await database
     .insert(drafts)
-    .values({ tenant, id: draftId(), title, summary: summary ?? null, author, groups, head: base, base, ...(kind ? { kind } : {}) })
+    .values({ tenant, id: draftId(), title, summary: summary ?? null, author, groups, head: base, base, ...(kind ? { kind } : {}), ...(via ? { via } : {}) })
     .returning()
   return draft
 }
@@ -177,7 +179,7 @@ export const historyOf = async ({ tenant, head }: Pick<Draft, 'tenant' | 'head'>
 }
 
 /** Lock a draft, so two edits to it are one after the other, and refuse one that is over. */
-const locked = async (executor: Executor, tenant: string, id: string, { approved = false }: { /** One that is on its way through the repository will do as well. */ approved?: boolean } = {}): Promise<Draft> => {
+export const lockedDraft = async (executor: Executor, tenant: string, id: string, { approved = false }: { /** One that is on its way through the repository will do as well. */ approved?: boolean } = {}): Promise<Draft> => {
   const [draft] = await executor
     .select()
     .from(drafts)
@@ -198,28 +200,30 @@ const mayWorkOn = async (executor: Executor, draft: Draft, sub: string): Promise
 /**
  * Change a draft's documents. `seen` says which file the change was made to
  * and how it was then: somebody else's change to the same one is not written
- * over.
+ * over. A form that is of more than one file, or of less, says what `of` them.
  */
 export const editDraft = async <T>(
   tenant: string,
   id: string,
   by: string,
   change: (handbook: Handbook) => T,
-  seen?: { path: string; digest: string }
+  seen?: { path: string; digest: string } | { of: (handbook: Handbook) => unknown; digest: string },
+  executor?: Executor
 ): Promise<T> => {
-  return (await db()).transaction(async (tx) => {
-    const draft = await locked(tx, tenant, id)
+  return (executor ?? (await db())).transaction(async (tx) => {
+    const draft = await lockedDraft(tx, tenant, id)
     await mayWorkOn(tx, draft, by)
     const saved = (await findCommit(tx, tenant, draft.head))?.tree
     const handbook = draft.working ? await readTree(tx, tenant, draft.working) : await handbookAt(tx, tenant, draft.head)
     if (seen) {
-      const now = filesOf(handbook)[seen.path]
+      const now = 'of' in seen ? seen.of(handbook) : filesOf(handbook)[seen.path]
       if (now === undefined || digestOf(now) !== seen.digest) throw new DraftError('changed_meanwhile')
     }
-    const before = stepOf(handbook)
+    const [before, committees] = [stepOf(handbook), committeesNow(handbook)]
     const result = change(handbook)
     // How the bylaws change is said twice: whichever was changed, the other says the same.
     keepInStep(handbook, before)
+    keepListed(handbook, committees)
     // Whatever asked for it: what the repository has is changed there.
     if (!handbook.repository?.changeable && changedInRepository(handbook).length > 0) throw new DraftError('in_repository')
     // Read back as it will be: what does not fit the model is refused here rather than kept.
@@ -256,7 +260,7 @@ export const describeDraft = async (
   { title, summary, groups, effectiveOn }: { title: string; summary: string | null; groups: GroupRef[]; effectiveOn?: string | null }
 ): Promise<void> => {
   await (await db()).transaction(async (tx) => {
-    const draft = await locked(tx, tenant, id)
+    const draft = await lockedDraft(tx, tenant, id)
     await mayWorkOn(tx, draft, by)
     const on = effectiveOn === undefined ? draft.effectiveOn : effectiveOn
     const moved = on !== draft.effectiveOn
@@ -296,7 +300,7 @@ const announced = (draft: Draft, commit: string): Partial<typeof drafts.$inferIn
 export const ruleWithinNotice = async (tenant: string, id: string, by: string, seen: string): Promise<void> => {
   if (!(await standingOf(tenant, by)).officer) throw new DraftError('not_allowed')
   await (await db()).transaction(async (tx) => {
-    const draft = await locked(tx, tenant, id)
+    const draft = await lockedDraft(tx, tenant, id)
     if (draft.state !== 'review') throw new DraftError('not_in_review')
     if (draft.head !== seen || draft.announcedCommit !== seen) throw new DraftError('changed_meanwhile')
     if (!draft.priorAt) throw new DraftError('nothing_changed')
@@ -314,7 +318,7 @@ export const announcedHandbook = async (draft: Draft): Promise<Handbook | undefi
 /** Undo everything since the last saved version. */
 export const discardWorking = async (tenant: string, id: string, by: string): Promise<void> => {
   await (await db()).transaction(async (tx) => {
-    await mayWorkOn(tx, await locked(tx, tenant, id), by)
+    await mayWorkOn(tx, await lockedDraft(tx, tenant, id), by)
     await tx
       .update(drafts)
       .set({ working: null, editors: [], updatedAt: sql`now()` })
@@ -343,7 +347,7 @@ export const saveVersion = async (
   if (isFinished(draft)) throw finishedAs(draft)
   const { groups } = await mayWorkOn(database, draft, by)
   // Only for a group they are in, and that works on this.
-  if (group && !(groups.includes(group) && draft.groups.includes(group))) throw new DraftError('not_allowed')
+  if (group && !(groups.includes(group) && bodiesOn(draft).includes(group))) throw new DraftError('not_allowed')
   if (!draft.working) throw new DraftError('nothing_changed')
 
   // Outside the transaction: compiling takes a moment, and holds nothing up.
@@ -353,7 +357,7 @@ export const saveVersion = async (
   const bundle = await keepCompiled(tenant, checked)
 
   const commit = await database.transaction(async (tx) => {
-    const now = await locked(tx, tenant, id)
+    const now = await lockedDraft(tx, tenant, id)
     // Somebody typed something more: what was checked is not what would be saved.
     if (!now.working || !sameTree(now.working, tree) || now.head !== draft.head) throw new DraftError('changed_meanwhile')
     const saved = await writeCommit(tx, tenant, {
@@ -510,6 +514,7 @@ const progressIn = async (executor: Executor, draft: Draft, now = new Date()): P
     reviews: all.filter(({ commit }) => commit === draft.head).map(({ person, verdict, createdAt }) => ({ person, verdict, at: createdAt })),
     vote,
     noticeFrom,
+    referred: new Map(draft.referrals.map(({ from, to }) => [from, to])),
     effectiveOn: draft.effectiveOn,
     now,
   })
@@ -532,6 +537,8 @@ const progressIn = async (executor: Executor, draft: Draft, now = new Date()): P
       changed.length > 0 &&
       conflicts.length === 0 &&
       checks?.passed === true &&
+      // Whatever changed is somebody's to agree to: see `touchedBy`.
+      needs.length > 0 &&
       needs.every(({ met }) => met),
   }
 }
@@ -545,7 +552,7 @@ export const progressOf = async (draft: Draft): Promise<Progress> => progressIn(
 /** Put the last saved version in front of whoever has to approve it. */
 export const askForReview = async (tenant: string, id: string, by: string): Promise<void> => {
   await (await db()).transaction(async (tx) => {
-    const draft = await locked(tx, tenant, id)
+    const draft = await lockedDraft(tx, tenant, id)
     await mayWorkOn(tx, draft, by)
     if (draft.working) throw new DraftError('unsaved')
     if (!draft.head || draft.head === draft.base) throw new DraftError('nothing_changed')
@@ -576,7 +583,7 @@ export const sendForReview = async (tenant: string, id: string, by: string, mess
 
 export const setState = async (tenant: string, id: string, by: string, state: 'open' | 'closed'): Promise<void> => {
   await (await db()).transaction(async (tx) => {
-    const draft = await locked(tx, tenant, id, { approved: true })
+    const draft = await lockedDraft(tx, tenant, id, { approved: true })
     const { officer } = await mayWorkOn(tx, draft, by)
     // Taking it back is the group's to do; giving it up, its author's. Once it is agreed to, either is an officer's.
     if ((state === 'closed' && draft.author !== by && !officer) || (draft.state === 'approved' && !officer)) throw new DraftError('not_allowed')
@@ -600,7 +607,7 @@ export const setState = async (tenant: string, id: string, by: string, state: 'o
 export const sendAlso = async (tenant: string, id: string, by: string, keys: readonly string[]): Promise<void> => {
   if (!(await standingOf(tenant, by)).officer) throw new DraftError('not_allowed')
   await (await db()).transaction(async (tx) => {
-    await locked(tx, tenant, id, { approved: true })
+    await lockedDraft(tx, tenant, id, { approved: true })
     const its = and(eq(pulls.tenant, tenant), eq(pulls.draft, id))
     const [pull] = await tx.select().from(pulls).where(its).for('update')
     const said = (pull?.needs ?? []).flatMap(({ key }) => (keys.includes(key) ? [key] : []))
@@ -621,7 +628,7 @@ export const review = async (
 ): Promise<void> => {
   if (!(await standingOf(tenant, by)).drafts) throw new DraftError('not_allowed')
   await (await db()).transaction(async (tx) => {
-    const draft = await locked(tx, tenant, id)
+    const draft = await lockedDraft(tx, tenant, id)
     if (draft.state !== 'review') throw new DraftError('not_in_review')
     if (draft.head !== seen) throw new DraftError('changed_meanwhile')
     await tx.insert(reviews).values({ tenant, id: randomUUID(), draft: id, commit: seen, person: by, verdict, body })
@@ -637,7 +644,7 @@ export const recordVote = async (
 ): Promise<void> => {
   if (!(await standingOf(tenant, by)).officer) throw new DraftError('not_allowed')
   await (await db()).transaction(async (tx) => {
-    const draft = await locked(tx, tenant, id)
+    const draft = await lockedDraft(tx, tenant, id)
     if (draft.state !== 'review') throw new DraftError('not_in_review')
     if (draft.head !== seen) throw new DraftError('changed_meanwhile')
     const values = { ...vote, recordedBy: by, createdAt: new Date() }
@@ -663,7 +670,7 @@ export const recordVote = async (
  */
 export const catchUp = async (tenant: string, id: string, by: string, settled: Record<string, Side>): Promise<void> => {
   const moved = await (await db()).transaction(async (tx) => {
-    const draft = await locked(tx, tenant, id)
+    const draft = await lockedDraft(tx, tenant, id)
     await mayWorkOn(tx, draft, by)
     const latest = await latestAdoption(tx, tenant)
     if (!latest || latest.commit === draft.base) return false
@@ -736,7 +743,7 @@ const putInForce = async (tenant: string, id: string, by: string, { decided }: {
   return (await db()).transaction(async (tx) => {
     // One adoption at a time on each site: the next waits, and then finds what is in force has moved.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`procedure:adopt:${tenant}`}, 0))`)
-    const draft = await locked(tx, tenant, id)
+    const draft = await lockedDraft(tx, tenant, id)
     const progress = await progressIn(tx, draft)
     if (draft.state !== 'review' && !decided) throw new DraftError('not_in_review')
     if (draft.working) throw new DraftError('unsaved')

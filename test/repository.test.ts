@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { withAsks } from '../lib/handbook/asks.ts'
 import { BASICS, buildBasic, usualAnswers } from '../lib/handbook/basics.ts'
 import { filesOf, handbookOf } from '../lib/handbook/files.ts'
 import { AMENDING } from '../lib/handbook/amending.ts'
@@ -77,6 +78,21 @@ describe('documents kept in a repository', () => {
     // Nothing is said of them that somebody here could only read.
     expect(problemsIn(handbook)).toEqual([])
     expect(problemsIn(kept()).length).toBeGreaterThan(0)
+  })
+
+  it('are not changed by what a parent asks, which is added to its entry to work a checklist out from', () => {
+    const documents = kept()
+    documents.origins.trust = { id: 'trust', name: 'Land Trust', kind: 'parent' }
+    const asks = [{ id: 'keys', title: 'Keys', place: 'pnp' as const, asks: 'Who has a key?' }]
+    const asked = (handbook: Handbook) => withAsks(handbook, [{ id: 'trust', name: 'Land Trust', asks, handbook: emptyHandbook('Land Trust') }])
+    const handbook = asked(inForce(documents))
+    expect(handbook.origins.trust).toMatchObject({ asks })
+    expect(changedInRepository(handbook)).toEqual([])
+    expect(problemsIn(handbook)).toEqual([])
+    // One that was changed here still is.
+    const mine = inForce(documents)
+    mine.origins.trust.name = 'Another Trust'
+    expect(changedInRepository(asked(mine))).toEqual([{ key: 'origins/trust', title: 'Another Trust' }])
   })
 
   it('take in what a site had adopted, after them, so that their own words still name the right article', () => {

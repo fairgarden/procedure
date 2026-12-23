@@ -11,6 +11,7 @@ import { readBinding, startBinding } from '@fairgarden/procedure/lib/forms/bindi
 import { fieldsOf, intentOf } from '@fairgarden/procedure/lib/forms/fields'
 import { readPolicy } from '@fairgarden/procedure/lib/forms/policy'
 import { asToldTo } from '@fairgarden/procedure/lib/handbook/affiliates'
+import { sha256Of } from '@fairgarden/procedure/lib/handbook/files'
 import { agreedChanges, agreedDigest, agreedPieces, signedOnto, toSign, waitsFor } from '@fairgarden/procedure/lib/handbook/agreed'
 import { bindingsOn, bindingsTo, inEffect, isBinding, policiesBoundBy, settledFor, signatoriesOf, signedAsIn, type BindingPolicy } from '@fairgarden/procedure/lib/handbook/bindings'
 import { check } from '@fairgarden/procedure/lib/handbook/checks'
@@ -168,6 +169,24 @@ describe('a policy that binds an affiliate', () => {
     expect(agreedDigest(told, told.policies[serenitys.id] as BindingPolicy)).toBe(agreedDigest(handbook, serenitys))
   })
 
+  it('comes to the same however its words are kept: as one, or with a page of their own for some of them', () => {
+    const handbook = trust()
+    const [license] = handbook.pnp.chapters.filter(({ id }) => id === 'license-agreement')
+    const say = (id: string): Policy => ({ id, title: id, topic: 'conduct', kind: 'statement', text: 'As it says.' })
+    Object.assign(handbook.policies, { gates: say('gates'), dogs: say('dogs') })
+    const [text, gates, dogs] = ['1. Close the gate.\n2. Dogs are on a leash.', '1. Close the gate.', '2. Dogs are on a leash.']
+    const use = { id: 'garden-use', title: 'Garden Use', text }
+    license.parts = [...license.parts!, { ...use, policy: 'gates', also: ['dogs'] }]
+    const binding = bind(handbook, 'affiliation:licensee', 'pnp/license-agreement')
+    const whole = agreedDigest(handbook, binding)
+    license.parts = [...license.parts.slice(0, -1), { ...use, passages: [{ id: 'dogs-here', title: 'Dogs', text: dogs, policy: 'dogs' }, { id: 'the-gate', title: 'The gate', text: gates, policy: 'gates' }] }]
+    expect(agreedDigest(handbook, binding)).toBe(whole)
+
+    // One of them can be all that somebody is bound to.
+    const one = { ...binding, binds: { ...binding.binds, to: ['pnp/license-agreement/garden-use/dogs-here'] } } as BindingPolicy
+    expect(agreedPieces(handbook, one).map(({ key, text: said }) => [key, said])).toEqual([['binding', expect.any(String)], ['pnp/license-agreement/garden-use/dogs-here', dogs], ['policies/dogs', expect.any(String)]])
+  })
+
   it('goes with nothing that a group keeps for itself', () => {
     const handbook = trust()
     handbook.checklist = { unneeded: ['hours'], because: { hours: 'Nobody could agree.' }, local: { asked: [] } } as never
@@ -254,6 +273,25 @@ describe('signing it', () => {
     expect(toSign(handbook, now())).toBeUndefined()
     expect(settledFor(handbook, handbook.affiliates.serenity, ['spending-alone'])).toEqual({ threshold: 500 })
     expect(textOf(handbook, `policies/${id}.json`)).toContain('Signed by this organization: Ana Ortiz, President, 2026-12-02; by them: Seal, 2026-12-05')
+  })
+
+  it('is what was signed, where it was counted in the order it is read, as it was up to 0.1.0-alpha.4', () => {
+    const handbook = trust()
+    const { id } = bind(handbook, 'affiliate:serenity', 'pnp/financial-controls')
+    send(handbook, id, { 'wanted.document': 'pnp/license-agreement' }, 'add:to.document')
+    const now = () => handbook.policies[id] as BindingPolicy
+    const inOrder = sha256Of(agreedPieces(handbook, now()).map(({ key, of }) => [key, of]))
+    const sorted = agreedDigest(handbook, now())
+    expect(inOrder).not.toBe(sorted)
+    sign(handbook, id, 'us')
+    now().binds.signings![0].digest = inOrder
+    expect(toSign(handbook, now())).toMatchObject({ digest: inOrder, signed: { us: {} } })
+    sign(handbook, id, 'them')
+    now().binds.signings = [{ ...now().binds.signings![0], them: { on: '2026-12-05', seal: true } }]
+    expect(toSign(handbook, now())).toBeUndefined()
+    // Another word of it is still something to sign, counted as it is now.
+    handbook.pnp.chapters.find((chapter) => chapter.id === 'license-agreement')!.parts![0].text = 'It is $120 a year.'
+    expect(toSign(handbook, now())).toMatchObject({ digest: agreedDigest(handbook, { ...now(), binds: { ...now().binds, signings: [] } }), signed: {} })
   })
 
   it('is of what changed, once all of it has been signed, and goes by what was signed until then', () => {

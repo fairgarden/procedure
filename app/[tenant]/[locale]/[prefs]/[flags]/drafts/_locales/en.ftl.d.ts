@@ -588,6 +588,56 @@ export interface Messages {
   ItemInRepository: Message<Record<never, never>>
   /**
    * ```ftl
+   * item-committees = { $count ->
+   *     [one] { $count } committee
+   *    *[other] { $count } committees
+   * }
+   * ```
+   */
+  ItemCommittees: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * On a list of drafts: { $committee } is the one that works on it now, by name.
+   *
+   * ```ftl
+   * referred-to = Referred to the { $committee }
+   * ```
+   */
+  ReferredTo: Message<{
+    committee: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * item-programs = { $count ->
+   *     [one] { $count } program
+   *    *[other] { $count } programs
+   * }
+   * ```
+   */
+  ItemPrograms: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * item-more = Add others
+   * ```
+   */
+  ItemMore: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * item-more-note = They come beside the ones you have, which stay as they are.
+   * ```
+   */
+  ItemMoreNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * item-add-more = Add Others in a Draft
+   * ```
+   */
+  ItemAddMore: Message<Record<never, never>>
+  /**
+   * ```ftl
    * item-own = Write one of your own as well
    * ```
    */

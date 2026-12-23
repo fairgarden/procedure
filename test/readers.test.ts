@@ -40,7 +40,7 @@ const shownAt = (handbook: Handbook, only: string, standards: string[]) => {
   return { names: shown.packages.map(({ name }) => name.split('.').at(-1)), pages: pagesIn(shown).map(({ title }) => title), wordless: pagesIn(shown).flatMap(({ title, words }) => (words ? [] : [title])) }
 }
 const terms = (handbook: Handbook) => shownAt(handbook, 'fairgarden/members', ['membership.fairgarden.org/policies/'])
-const privacy = (handbook: Handbook) => shownAt(handbook, 'fairgarden/id', ['documents.fairgarden.org/policies/personal-information', 'documents.fairgarden.org/policies/membership-list'])
+const privacy = (handbook: Handbook) => shownAt(handbook, 'fairgarden/id', ['accounts.fairgarden.org/policies/', 'documents.fairgarden.org/policies/personal-information', 'documents.fairgarden.org/policies/membership-list'])
 
 describe('who can read a policy', () => {
   it('is anyone for how somebody belongs and what is known of them, and only its own people for the rest', () => {
@@ -58,7 +58,8 @@ describe('who can read a policy', () => {
     expect(privacy(handbook).names.sort()).toEqual(named('privacy'))
     // In the words that were adopted, each of them.
     expect([...terms(handbook).wordless, ...privacy(handbook).wordless]).toEqual([])
-    expect(terms(handbook).pages).toContain('Section 3.1: The officers')
+    // Without its number, which says where it is in the bylaws and nothing here.
+    expect(terms(handbook).pages).toContain('The officers')
 
     setReaders(handbook, 'becoming-a-member', 'members')
     setReaders(handbook, 'who-approves-spending', 'terms')

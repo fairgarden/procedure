@@ -22,7 +22,7 @@ const HIRING: Starter = asked({
   topic: 'staff',
   chapter: 'People we pay',
   questions: [
-    { id: 'approves', kind: 'text', label: 'Who agrees to a new job, and to what it pays?', value: 'the executive committee' },
+    { id: 'approves', kind: 'text', who: true, label: 'Who agrees to a new job, and to what it pays?', value: 'the executive committee' },
     { id: 'takes', kind: 'several', label: 'What does hiring somebody take?', options: options({ posted: 'The job is posted where anyone can see it', references: 'Somebody who worked with them is asked about them', written: 'They have in writing what they will do, and what they are paid' }), value: ['posted', 'references', 'written'] },
     { id: 'relatives', kind: 'choice', more: true, label: 'May somebody be hired by a relative, or by whoever shares their home?', options: options({ no: 'No', aside: 'Yes, where the relative has no part in deciding' }), value: 'no' },
   ],
@@ -68,7 +68,7 @@ const PAY: Starter = asked({
   questions: [
     { id: 'compared', kind: 'number', label: 'With how many jobs like it is the pay compared?', note: 'At other groups about the same size. With 0, it is compared with none.', min: 0, max: 10, value: 3 },
     { id: 'review', kind: 'choice', label: 'Is their work talked over before the pay is set?', options: yesOrNo, value: 'yes' },
-    { id: 'sets', kind: 'text', more: true, label: 'Who sets it?', value: 'the executive committee' },
+    { id: 'sets', kind: 'text', who: true, more: true, label: 'Who sets it?', value: 'the executive committee' },
   ],
   fill(answers) {
     const compared = answers.number('compared')
@@ -116,7 +116,7 @@ const TIME_OFF: Starter = asked({
   questions: [
     { id: 'days', kind: 'number', label: 'How many days off does somebody have in a year?', unit: 'days', min: 0, max: 60, value: 15 },
     { id: 'ahead', kind: 'number', label: 'How long beforehand do they ask?', unit: 'days', note: 'With 0, there is no need to ask ahead.', min: 0, max: 90, value: 14 },
-    { id: 'asks', kind: 'text', more: true, label: 'Who do they ask?', value: 'whoever they answer to' },
+    { id: 'asks', kind: 'text', who: true, more: true, label: 'Who do they ask?', value: 'whoever they answer to' },
   ],
   fill(answers) {
     const [ahead, asks] = [answers.number('ahead'), phrase(answers.text('asks'))]
@@ -169,7 +169,7 @@ const CLEARED: Starter = asked({
     { id: 'checks', kind: 'several', label: 'What is checked first?', options: options({ background: 'A background check comes back clear', references: 'Two people who know them were asked', training: 'They were trained to notice harm, and who to tell', agreed: 'They agreed in writing to how the group keeps people safe' }), value: ['background', 'references', 'training', 'agreed'] },
     { id: 'years', kind: 'number', label: 'How long is it good for?', unit: 'years', note: 'With 0, it is checked once.', min: 0, max: 10, value: 2 },
     { id: 'before', kind: 'choice', more: true, label: 'May somebody help before it is all done?', note: 'Never somebody a check has ruled out.', options: options({ watched: 'Yes, with somebody who has been checked always beside them', no: 'No' }), value: 'watched' },
-    { id: 'keeps', kind: 'text', more: true, label: 'Who keeps track of it?', value: 'the secretary' },
+    { id: 'keeps', kind: 'text', who: true, more: true, label: 'Who keeps track of it?', value: 'the secretary' },
   ],
   fill(answers) {
     const checks = answers.several('checks')
@@ -225,7 +225,7 @@ const HARM: Starter = asked({
   topic: 'safety',
   chapter: 'Safety',
   questions: [
-    { id: 'told', kind: 'text', label: 'Who in the group is told?', value: 'the president' },
+    { id: 'told', kind: 'text', who: true, label: 'Who in the group is told?', value: 'the president' },
     { id: 'hours', kind: 'number', label: 'Within how long are the authorities told?', unit: 'hours', note: 'The law often says how soon, and who has to.', min: 1, max: 72, value: 24 },
   ],
   fill(answers) {
@@ -282,7 +282,7 @@ const DRIVING: Starter = asked({
   questions: [
     { id: 'age', kind: 'number', label: 'How old does somebody have to be?', unit: 'years', min: 16, max: 30, value: 21 },
     { id: 'record', kind: 'number', more: true, label: 'How many years without causing an accident, or a serious ticket?', unit: 'years', note: 'With 0, it is not asked.', min: 0, max: 10, value: 3 },
-    { id: 'keeps', kind: 'text', more: true, label: 'Who keeps the list of drivers?', value: 'the secretary' },
+    { id: 'keeps', kind: 'text', who: true, more: true, label: 'Who keeps the list of drivers?', value: 'the secretary' },
   ],
   fill(answers) {
     const [age, record, keeps] = [answers.number('age'), answers.number('record'), phrase(answers.text('keeps'))]
@@ -317,7 +317,7 @@ const TRAVEL: Starter = asked({
   topic: 'money',
   chapter: 'Money',
   questions: [
-    { id: 'approves', kind: 'text', label: 'Who agrees to a trip?', value: 'the treasurer' },
+    { id: 'approves', kind: 'text', who: true, label: 'Who agrees to a trip?', value: 'the treasurer' },
     { id: 'pays', kind: 'text', lines: 3, label: 'What does the group pay for?', value: 'Getting there the cheapest way that makes sense, a plain room, and meals; mileage at the rate the tax office allows. Not drinks, or anybody who comes along' },
     { id: 'days', kind: 'number', more: true, label: 'How soon afterwards are the receipts handed in?', unit: 'days', min: 1, max: 90, value: 30 },
   ],

@@ -9,6 +9,7 @@ import { formFor, named, questionsIn } from '@fairgarden/procedure/lib/handbook/
 import { WillBeRead } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/ReadBy'
 import { LeftOut } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/LeftOut'
 import { readersWritten, STARTERS } from '@fairgarden/procedure/lib/handbook/starters'
+import { whoThereIs } from '@fairgarden/procedure/lib/handbook/who'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { Item, Items } from '@fairgarden/procedure/lib/ui/Items'
 import { Page, Section } from '@fairgarden/procedure/lib/ui/Page'
@@ -63,6 +64,7 @@ export default async function StarterPage({ params }: Props) {
         key={written.length}
         questions={form ? questionsIn(handbook, form) : blank!.questions}
         currency={handbook.organization.currency}
+        who={whoThereIs(handbook)}
         action={writeStarter.bind(null, place, draft.id, id)}
       />
     </Page>

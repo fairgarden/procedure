@@ -2,7 +2,7 @@ import { cache } from 'react'
 import { redirect } from 'next/navigation'
 import { href, signInHref, type Place } from '@fairgarden/procedure/lib/href'
 import { standingOf, type Standing } from '@fairgarden/procedure/lib/people'
-import { currentSession, signedIn, type Session } from '@fairgarden/procedure/lib/session'
+import { knownSession, type Session } from '@fairgarden/procedure/lib/session'
 import type { Site } from '@fairgarden/procedure/lib/site'
 import { siteOf } from '@fairgarden/procedure/lib/site-request'
 
@@ -22,8 +22,8 @@ export interface Viewer {
 /** Who is looking, by a route's tenant segment: worked out once for the frame and the page in it. */
 export const viewerOf = cache(async (segment: string): Promise<Viewer> => {
   const site = await siteOf(segment)
-  const session = await currentSession(site)
-  if (!session) return { site, session, standing: undefined, outsider: await signedIn(site) }
+  const { session, outsider } = await knownSession(site)
+  if (!session) return { site, session, standing: undefined, outsider }
   return { site, session, standing: await standingOf(site.tenant, session.sub), outsider: undefined }
 })
 

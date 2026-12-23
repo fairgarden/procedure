@@ -20,7 +20,7 @@ const CHILDREN: Starter = asked({
     { id: 'alone', kind: 'number', label: 'From what age can a child come without a parent or guardian?', unit: 'years', note: 'With 18, a parent or guardian always comes too. With 0, the group sets no age.', min: 0, max: 18, value: 12 },
     { id: 'adults', kind: 'number', label: 'How many adults look after the children, at the least?', note: 'With two, nobody is ever alone with a child. With 0, the group sets no number.', min: 0, max: 20, value: 2 },
     { id: 'permission', more: true, kind: 'choice', label: 'Does a parent or guardian say the child may take part first?', options: options({ yes: 'Yes', no: 'No' }), value: 'yes' },
-    { id: 'reviewer', more: true, kind: 'text', label: 'After an accident, who finds out what caused it?', value: 'the president' },
+    { id: 'reviewer', more: true, kind: 'text', who: true, label: 'After an accident, who finds out what caused it?', value: 'the president' },
     { id: 'reviewed', more: true, kind: 'number', label: 'Within how long?', unit: 'days', min: 1, max: 90, value: 7 },
     { id: 'supervised', more: true, kind: 'choice', label: 'Is a child always supervised by an adult?', options: options({ yes: 'Yes', no: 'No' }), value: 'no' },
   ],
@@ -197,7 +197,7 @@ const SERIOUS: Starter = asked({
   topic: 'conduct',
   chapter: 'Getting along',
   questions: [
-    { id: 'first', kind: 'text', label: 'Who do they tell?', value: 'the president' },
+    { id: 'first', kind: 'text', who: true, label: 'Who do they tell?', value: 'the president' },
     { id: 'other', kind: 'text', label: 'And if it is about that person?', value: 'any other officer' },
     { id: 'within', kind: 'number', label: 'How soon does somebody look into it?', unit: 'days', min: 1, max: 60, value: 7 },
     {
@@ -278,7 +278,7 @@ const VOLUNTEERS: Starter = asked({
       options: options({ contact: 'Someone to call in an emergency', form: 'A signed form', check: 'A background check, for work with children or money' }),
       value: ['contact'],
     },
-    { id: 'greeter', kind: 'text', label: 'Who answers them, and shows them around?', value: 'the volunteer coordinator' },
+    { id: 'greeter', kind: 'text', who: true, label: 'Who answers them, and shows them around?', value: 'the volunteer coordinator' },
     { id: 'within', more: true, kind: 'number', label: 'How soon do they hear back?', unit: 'days', min: 1, max: 60, value: 7 },
   ],
   fill(answers) {

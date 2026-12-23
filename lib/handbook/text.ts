@@ -3,9 +3,12 @@ import { boundIn, boundTitle, signatureLine } from './bindings.ts'
 import { headingTitles } from './headings.ts'
 import { boardName, executiveName, hasBoard, hasExecutive } from './bodies.ts'
 import { votersOf } from './calling.ts'
+import { committeeKind } from './committee-names.ts'
 import { notesInEnglish, policyText, shareName } from './english.ts'
 import { policiesIn, type Binds, type Handbook, type Part, type Readers, type Signature } from './model.ts'
 import { INCONSISTENCIES } from './files.ts'
+
+const KIND_OF_COMMITTEE = { organization: (what: string) => `An organization ${what}`, member: (what: string) => `A member ${what}`, board: (what: string) => `A board ${what}` } as const
 
 /**
  * Each file of the documents as plain text, for showing what a draft changes:
@@ -81,7 +84,7 @@ export const textOf = (handbook: Handbook, path: string): string | undefined => 
     )
   }
   if (path === 'bylaws/title.json') return bylaws.title
-  if (path === 'pnp/changes.json') return [`Approvals: ${pnp.changes.approvals}`, pnp.changes.affiliatesWithin && `Affiliated organizations go by a change within: ${pnp.changes.affiliatesWithin} days`].filter(Boolean).join('\n')
+  if (path === 'pnp/changes.json') return [`Approvals: ${pnp.changes.approvals}`, pnp.changes.affiliatesWithin && `Affiliated organizations go by a change within: ${pnp.changes.affiliatesWithin} days`, pnp.changes.referredDecide && 'A committee a change is referred to approves it, in place of the one that referred it'].filter(Boolean).join('\n')
   if (path === 'bylaws/articles.json') {
     return paragraphs(
       ...bylaws.articles.map((article, a) =>
@@ -91,7 +94,7 @@ export const textOf = (handbook: Handbook, path: string): string | undefined => 
             [
               `Section ${a + 1}.${s + 1}${section.title ? `: ${section.title}` : ''}`,
               section.text,
-              section.policy && `Policy: ${policies[section.policy]?.title ?? section.policy}`,
+              ...policiesIn(section).map((policy) => `Policy: ${policies[policy]?.title ?? policy}`),
             ]
               .filter(Boolean)
               .join('\n')
@@ -106,6 +109,8 @@ export const textOf = (handbook: Handbook, path: string): string | undefined => 
         [
           `Chapter ${c + 1}: ${chapter.title}`,
           chapter.adoptedBy === 'membership' && `Adopted by: the ${votersOf(organization).many}`,
+          chapter.adoptedBy === 'board' && `Adopted by: the ${boardName(organization)}`,
+          chapter.program && 'A program',
           `Looked after by: ${chapter.owner ? (committees[chapter.owner]?.name ?? chapter.owner) : (hasBoard(organization) ? `the ${boardName(organization)}` : `the ${executiveName(organization)}`)}`,
           chapter.intro,
           ...(chapter.parts ?? []).map(function partText(part: Part): string {
@@ -123,7 +128,7 @@ export const textOf = (handbook: Handbook, path: string): string | undefined => 
   if (folder === 'procedures') return procedureText(handbook, id)
   if (folder === 'committees') {
     const committee = Object.hasOwn(committees, id) ? committees[id] : undefined
-    return committee && paragraphs(committee.name, committee.of && 'A committee of the board', committee.purpose, committee.handles?.map((line) => `- ${line}`).join('\n'))
+    return committee && paragraphs(committee.name, KIND_OF_COMMITTEE[committeeKind(handbook.organization, committee)](committee.taskForce ? 'task force' : 'committee'), committee.reportsBy && `Reports by ${committee.reportsBy}`, committee.purpose, committee.handles?.map((line) => `- ${line}`).join('\n'))
   }
   if (folder === 'affiliations') {
     const affiliation = Object.hasOwn(handbook.affiliations, id) ? handbook.affiliations[id] : undefined

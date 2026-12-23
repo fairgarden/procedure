@@ -12,7 +12,7 @@ import { paragraphs, procedureText } from './text.ts'
  * it by, for a reader that has its Rego as well.
  */
 
-const numbered = ({ place, number: [part, number], heading }: Home): string => heading ?? `${place === 'bylaws' ? 'Section' : 'Policy'} ${part}.${number}`
+const numbered = ({ place, number: [part, number], heading, item }: Home): string => `${heading ?? `${place === 'bylaws' ? 'Section' : 'Policy'} ${part}.${number}`}${item ? `${heading ? ' ' : ''}(${item})` : ''}`
 
 /** "Section 2.3", or "Policy 4.1": where a policy is printed. */
 export const referenceOf = (handbook: Handbook, policy: Id): string | undefined => {
@@ -34,7 +34,7 @@ export const bylawsText = (handbook: Handbook): string => {
         `ARTICLE ${a + 1}. ${article.title}`,
         ...article.sections.map((section, s) => {
           const policy = section.policy && Object.hasOwn(handbook.policies, section.policy) ? handbook.policies[section.policy] : undefined
-          const more = (section.also ?? []).filter((id) => Object.hasOwn(handbook.policies, id)).map((id) => paragraphs(`Read from it as well [${id}]:`, wordsOf(handbook, handbook.policies[id])))
+          const more = policiesIn({ ...section, policy: undefined }).filter((id) => Object.hasOwn(handbook.policies, id)).map((id) => paragraphs(`Read from it as well [${id}]:`, wordsOf(handbook, handbook.policies[id])))
           return paragraphs(`Section ${a + 1}.${s + 1}: ${section.title || policy?.title}${policy ? ` [${policy.id}]` : ''}`, section.text, policy && wordsOf(handbook, policy), ...more)
         })
       )
@@ -62,8 +62,8 @@ export const proceduresText = (handbook: Handbook): string => {
     ...Object.values(positions).map(({ id, title, duties, on, chosen, signs }) =>
       [`${title} [position:${id}]`, duties, on.length > 0 && `Sits on: ${on.map(called).join(', ')}.`, chosen && `Comes to it: ${chosen}.`, signs && 'Signs for the organization.'].filter(Boolean).join('\n')
     ),
-    ...Object.values(committees).map(({ id, name, purpose, handles, of }) =>
-      [`${name} [committee:${id}]`, of && `A committee of the ${boardName(organization)}.`, purpose, ...(handles ?? []).map((line) => `- ${line}`)].filter(Boolean).join('\n')
+    ...Object.values(committees).map(({ id, name, purpose, handles, of, taskForce, reportsBy }) =>
+      [`${name} [committee:${id}]`, of && `A board ${taskForce ? 'task force' : 'committee'}, which answers to the ${boardName(organization)}.`, taskForce && `For a single job, and done once it has reported on it${reportsBy ? `, by ${reportsBy}` : ''}.`, purpose, ...(handles ?? []).map((line) => `- ${line}`)].filter(Boolean).join('\n')
     ),
     Object.keys(handbook.affiliates).length > 0 &&
       ['AFFILIATED ORGANIZATIONS', ...affiliatesIn(handbook).map((affiliate) => `- ${[affiliate.name, affiliationsOf(handbook, affiliate).join(', ')].filter(Boolean).join(': ')} [affiliate:${affiliate.id}]`)].join('\n'),
@@ -71,6 +71,8 @@ export const proceduresText = (handbook: Handbook): string => {
       paragraphs(
         `CHAPTER ${c + 1}. ${chapter.title}`,
         chapter.adoptedBy === 'membership' && `Adopted by the ${votersOf(organization).many}, who vote on every change to it.`,
+        chapter.adoptedBy === 'board' && hasBoard(organization) && `Adopted by the ${boardName(organization)}, which makes every change to it itself.`,
+        chapter.program && 'A program: something the group puts on for people, with what it runs by.',
         `Looked after by the ${(chapter.owner && committees[chapter.owner]?.name) || lead}.`,
         chapter.intro,
         // A document, as it is written: each part's heading and words, and the policies read from them.
@@ -91,6 +93,6 @@ export const proceduresText = (handbook: Handbook): string => {
       )
     ),
     'HOW THE P&P CHANGE',
-    `A change takes the approval of ${pnp.changes.approvals === 1 ? 'one person' : `${pnp.changes.approvals} people`} from whoever looks after each part it touches. Where it and the bylaws differ, the bylaws are what counts.${pnp.changes.affiliatesWithin ? ` An affiliated organization looks over a change to these documents, and goes by it, within ${pnp.changes.affiliatesWithin} days.` : ''}`
+    `A change takes the approval of ${pnp.changes.approvals === 1 ? 'one person' : `${pnp.changes.approvals} people`} from whoever looks after each part it touches.${pnp.changes.referredDecide ? ' Where a committee refers a change to another one, that one’s approval is what it takes in place of its own.' : ''} Where it and the bylaws differ, the bylaws are what counts.${pnp.changes.affiliatesWithin ? ` An affiliated organization looks over a change to these documents, and goes by it, within ${pnp.changes.affiliatesWithin} days.` : ''}`
   )
 }

@@ -137,6 +137,8 @@ describe('the checklist', () => {
   it('can be answered from top to bottom, and starts from what was answered before', async () => {
     const handbook = emptyHandbook('Test')
     for (const item of checklistOf(handbook)) item.form!.build(handbook, answering(item.form!.questions))
+    // What kind of non-profit it is brings up what one of that kind comes to need.
+    for (const item of checklistOf(handbook)) if (standingOfItem(handbook, item) === 'open') item.form!.build(handbook, answering(item.form!.questions))
     for (const item of checklistOf(handbook)) expect(standingOfItem(handbook, item), item.id).toBe('settled')
     await adoptable(handbook, 'the whole checklist')
 
@@ -158,6 +160,7 @@ describe('something nobody has an example of', () => {
     request: { want: 'use the kitchen', first: [{ what: 'they have been shown how to use the oven' }] },
     job: { name: 'Opening up', when: 'Every Saturday at nine', steps: [{ what: 'Unlocks the gate' }, { what: 'reads the meter', who: 'the treasurer' }], wrong: 'Call the president' },
     rule: { name: 'Dogs', text: 'Dogs are welcome on a lead' },
+    program: { name: 'Repair Café', about: 'Bring what is broken' },
   }
 
   it.each(named(BLANKS))('holds whatever is answered to each question: %s', async (id, blank) => {
@@ -196,8 +199,8 @@ describe('a first draft', () => {
     expect(unanswered(FIRST_QUESTIONS, answering(FIRST_QUESTIONS))).toEqual(['name', 'purpose'])
     const handbook = emptyHandbook()
     writeFirst(handbook, answering(FIRST_QUESTIONS, enough), 'America/New_York')
-    // How many directors there are is for one with a board.
-    expect(BASICS.filter((basic) => standingIn(handbook, basic) === 'settled').map(({ id }) => id)).toEqual(FIRST_ITEMS.filter((id) => id !== 'directors'))
+    // How many directors there are is for one with a board, and what kind of non-profit it is for one that says.
+    expect(BASICS.filter((basic) => standingIn(handbook, basic) === 'settled').map(({ id }) => id)).toEqual(FIRST_ITEMS.filter((id) => id !== 'directors' && id !== 'kind-of-organization'))
     expect(handbook.organization).toMatchObject({ name: 'Maple Street Garden', timeZone: 'America/New_York' })
     expect(handbook.bylaws.changes).toMatchObject({ noticeDays: 14, votes: { numerator: 2, denominator: 3 } })
     // Nothing that was not asked: no hours, no age, no limit on terms. What the bylaws cannot do without, and Robert's Rules has no answer to, is asked.

@@ -25,11 +25,18 @@ const policy = (id: string, title: string): PermissionPolicy => ({
   kind: 'permission',
   subject: 'A member',
   action: 'do it',
-  facts: [{ id: 'asked', type: 'yes-no', label: 'they asked', negative: 'they did not ask' }],
-  requirements: [{ id: 'asked', condition: { match: 'all', tests: [{ fact: 'asked', is: true }] } }],
+  // The database would name the shorter first.
+  facts: [
+    { id: 'asked', type: 'yes-no', label: 'they asked', negative: 'they did not ask' },
+    { id: 'dry', type: 'yes-no', label: 'it is dry', negative: 'it is wet' },
+  ],
+  requirements: [
+    { id: 'asked', condition: { match: 'all', tests: [{ fact: 'asked', is: true }] } },
+    { id: 'dry', condition: { match: 'all', tests: [{ fact: 'dry', is: true }] } },
+  ],
   examples: [
-    { id: 'yes', title: 'Asked', facts: { asked: true }, expect: { allow: true } },
-    { id: 'no', title: 'Did not ask', facts: { asked: false }, expect: { allow: false, because: ['asked'] } },
+    { id: 'yes', title: 'Asked', facts: { asked: true, dry: true }, expect: { allow: true } },
+    { id: 'no', title: 'Did not ask', facts: { asked: false, dry: true }, expect: { allow: false, because: ['asked'] } },
   ],
 })
 

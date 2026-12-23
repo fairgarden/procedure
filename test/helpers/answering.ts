@@ -48,6 +48,8 @@ export const variations = (question: Question): unknown[] => {
       return [[], ...question.options.map(({ value }) => [value]), question.options.map(({ value }) => value)]
     case 'number':
       return [String(question.min), String(question.max)]
+    case 'time':
+      return ['00:00', '12:00', '23:45', 'half past six']
     case 'text':
       return ['', 'Something else, in their own words: quotes ", colons: and all.']
     case 'rows':
