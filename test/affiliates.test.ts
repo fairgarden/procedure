@@ -138,6 +138,19 @@ describe('the form for them', () => {
     expect(() => send(handbook, { ...saved, 'affiliates.0.url': 'http://maple.example' })).toThrow(AddressError)
   })
 
+  it('makes those already there the first thing a group can be, and leaves the second to be said', () => {
+    const handbook = trust()
+    handbook.affiliations = {}
+    handbook.affiliates = {}
+    send(handbook, { 'wanted.affiliate': 'Maple Street Garden' }, 'add:affiliates')
+    expect(handbook.affiliates['maple-street-garden'].affiliations).toEqual([])
+    const row = { 'affiliates.0.id': 'maple-street-garden', 'affiliates.0.name': 'Maple Street Garden' }
+    send(handbook, { ...row, 'wanted.affiliation': 'Partner' }, 'add:affiliations')
+    expect(handbook.affiliates['maple-street-garden'].affiliations).toEqual(['partner'])
+    send(handbook, { ...row, 'affiliates.0.affiliations': ['partner'], 'affiliations.0.id': 'partner', 'affiliations.0.name': 'Partner', 'wanted.affiliation': 'Licensee' }, 'add:affiliations')
+    expect(handbook.affiliates['maple-street-garden'].affiliations).toEqual(['partner'])
+  })
+
   it('takes one away, and what nobody can be any longer from everybody who was', () => {
     const handbook = trust()
     // As the form has them: the member, then the licensee.

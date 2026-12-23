@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import { Button } from '@fairgarden/design/actions/button'
 import { Alert } from '@fairgarden/design/feedback/alert'
 import { Badge } from '@fairgarden/design/feedback/badge'
+import { ActivityFeed, ActivityItem } from '@fairgarden/design/content/activity'
 import type from '@fairgarden/design/utils/type.module.css'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { adoptionOfDraft, baseHandbook, draftHandbook, findDraft, historyOf, isFinished, progressOf, savedHandbook } from '@fairgarden/procedure/lib/drafts'
@@ -310,9 +311,16 @@ async function ByHand({ draft, handbook, place }: { draft: string; handbook: Han
 }
 
 const REVIEWED = {
-  approve: LocaleDraft.SaidApprove,
-  changes: LocaleDraft.SaidChanges,
-  comment: LocaleDraft.SaidComment,
+  approve: LocaleDraft.DidApprove,
+  changes: LocaleDraft.DidChanges,
+  comment: LocaleDraft.DidComment,
+}
+
+/** The same of a version that has been changed since: what was approved is not what is there now. */
+const REVIEWED_EARLIER = {
+  approve: LocaleDraft.DidApproveEarlier,
+  changes: LocaleDraft.DidChangesEarlier,
+  comment: LocaleDraft.DidCommentEarlier,
 }
 
 /**
@@ -868,22 +876,27 @@ export default async function DraftPage({ params }: Props) {
       ) : null}
 
       {reviews.length > 0 ? (
-        <Stack>
-          {reviews.map(({ id, person, verdict, body, commit }) => {
-            const Said = REVIEWED[verdict]
-            return (
-              <div key={id}>
-                <p>
-                  <strong>
-                    <Said name={nameOf(person)} />
-                  </strong>{' '}
-                  {commit === draft.head ? null : <LocaleDraft.OnEarlierVersion />}
-                </p>
-                <Prose>{body ?? undefined}</Prose>
-              </div>
-            )
-          })}
-        </Stack>
+        <Section title={<LocaleDraft.Said />}>
+          <ActivityFeed>
+            {reviews.toReversed().map(({ id, person, verdict, body, commit, createdAt }) => {
+              const Did = (commit === draft.head ? REVIEWED : REVIEWED_EARLIER)[verdict]
+              return (
+                <ActivityItem
+                  key={id}
+                  actor={nameOf(person)}
+                  time={
+                    <time dateTime={createdAt.toISOString()}>
+                      <LocaleDraft.SaidWhen date={localTo(organization, createdAt)} />
+                    </time>
+                  }
+                  detail={body ? <Prose>{body}</Prose> : undefined}
+                >
+                  <Did />
+                </ActivityItem>
+              )
+            })}
+          </ActivityFeed>
+        </Section>
       ) : null}
 
       <Folds>

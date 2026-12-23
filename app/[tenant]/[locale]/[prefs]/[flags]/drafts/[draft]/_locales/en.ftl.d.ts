@@ -803,7 +803,7 @@ export interface Messages {
   Inherit: Message<Record<never, never>>
   /**
    * ```ftl
-   * inherit-lede = Some rules are there before you are: a group that came before this one, or a larger one that this is part of.
+   * inherit-lede = Some rules are there before you start here: bylaws you have on paper, those of a group that came before this one, or of a larger one that this is part of.
    * ```
    */
   InheritLede: Message<Record<never, never>>
@@ -833,10 +833,34 @@ export interface Messages {
   InheritFileDrop: Message<Record<never, never>>
   /**
    * ```ftl
-   * inherit-file-note = The file that Download These Documents gives, on a version of theirs.
+   * inherit-file-note = On their site: Past versions, then Download These Documents.
    * ```
    */
   InheritFileNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * inherit-file-about = For a group that takes over from another, or is part of a larger one, where that one keeps its documents on a site like this.
+   * ```
+   */
+  InheritFileAbout: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * inherit-agent = With an AI agent
+   * ```
+   */
+  InheritAgent: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * inherit-agent-use = Use an AI Agent
+   * ```
+   */
+  InheritAgentUse: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * inherit-agent-note = It reads your bylaws with you, asks about whatever could be read two ways, and makes rules of them as well. You see all of it before it is in the draft.
+   * ```
+   */
+  InheritAgentNote: Message<Record<never, never>>
   /**
    * ```ftl
    * inherit-kind = What are they to you?
@@ -894,11 +918,52 @@ export interface Messages {
    */
   InheritedPrevious: Message<Record<never, never>>
   /**
+   * { $things } is a list such as “2 articles, 1 procedure and 3 policies”.
+   *
+   * ```ftl
+   * inherited-came = In this draft from them: { $things }.
+   * ```
+   */
+  InheritedCame: Message<{
+    things: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * count-chapters = { $count ->
+   *     [one] { $count } chapter
+   *    *[other] { $count } chapters
+   *   }
+   * ```
+   */
+  CountChapters: Message<{
+    count: number | NumberValue
+  }>
+  /**
    * ```ftl
    * stop-following = Stop Following
    * ```
    */
   StopFollowing: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * stop-following-ask = Stop following { $name }?
+   * ```
+   */
+  StopFollowingAsk: Message<{
+    name: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * stop-following-about = What is theirs goes from this draft. What you made your own stays.
+   * ```
+   */
+  StopFollowingAbout: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * stop-following-leave = Keep Following
+   * ```
+   */
+  StopFollowingLeave: Message<Record<never, never>>
   /**
    * ```ftl
    * paste = Bylaws on paper
@@ -917,14 +982,6 @@ export interface Messages {
    * ```
    */
   PasteText: Message<Record<never, never>>
-  /**
-   * Before a link to the page for that.
-   *
-   * ```ftl
-   * paste-agent-note = To have rules made of them as well:
-   * ```
-   */
-  PasteAgentNote: Message<Record<never, never>>
   /**
    * ```ftl
    * paste-add = Put Them in the Bylaws
@@ -1765,34 +1822,56 @@ export interface Messages {
   ReviewBodyNote: Message<Record<never, never>>
   /**
    * ```ftl
-   * said-approve = { $name } approved it
+   * said = What people said
    * ```
    */
-  SaidApprove: Message<{
-    name: string | number | NumberValue | Date | DateValue
-  }>
+  Said: Message<Record<never, never>>
+  /**
+   * After somebody's name, in a list of who said what about a draft, newest first.
+   *
+   * ```ftl
+   * did-approve = approved it
+   * ```
+   */
+  DidApprove: Message<Record<never, never>>
   /**
    * ```ftl
-   * said-changes = { $name } asked for changes
+   * did-changes = asked for changes
    * ```
    */
-  SaidChanges: Message<{
-    name: string | number | NumberValue | Date | DateValue
-  }>
+  DidChanges: Message<Record<never, never>>
   /**
    * ```ftl
-   * said-comment = { $name } said
+   * did-comment = commented
    * ```
    */
-  SaidComment: Message<{
-    name: string | number | NumberValue | Date | DateValue
-  }>
+  DidComment: Message<Record<never, never>>
   /**
    * ```ftl
-   * on-earlier-version = On an earlier version
+   * did-approve-earlier = approved an earlier version
    * ```
    */
-  OnEarlierVersion: Message<Record<never, never>>
+  DidApproveEarlier: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * did-changes-earlier = asked for changes to an earlier version
+   * ```
+   */
+  DidChangesEarlier: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * did-comment-earlier = commented on an earlier version
+   * ```
+   */
+  DidCommentEarlier: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * said-when = { DATETIME($date, dateStyle: "medium", timeStyle: "short") }
+   * ```
+   */
+  SaidWhen: Message<{
+    date: Date | number | DateValue
+  }>
   /**
    * ```ftl
    * record-vote = Write down how the vote went
@@ -2315,6 +2394,12 @@ export interface Messages {
   Topic: Message<Record<never, never>>
   /**
    * ```ftl
+   * topic-note = What says who belongs, or who governs, is for the bylaws. Anything else is for the policies and procedures.
+   * ```
+   */
+  TopicNote: Message<Record<never, never>>
+  /**
+   * ```ftl
    * topic-membership = Membership
    * ```
    */
@@ -2428,6 +2513,14 @@ export interface Messages {
    */
   Subject: Message<Record<never, never>>
   /**
+   * Folded under the sentence: its topic, and whether it says what someone may do or what counts as something.
+   *
+   * ```ftl
+   * sentence-more = Its topic, and other kinds of sentence
+   * ```
+   */
+  SentenceMore: Message<Record<never, never>>
+  /**
    * ```ftl
    * subject-example = An applicant
    * ```
@@ -2437,7 +2530,7 @@ export interface Messages {
    * What kind of sentence it is: one about what someone may do, or one that says what counts as something.
    *
    * ```ftl
-   * says = This is about
+   * says = What does the sentence say?
    * ```
    */
   Says: Message<Record<never, never>>
@@ -2595,7 +2688,7 @@ export interface Messages {
   FactChoice: Message<Record<never, never>>
   /**
    * ```ftl
-   * fact-label-yes-no = When it is so
+   * fact-label-yes-no = If yes
    * ```
    */
   FactLabelYesNo: Message<Record<never, never>>
@@ -2607,7 +2700,7 @@ export interface Messages {
   FactLabelYesNoExample: Message<Record<never, never>>
   /**
    * ```ftl
-   * fact-negative = When it is not
+   * fact-negative = If no
    * ```
    */
   FactNegative: Message<Record<never, never>>
@@ -3851,7 +3944,7 @@ export interface Messages {
   AddAffiliation: Message<Record<never, never>>
   /**
    * ```ftl
-   * who-is-affiliated = Who they are
+   * who-is-affiliated = Which organizations?
    * ```
    */
   WhoIsAffiliated: Message<Record<never, never>>
@@ -3874,6 +3967,14 @@ export interface Messages {
    */
   AffiliateIs: Message<Record<never, never>>
   /**
+   * In an organization's row while nothing says what one can be. The words in quotation marks are the title of a fold under the list.
+   *
+   * ```ftl
+   * affiliate-is-unsaid = To say what it is to you, such as a member or a licensee, open “What a group can be to you” below.
+   * ```
+   */
+  AffiliateIsUnsaid: Message<Record<never, never>>
+  /**
    * ```ftl
    * affiliate-url = The address of its own bylaws and procedures
    * ```
@@ -3891,6 +3992,12 @@ export interface Messages {
    * ```
    */
   NewAffiliate: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * first-affiliate = The organization's name
+   * ```
+   */
+  FirstAffiliate: Message<Record<never, never>>
   /**
    * ```ftl
    * new-affiliate-example = Maple Street Garden
@@ -3917,7 +4024,7 @@ export interface Messages {
   PnpAffiliatesWithinNote: Message<Record<never, never>>
   /**
    * ```ftl
-   * bindings = Who is bound to what
+   * bindings = Agreements with them
    * ```
    */
   Bindings: Message<Record<never, never>>
@@ -3941,10 +4048,16 @@ export interface Messages {
   BindingWhoTitle: Message<Record<never, never>>
   /**
    * ```ftl
-   * binding-to-what = To what?
+   * binding-start-who = With whom?
    * ```
    */
-  BindingToWhat: Message<Record<never, never>>
+  BindingStartWho: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * binding-start-to = What do they agree to follow?
+   * ```
+   */
+  BindingStartTo: Message<Record<never, never>>
   /**
    * ```ftl
    * binding-signed = Signatures
@@ -3965,7 +4078,7 @@ export interface Messages {
   BindingSignedNote: Message<Record<never, never>>
   /**
    * ```ftl
-   * start-binding = Write the Agreement
+   * start-binding = Write an Agreement
    * ```
    */
   StartBinding: Message<Record<never, never>>
@@ -4158,10 +4271,34 @@ export interface Messages {
   Positions: Message<Record<never, never>>
   /**
    * ```ftl
-   * positions-note = An officer is a position that sits on the officers, and a director one that sits on the board. The bylaws say which there are, so adding one takes a vote at a meeting.
+   * positions-note = A position is a part somebody has, such as secretary. What makes one an officer or a director is what it sits on. The bylaws say which there are, so adding one takes a vote at a meeting.
    * ```
    */
   PositionsNote: Message<Record<never, never>>
+  /**
+   * Under the name of a position or a committee that has nothing else said about it.
+   *
+   * ```ftl
+   * row-unsaid = Nothing said about it yet
+   * ```
+   */
+  RowUnsaid: Message<Record<never, never>>
+  /**
+   * In place of the name of a position or a committee that has none.
+   *
+   * ```ftl
+   * row-unnamed = No name yet
+   * ```
+   */
+  RowUnnamed: Message<Record<never, never>>
+  /**
+   * A fold in a position's or a committee's row, for what few need.
+   *
+   * ```ftl
+   * row-more = More about it
+   * ```
+   */
+  RowMore: Message<Record<never, never>>
   /**
    * ```ftl
    * position-title = Title

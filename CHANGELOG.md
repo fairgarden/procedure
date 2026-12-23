@@ -9,6 +9,17 @@
 - The overview leads with a draft that waits for whoever is reading. The sidebar has what is in force, what is changing it, and the rest ([#17](https://github.com/fairgarden/procedure/pull/17))
 - A page printed from a draft, a version or the documents in force has a way back. An address that nothing is at shows the same page as a link that outlived what it was to ([#17](https://github.com/fairgarden/procedure/pull/17))
 - Fixed: "Propose one", under task forces, led to a page that is not there. A situation suggested for a rule could have a number below zero ([#17](https://github.com/fairgarden/procedure/pull/17))
+- Each position and committee in a draft is a line that says what it is, and opens to be changed. One that was just added is open, with the cursor in it. Whether a position signs, and a committee's own secretary, are under "More about it" ([#18](https://github.com/fairgarden/procedure/pull/18))
+- A rule's sentence is written on whole lines: who, then what they may do. Its topic and the other kinds of sentence are folded under it, and what a yes-or-no question is called is asked as "If yes" and "If no" ([#18](https://github.com/fairgarden/procedure/pull/18))
+- The organizations affiliated with a group come first on their page, and what one can be to it is folded under them: those already there are the first thing there is to be. Writing an agreement asks with whom, and what they agree to follow ([#18](https://github.com/fairgarden/procedure/pull/18))
+- Bringing in what a group has starts with bylaws on paper, then an AI agent, then another organization's file. What came from another organization is counted under its name, and stopping following one asks first ([#18](https://github.com/fairgarden/procedure/pull/18))
+- What people said about a draft is a list with the day and time of each, newest first ([#18](https://github.com/fairgarden/procedure/pull/18))
+- A policy or procedure that a draft is changing links to that draft. "Suggest a Change", pressed again by somebody who only looked, goes on in the draft it started ([#18](https://github.com/fairgarden/procedure/pull/18))
+- Positions and groups shows what there is first, says what whoever is reading is, and links to where positions are added. "Who does what", the form for a working group and the names other services know each by are folded ([#18](https://github.com/fairgarden/procedure/pull/18))
+- Somebody who signs in and is not a member yet is taken to the page they came for once they are one, and is told when a second check changed nothing ([#18](https://github.com/fairgarden/procedure/pull/18))
+- Where a browser runs no JavaScript, what is folded away is shown, so a form in a fold can still be filled in and sent ([#18](https://github.com/fairgarden/procedure/pull/18))
+- Fixed: asked what its members are called together, a group was shown "residents" in the empty box, as if that were what it would get. It shows "members", which is what leaving it empty means ([#18](https://github.com/fairgarden/procedure/pull/18))
+- Fixed: the page of past versions was drawn a second time in the browser, with an error behind it, when a service could not be given a version ([#18](https://github.com/fairgarden/procedure/pull/18))
 
 ## 0.1.0-alpha.5
 

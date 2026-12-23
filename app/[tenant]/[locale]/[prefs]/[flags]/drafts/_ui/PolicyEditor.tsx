@@ -19,6 +19,7 @@ import {
 } from '@fairgarden/procedure/lib/handbook/model'
 import { EditorForm, IntentButton, RowControls, SaveButton } from '@fairgarden/procedure/lib/ui/EditorForm'
 import { asLabel, ChecksField, RadioField, SelectField, TextField, type Option } from '@fairgarden/procedure/lib/ui/fields'
+import { Folded } from '@fairgarden/procedure/lib/ui/Folds'
 import { ShareField } from './ShareField'
 import styles from '@fairgarden/procedure/lib/ui/editor.module.css'
 
@@ -291,13 +292,24 @@ export function PolicyEditor({
   return (
     <EditorForm action={action} seen={seen}>
       <Part title={<LocaleDrafts.TheSentence />}>
-        <div className={styles.columns}>
-          <TextField name="title" label={<LocaleDrafts.Title />} defaultValue={policy.title} />
-          <SelectField name="topic" label={<LocaleDrafts.Topic />} items={TOPICS.map((topic) => ({ value: topic, label: words.topics[topic] }))} defaultValue={policy.topic} />
-        </div>
+        <TextField name="title" label={<LocaleDrafts.Title />} defaultValue={policy.title} />
         {policy.kind === 'permission' ? (
-          <div className={styles.columns}>
+          <>
             <TextField name="subject" label={<LocaleDrafts.Subject />} example={words.subject} defaultValue={policy.subject} />
+            <TextField
+              name="action"
+              label={policy.verb === 'are' ? <LocaleDrafts.AreWhat /> : policy.verb === 'is' ? <LocaleDrafts.IsWhat /> : <LocaleDrafts.Action />}
+              prefix={policy.verb === 'are' ? <LocaleDrafts.Are /> : policy.verb === 'is' ? <LocaleDrafts.Is /> : <LocaleDrafts.May />}
+              example={saysWhatIs(policy) ? words.state : words.action}
+              defaultValue={policy.action}
+            />
+          </>
+        ) : null}
+        {policy.kind === 'choice' ? <TextField name="lead" label={<LocaleDrafts.Lead />} example={words.lead} defaultValue={policy.lead} /> : null}
+        {policy.kind === 'statement' ? <TextField name="text" label={<LocaleDrafts.StatementText />} note={policy.terms?.length ? <LocaleDrafts.StatementTerms /> : undefined} lines={8} defaultValue={policy.text} /> : null}
+        {policy.kind === 'permission' ? (
+          <Folded title={<LocaleDrafts.SentenceMore />} open={saysWhatIs(policy)}>
+            <SelectField name="topic" label={<LocaleDrafts.Topic />} note={<LocaleDrafts.TopicNote />} items={TOPICS.map((topic) => ({ value: topic, label: words.topics[topic] }))} defaultValue={policy.topic} />
             <SelectField
               saves
               name="verb"
@@ -309,17 +321,10 @@ export function PolicyEditor({
               ]}
               defaultValue={policy.verb ?? 'may'}
             />
-            <TextField
-              name="action"
-              label={policy.verb === 'are' ? <LocaleDrafts.AreWhat /> : policy.verb === 'is' ? <LocaleDrafts.IsWhat /> : <LocaleDrafts.Action />}
-              prefix={policy.verb === 'are' ? <LocaleDrafts.Are /> : policy.verb === 'is' ? <LocaleDrafts.Is /> : <LocaleDrafts.May />}
-              example={saysWhatIs(policy) ? words.state : words.action}
-              defaultValue={policy.action}
-            />
-          </div>
-        ) : null}
-        {policy.kind === 'choice' ? <TextField name="lead" label={<LocaleDrafts.Lead />} example={words.lead} defaultValue={policy.lead} /> : null}
-        {policy.kind === 'statement' ? <TextField name="text" label={<LocaleDrafts.StatementText />} note={policy.terms?.length ? <LocaleDrafts.StatementTerms /> : undefined} lines={8} defaultValue={policy.text} /> : null}
+          </Folded>
+        ) : (
+          <SelectField name="topic" label={<LocaleDrafts.Topic />} note={<LocaleDrafts.TopicNote />} items={TOPICS.map((topic) => ({ value: topic, label: words.topics[topic] }))} defaultValue={policy.topic} />
+        )}
       </Part>
 
       {policy.kind === 'choice' ? (

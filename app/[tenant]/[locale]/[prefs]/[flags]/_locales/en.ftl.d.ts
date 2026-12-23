@@ -565,6 +565,22 @@ export interface Messages {
    */
   UpkeepChange: Message<Record<never, never>>
   /**
+   * { $title } is a draft's, which changes the policy or the procedure this is on the page of.
+   *
+   * ```ftl
+   * upkeep-underway = A draft is changing this: { $title }
+   * ```
+   */
+  UpkeepUnderway: Message<{
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * upkeep-change-another = Suggest Another Change
+   * ```
+   */
+  UpkeepChangeAnother: Message<Record<never, never>>
+  /**
    * ```ftl
    * upkeep-right = Mark as Still Right
    * ```
@@ -855,6 +871,22 @@ export interface Messages {
    * ```
    */
   MembersOnlyAlready: Message<Record<never, never>>
+  /**
+   * After the same line, for somebody who followed a link to a page here.
+   *
+   * ```ftl
+   * members-only-wanted = It takes you on to the page you came for.
+   * ```
+   */
+  MembersOnlyWanted: Message<Record<never, never>>
+  /**
+   * For somebody who pressed Check Again and is still not known as a member.
+   *
+   * ```ftl
+   * members-only-still = That was checked just now, and this site was still not told. Ask whoever looks after the members.
+   * ```
+   */
+  MembersOnlyStill: Message<Record<never, never>>
   /**
    * A button, to the page where somebody joins.
    *
@@ -2796,12 +2828,28 @@ export interface Messages {
    */
   StructureWho: Message<Record<never, never>>
   /**
+   * { $positions } is a list of the titles somebody holds, such as “Treasurer and Events Committee Head”.
+   *
    * ```ftl
-   * you-hold = You hold: { $positions }
+   * you-hold = You are { $positions }.
    * ```
    */
   YouHold: Message<{
     positions: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * you-are-officer = You are an officer.
+   * ```
+   */
+  YouAreOfficer: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * you-sit-on = You are on { $committees }.
+   * ```
+   */
+  YouSitOn: Message<{
+    committees: string | number | NumberValue | Date | DateValue
   }>
   /**
    * ```ftl
@@ -2833,13 +2881,13 @@ export interface Messages {
    * The part that answers whose something is to do.
    *
    * ```ftl
-   * whose-is-it = Whose is it?
+   * whose-is-it = Who does what
    * ```
    */
   WhoseIsIt: Message<Record<never, never>>
   /**
    * ```ftl
-   * whose-is-it-note = Pick something that has to be done, and see which role it is for.
+   * whose-is-it-note = Pick something that has to be done, and see whose it is
    * ```
    */
   WhoseIsItNote: Message<Record<never, never>>
@@ -2897,10 +2945,16 @@ export interface Messages {
   ExecutiveNote: Message<Record<never, never>>
   /**
    * ```ftl
-   * no-positions = None yet. A draft adds them, under Positions and committees.
+   * no-positions = None yet. A draft adds them.
    * ```
    */
   NoPositions: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * no-positions-add = Say which there are
+   * ```
+   */
+  NoPositionsAdd: Message<Record<never, never>>
   /**
    * ```ftl
    * committees = Committees
@@ -2992,10 +3046,10 @@ export interface Messages {
   Handles: Message<Record<never, never>>
   /**
    * ```ftl
-   * known-as = Assigned as
+   * known-as-title = For whoever sets up accounts: the name each goes by
    * ```
    */
-  KnownAs: Message<Record<never, never>>
+  KnownAsTitle: Message<Record<never, never>>
   /**
    * ```ftl
    * chosen-elected = Elected
@@ -3134,7 +3188,7 @@ export interface Messages {
   EndGroup: Message<Record<never, never>>
   /**
    * ```ftl
-   * new-ad-hoc = Start one
+   * new-ad-hoc = Start a working group
    * ```
    */
   NewAdHoc: Message<Record<never, never>>

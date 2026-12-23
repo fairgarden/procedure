@@ -91,6 +91,7 @@ export const beginSignIn = async (
     state: client.randomState(),
     nonce: client.randomNonce(),
     returnTo,
+    ...(consent ? { again: true } : {}),
   }
   const url = await client.buildAuthorizationUrlWithPAR(configuration, {
     redirect_uri: callbackUrl(site),

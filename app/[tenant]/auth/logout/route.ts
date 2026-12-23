@@ -1,5 +1,5 @@
 import { signOutUrl } from '@fairgarden/procedure/lib/auth'
-import { endSession, signedIn } from '@fairgarden/procedure/lib/session'
+import { endSession, forgetWanted, signedIn } from '@fairgarden/procedure/lib/session'
 import { resolveSite } from '@fairgarden/procedure/lib/site'
 
 type Params = { params: Promise<{ tenant: string }> }
@@ -16,5 +16,6 @@ export const POST = async (request: Request, { params }: Params) => {
   }
   const session = await signedIn(site)
   await endSession(site)
+  await forgetWanted(site)
   return Response.redirect(await signOutUrl(site, session?.idToken), 303)
 }

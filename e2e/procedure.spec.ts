@@ -16,9 +16,16 @@ const ROOT = path.resolve(import.meta.dirname, '..')
 const ANA = 'ana-1@example.com'
 const SAM = 'sam-1@example.com'
 
+/** What a page threw while anybody was on it: a page that React had to draw again because what the server sent was not what it made, say. */
+const thrown: string[] = []
+test.afterEach(() => {
+  expect(thrown.splice(0)).toEqual([])
+})
+
 /** Sign in through the mock id service's development screens, to the overview, or whatever they are shown in its place. */
 const signIn = async (browser: Browser, email: string, heading = 'Overview'): Promise<Page> => {
   const page = await (await browser.newContext()).newPage()
+  page.on('pageerror', (error) => thrown.push(`${new URL(page.url()).pathname}: ${error.message}`))
   await page.goto('/')
   await page.getByRole('link', { name: 'Sign In' }).click()
   await expect(page).toHaveURL(new RegExp(`^${MOCK_ID}/`))
@@ -384,8 +391,8 @@ test('a policy comes out of a procedure, and is not saved until its examples hol
   await page.getByLabel('What is it?').fill("the neighbor's age")
   await page.getByLabel('Counted in').fill('years')
   await press(page, 'Add a Question')
-  await page.getByLabel('When it is so').fill('the neighbor has had the training')
-  await page.getByLabel('When it is not').fill('the neighbor has not had the training')
+  await page.getByLabel('If yes').fill('the neighbor has had the training')
+  await page.getByLabel('If no').fill('the neighbor has not had the training')
   await press(page, 'Add a Requirement')
   await page.getByLabel('The number').fill('18')
   await press(page, 'Add a Requirement')
@@ -509,7 +516,20 @@ test('a policy in force says when it changed, and is looked over or changed from
   await expect(page.getByText(/Ana looked it over on .*, and said that it is right as it is\./)).toBeVisible()
   await press(page, 'Suggest a Change')
   await expect(page).toHaveURL(/\/drafts\/[0-9a-f]+\/policies\/who-may-borrow-a-power-tool$/)
-  await page.goto(new URL(page.url()).pathname.replace(/\/policies\/.*/, ''))
+  const started = page.url()
+  // Somebody who only looked, and presses it again, goes on in the draft they have: there is not a second one to give up.
+  await page.goto('/policies/who-may-borrow-a-power-tool')
+  await press(page, 'Suggest a Change')
+  await expect(page).toHaveURL(started)
+  // Once it changes the policy, the policy's own page says where, and asks nobody to start another.
+  await page.getByRole('textbox', { name: "The neighbor's age is at least" }).fill('15')
+  await press(page, 'Save')
+  await page.goto('/policies/who-may-borrow-a-power-tool')
+  await expect(page.getByRole('link', { name: 'A draft is changing this: Changing “Who may borrow a power tool”' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Suggest a Change' })).toHaveCount(0)
+  // Another can still be started, which is not what most would do.
+  await expect(page.getByRole('button', { name: 'Suggest Another Change' })).toBeVisible()
+  await page.goto(new URL(started).pathname.replace(/\/policies\/.*/, ''))
   await expect(page.getByRole('heading', { name: 'Changing “Who may borrow a power tool”', level: 1 })).toBeVisible()
   await unfold(page, 'About this draft')
   await confirm(page, 'Give Up This Draft')
@@ -567,6 +587,9 @@ test('somebody with an account who is not a member reads nothing, and is told ho
     await expect(guest).toHaveURL(/:3140\/$/)
     await expect(guest.getByRole('heading', { name: 'This is for members', level: 1 })).toBeVisible()
   }
+  // The page they came for is where having it looked at again takes them, once they are a member.
+  await expect(guest.getByText('It takes you on to the page you came for.')).toBeVisible()
+  await expect(guest.getByRole('link', { name: 'Check Again' })).toHaveAttribute('href', /returnTo=%2Fprint%2Fbylaws/)
   for (const file of ['/ask/prompt', '/api/v1alpha1/policies', '/api/v1alpha1/handbooks/current', '/api/v1alpha1/revisions/current/bundle']) {
     expect((await guest.request.get(file)).status(), file).toBe(401)
   }
@@ -676,9 +699,27 @@ test('positions are there without anybody in them, and an example comes in whole
   await page.goto(`${at}/structure`)
   await page.getByLabel('New committee').fill('Tool Committee')
   await press(page, 'Add a Committee')
+  // It opens, with the cursor in it, to be gone on with. Its head came with it, and is a line among the positions.
+  await expect(page.locator(':focus')).toHaveValue('Tool Committee')
   await expect(page.getByLabel('Title')).toHaveValue('Tool Committee Head')
+  await expect(page.getByRole('button', { name: /^Tool Committee Head/ })).toHaveAttribute('aria-expanded', 'false')
+  // One that is kept before the others opens where it is kept, and what was open stays open.
+  await page.getByLabel('New position').fill('Chair')
+  await press(page, 'Add a Position')
+  await expect(page.locator(':focus')).toHaveValue('Chair')
+  await expect(page.getByRole('button', { name: /^Chair/ })).toHaveAttribute('aria-expanded', 'true')
+  // Nothing to add is nothing added, and says only that the rest was saved.
+  await press(page, 'Add a Position')
+  await expect(page.getByText('Saved', { exact: true }).first()).toBeVisible()
   await page.getByLabel('What does it handle?').fill('Keeps the tool shed')
   await press(page, 'Save')
+  // Without JavaScript nothing opens a fold: what is in each is in view, to be read, filled in and sent.
+  const plain = await browser.newContext({ javaScriptEnabled: false, storageState: await page.context().storageState() })
+  const unscripted = await plain.newPage()
+  await unscripted.goto(`${at}/structure`)
+  await expect(unscripted.locator('input[value="Tool Committee Head"]')).toBeVisible()
+  await expect(unscripted.locator('textarea[name$=".handles"]')).toBeVisible()
+  await plain.close()
 
   // Tools are for other groups than the one this said it was, earlier: last, and still there.
   await page.goto(`${at}/starters`)
@@ -799,6 +840,8 @@ test('a board is asked about only where there is one, and is a body of its own',
   await page.getByRole('option', { name: 'Board committee', exact: true }).click()
   await expect(kind).toHaveText('Board committee')
   await page.reload()
+  // Said, it is a line that says so, with the rest of it folded under.
+  await unfold(page, 'Audit Committee(?! Head)')
   await expect(page.getByRole('combobox', { name: 'What kind is it?' }).last()).toHaveText('Board committee')
   // Promoting is for development, and this is a build.
   expect((await page.goto('/drafts/promote'))?.status()).toBe(404)
@@ -857,15 +900,17 @@ test('an agreement binds another organization once both have signed it, and is k
 
   // Who they are to the group, and then what they keep to: neither changes what the bylaws say.
   await ana.goto(`${at}/affiliates`)
-  await ana.getByLabel('Another one').fill('Partner')
-  await press(ana, 'Add It')
-  await ana.getByLabel('Another organization').fill('Oak Street Garden')
+  await ana.getByLabel("The organization's name").fill('Oak Street Garden')
   await press(ana, 'Add an Organization')
-  await ana.getByRole('checkbox', { name: 'Partner' }).click()
+  // What it is to the group is folded away until there is something it can be: the only thing there is, it is.
+  await unfold(ana, 'What a group can be to you')
+  await ana.getByLabel('What is one called?').fill('Partner')
+  await press(ana, 'Add It')
+  await expect(ana.getByRole('checkbox', { name: 'Partner' })).toBeChecked()
   await press(ana, 'Save')
-  await pick(ana, 'Who is bound?', 'Oak Street Garden')
-  await pick(ana, 'To what?', 'Bylaws')
-  await ana.getByRole('button', { name: 'Write the Agreement' }).click()
+  await pick(ana, 'With whom?', 'Oak Street Garden')
+  await pick(ana, 'What do they agree to follow?', 'Bylaws')
+  await ana.getByRole('button', { name: 'Write an Agreement' }).click()
   await expect(ana).toHaveURL(/\/policies\/oak-street-garden-bylaws$/)
   await ana.goto(at)
   await press(ana, 'Send It for Review')

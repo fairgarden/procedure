@@ -548,3 +548,44 @@ describe('where what is in force disagrees with itself', () => {
     expect((await checklistNow(SITE, ana)).inconsistencies.map(({ standing }) => standing)).toEqual(['open'])
   })
 })
+
+describe('a change that is underway', () => {
+  it('is found by what it changes, and a draft nothing was done to is the one to go on in', async () => {
+    const { drafts } = on
+    const path = 'policies/borrowing-tools.json'
+    const others = (await drafts.draftsChanging(TENANT, path)).map(({ id }) => id)
+    const draft = await drafts.createDraft(TENANT, 'ana', { title: 'Changing “Borrowing tools”' })
+    // Pressed again: the one there is, for whoever started it, by what it is called.
+    expect((await drafts.untouchedDraft(TENANT, 'ana', draft.title))?.id).toBe(draft.id)
+    expect(await drafts.untouchedDraft(TENANT, 'sam', draft.title)).toBeUndefined()
+    expect(await drafts.untouchedDraft(TENANT, 'ana', 'Changing something else')).toBeUndefined()
+    expect((await drafts.draftsChanging(TENANT, path)).map(({ id }) => id)).toEqual(others)
+
+    // Something else is adopted meanwhile: it is still the one to go on in, from what is in force now.
+    const other = await drafts.createDraft(TENANT, 'ana', { title: 'Something adopted meanwhile' })
+    await drafts.editDraft(TENANT, other.id, 'ana', (handbook) => {
+      handbook.organization.name = 'Maple Street Garden, a little later'
+    })
+    const latest = await drafts.promote(TENANT, other.id, 'ana')
+    expect((await drafts.untouchedDraft(TENANT, 'ana', draft.title))?.id).toBe(draft.id)
+    await drafts.catchUp(TENANT, draft.id, 'ana', {})
+    expect(await drafts.findDraft(TENANT, draft.id)).toMatchObject({ base: latest?.commit, head: latest?.commit, working: null })
+    expect((await drafts.untouchedDraft(TENANT, 'ana', draft.title))?.id).toBe(draft.id)
+
+    await drafts.editDraft(TENANT, draft.id, 'ana', (handbook) => {
+      handbook.policies['borrowing-tools'].purpose = 'So that nobody is hurt.'
+    })
+    expect((await drafts.draftsChanging(TENANT, path)).map(({ id }) => id)).toContain(draft.id)
+    expect((await drafts.draftsChanging(TENANT, 'policies/no-such-policy.json')).map(({ id }) => id)).not.toContain(draft.id)
+    // Something was done to it: the next press starts another.
+    expect(await drafts.untouchedDraft(TENANT, 'ana', draft.title)).toBeUndefined()
+
+    // All of what is underway at once, for a list of them: by the file, and this one only where it changed something.
+    const all = await drafts.changesUnderway(TENANT)
+    expect(all.get(path)?.map(({ id }) => id)).toContain(draft.id)
+    expect([...all].filter(([, changing]) => changing.some(({ id }) => id === draft.id)).map(([file]) => file)).toEqual([path])
+
+    await drafts.setState(TENANT, draft.id, 'ana', 'closed')
+    expect((await drafts.draftsChanging(TENANT, path)).map(({ id }) => id)).toEqual(others)
+  })
+})

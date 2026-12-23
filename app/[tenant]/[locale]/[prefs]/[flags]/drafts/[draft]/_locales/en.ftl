@@ -153,12 +153,16 @@ edit-affiliates-note = Groups that go by your documents, such as the gardens of 
 edit-local = What you ask of local groups
 edit-local-note = For an organization with groups of its own.
 inherit = Bring in what you have
-inherit-lede = Some rules are there before you are: a group that came before this one, or a larger one that this is part of.
+inherit-lede = Some rules are there before you start here: bylaws you have on paper, those of a group that came before this one, or of a larger one that this is part of.
 inherit-file = Documents from another organization
 inherit-file-label = Their documents
 inherit-file-browse = Choose a File
 inherit-file-drop = or drop it here
-inherit-file-note = The file that Download These Documents gives, on a version of theirs.
+inherit-file-note = On their site: Past versions, then Download These Documents.
+inherit-file-about = For a group that takes over from another, or is part of a larger one, where that one keeps its documents on a site like this.
+inherit-agent = With an AI agent
+inherit-agent-use = Use an AI Agent
+inherit-agent-note = It reads your bylaws with you, asks about whatever could be read two ways, and makes rules of them as well. You see all of it before it is in the draft.
 inherit-kind = What are they to you?
 inherit-previous = The group before us. Its documents are ours now, to change.
 inherit-parent = Our parent organization. We follow its rules, and they stay as it wrote them.
@@ -168,12 +172,19 @@ inherited = Where some of this came from
 inherited-parent = Followed, as of version { $version }
 inherited-parent-unnumbered = Followed
 inherited-previous = Taken over
+# { $things } is a list such as “2 articles, 1 procedure and 3 policies”.
+inherited-came = In this draft from them: { $things }.
+count-chapters = { $count ->
+    [one] { $count } chapter
+   *[other] { $count } chapters
+  }
 stop-following = Stop Following
+stop-following-ask = Stop following { $name }?
+stop-following-about = What is theirs goes from this draft. What you made your own stays.
+stop-following-leave = Keep Following
 paste = Bylaws on paper
 paste-note = Paste them here, from a document or a scan. They are put into articles and sections by their headings, in their own words. No rule is made from them until you make one.
 paste-text = The bylaws
-# Before a link to the page for that.
-paste-agent-note = To have rules made of them as well:
 paste-add = Put Them in the Bylaws
 held-title = This is { $name }'s
 held-note = Your group follows it, so it cannot be changed here. You can use it in your own procedures, and write rules of your own beside it.
@@ -330,10 +341,15 @@ ask-for-changes = Ask for Changes
 comment = Comment
 review-body = What do you think?
 review-body-note = You can approve without saying anything. To ask for changes, say which.
-said-approve = { $name } approved it
-said-changes = { $name } asked for changes
-said-comment = { $name } said
-on-earlier-version = On an earlier version
+said = What people said
+# After somebody's name, in a list of who said what about a draft, newest first.
+did-approve = approved it
+did-changes = asked for changes
+did-comment = commented
+did-approve-earlier = approved an earlier version
+did-changes-earlier = asked for changes to an earlier version
+did-comment-earlier = commented on an earlier version
+said-when = { DATETIME($date, dateStyle: "medium", timeStyle: "short") }
 record-vote = Write down how the vote went
 vote-date = The meeting was on
 vote-for = For
@@ -427,6 +443,7 @@ how-it-reads = How it reads, as last saved
 ## The policy editor
 edit-policy-title = Policy
 topic = What is it about?
+topic-note = What says who belongs, or who governs, is for the bylaws. Anything else is for the policies and procedures.
 topic-membership = Membership
 topic-voting = Voting and elections
 topic-officers = Officers and the board
@@ -446,9 +463,11 @@ topic-communications = Speaking for the group
 topic-other = Something else
 the-sentence = What it says
 subject = Who, or what?
+# Folded under the sentence: its topic, and whether it says what someone may do or what counts as something.
+sentence-more = Its topic, and other kinds of sentence
 subject-example = An applicant
 # What kind of sentence it is: one about what someone may do, or one that says what counts as something.
-says = This is about
+says = What does the sentence say?
 says-may = what someone may do
 says-is = what counts as something
 says-are = what counts as some things, said in the plural
@@ -474,9 +493,9 @@ fact-yes-no = Yes or no
 fact-number = A number
 fact-money = An amount of money
 fact-choice = One of several
-fact-label-yes-no = When it is so
+fact-label-yes-no = If yes
 fact-label-yes-no-example = the applicant lives in the neighborhood
-fact-negative = When it is not
+fact-negative = If no
 fact-negative-example = the applicant does not live in the neighborhood
 fact-label = What is it?
 fact-label-number-example = the applicant's age
@@ -707,13 +726,16 @@ affiliation-set-in-unsaid = Not said
 new-affiliation = Another one
 new-affiliation-example = Licensee
 add-affiliation = Add It
-who-is-affiliated = Who they are
+who-is-affiliated = Which organizations?
 who-is-affiliated-note = Adopted like everything else here, so a group is one from the day a version says it is.
 affiliate-name = Its name, in full
 affiliate-is = What is it to you?
+# In an organization's row while nothing says what one can be. The words in quotation marks are the title of a fold under the list.
+affiliate-is-unsaid = To say what it is to you, such as a member or a licensee, open “What a group can be to you” below.
 affiliate-url = The address of its own bylaws and procedures
 affiliate-url-note = If it has a site like this one. It is told there what you adopt, and may read your documents, as nobody else may who is not a member here.
 new-affiliate = Another organization
+first-affiliate = The organization's name
 new-affiliate-example = Maple Street Garden
 add-affiliate = Add an Organization
 pnp-affiliates-within = Days they have to go by a change to your documents
@@ -721,15 +743,16 @@ pnp-affiliates-within-note = Each of them looks over what changed first, beside 
 
 ## Policies that bind an affiliated organization to something in the documents
 
-bindings = Who is bound to what
+bindings = Agreements with them
 bindings-note = An agreement stays as it was adopted, whoever signs it. Each organization bound by it has a policy of its own here, with what was settled for them.
 binding-who = Who is bound?
 binding-who-title = Who
-binding-to-what = To what?
+binding-start-who = With whom?
+binding-start-to = What do they agree to follow?
 binding-signed = Signatures
 binding-signed-yes = It takes both sides to sign
 binding-signed-note = As an agreement does. Adopting this authorizes it, and it takes effect once both have signed.
-start-binding = Write the Agreement
+start-binding = Write an Agreement
 binding-to = What they keep to
 binding-more = Bind them to something else too
 binding-more-document = A part of the documents
@@ -763,7 +786,13 @@ executive-name = What do you call your executive committee?
 executive-name-note = If it is something else.
 executive-name-example = Steering Committee
 positions = Positions
-positions-note = An officer is a position that sits on the officers, and a director one that sits on the board. The bylaws say which there are, so adding one takes a vote at a meeting.
+positions-note = A position is a part somebody has, such as secretary. What makes one an officer or a director is what it sits on. The bylaws say which there are, so adding one takes a vote at a meeting.
+# Under the name of a position or a committee that has nothing else said about it.
+row-unsaid = Nothing said about it yet
+# In place of the name of a position or a committee that has none.
+row-unnamed = No name yet
+# A fold in a position's or a committee's row, for what few need.
+row-more = More about it
 position-title = Title
 position-duties = What does it do?
 position-chosen = How does somebody come to hold it?

@@ -11,6 +11,16 @@
   margin: 0;
 }
 
-.name {
+/* What another service knows each by: its name here, and the id beside it. */
+.known {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.known code {
   color: var(--role-muted);
 }

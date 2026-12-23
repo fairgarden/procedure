@@ -1,5 +1,5 @@
 import { beginSignIn } from '@fairgarden/procedure/lib/auth'
-import { saveFlow } from '@fairgarden/procedure/lib/session'
+import { isOwnPath, saveFlow } from '@fairgarden/procedure/lib/session'
 import { resolveSite } from '@fairgarden/procedure/lib/site'
 
 type Params = { params: Promise<{ tenant: string }> }
@@ -13,7 +13,7 @@ export const GET = async (request: Request, { params }: Params) => {
   const returnTo = query.get('returnTo')
   const { url, flow } = await beginSignIn(
     site,
-    returnTo?.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '/',
+    isOwnPath(returnTo) ? returnTo : '/',
     { consent: query.has('consent') }
   )
   await saveFlow(site, flow)
