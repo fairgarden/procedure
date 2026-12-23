@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.1.0-alpha.7
+
 ## 0.1.0-alpha.6
 
 - The checklist is in milestones: what a small group settles first, and what it comes to need as it grows. The one a group is on is open, with what is left of it, and the rest are a line each. A draft takes on one milestone at most: a first draft is the first, whole. A parent can say which milestone each thing it asks for is in ([#17](https://github.com/fairgarden/procedure/pull/17))
