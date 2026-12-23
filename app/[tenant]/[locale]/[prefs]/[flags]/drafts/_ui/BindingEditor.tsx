@@ -14,17 +14,18 @@ const Signed = ({ defaultValue }: { defaultValue: boolean }) => (
   <ChecksField name="signed" label={<LocaleDrafts.BindingSigned />} note={<LocaleDrafts.BindingSignedNote />} items={[{ value: 'yes', label: <LocaleDrafts.BindingSignedYes /> }]} defaultValue={defaultValue ? ['yes'] : []} />
 )
 
-/** Bind somebody: whom, and to what. What is settled for them, and in which words, comes after. */
+/** Bind somebody: whom, and to what. What is settled for them, in which words, and whether both sign, comes after. */
 export function StartBinding({ whos, documents, action }: { /** Every affiliate, and each kind of them. */ whos: readonly Option[]; /** What there is to be bound to. */ documents: readonly Option[]; action: EditorAction }) {
   return (
     <EditorForm action={action} enter="start" quiet>
+      {/* As an agreement is, until somebody says on its own page that this one is not. */}
+      <input type="hidden" name="signed" value="yes" />
       <div className={styles.columns}>
-        <SelectField name="who" label={<LocaleDrafts.BindingWho />} items={whos} />
-        <SelectField name="to" label={<LocaleDrafts.BindingToWhat />} items={documents} />
+        <SelectField name="who" label={<LocaleDrafts.BindingStartWho />} items={whos} />
+        <SelectField name="to" label={<LocaleDrafts.BindingStartTo />} items={documents} />
       </div>
-      <Signed defaultValue />
       <div className={styles.buttons}>
-        <IntentButton intent="start">
+        <IntentButton intent="start" icon="add" size="md">
           <LocaleDrafts.StartBinding />
         </IntentButton>
       </div>

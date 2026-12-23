@@ -1,6 +1,6 @@
 'use client'
 
-import { startTransition, useActionState, useEffect, useRef, type ComponentProps, type FormEvent, type ReactNode } from 'react'
+import { createContext, startTransition, useActionState, useContext, useEffect, useRef, type ComponentProps, type FormEvent, type ReactNode } from 'react'
 import { Button } from '@fairgarden/design/actions/button'
 import { Alert } from '@fairgarden/design/feedback/alert'
 import { useToastManager } from '@fairgarden/design/feedback/toast'
@@ -37,6 +37,11 @@ const ERRORS: Record<NonNullable<ActionState['error']>, ReactNode> = {
   signs_there: <Locale.ErrorSignsThere />,
   unknown: <Locale.ErrorUnknown />,
 }
+
+const Answer = createContext<ActionState>({})
+
+/** What the form's action last answered, for what is in the form: a list opens the row that was added to it. */
+export const useAnswer = (): ActionState => useContext(Answer)
 
 /** What a number that could not be read had to be. */
 function Wanted({ label, min, max, whole }: Unread) {
@@ -80,11 +85,13 @@ export function EditorForm({
     if (state.error) return
     // Back to what it has now, as React would have done with it.
     root.current?.querySelector('form')?.reset()
-    // On to the row that was added, where there is something to type.
-    const row = state.added ? root.current?.querySelector(`[data-rows="${CSS.escape(state.added)}"]`)?.lastElementChild : undefined
+    // On to the row that was added, where there is something to type: the one it says, or the last of its list.
+    const list = state.added ? root.current?.querySelector(`[data-rows="${CSS.escape(state.added)}"]`) : undefined
+    const row = state.row ? list?.querySelector(`[data-row="${CSS.escape(state.row)}"]`) : list?.lastElementChild
     const field = row?.querySelector<HTMLElement>('input:not([type=hidden]), textarea, button[role=combobox]')
-    if (field) field.focus()
-    else if (!quiet) add({ id: 'saved', status: 'success', title: <Locale.Saved /> })
+    field?.focus()
+    // Being there says that it was done. Where there is nowhere to be, or it is folded away, words say so.
+    if (document.activeElement !== field && !quiet) add({ id: 'saved', status: 'success', title: <Locale.Saved /> })
   }, [state, quiet, add])
 
   // React empties a form once its action is over, whatever came of it. This sends
@@ -134,7 +141,7 @@ export function EditorForm({
             </CopyButton>
           </div>
         ) : null}
-        {children}
+        <Answer.Provider value={state}>{children}</Answer.Provider>
       </Form>
     </div>
   )
@@ -175,10 +182,10 @@ export function RowControls({ path, index, count, removable = true }: { path: st
 }
 
 /** The button that saves, at the foot of a form. */
-export function SaveButton({ children, intent, icon }: { children: ReactNode; intent?: string } & Pick<ComponentProps<typeof Button>, 'icon'>) {
+export function SaveButton({ children, intent, icon, plain = false }: { children: ReactNode; intent?: string; /** Not the one thing its page is for: another on it is. */ plain?: boolean } & Pick<ComponentProps<typeof Button>, 'icon'>) {
   return (
     <div className={styles.save}>
-      <Button type="submit" variant="solid" icon={icon} name={intent ? 'intent' : undefined} value={intent}>
+      <Button type="submit" variant={plain ? undefined : 'solid'} icon={icon} name={intent ? 'intent' : undefined} value={intent}>
         {children}
       </Button>
     </div>

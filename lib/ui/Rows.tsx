@@ -24,6 +24,7 @@ export function Row({
   title,
   meta,
   level = 3,
+  block = false,
   children,
 }: {
   /** Left out where there is nothing more to open. */
@@ -31,6 +32,8 @@ export function Row({
   title: ReactNode
   meta?: ReactNode
   level?: 2 | 3
+  /** What is said of it holds more than words in a line, such as something that folds open: a paragraph cannot. */
+  block?: boolean
   children?: ReactNode
 }) {
   return (
@@ -38,7 +41,7 @@ export function Row({
       <IndexRowTitle render={level === 2 ? <h2 /> : <h3 />}>
         {href === undefined ? title : <IndexRowTitleLink render={<Link href={href} />}>{title}</IndexRowTitleLink>}
       </IndexRowTitle>
-      {children ? <IndexRowDek>{children}</IndexRowDek> : null}
+      {children ? <IndexRowDek render={block ? <div /> : undefined}>{children}</IndexRowDek> : null}
       {meta ? <IndexRowMeta>{meta}</IndexRowMeta> : null}
     </IndexRow>
   )

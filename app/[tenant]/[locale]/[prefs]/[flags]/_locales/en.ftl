@@ -122,6 +122,9 @@ upkeep-due = { $months ->
    *[other] Nobody has looked at it for over { $months } months. Is it still what people do?
   }
 upkeep-change = Suggest a Change
+# { $title } is a draft's, which changes the policy or the procedure this is on the page of.
+upkeep-underway = A draft is changing this: { $title }
+upkeep-change-another = Suggest Another Change
 upkeep-right = Mark as Still Right
 upkeep-draft-title = Changing “{ $title }”
 upkeep-versions = The { $count } versions that changed it
@@ -177,6 +180,10 @@ members-only-who = You are signed in as { $who }, and this site was not told tha
 # The same, where they shared neither.
 members-only-somebody = You are signed in, and this site was not told that you are a member.
 members-only-already = If you have just joined, or are a member already, press Check Again.
+# After the same line, for somebody who followed a link to a page here.
+members-only-wanted = It takes you on to the page you came for.
+# For somebody who pressed Check Again and is still not known as a member.
+members-only-still = That was checked just now, and this site was still not told. Ask whoever looks after the members.
 # A button, to the page where somebody joins.
 become-a-member = Become a Member
 # A button, that signs them in again.
@@ -584,15 +591,18 @@ structure-lede = The parts there are in running your organization, and the bodie
 # Variables:
 #   $service (String) - What the site calls the service people sign in with.
 structure-who = This says what there is, and not who has it. Another service, such as the one you sign in with, says which position is whose, by its name here.
-you-hold = You hold: { $positions }
+# { $positions } is a list of the titles somebody holds, such as “Treasurer and Events Committee Head”.
+you-hold = You are { $positions }.
+you-are-officer = You are an officer.
+you-sit-on = You are on { $committees }.
 you-hold-nothing = You hold no position here.
 # For somebody from outside who helps the organization: on its first page, and in place of what they hold.
 you-advise = You're an advisor here: you read what members read, and write drafts. Members decide what becomes of them.
 advisors = Advisors
 advisors-note = They help from outside the organization. They read what members read and write drafts, and have no vote or approval in any of it. Whoever lets people join can end that at any time, where the members are listed.
 # The part that answers whose something is to do.
-whose-is-it = Whose is it?
-whose-is-it-note = Pick something that has to be done, and see which role it is for.
+whose-is-it = Who does what
+whose-is-it-note = Pick something that has to be done, and see whose it is
 whose-is-it-all = See everything, and who it is for
 officers = Officers
 officers-note = They are elected. They write down how votes went, and put into force what has been approved.
@@ -602,7 +612,8 @@ board-note = Its directors look after the organization between meetings, and app
 also-on = And, as officers: { $positions }
 executive-of-board-note = It acts for the board between the board's meetings.
 executive-note = It acts between meetings, and approves changes to what no committee looks after.
-no-positions = None yet. A draft adds them, under Positions and committees.
+no-positions = None yet. A draft adds them.
+no-positions-add = Say which there are
 committees = Committees
 committees-note = A committee does a part of the group's work: the tool shed, the events, the books. Some look after a part of the policies and procedures besides, and then their approval is needed to change it.
 no-committees = There are no committees in the documents yet.
@@ -618,7 +629,7 @@ kinds-with-board-note = The bylaws create an organization committee. The { $vote
 looks-after = Looks after, in the policies and procedures: { $chapters }
 # Before a list of what a committee does.
 handles = Handles
-known-as = Assigned as
+known-as-title = For whoever sets up accounts: the name each goes by
 chosen-elected = Elected
 chosen-appointed = Appointed
 chosen-volunteers = Volunteers
@@ -642,7 +653,7 @@ no-ad-hoc = There are none right now.
 membership = Everyone who votes
 membership-note = Everyone in good standing, as Members knows them.
 end-group = End This Group
-new-ad-hoc = Start one
+new-ad-hoc = Start a working group
 ad-hoc-name = Name
 ad-hoc-purpose = What it is for
 create-ad-hoc = Create It

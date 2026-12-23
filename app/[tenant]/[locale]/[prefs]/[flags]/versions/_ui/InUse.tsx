@@ -48,6 +48,7 @@ export function InUse({ services, version }: { services: Delivered[]; version: n
           <Row
             key={service.name}
             level={3}
+            block
             title={nameOf(service.name)}
             meta={
               <Badge status={service.state === 'has' ? 'success' : service.state === 'behind' && service.problem ? 'warning' : 'info'}>
@@ -84,6 +85,7 @@ export function AffiliatesOf({ services, version, within, organization, now }: {
             <Row
               key={name}
               level={3}
+              block
               title={title ?? titleOf(name)}
               meta={
                 <Badge status={current ? 'success' : late || problem ? 'warning' : 'info'}>

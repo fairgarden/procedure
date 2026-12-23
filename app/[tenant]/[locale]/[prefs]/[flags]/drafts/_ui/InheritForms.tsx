@@ -34,7 +34,7 @@ export function BringIn({ action }: { action: EditorAction }) {
           { value: 'parent', label: <LocaleDrafts.InheritParent /> },
         ]}
       />
-      <SaveButton>
+      <SaveButton plain icon="upload">
         <LocaleDrafts.InheritAdd />
       </SaveButton>
     </EditorForm>

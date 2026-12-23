@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Button } from '@fairgarden/design/actions/button'
 import { Alert } from '@fairgarden/design/feedback/alert'
 import { checklistNow } from '@fairgarden/procedure/lib/checklist-page'
-import { progressOf } from '@fairgarden/procedure/lib/drafts'
+import { changesUnderway, progressOf } from '@fairgarden/procedure/lib/drafts'
 import { isOpen } from '@fairgarden/procedure/lib/handbook/checklist'
 import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import { signInHref, type Place } from '@fairgarden/procedure/lib/href'
@@ -51,7 +51,7 @@ export default async function Home({ params, searchParams }: PageProps & { searc
 
   if (outsider) {
     return (
-      <MembersOnly site={site} place={place} who={outsider.email ?? outsider.name}>
+      <MembersOnly site={site} place={place} sub={outsider.sub} who={outsider.email ?? outsider.name}>
         {failed}
       </MembersOnly>
     )
@@ -73,6 +73,7 @@ export default async function Home({ params, searchParams }: PageProps & { searc
   const { adoption, handbook, drafts, listed, inconsistencies, disagreements, clashes, suggestions, writing, about } = await checklistNow(site, standing)
   const followed = await followedBy(site)
   const due = adoption && standing.drafts ? await worthLookingOver(site.tenant, handbook) : []
+  const changing = due.length > 0 ? await changesUnderway(site.tenant) : new Map<string, never[]>()
   const { organization, bylaws, procedures, policies } = handbook
 
   // What waits for this person: a draft that others sent, which still takes an approval that is theirs to give; and, for an officer, one that has everything it takes.
@@ -236,10 +237,10 @@ export default async function Home({ params, searchParams }: PageProps & { searc
           <p>
             <Locale.UpkeepListAbout />
           </p>
-          <UpkeepList confirms={!standing.advisor} due={due.slice(0, FEW)} place={place} handbook={handbook} />
+          <UpkeepList confirms={!standing.advisor} due={due.slice(0, FEW)} place={place} handbook={handbook} changing={changing} />
           {due.length > FEW ? (
             <Folded title={<Locale.UpkeepMore count={due.length - FEW} />}>
-              <UpkeepList confirms={!standing.advisor} due={due.slice(FEW)} place={place} handbook={handbook} />
+              <UpkeepList confirms={!standing.advisor} due={due.slice(FEW)} place={place} handbook={handbook} changing={changing} />
             </Folded>
           ) : null}
         </Section>

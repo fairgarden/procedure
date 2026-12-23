@@ -27,7 +27,7 @@ export const viewerOf = cache(async (segment: string): Promise<Viewer> => {
   return { site, session, standing: await standingOf(site.tenant, session.sub), outsider: undefined }
 })
 
-/** Who a page is for. Someone not signed in is sent to, and comes back here; someone who is no member is told so on the front page. */
+/** Who a page is for. Someone not signed in is sent to, and comes back here; someone who is no member is told so on the front page, and is taken here once they are one. */
 export const readerOf = async (
   params: Promise<{ tenant: string; locale: string }>,
   page: string
@@ -35,7 +35,7 @@ export const readerOf = async (
   const { tenant, locale } = await params
   const place: Place = { tenant, locale }
   const { site, session, standing, outsider } = await viewerOf(tenant)
-  if (outsider) redirect(href('/', place))
+  if (outsider) redirect(page === '/' ? href('/', place) : href(`/auth/outside?${new URLSearchParams({ returnTo: page })}`, place))
   if (!session || !standing) redirect(signInHref(place, page))
   return { site, place, session, standing }
 }

@@ -1,8 +1,8 @@
 import { completeSignIn } from '@fairgarden/procedure/lib/auth'
 import { href } from '@fairgarden/procedure/lib/href'
-import { rememberSignIn } from '@fairgarden/procedure/lib/people'
+import { readsHere, rememberSignIn } from '@fairgarden/procedure/lib/people'
 import { rememberPerson } from '@fairgarden/procedure/lib/remember'
-import { startSession, takeFlow } from '@fairgarden/procedure/lib/session'
+import { afterSignIn, startSession, takeFlow } from '@fairgarden/procedure/lib/session'
 import { resolveSite } from '@fairgarden/procedure/lib/site'
 
 type Params = { params: Promise<{ tenant: string }> }
@@ -34,7 +34,10 @@ export const GET = async (request: Request, { params }: Params) => {
     // have just asked them.
     const locale = await rememberPerson(site, preferences)
     const { origin } = new URL(url)
-    return Response.redirect(`${origin}${href(flow.returnTo, { tenant, locale })}`, 303)
+    // Somebody who is no member is told so on the front page. The page they came for is kept, for when they are one.
+    const { reads } = await readsHere(site.tenant, session.sub)
+    const to = await afterSignIn(site, { sub: session.sub, reads, returnTo: flow.returnTo, again: flow.again })
+    return Response.redirect(`${origin}${href(to, { tenant, locale })}`, 303)
   } catch (error) {
     console.error('[procedure] sign-in failed', error)
     return failed('sign_in_failed')

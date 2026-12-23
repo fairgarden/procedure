@@ -96,6 +96,8 @@ export interface ActionState {
   at?: number
   /** The list a row was added to, to go on in. */
   added?: string
+  /** Which row of it, by its id, where the list is not in the order things were added to it. */
+  row?: string
   /** What its checks are stopped by, each with where it is put right. */
   fix?: { title: string; href: string }[]
   /** What an AI agent has to be told, for what it gave back to be any use. */
@@ -109,7 +111,7 @@ export type EditorAction = (state: ActionState, form: FormData) => Promise<Actio
 type Who = { tenant: string; sub: string; site: Site }
 
 /** Do something as whoever is signed in, and say what went wrong as a code the form has words for. Goes `to` a page, if it says where. */
-const act = async (place: Place, work: (who: Who) => Promise<{ to?: string; added?: string } | void>): Promise<ActionState> => {
+const act = async (place: Place, work: (who: Who) => Promise<{ to?: string; added?: string; row?: string } | void>): Promise<ActionState> => {
   const site = await siteOf(place.tenant)
   const session = await currentSession(site)
   if (!session) return { error: 'session_ended', at: Date.now() }
@@ -144,7 +146,7 @@ const act = async (place: Place, work: (who: Who) => Promise<{ to?: string; adde
   if (canPropose()) after(() => tendPulls(site, since))
   if (done?.to) redirect(href(done.to, place))
   refresh()
-  return { at: Date.now(), ...(done?.added ? { added: done.added } : {}) }
+  return { at: Date.now(), ...(done?.added ? { added: done.added, ...(done.row ? { row: done.row } : {}) } : {}) }
 }
 
 /** It is a parent organization's, and not this one's to change. */
@@ -635,7 +637,21 @@ export async function saveOutline(place: Place, draft: string, _state: ActionSta
 export async function saveStructure(place: Place, draft: string, _state: ActionState, form: FormData): Promise<ActionState> {
   return act(place, async ({ tenant, sub }) => {
     const [fields, intent] = [fieldsOf(form), intentOf(form)]
-    await drafts.editDraft(tenant, draft, sub, (handbook) => besideFixed(handbook, () => readStructure(handbook, fields, intent)), seenOf(form, structureIn))
+    const list = intent.verb === 'add' && (intent.path[0] === 'positions' || intent.path[0] === 'committees') ? intent.path[0] : undefined
+    const row = await drafts.editDraft(
+      tenant,
+      draft,
+      sub,
+      (handbook) => {
+        const before = new Set(list ? Object.keys(handbook[list]) : [])
+        besideFixed(handbook, () => readStructure(handbook, fields, intent))
+        // The one there was not before. A committee comes with its head, and it is the committee that was added.
+        return list ? Object.keys(handbook[list]).find((id) => !before.has(id)) : undefined
+      },
+      seenOf(form, structureIn)
+    )
+    // On to it, wherever among the others it is kept: only where something was added.
+    return list && row ? { added: list, row } : undefined
   })
 }
 
@@ -829,7 +845,11 @@ export async function keepUp(place: Place, kind: KeptKind, thing: string, title:
       return
     }
     refuseHeld(handbook, kept, id)
-    const draft = await drafts.createDraft(tenant, sub, { title: title.slice(0, 200) })
+    const named = title.slice(0, 200)
+    // Pressed again by somebody who looked and went back: the one they have, and not another to give up. From what is in force now, whenever they started it.
+    const theirs = await drafts.untouchedDraft(tenant, sub, named)
+    if (theirs) await drafts.catchUp(tenant, theirs.id, sub, {})
+    const draft = theirs ?? (await drafts.createDraft(tenant, sub, { title: named }))
     return { to: `/drafts/${draft.id}/${askedFor(handbook, kept, id) ?? `${kept}/${id}`}` }
   })
 }

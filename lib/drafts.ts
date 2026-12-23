@@ -139,6 +139,50 @@ export const findDraft = async (tenant: string, id: string, executor?: Executor)
   return draft
 }
 
+/**
+ * What the drafts underway change, by the file of the documents: what each
+ * has there is not what it started from. Read from their lists of files
+ * alone, and none of what is in them.
+ */
+export const changesUnderway = async (tenant: string): Promise<Map<string, Draft[]>> => {
+  const database = await db()
+  const [underway, latest] = [await draftsOf(tenant), (await latestAdoption(database, tenant))?.commit ?? null]
+  const saved = [...new Set([latest, ...underway.flatMap(({ head, base, working }) => [working ? null : head, base])].filter((id) => id !== null))]
+  const found = saved.length > 0 ? await database.select({ id: commits.id, tree: commits.tree }).from(commits).where(and(eq(commits.tenant, tenant), inArray(commits.id, saved))) : []
+  const trees = new Map(found.map(({ id, tree }) => [id, tree]))
+  const at = (id: string | null) => (id === null ? undefined : trees.get(id)) ?? {}
+  const inForce = at(latest)
+  const changing = new Map<string, Draft[]>()
+  for (const draft of underway) {
+    const [now, before] = [draft.working ?? at(draft.head), at(draft.base)]
+    for (const path of new Set([...Object.keys(now), ...Object.keys(before)])) {
+      // Not what it started from, and not what is in force either: a first draft that another overtook started from nothing, and has much that was adopted since word for word.
+      if (now[path] !== before[path] && now[path] !== inForce[path]) changing.set(path, [...(changing.get(path) ?? []), draft])
+    }
+  }
+  return changing
+}
+
+/** The drafts underway that change one file. */
+export const draftsChanging = async (tenant: string, path: string): Promise<Draft[]> => (await changesUnderway(tenant)).get(path) ?? []
+
+/**
+ * A draft of somebody's own, called `title`, that nothing has been done to:
+ * the one a button made the last time they pressed it, for the next press to
+ * go on in. It may have been started before what is in force now was: see
+ * `catchUp`, which costs one with nothing of its own nothing.
+ */
+export const untouchedDraft = async (tenant: string, author: string, title: string): Promise<Draft | undefined> => {
+  const asStarted = or(eq(drafts.head, drafts.base), and(isNull(drafts.head), isNull(drafts.base)))
+  const [draft] = await (await db())
+    .select()
+    .from(drafts)
+    .where(and(somebodysDrafts(tenant, ['open']), eq(drafts.author, author), eq(drafts.title, title), isNull(drafts.working), asStarted))
+    .orderBy(desc(drafts.updatedAt))
+    .limit(1)
+  return draft
+}
+
 /** Why nothing more is done to one: it is over, or agreed to and on its way through the repository. */
 export const finishedAs = ({ state }: Pick<Draft, 'state'>) => new DraftError(state === 'approved' ? 'on_its_way' : 'finished')
 

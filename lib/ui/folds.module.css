@@ -13,3 +13,28 @@
 .note {
   color: var(--role-muted);
 }
+
+/*
+ * Without JavaScript nothing opens a fold, so what is in it is shown, as it
+ * is when it prints: a form in one can still be read, filled in and sent.
+ *
+ * The design system's reset keeps what is `hidden` out of sight with an
+ * `!important`, in the first of its layers. Only a rule in that layer, and as
+ * weighty, is heard over it.
+ */
+@layer reset {
+  @media (scripting: none) {
+    .panel[hidden] {
+      display: block !important;
+    }
+  }
+}
+
+@media (scripting: none) {
+  .panel,
+  .panel[hidden] {
+    block-size: auto;
+    overflow: visible;
+    content-visibility: visible;
+  }
+}

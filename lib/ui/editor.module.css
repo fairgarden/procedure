@@ -163,3 +163,8 @@
   font: inherit;
   font-weight: var(--font-weight-6);
 }
+
+/* The parts of a form, where something is around them that is not the form: laid out as the form lays them out. */
+.whole {
+  display: contents;
+}

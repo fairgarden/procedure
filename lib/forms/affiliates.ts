@@ -63,8 +63,11 @@ export const readAffiliates = (handbook: Handbook, fields: Fields, { verb, path 
   const wanted = row(fields.wanted)
   const [affiliation, affiliate] = [text(wanted.affiliation), text(wanted.affiliate)]
   if (kind === 'affiliations' && affiliation) {
+    const first = Object.keys(handbook.affiliations).length === 0
     const id = idFrom(affiliation, Object.keys(handbook.affiliations), 'affiliation')
     handbook.affiliations[id] = { id, name: affiliation }
+    // The only thing there is to be is what each of them is, until somebody says another.
+    if (first) for (const one of ours) handbook.affiliates[one].affiliations = [id]
   }
   if (kind === 'affiliates' && affiliate) {
     const id = idFrom(affiliate, Object.keys(handbook.affiliates), 'affiliate')
