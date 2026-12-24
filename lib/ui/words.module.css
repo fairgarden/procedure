@@ -25,11 +25,6 @@
   margin-block-start: var(--size-px-2);
 }
 
-.words [id] {
-  /* Clear of the bar, when gone to. */
-  scroll-margin-block-start: var(--size-px-10);
-}
-
 /* The marks are the words' own, as they are cited by: never numbered again here. */
 .words .marked {
   padding-inline-start: 0;
@@ -44,13 +39,6 @@
 .mark {
   position: absolute;
   inset-inline-start: 0;
-}
-
-/* No part of the words, and so set apart from them. */
-.passageLink {
-  color: var(--role-muted);
-  text-decoration-color: var(--role-rule);
-  text-underline-offset: 0.2em;
 }
 
 .titleLink {
@@ -74,6 +62,7 @@
 }
 
 @media print {
+  /* No part of the words, which have none on paper. */
   .passageLink {
     display: none;
   }

@@ -9,6 +9,7 @@ import { useText } from '@fairgarden/localization/locale'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
 import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { suggest, suggestOurs, type Candidate } from '@fairgarden/procedure/lib/handbook/suggest'
+import { MOST } from '@fairgarden/procedure/lib/forms/limits'
 import { EditorForm } from '@fairgarden/procedure/lib/ui/EditorForm'
 import { ChecksField, TextField } from '@fairgarden/procedure/lib/ui/fields'
 import { Folded } from '@fairgarden/procedure/lib/ui/Folds'
@@ -92,7 +93,7 @@ export function StartDraft({
         ) : null}
       </div>
       <Folded title={<LocaleDrafts.DraftMore />}>
-        <TextField name="summary" label={<LocaleDrafts.DraftSummary />} note={<LocaleDrafts.DraftSummaryNote />} optional lines={3} />
+        <TextField name="summary" label={<LocaleDrafts.DraftSummary />} note={<LocaleDrafts.DraftSummaryNote />} optional lines={3} most={MOST.summary} />
         <ChecksField name="groups" label={<LocaleDrafts.DraftGroups />} note={<LocaleDrafts.DraftGroupsNote />} items={groups} />
       </Folded>
       <div className={styles.buttons}>

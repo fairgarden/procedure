@@ -2,12 +2,11 @@ import { Empty } from '@fairgarden/procedure/lib/ui/Empty'
 import type { Metadata } from 'next'
 import { Button } from '@fairgarden/design/actions/button'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
-import { inForce } from '@fairgarden/procedure/lib/drafts'
 import { readable } from '@fairgarden/procedure/lib/handbook/checklist'
 import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import { Link } from '@fairgarden/procedure/lib/link'
-import { followedBy } from '@fairgarden/procedure/lib/parents'
-import { ProceduresDocument, Contents } from '@fairgarden/procedure/lib/ui/Documents'
+import { followedHere, inForceHere } from '@fairgarden/procedure/lib/reading'
+import { ProceduresDocument } from '@fairgarden/procedure/lib/ui/Documents'
 import { FindPolicy } from '@fairgarden/procedure/lib/ui/FindPolicy'
 import { FollowedDocuments } from '@fairgarden/procedure/lib/ui/Followed'
 import { wholeBadge } from '@fairgarden/procedure/lib/ui/InRepository'
@@ -24,7 +23,7 @@ const FEW = 12
 /** The policies and procedures in force. */
 export default async function PoliciesAndProceduresPage({ params }: PageProps) {
   const { site } = await readerOf(params, '/procedures')
-  const [{ adoption, handbook }, followed] = await Promise.all([inForce(site.tenant), followedBy(site)])
+  const [{ adoption, handbook }, followed] = await Promise.all([inForceHere(site.tenant), followedHere(site)])
   const theirs = <FollowedDocuments followed={followed} document="procedures" />
   if (!adoption || handbook.pnp.chapters.length === 0) {
     return (
@@ -64,7 +63,6 @@ export default async function PoliciesAndProceduresPage({ params }: PageProps) {
       </Stack>
       {findable.length > FEW ? <FindPolicy candidates={findable} /> : null}
       {theirs}
-      <Contents handbook={handbook} document="procedures" />
       <ProceduresDocument handbook={handbook} hrefOf={(kind, id) => `/${kind}/${id}`} printOf={(id) => `/print/chapters/${id}`} />
     </Page>
   )

@@ -4,6 +4,7 @@ import { inForce } from '@fairgarden/procedure/lib/drafts'
 import { homesOf } from '@fairgarden/procedure/lib/handbook/placement'
 import { inRepository, isFixed } from '@fairgarden/procedure/lib/handbook/repository'
 import { titledAs } from '@fairgarden/procedure/lib/page-title'
+import { procedureTrail } from '@fairgarden/procedure/lib/ui/crumbs'
 import { ProcedureReference, ProcedureSteps } from '@fairgarden/procedure/lib/ui/Documents'
 import { RepositoryBadge } from '@fairgarden/procedure/lib/ui/InRepository'
 import { Page } from '@fairgarden/procedure/lib/ui/Page'
@@ -25,6 +26,7 @@ export default async function ProcedurePage({ params }: Props) {
   const thing = { kind: 'procedures', id } as const
   return (
     <Page
+      trail={procedureTrail(handbook, id)}
       eyebrow={
         <>
           <ProcedureReference handbook={handbook} id={id} /> {inRepository(handbook, thing) ? <RepositoryBadge handbook={handbook} /> : null}

@@ -2,9 +2,9 @@ import { Button } from '@fairgarden/design/actions/button'
 import type from '@fairgarden/design/utils/type.module.css'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { href, type Place } from '@fairgarden/procedure/lib/href'
-import { Link } from '@fairgarden/procedure/lib/link'
 import type { SignedOnce } from '@fairgarden/procedure/lib/signed'
 import { onDay, Pieces, signedBy, SignatureSides, WhatChanged } from './Binding'
+import { ruleTrail } from './crumbs'
 import { Note, Page, Section } from './Page'
 import { PrintButton } from './PrintButton'
 import styles from './signatures.module.css'
@@ -15,7 +15,7 @@ import styles from './signatures.module.css'
  * or the lines to sign it on. It is read here, printed, and sent.
  */
 export function SignedDocument({ signed, which, place }: { signed: SignedOnce; /** As its address has it. */ which: string; place: Place }) {
-  const { binding, number, signing, parties, first, about, before, after, isChange, proven } = signed
+  const { handbook, binding, number, signing, parties, first, about, before, after, isChange, proven } = signed
   const names = { us: parties.us.name, them: parties.them.name }
   const day = signing.us && signing.them ? onDay(signedBy(signing)) : undefined
   // A file, which `Link` would fetch before anybody asked.
@@ -27,14 +27,9 @@ export function SignedDocument({ signed, which, place }: { signed: SignedOnce; /
   )
   return (
     <Page
-      eyebrow={
-        // On paper there is nowhere to go back to.
-        <span className={styles.controls}>
-          <Link href={about}>
-            <Locale.SigningBack />
-          </Link>
-        </span>
-      }
+      signed
+      here={<Locale.SigningTitle />}
+      trail={[...ruleTrail(handbook, binding.id, first === 'them' ? { name: names.us, from: about.slice(0, about.indexOf('/policies/')) } : undefined), { label: binding.title, href: about }]}
       title={binding.title}
       lede={
         <>

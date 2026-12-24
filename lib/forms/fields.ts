@@ -5,6 +5,8 @@
  * button sent it, and what was typed is kept whatever was pressed.
  */
 
+import { withLines } from '../handbook/line-ends.ts'
+
 export interface Fields {
   [name: string]: FieldValue
 }
@@ -49,7 +51,7 @@ export const fieldsOf = (form: FormData): Fields => {
   return settle(root) as Fields
 }
 
-export const text = (value: FieldValue | undefined): string => (typeof value === 'string' ? value.trim() : '')
+export const text = (value: FieldValue | undefined): string => (typeof value === 'string' ? withLines(value).trim() : '')
 /** Nothing, rather than an empty string: for what may be left out. */
 export const optional = (value: FieldValue | undefined): string | undefined => text(value) || undefined
 export const rows = (value: FieldValue | undefined): Fields[] =>

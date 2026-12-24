@@ -2,6 +2,7 @@
 
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
+import { MOST } from '@fairgarden/procedure/lib/forms/limits'
 import { EditorForm, IntentButton, SaveButton } from './EditorForm'
 import { TextField } from './fields'
 
@@ -9,8 +10,8 @@ import { TextField } from './fields'
 export function NewGroup({ action }: { action: EditorAction }) {
   return (
     <EditorForm action={action} quiet>
-      <TextField name="name" label={<Locale.AdHocName />} />
-      <TextField name="purpose" label={<Locale.AdHocPurpose />} optional lines={3} />
+      <TextField name="name" label={<Locale.AdHocName />} most={MOST.title} />
+      <TextField name="purpose" label={<Locale.AdHocPurpose />} optional lines={3} most={MOST.summary} />
       <SaveButton>
         <Locale.CreateAdHoc />
       </SaveButton>

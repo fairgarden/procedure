@@ -7,6 +7,7 @@ import type { Disagreement } from '@fairgarden/procedure/lib/handbook/overlaps'
 import { policiesNamed } from '@fairgarden/procedure/lib/handbook/inconsistencies'
 import type { Handbook, Id, Inconsistency } from '@fairgarden/procedure/lib/handbook/model'
 import { Link } from '@fairgarden/procedure/lib/link'
+import { Citation } from './Citation'
 import { Item, Items } from './Items'
 import { Section, Stack } from './Page'
 import { Prose } from './PolicyText'
@@ -62,7 +63,14 @@ export function InconsistencyDetails({
           </h3>
           <Items>
             {named.map((id) => (
-              <Item key={id} href={hrefOf(id)} title={handbook.policies[id].title} />
+              <Item
+                key={id}
+                title={
+                  <Citation handbook={handbook} kind="policies" id={id} href={hrefOf(id)}>
+                    {handbook.policies[id].title}
+                  </Citation>
+                }
+              />
             ))}
           </Items>
         </Stack>
@@ -86,7 +94,9 @@ export function DisagreementList({ disagreements, handbook, hrefOf }: { disagree
           <Item key={`${policy} ${example.id}`} href={hrefOf(policy)} title={<Locale.DisagreementTitle policy={title} other={otherTitle} />} meta={
               <>
                 <Locale.DisagreementOther />{' '}
-                <TextLink render={<Link href={hrefOf(other)} />}>{otherTitle}</TextLink>
+                <Citation handbook={handbook} kind="policies" id={other} href={hrefOf(other)}>
+                  {otherTitle}
+                </Citation>
               </>
             }
           >

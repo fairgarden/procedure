@@ -1,6 +1,8 @@
 'use server'
 
 import { refresh } from 'next/cache'
+import { text } from '@fairgarden/procedure/lib/forms/fields'
+import { MOST } from '@fairgarden/procedure/lib/forms/limits'
 import { adHocRef } from '@fairgarden/procedure/lib/groups'
 import type { Place } from '@fairgarden/procedure/lib/href'
 import { createAdHocGroup, endAdHocGroup, standingOf, type Standing } from '@fairgarden/procedure/lib/people'
@@ -23,10 +25,10 @@ const as = async (place: Place, work: (tenant: string, standing: Standing) => Pr
 export async function startGroup(place: Place, _state: ActionState, form: FormData): Promise<ActionState> {
   return as(place, async (tenant, { sub, drafts, advisor }) => {
     if (!drafts || advisor) return 'not_allowed'
-    const textIn = (name: string, most: number) => String(form.get(name) ?? '').trim().slice(0, most)
-    const name = textIn('name', 200)
+    const textIn = (name: string, most: number) => text(String(form.get(name) ?? '')).slice(0, most)
+    const name = textIn('name', MOST.title)
     if (!name) return 'incomplete'
-    await createAdHocGroup(tenant, sub, { kind: 'working_group', name, purpose: textIn('purpose', 2000) || null })
+    await createAdHocGroup(tenant, sub, { kind: 'working_group', name, purpose: textIn('purpose', MOST.summary) || null })
   })
 }
 

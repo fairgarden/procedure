@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react'
 import { useText } from '@fairgarden/localization/locale'
+import { MOST } from '@fairgarden/procedure/lib/forms/limits'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
 import { LocaleDrafts as LocaleDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
@@ -23,8 +24,8 @@ export function DraftDetails({
   const example = useText(LocaleDrafts.DraftTitleExample)
   return (
     <EditorForm action={action}>
-      <TextField name="title" label={<LocaleDrafts.DraftTitle />} example={example} defaultValue={draft?.title} />
-      <TextField name="summary" label={<LocaleDrafts.DraftSummary />} note={<LocaleDrafts.DraftSummaryNote />} optional lines={3} defaultValue={draft?.summary ?? undefined} />
+      <TextField name="title" label={<LocaleDrafts.DraftTitle />} example={example} most={MOST.title} defaultValue={draft?.title} />
+      <TextField name="summary" label={<LocaleDrafts.DraftSummary />} note={<LocaleDrafts.DraftSummaryNote />} optional lines={3} most={MOST.summary} defaultValue={draft?.summary ?? undefined} />
       <ChecksField name="groups" label={<LocaleDrafts.DraftGroups />} note={<LocaleDrafts.DraftGroupsNote />} items={groups} defaultValue={draft?.groups} />
       {/* What is being agreed to, so it is not changed while it is. */}
       {draft && draft.state === 'open' ? (

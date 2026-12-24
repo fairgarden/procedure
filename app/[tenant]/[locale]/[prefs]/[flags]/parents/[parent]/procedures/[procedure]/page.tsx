@@ -5,6 +5,7 @@ import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[fla
 import { followedOf } from '@fairgarden/procedure/lib/followed-page'
 import { homesOf } from '@fairgarden/procedure/lib/handbook/placement'
 import { titledAs } from '@fairgarden/procedure/lib/page-title'
+import { procedureTrail } from '@fairgarden/procedure/lib/ui/crumbs'
 import { ProcedureSteps, ProcedureReference } from '@fairgarden/procedure/lib/ui/Documents'
 import { Page } from '@fairgarden/procedure/lib/ui/Page'
 
@@ -20,6 +21,7 @@ export default async function ParentProcedurePage({ params }: Props) {
   if (!Object.hasOwn(handbook.procedures, id)) notFound()
   return (
     <Page
+      trail={procedureTrail(handbook, id, { name, from })}
       eyebrow={
         <>
           <ProcedureReference handbook={handbook} id={id} />{' '}
@@ -30,7 +32,7 @@ export default async function ParentProcedurePage({ params }: Props) {
       }
       title={handbook.procedures[id].title}
     >
-      <ProcedureSteps handbook={handbook} id={id} homes={homesOf(handbook)} hrefOf={(kind, thing) => `${from}/${kind}/${thing}`} />
+      <ProcedureSteps handbook={handbook} id={id} homes={homesOf(handbook)} hrefOf={(kind, thing) => `${from}/${kind}/${thing}`} theirs={name} />
     </Page>
   )
 }

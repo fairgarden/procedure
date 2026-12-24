@@ -10,7 +10,7 @@ import { starterIsFor, subjectOf, type Subject } from '@fairgarden/procedure/lib
 import { checklistOf, named } from '@fairgarden/procedure/lib/handbook/checklist'
 import { isAdded, isInstead, STARTERS, type Starter } from '@fairgarden/procedure/lib/handbook/starters'
 import { FindStarter } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/FindStarter'
-import { BackToDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BackToDraft'
+import { trailOf } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/trail'
 import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
 import { Fold, Folds } from '@fairgarden/procedure/lib/ui/Folds'
 import { Item, Items } from '@fairgarden/procedure/lib/ui/Items'
@@ -76,7 +76,7 @@ export default async function StartersPage({ params }: { params: Promise<DraftPa
     )
   }
   return (
-    <Page eyebrow={<BackToDraft draft={draft} />} title={<LocaleDraft.StartersTitle />} lede={<LocaleDraft.StartersLede />}>
+    <Page trail={trailOf(draft)} title={<LocaleDraft.StartersTitle />} lede={<LocaleDraft.StartersLede />}>
       <Section title={<LocaleDraft.StartersOthers />}>
         <Note>
           <LocaleDraft.StartersOthersNote />

@@ -4,6 +4,7 @@ import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[fla
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
 import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
 import { startFirstWith } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
+import { DRAFTS } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/trail'
 import { inForce } from '@fairgarden/procedure/lib/drafts'
 import { href } from '@fairgarden/procedure/lib/href'
 import { Note, Page, Section } from '@fairgarden/procedure/lib/ui/Page'
@@ -19,7 +20,7 @@ export default async function ExistingPage({ params }: PageProps) {
   if ((await inForce(site.tenant)).adoption) redirect(href('/drafts', place))
   const title = await LocaleDrafts.FirstDraftTitle.text()
   return (
-    <Page title={<LocaleDrafts.Existing />} lede={<LocaleDrafts.ExistingLede />}>
+    <Page trail={[DRAFTS, { label: <LocaleDrafts.First />, href: '/drafts/start' }]} title={<LocaleDrafts.Existing />} lede={<LocaleDrafts.ExistingLede />}>
       {standing.drafts ? (
         <>
           <Section title={<LocaleDrafts.ExistingAgent />}>

@@ -12,8 +12,8 @@
 
   .reads {
     position: sticky;
-    inset-block-start: calc(var(--size-px-9) + var(--size-px-5));
-    max-block-size: calc(100dvh - var(--size-px-9) - 2 * var(--size-px-5));
+    inset-block-start: calc(var(--fgd-page-pinned) + var(--size-px-5));
+    max-block-size: calc(100dvh - var(--fgd-page-pinned) - 2 * var(--size-px-5));
     overflow-y: auto;
   }
 }
@@ -119,6 +119,30 @@
   display: flex;
   flex-direction: column;
   gap: var(--size-px-3);
+}
+
+/* A form, and what it was answered under it: as far apart as what is in it, and as wide as it is. */
+.asking {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-5);
+  max-inline-size: var(--size-sm);
+}
+
+.answered {
+  position: relative;
+}
+
+/* An answer that has been asked for again: out of sight, and with its room kept. */
+.past {
+  visibility: hidden;
+}
+
+/* What stands in for the next one, in that room and no more of it. */
+.over {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
 }
 
 .exception {

@@ -13,8 +13,9 @@ export default defineConfig({
     environment: 'node',
     // Transformed, as in a distribution, where it is the workspace's source:
     // its published build imports `next/link` without an extension, which
-    // Node's own ESM resolution cannot find.
-    server: { deps: { inline: ['@fairgarden/monolith'] } },
+    // Node's own ESM resolution cannot find. The design system's is the same,
+    // for the comparison of two texts that a comment's lines are of.
+    server: { deps: { inline: ['@fairgarden/monolith', '@fairgarden/design'] } },
     // Each file gets its own process, so its own database and config.
     pool: 'forks',
     testTimeout: 20_000,

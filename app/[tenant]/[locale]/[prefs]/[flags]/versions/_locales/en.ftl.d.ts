@@ -14,12 +14,6 @@ export interface Messages {
   }>
   /**
    * ```ftl
-   * versions-lede = Every version that has been in force, and what each one changed.
-   * ```
-   */
-  VersionsLede: Message<Record<never, never>>
-  /**
-   * ```ftl
    * version-first = The first version
    * ```
    */
@@ -57,24 +51,21 @@ export interface Messages {
    */
   NoVersions: Message<Record<never, never>>
   /**
-   * ```ftl
-   * version-adopted = In force from { DATETIME($date, dateStyle: "long") }, adopted by { $name }
-   * ```
-   */
-  VersionAdopted: Message<{
-    date: Date | number | DateValue
-    name: string | number | NumberValue | Date | DateValue
-  }>
-  /**
-   * One that came with an update of the site rather than being adopted here, and the title such a version has.
+   * What the list of them is called, to somebody who cannot see it.
    *
    * ```ftl
-   * version-from-repository = In force from { DATETIME($date, dateStyle: "long") }, when the site was updated
+   * versions-history = Who adopted what, the latest first
    * ```
    */
-  VersionFromRepository: Message<{
-    date: Date | number | DateValue
-  }>
+  VersionsHistory: Message<Record<never, never>>
+  /**
+   * After the name of whoever adopted it, and before a link to the version: Ana Ruiz adopted Version 4: Spending.
+   *
+   * ```ftl
+   * did-adopt = adopted
+   * ```
+   */
+  DidAdopt: Message<Record<never, never>>
   /**
    * ```ftl
    * in-force-now = In force

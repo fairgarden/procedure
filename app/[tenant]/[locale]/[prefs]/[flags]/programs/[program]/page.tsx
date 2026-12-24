@@ -36,14 +36,7 @@ export default async function ProgramPage({ params }: Props) {
     </Button>
   )
   return (
-    <Page
-      eyebrow={
-        <Link href="/programs">
-          <Locale.Programs />
-        </Link>
-      }
-      title={chapter.title}
-    >
+    <Page trail={[{ label: <Locale.NavPrograms />, href: '/programs' }]} title={chapter.title}>
       {standing.drafts && !isFixed(handbook, { kind: 'chapters', id }) ? (
         <OneButton action={changeProgram.bind(null, place, id, await Locale.UpkeepDraftTitle.text({ title: chapter.title }))} intent="change" beside={print}>
           <Locale.UpkeepChange />

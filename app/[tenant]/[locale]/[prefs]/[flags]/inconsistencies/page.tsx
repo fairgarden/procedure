@@ -26,7 +26,7 @@ export default async function InconsistenciesPage({ params }: PageProps) {
   const { handbook, inconsistencies, disagreements, writing } = await checklistNow(site, standing)
   if (writing) redirect(href(`/drafts/${writing.id}/inconsistencies`, place))
   return (
-    <Page title={<Locale.InconsistenciesTitle />} lede={<Locale.InconsistenciesLede />}>
+    <Page trail={[{ label: <Locale.NavOverview />, href: '/' }]} title={<Locale.InconsistenciesTitle />} lede={<Locale.InconsistenciesLede />}>
       {inconsistencies.length + disagreements.length === 0 ? (
         <Note>
           <Locale.InconsistenciesNone />

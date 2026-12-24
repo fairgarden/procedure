@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { RecordHeader } from '@fairgarden/design/page/record-header'
 import type from '@fairgarden/design/utils/type.module.css'
+import { Trail, type Crumb } from './Trail'
 import styles from './page.module.css'
 
 /**
@@ -9,14 +10,24 @@ import styles from './page.module.css'
  * frame's: see `Frame.tsx`.
  */
 export function Page({
+  trail,
+  here,
   eyebrow,
   title,
   lede,
   status,
   facts,
+  actions,
+  tabs,
   wide = false,
+  signed = false,
   children,
 }: {
+  /** The pages over this one, the furthest first: none for a page the sidebar lists. See `Trail`. */
+  trail?: readonly Crumb[]
+  /** What it is called at the end of that, where its title is what the page over it is called too. */
+  here?: ReactNode
+  /** What kind of thing it is, or whose: never the way back, which is `trail`. */
   eyebrow?: ReactNode
   title: ReactNode
   lede?: ReactNode
@@ -24,16 +35,27 @@ export function Page({
   status?: ReactNode
   /** What there is to know of it at a glance, as `RecordHeaderFact`s. */
   facts?: ReactNode
+  /** With `facts`: what there is to do with it, at the end of its title's row. The one thing the page is for first. */
+  actions?: ReactNode
+  /** With `facts`: the list of its tabs, under its header. Their panels are the page's children, and the `Tabs` they belong to is around the whole page. */
+  tabs?: ReactNode
   /** An editor, with how it reads beside it. Anything else is no wider than a line of text reads well. */
   wide?: boolean
+  /** Something to sign, or to keep once it is: on paper it is only itself, and not where it was found. */
+  signed?: boolean
   children?: ReactNode
 }) {
   return (
     <div className={wide ? styles.page : `${styles.page} ${styles.narrow}`}>
       {facts ? (
-        <RecordHeader eyebrow={eyebrow} title={title} status={status} facts={facts} />
+        <RecordHeader breadcrumb={trail && trail.length > 0 ? <Trail items={trail} current={here ?? title} /> : undefined} eyebrow={eyebrow} title={title} status={status} facts={facts} actions={actions} tabs={tabs} />
       ) : (
         <header className={styles.header}>
+          {trail && trail.length > 0 ? (
+            <div className={signed ? styles.screen : undefined}>
+              <Trail items={trail} current={here ?? title} />
+            </div>
+          ) : null}
           {eyebrow ? <p className={type.typeEyebrow}>{eyebrow}</p> : null}
           <h1 className={type.typeH2}>{title}</h1>
           {lede ? <p className={type.typeLead}>{lede}</p> : null}

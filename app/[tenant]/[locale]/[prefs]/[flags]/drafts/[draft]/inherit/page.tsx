@@ -3,7 +3,7 @@ import { Button } from '@fairgarden/design/actions/button'
 import type from '@fairgarden/design/utils/type.module.css'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
-import { BackToDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BackToDraft'
+import { trailOf } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/trail'
 import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
 import { BringIn, Paste } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/InheritForms'
 import { bringIn, pasteBylaws } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
@@ -37,10 +37,8 @@ export default async function InheritPage({ params }: { params: Promise<DraftPar
   const { place, draft, handbook } = await editorOf(params, '/inherit')
   const origins = await Promise.all(Object.values(handbook.origins).map(async (origin) => ({ ...origin, came: await cameFrom(handbook, origin.id, place.locale) })))
   const action = bringIn.bind(null, place, draft.id)
-  // Beside what is in force, where something is and this draft is not the same as it: as its own page offers it.
-  const changes = draft.base !== null && (draft.working !== null || draft.head !== draft.base)
   return (
-    <Page eyebrow={<BackToDraft draft={draft} />} title={<LocaleDrafts.Inherit />} lede={<LocaleDrafts.InheritLede />}>
+    <Page trail={trailOf(draft)} title={<LocaleDrafts.Inherit />} lede={<LocaleDrafts.InheritLede />}>
       {origins.length > 0 ? (
         <Section title={<LocaleDrafts.Inherited />}>
           {origins.map(({ id, name, kind, version, came }) => (
@@ -68,13 +66,6 @@ export default async function InheritPage({ params }: { params: Promise<DraftPar
               {isFixed(handbook, { kind: 'origins', id }) ? <RepositoryNote handbook={handbook} /> : null}
             </Stack>
           ))}
-          {changes ? (
-            <Stack row>
-              <Button icon="difference" render={<Link href={`/drafts/${draft.id}/changes`} />} nativeButton={false}>
-                <LocaleDrafts.SeeChanges />
-              </Button>
-            </Stack>
-          ) : null}
         </Section>
       ) : null}
       {/* The way most groups have theirs first: on paper. */}

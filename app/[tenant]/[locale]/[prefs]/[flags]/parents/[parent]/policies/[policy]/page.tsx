@@ -31,6 +31,7 @@ export default async function ParentPolicyPage({ params }: Props) {
       simulation={simulation}
       id={id}
       from={from}
+      theirs={parent.name}
       marks={
         <Badge variant="static">
           <Locale.FromParent name={parent.name} />

@@ -1,4 +1,4 @@
-import { Badge } from '@fairgarden/design/feedback/badge'
+import { Tag } from '@fairgarden/design/feedback/tag'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { affiliatesIn, affiliationsOf } from '@fairgarden/procedure/lib/handbook/affiliates'
 import { bindingsOn } from '@fairgarden/procedure/lib/handbook/bindings'
@@ -6,6 +6,7 @@ import { headingTitles, hrefOfHeading } from '@fairgarden/procedure/lib/handbook
 import type { Affiliate, Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { BindingState } from './Binding'
+import { Citation } from './Citation'
 import { Note } from './Page'
 import styles from './positions.module.css'
 
@@ -21,7 +22,14 @@ function BoundByThese({ handbook, affiliate, linked }: { handbook: Handbook; aff
       {those.map((binding) => (
         <li key={binding.id}>
           <p className={styles.name}>
-            {linked ? <Link href={`/policies/${binding.id}`}>{binding.title}</Link> : binding.title} <BindingState binding={binding} />
+            {linked ? (
+              <Citation handbook={handbook} kind="policies" id={binding.id} href={`/policies/${binding.id}`}>
+                {binding.title}
+              </Citation>
+            ) : (
+              binding.title
+            )}{' '}
+            <BindingState binding={binding} />
           </p>
         </li>
       ))}
@@ -44,7 +52,7 @@ export function Affiliates({ handbook, linked = false }: { handbook: Handbook; l
               {affiliationsOf(handbook, affiliate).map((name) => (
                 <span key={name}>
                   {' '}
-                  <Badge variant="static">{name}</Badge>
+                  <Tag>{name}</Tag>
                 </span>
               ))}
             </p>

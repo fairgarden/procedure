@@ -1,6 +1,5 @@
 ## The apps a group uses, and what each may do for somebody who looks after it
 
-apps-lede = Each app goes by your documents. Here is who looks after it, and whether it can write drafts for you.
 # `$app` is the name the service goes by: `members`, `id`, or another. The names are as each calls itself.
 app-name = { $app ->
     [members] Members

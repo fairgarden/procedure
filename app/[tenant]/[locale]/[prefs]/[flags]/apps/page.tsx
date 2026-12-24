@@ -22,7 +22,7 @@ export default async function AppsPage({ params }: PageProps) {
   const each = await Promise.all(apps.map(async (app) => ({ app, looksAfter: await whoLooksAfter(site.tenant, app.name) })))
   const policy = standardsIn(handbook).get(LOOKED_AFTER)
   return (
-    <Page title={<Locale.NavApps />} lede={<LocaleApps.AppsLede />}>
+    <Page title={<Locale.NavApps />} lede={<Locale.AppsLede />}>
       {each.map(({ app, looksAfter }) => (
         <Section key={app.name} title={<LocaleApps.AppName app={app.name} name={capitalize(app.name)} />}>
           <p>

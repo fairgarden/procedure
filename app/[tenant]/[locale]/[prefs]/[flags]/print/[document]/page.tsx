@@ -2,8 +2,10 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
-import { BylawsDocument, Contents, ProceduresDocument } from '@fairgarden/procedure/lib/ui/Documents'
-import { printedAt, PrintPage, Titled, type PrintProps } from '../_ui/Printed'
+import { BylawsDocument, ProceduresDocument } from '@fairgarden/procedure/lib/ui/Documents'
+import { printedAt, type PrintProps } from '../_ui/Printed'
+import { PrintedContents } from '../_ui/PrintedContents'
+import { PrintPage, Titled } from '../_ui/PrintPage'
 
 const DOCUMENTS = ['bylaws', 'procedures', 'all'] as const
 type Printed = (typeof DOCUMENTS)[number]
@@ -31,13 +33,13 @@ export default async function PrintDocumentPage({ params, searchParams }: Props)
     <PrintPage back={back}>
       {document === 'procedures' || (document === 'all' && handbook.bylaws.articles.length === 0) ? null : (
         <Titled id="title-bylaws" title={<TitleOf document="bylaws" handbook={handbook} />} standing={standing}>
-          <Contents handbook={handbook} document="bylaws" titledBy="title-bylaws" />
+          <PrintedContents handbook={handbook} document="bylaws" titledBy="title-bylaws" />
           <BylawsDocument handbook={handbook} />
         </Titled>
       )}
       {document === 'bylaws' || (document === 'all' && handbook.pnp.chapters.length === 0) ? null : (
         <Titled id="title-procedures" title={<TitleOf document="procedures" handbook={handbook} />} standing={standing}>
-          <Contents handbook={handbook} document="procedures" titledBy="title-procedures" />
+          <PrintedContents handbook={handbook} document="procedures" titledBy="title-procedures" />
           <ProceduresDocument handbook={handbook} />
         </Titled>
       )}

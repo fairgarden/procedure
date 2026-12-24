@@ -2,7 +2,7 @@ import { MILESTONES } from '@fairgarden/procedure/lib/handbook/milestones'
 import { milestoneTitle } from '@fairgarden/procedure/lib/ui/Milestones'
 import type { Metadata } from 'next'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
-import { BackToDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BackToDraft'
+import { trailOf } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/trail'
 import { LocalEditor } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/LocalEditor'
 import { saveLocal } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { editorOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
@@ -33,7 +33,7 @@ export default async function LocalPage({ params }: { params: Promise<DraftParam
   // When a group comes to need each: by itself, with the rest of what is asked, a little after it starts.
   const milestones = [{ value: '', label: await LocaleDrafts.LocalMilestoneAsked.text() }, ...(await Promise.all(MILESTONES.map(async (id) => ({ value: id, label: await milestoneTitle(id, []) }))))]
   return (
-    <Page eyebrow={<BackToDraft draft={draft} />} title={<LocaleDrafts.Local />} lede={<LocaleDrafts.LocalLede />}>
+    <Page trail={trailOf(draft)} title={<LocaleDrafts.Local />} lede={<LocaleDrafts.LocalLede />}>
       {isFixed(handbook, 'checklist/local') ? (
         <>
           <Note>

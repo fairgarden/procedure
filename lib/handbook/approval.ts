@@ -59,9 +59,9 @@ export type Need =
   | { kind: 'no_objections'; by: string[]; met: boolean }
   | { kind: 'notice'; days: number; from: Date | null; until: Date | null; /** Enough of all the members voted for it that it takes none. */ waived: boolean; met: boolean }
   | { kind: 'effective'; on: string; met: boolean }
-  | { kind: 'vote'; rule: BylawsChanges; vote: Vote | null; passed: boolean; quorate: boolean; afterNotice: boolean; met: boolean }
+  | { kind: 'vote'; rule: BylawsChanges; vote: Vote | null; /** The meeting is still to come. */ ahead: boolean; passed: boolean; quorate: boolean; afterNotice: boolean; met: boolean }
   /** A vote of the members for what they adopt, but for the bylaws: by their own rules for deciding at a meeting. */
-  | ({ kind: 'members'; vote: Vote | null; /** The meeting is still to come. */ ahead: boolean; met: boolean } & Pick<Decided, 'rules' | 'because' | 'lost' | 'alsoAsk'>)
+  | ({ kind: 'members'; vote: Vote | null; /** The meeting is still to come. */ ahead: boolean; /** More of those there were for it than against it, and it would be no nearer had they all been: what is in the way is how many there were, or when it was. */ carried: boolean; met: boolean } & Pick<Decided, 'rules' | 'because' | 'lost' | 'alsoAsk'>)
   /** Another organization's agreement, in writing, by the name the bylaws have for it. */
   | { kind: 'consent'; by: string; on: string | null; met: boolean }
 
@@ -163,9 +163,10 @@ export const needsOf = ({
     // By the organization's own calendar, which is what its meetings are on; and a vote that is still to come is none.
     const day = (at: Date) => dayOf(inForce.organization, at)
     const afterNotice = Boolean(vote && vote.heldOn <= day(now) && (waived ? noticeFrom : until && vote.heldOn >= day(until)))
+    const ahead = Boolean(vote && vote.heldOn > day(now))
     const passed = Boolean(vote && (waived || carries(vote, rule.votes)))
     const quorate = Boolean(vote && isQuorate(vote, rule.quorum))
-    needs.push({ kind: 'vote', rule, vote: vote ?? null, passed, quorate, afterNotice, met: passed && quorate && afterNotice })
+    needs.push({ kind: 'vote', rule, vote: vote ?? null, ahead, passed, quorate, afterNotice, met: passed && quorate && afterNotice })
     // Not one to come: a day that is still ahead is a slip of somebody's pen.
     if (rule.consent) needs.push({ kind: 'consent', by: rule.consent, on: vote?.agreedOn ?? null, met: Boolean(vote?.agreedOn && vote.agreedOn <= day(now)) })
   }
@@ -177,8 +178,11 @@ export const needsOf = ({
     const { passed, rules, because, lost, alsoAsk } = vote
       ? decidedBy(inForce, vote, { again, told: Boolean(noticeFrom && vote.heldOn > day(noticeFrom)) })
       : { passed: false, rules: rulesForDeciding(inForce, { again }).map(({ id }) => id), because: [], lost: false, alsoAsk: [] }
+    // What was not told in time, or how few were there, would be in the way of it if every one of them had been for it.
+    const wanting = (counted: Vote) => decidedBy(inForce, counted, { again, told: true }).because
+    const carried = Boolean(vote && vote.inFavor > vote.against && wanting(vote).every((reason) => wanting({ ...vote, inFavor: vote.inFavor + vote.against + vote.abstained, against: 0, abstained: 0 }).includes(reason)))
     // One vote is of all that a draft has. Where it changes the bylaws too, and nothing else says what a vote takes, that is said already.
-    if (!touched.bylaws || rules.length > 0) needs.push({ kind: 'members', vote: vote ?? null, ahead, rules, because, lost, alsoAsk, met: passed && !ahead })
+    if (!touched.bylaws || rules.length > 0) needs.push({ kind: 'members', vote: vote ?? null, ahead, carried, rules, because, lost, alsoAsk, met: passed && !ahead })
   }
 
   // Somebody entitled to approve asked for changes and has not taken it back.

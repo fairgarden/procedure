@@ -6,7 +6,6 @@
 ## The list, and starting one
 
 drafts = Drafts
-drafts-lede = A draft changes nothing until it is adopted. Work on it for as long as it takes.
 new-draft = Start a draft
 draft-title = What is it about?
 draft-title-note = As you type, what you have about it comes up, and what others have written. Pick one to start from it.
@@ -27,8 +26,6 @@ create-draft = Start It
 create-draft-with-agent = Start It With an AI Agent
 drafts-finished = Finished
 drafts-finished-all = See All { $count }
-drafts-finished-title = Finished drafts
-drafts-finished-lede = Every draft that was adopted, or given up.
 drafts-finished-none = No draft is finished yet.
 no-drafts = No drafts yet.
 cannot-draft = You can read drafts, and not change them. That takes a position, or being in a group.

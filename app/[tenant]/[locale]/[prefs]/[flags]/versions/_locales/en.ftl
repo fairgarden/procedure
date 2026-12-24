@@ -1,16 +1,16 @@
 ## Every version there has been, and what one changed
 
 version = Version { $number }
-versions-lede = Every version that has been in force, and what each one changed.
 version-first = The first version
 # How many things a version changed, said one after the other: 2 new, 3 changed.
 count-added = { $count } new
 count-changed = { $count } changed
 count-removed = { $count } removed
 no-versions = Nothing has been in force yet.
-version-adopted = In force from { DATETIME($date, dateStyle: "long") }, adopted by { $name }
-# One that came with an update of the site rather than being adopted here, and the title such a version has.
-version-from-repository = In force from { DATETIME($date, dateStyle: "long") }, when the site was updated
+# What the list of them is called, to somebody who cannot see it.
+versions-history = Who adopted what, the latest first
+# After the name of whoever adopted it, and before a link to the version: Ana Ruiz adopted Version 4: Spending.
+did-adopt = adopted
 in-force-now = In force
 # Each over what it is, under the title of a version: since when, by whom, and the draft it was written in.
 in-force-from = In force from

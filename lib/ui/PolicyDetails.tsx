@@ -17,12 +17,15 @@ import { policyTestRego, policyToRego, regoOptions } from '@fairgarden/procedure
 import { simulationOf, type Simulation } from '@fairgarden/procedure/lib/handbook/simulation'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { BoundBy } from './BindingSections'
-import { Reference } from './Documents'
+import { Citation } from './Citation'
+import { ruleTrail } from './crumbs'
 import { Fold, Folds } from './Folds'
 import { InNumbers } from './InNumbers'
 import { Item, Items } from './Items'
 import { Note, Page, Section, Stack } from './Page'
 import { PolicyText, Prose } from './PolicyText'
+import { Reference } from './Reference'
+import { SubjectTag } from './SubjectTag'
 import styles from './policy-details.module.css'
 import { Rego } from './Rego'
 import { Terms } from './Terms'
@@ -51,6 +54,7 @@ export async function PolicyDetails({
   id,
   marks,
   from = '',
+  theirs,
   action,
   bundle,
   binding,
@@ -63,6 +67,8 @@ export async function PolicyDetails({
   marks?: ReactNode
   /** Where the documents it is in are read, before `/policies`. */
   from?: string
+  /** Whose they are, where they are another organization's. */
+  theirs?: string
   /** Asks it, with whatever was answered. */
   action: (state: AskState, form: FormData) => Promise<AskState>
   /** Where the compiled policies can be had, as a file. */
@@ -93,12 +99,18 @@ export async function PolicyDetails({
     english.kind === 'permission' ? (english.items.find((item) => item.id === requirement)?.reason ?? requirement) : requirement
   // Its examples as tests, and what still stands where else it is asked: none, for one with nothing to test.
   const tests = policyTestRego(policy, regoOptions(handbook))
+  const rule = (other: Id, title: string) => (
+    <Citation handbook={handbook} kind="policies" id={other} href={`${from}/policies/${other}`} theirs={theirs}>
+      {title}
+    </Citation>
+  )
 
   return (
     <Page
+      trail={ruleTrail(handbook, id, theirs ? { name: theirs, from } : undefined)}
       eyebrow={
         <>
-          <Reference home={home} /> {marks}
+          <Reference home={home} /> {marks} <SubjectTag topic={policy.topic} />
         </>
       }
       title={policy.title}
@@ -108,7 +120,7 @@ export async function PolicyDetails({
         <>
           {[{ home, words }, ...again].map((said) => (
             <figure key={placeName(said.home)} className={wordStyles.adopted}>
-              <Words passages={said.words.passage ? undefined : said.words.passages} handbook={handbook} hrefOf={(kind, other) => `${from}/${kind}/${other}`}>
+              <Words passages={said.words.passage ? undefined : said.words.passages} handbook={handbook} hrefOf={(kind, other) => `${from}/${kind}/${other}`} theirs={theirs}>
                 {said.words.text}
               </Words>
               <figcaption className={type.typeSmall}>
@@ -131,7 +143,7 @@ export async function PolicyDetails({
         <Section title={<Locale.AlsoRead />}>
           <Items>
             {beside.map((other) => (
-              <Item key={other} href={`${from}/policies/${other}`} title={handbook.policies[other].title} />
+              <Item key={other} title={rule(other, handbook.policies[other].title)} />
             ))}
           </Items>
         </Section>
@@ -146,7 +158,7 @@ export async function PolicyDetails({
         <Section title={<Locale.GoesBy />}>
           <Items>
             {goesBy.map((other) => (
-              <Item key={other} href={`${from}/policies/${other}`} title={titles[other]} />
+              <Item key={other} title={rule(other, titles[other])} />
             ))}
           </Items>
         </Section>
@@ -157,7 +169,7 @@ export async function PolicyDetails({
             <Locale.SpendingFromItLede />
           </Note>
           <Items>
-            <Item href={`${from}/policies/${SPENDING_FROM_THE_BUDGET}`} title={budget.title} />
+            <Item title={rule(SPENDING_FROM_THE_BUDGET, budget.title)} />
           </Items>
         </Section>
       ) : null}
@@ -172,7 +184,10 @@ export async function PolicyDetails({
               const index = steps.findIndex((candidate) => candidate.id === step)
               return (
                 <li key={`${procedure}/${step}`}>
-                  <TextLink render={<Link href={`${from}/procedures/${procedure}`} />}>{title}</TextLink>: {steps[index].actor} {steps[index].action}
+                  <Citation handbook={handbook} kind="procedures" id={procedure} href={`${from}/procedures/${procedure}`} theirs={theirs}>
+                    {title}
+                  </Citation>
+                  : {steps[index].actor} {steps[index].action}
                 </li>
               )
             })}

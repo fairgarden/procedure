@@ -5,7 +5,6 @@ import { ItemBody } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[f
 import { settleItem } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { checklistNow } from '@fairgarden/procedure/lib/checklist-page'
 import { isOpen, itemIn } from '@fairgarden/procedure/lib/handbook/checklist'
-import { Link } from '@fairgarden/procedure/lib/link'
 import { worksOn } from '@fairgarden/procedure/lib/people'
 import { Item, Items } from '@fairgarden/procedure/lib/ui/Items'
 import { Note, Page, Section } from '@fairgarden/procedure/lib/ui/Page'
@@ -32,11 +31,7 @@ export default async function NewForItemPage({ params }: Props) {
 
   return (
     <Page
-      eyebrow={
-        <Link href="/checklist">
-          <Locale.Checklist />
-        </Link>
-      }
+      trail={[{ label: <Locale.Checklist />, href: '/checklist' }]}
       title={item.title}
       lede={item.asks}
     >

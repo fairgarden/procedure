@@ -1,0 +1,17 @@
+/*
+ * What each page over this one is called, on the one line they have between
+ * them: a rule can be called as much as a sentence, and the line neither wraps
+ * nor ends. Each has its share of it, less the mark between two. The page's own
+ * title is whole right under it, and on a phone the one way back has the line
+ * to itself.
+ */
+@container (width >= 768px) {
+  .crumb {
+    display: inline-block;
+    max-inline-size: calc(100cqi / min(var(--crumbs), 4) - var(--size-px-7));
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
+  }
+}

@@ -11,7 +11,8 @@ import { Link } from '@fairgarden/procedure/lib/link'
 import { CopyButton } from './CopyButton'
 import styles from './editor-form.module.css'
 
-const ERRORS: Record<NonNullable<ActionState['error']>, ReactNode> = {
+/** Why something was not done, in words. */
+export const REFUSED: Record<NonNullable<ActionState['error']>, ReactNode> = {
   not_found: <Locale.ErrorNotFound />,
   not_allowed: <Locale.ErrorNotAllowed />,
   finished: <Locale.ErrorFinished />,
@@ -58,6 +59,7 @@ function Wanted({ label, min, max, whole }: Unread) {
  */
 export function EditorForm({
   action,
+  id,
   seen,
   quiet = false,
   enter,
@@ -65,6 +67,8 @@ export function EditorForm({
   children,
 }: {
   action: EditorAction
+  /** For a button that is somewhere else on the page to send it, by `form`. */
+  id?: string
   /** How what it changes was when the page was drawn: see `editDraft`. */
   seen?: string
   /** Says nothing when it is done: what it did shows. */
@@ -106,13 +110,13 @@ export function EditorForm({
 
   return (
     <div ref={root}>
-      <Form action={submit} onSubmit={send} busy={pending} className={className ?? styles.form}>
+      <Form id={id} action={submit} onSubmit={send} busy={pending} className={className ?? styles.form}>
         {/* The first submit button is the one Enter presses: this one saves, or does what the form is for, and nothing else. */}
         <button type="submit" hidden tabIndex={-1} aria-hidden name={enter ? 'intent' : undefined} value={enter} />
         {seen ? <input type="hidden" name="seen" value={seen} /> : null}
         {state.error ? (
           <Alert status="danger" statusLabel={<Locale.StatusError />} title={<Locale.Failed />}>
-            {ERRORS[state.error]}
+            {REFUSED[state.error]}
             {state.numbers && state.numbers.length > 0 ? (
               <ul className={styles.fix}>
                 {state.numbers.map((wanted, index) => (

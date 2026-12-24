@@ -4,12 +4,15 @@ import { refresh } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { after } from 'next/server'
 import { deliver } from '@fairgarden/procedure/lib/deliveries'
+import { settingsOf } from '@fairgarden/procedure/lib/draft-settings'
+import * as comments from '@fairgarden/procedure/lib/comments'
 import * as drafts from '@fairgarden/procedure/lib/drafts'
 import { signTheirs, UnansweredError } from '@fairgarden/procedure/lib/countersigning'
 import { AddressError, readAffiliates } from '@fairgarden/procedure/lib/forms/affiliates'
 import { readBinding, startBinding as writeBinding } from '@fairgarden/procedure/lib/forms/binding'
 import { DraftError, type DraftErrorCode } from '@fairgarden/procedure/lib/drafts'
 import { readLocal } from '@fairgarden/procedure/lib/forms/local'
+import { MOST } from '@fairgarden/procedure/lib/forms/limits'
 import { refer, takeBack } from '@fairgarden/procedure/lib/referrals'
 import { IncompleteError, fieldsOf, intentOf, nextId, number, oneOf, optional, row, text } from '@fairgarden/procedure/lib/forms/fields'
 import {
@@ -98,6 +101,10 @@ export interface ActionState {
   added?: string
   /** Which row of it, by its id, where the list is not in the order things were added to it. */
   row?: string
+  /** The comment that was left, or answered: where they are taken. */
+  comment?: string
+  /** What somebody had begun to answer a comment with, when they went to settle it: it has not been, and that is given back to them. */
+  begun?: string
   /** What its checks are stopped by, each with where it is put right. */
   fix?: { title: string; href: string }[]
   /** What an AI agent has to be told, for what it gave back to be any use. */
@@ -111,7 +118,7 @@ export type EditorAction = (state: ActionState, form: FormData) => Promise<Actio
 type Who = { tenant: string; sub: string; site: Site }
 
 /** Do something as whoever is signed in, and say what went wrong as a code the form has words for. Goes `to` a page, if it says where. */
-const act = async (place: Place, work: (who: Who) => Promise<{ to?: string; added?: string; row?: string } | void>): Promise<ActionState> => {
+const act = async (place: Place, work: (who: Who) => Promise<{ to?: string; added?: string; row?: string; comment?: string; begun?: string } | void>): Promise<ActionState> => {
   const site = await siteOf(place.tenant)
   const session = await currentSession(site)
   if (!session) return { error: 'session_ended', at: Date.now() }
@@ -146,7 +153,7 @@ const act = async (place: Place, work: (who: Who) => Promise<{ to?: string; adde
   if (canPropose()) after(() => tendPulls(site, since))
   if (done?.to) redirect(href(done.to, place))
   refresh()
-  return { at: Date.now(), ...(done?.added ? { added: done.added, ...(done.row ? { row: done.row } : {}) } : {}) }
+  return { at: Date.now(), ...(done?.added ? { added: done.added, ...(done.row ? { row: done.row } : {}) } : {}), ...(done?.comment ? { comment: done.comment } : {}), ...(done?.begun ? { begun: done.begun } : {}) }
 }
 
 /** It is a parent organization's, and not this one's to change. */
@@ -206,11 +213,11 @@ export async function startDraft(place: Place, _state: ActionState, form: FormDa
     const handbook = await asTheyAre(site, (await drafts.inForce(tenant)).handbook)
     const ours = oursIn(handbook).find((candidate) => candidate.start === start)
     const from = ours ?? [...candidatesIn(handbook), ...blankCandidates()].find((candidate) => candidate.start === start)
-    const typed = text(String(form.get('title') ?? '')).slice(0, 200)
+    const typed = text(String(form.get('title') ?? '')).slice(0, MOST.title)
     // A word typed to find it is not what they would call it.
     const title = from && !from.start.startsWith('blank:') && !typed.includes(' ') ? from.title : typed
     needed(title)
-    const summary = text(String(form.get('summary') ?? '')).slice(0, 2000) || null
+    const summary = text(String(form.get('summary') ?? '')).slice(0, MOST.summary) || null
     // Named for the item it starts from, as picked: it follows what it settles, as one the checklist starts does.
     const named = !ours && from?.start.startsWith('item:') && title === from.title
     const draft = await drafts.createDraft(tenant, sub, { title, summary, groups: groupsIn(form), ...(named ? { kind: 'checklist' as const } : {}) })
@@ -257,16 +264,24 @@ export async function startFirstWith(place: Place, title: string, way: (typeof W
   })
 }
 
+/** On to the draft, for somebody who has just given away what they could do with it: its settings have nothing for them any more. */
+const unlessTheirs = async (tenant: string, id: string, sub: string): Promise<{ to: string } | void> => {
+  const draft = await drafts.findDraft(tenant, id)
+  const { handbook } = await drafts.inForce(tenant)
+  if (!draft || !(await settingsOf(draft, await standingOf(tenant, sub), handbook)).settles) return { to: `/drafts/${id}` }
+}
+
 export async function saveDetails(place: Place, draft: string, _state: ActionState, form: FormData): Promise<ActionState> {
   return act(place, async ({ tenant, sub }) => {
-    const title = text(String(form.get('title') ?? '')).slice(0, 200)
+    const title = text(String(form.get('title') ?? '')).slice(0, MOST.title)
     needed(title)
-    const summary = text(String(form.get('summary') ?? '')).slice(0, 2000) || null
+    const summary = text(String(form.get('summary') ?? '')).slice(0, MOST.summary) || null
     // Only there while it can be changed; left empty, it takes effect as soon as it is adopted.
     const given = form.get('effectiveOn')
     const on = given === null ? undefined : text(String(given)) || null
     if (on && (!/^\d{4}-\d{2}-\d{2}$/.test(on) || Number.isNaN(Date.parse(on)))) throw new IncompleteError()
     await drafts.describeDraft(tenant, draft, sub, { title, summary, groups: groupsIn(form), effectiveOn: on })
+    return unlessTheirs(tenant, draft, sub)
   })
 }
 
@@ -286,7 +301,7 @@ const sending = async (tenant: string, id: string, send: () => Promise<unknown>)
 export async function saveVersion(place: Place, draft: string, _state: ActionState, form: FormData): Promise<ActionState> {
   return act(place, async ({ tenant, sub }) => {
     if (intentOf(form).verb === 'discard') return drafts.discardWorking(tenant, draft, sub)
-    const message = text(String(form.get('message') ?? '')).slice(0, 500)
+    const message = text(String(form.get('message') ?? '')).slice(0, MOST.note)
     needed(message)
     const group = form.get('group')
     await sending(tenant, draft, () => drafts.saveVersion(tenant, draft, sub, { message, group: isGroupRef(group) ? group : undefined }))
@@ -296,7 +311,7 @@ export async function saveVersion(place: Place, draft: string, _state: ActionSta
 /** Everything on a draft's page that is one button: the checks, review, and giving up. `sent` is what a version saved along the way is called, since only a page has words. */
 export async function moveDraft(place: Place, draft: string, sent: string, _state: ActionState, form: FormData): Promise<ActionState> {
   return act(place, async ({ tenant, sub, site }) => {
-    const { verb } = intentOf(form)
+    const { verb, path } = intentOf(form)
     if (verb === 'check') await drafts.runChecks(tenant, draft, sub)
     if (verb === 'review') await sending(tenant, draft, () => drafts.sendForReview(tenant, draft, sub, sent))
     if (verb === 'reopen') await drafts.setState(tenant, draft, sub, 'open')
@@ -305,6 +320,8 @@ export async function moveDraft(place: Place, draft: string, sent: string, _stat
       // Every service that runs the policy is given it, which nobody waits for here; or, once a site is built with it, then.
       if (await drafts.adopt(tenant, draft, sub)) after(() => deliver(site))
     }
+    // Pressed on the page of its settings, which has nothing more to say of it.
+    if (path[0] === 'draft') return { to: `/drafts/${draft}` }
   })
 }
 
@@ -327,9 +344,50 @@ export async function catchUp(place: Place, draft: string, _state: ActionState, 
 export async function saveReview(place: Place, draft: string, _state: ActionState, form: FormData): Promise<ActionState> {
   return act(place, async ({ tenant, sub }) => {
     const verdict = oneOf(intentOf(form).verb, VERDICTS, 'comment')
-    const body = text(String(form.get('body') ?? '')).slice(0, 4000) || null
+    const body = text(String(form.get('body') ?? '')).slice(0, MOST.said) || null
     if (verdict !== 'approve') needed(body ?? undefined)
     await drafts.review(tenant, draft, sub, { verdict, body, seen: String(form.get('seen') ?? '') })
+  })
+}
+
+/**
+ * To the comment that was left, or answered, or settled. A form on the page it
+ * is on, whose JavaScript is there, says that it is `here`, and that goes to it
+ * with nothing in the address. Any other is answered with that page.
+ */
+const toComment = (draft: string, comment: string, form: FormData) => (form.has('here') ? { comment } : { to: `/drafts/${draft}#comment-${comment}` })
+
+const commentIn = (form: FormData): string => {
+  const body = text(String(form.get('body') ?? '')).slice(0, MOST.said)
+  needed(body)
+  return body
+}
+
+/** Say something about some lines of what a draft changes: which, is in the form, as somebody was shown them. */
+export async function leaveComment(place: Place, draft: string, _state: ActionState, form: FormData): Promise<ActionState> {
+  return act(place, async ({ tenant, sub }) => {
+    const { path, first, reach, from, to } = fieldsOf(form)
+    const comment = await comments.leaveComment(tenant, draft, sub, { path: text(path), first: number(first) ?? -1, reach: text(reach), from: number(from), to: number(to), body: commentIn(form) })
+    return toComment(draft, comment, form)
+  })
+}
+
+/** Answer a comment; or settle it, from the same form, so that an answer somebody has begun is not lost for pressing that: they are asked to post it first. */
+export async function answerComment(place: Place, draft: string, comment: string, _state: ActionState, form: FormData): Promise<ActionState> {
+  return act(place, async ({ tenant, sub }) => {
+    if (intentOf(form).verb !== 'settle') return toComment(draft, await comments.replyTo(tenant, draft, sub, comment, commentIn(form)), form)
+    const begun = text(String(form.get('body') ?? ''))
+    if (begun) return { begun }
+    await comments.settleComment(tenant, draft, sub, comment, true)
+    return form.has('here') ? undefined : toComment(draft, comment, form)
+  })
+}
+
+
+export async function settleComment(place: Place, draft: string, comment: string, _state: ActionState, form: FormData): Promise<ActionState> {
+  return act(place, async ({ tenant, sub }) => {
+    await comments.settleComment(tenant, draft, sub, comment, intentOf(form).verb !== 'open-again')
+    return toComment(draft, comment, form)
   })
 }
 
@@ -366,7 +424,7 @@ export async function saveVote(place: Place, draft: string, _state: ActionState,
     const agreedOn = optional(fields.agreedOn) ?? null
     // What was agreed to longer ago than that was something else.
     if (agreedOn && (!isDay(agreedOn) || agreedOn < aYearAgo((await drafts.inForce(tenant)).handbook.organization))) throw new IncompleteError()
-    const minutes = optional(fields.minutes)?.slice(0, 500) ?? null
+    const minutes = optional(fields.minutes)?.slice(0, MOST.note) ?? null
     await drafts.recordVote(tenant, draft, sub, { heldOn, inFavor, against, abstained, entitled, minutes, agreedOn, seen: text(fields.seen) })
   })
 }
@@ -380,7 +438,7 @@ const ours = (handbook: Handbook) => handbook.pnp.chapters.filter(({ id }) => !i
 
 export async function writeProcedure(place: Place, draft: string, title: string, _state: ActionState, form: FormData): Promise<ActionState> {
   return act(place, async ({ tenant, sub }) => {
-    const named = text(String(form.get('title') ?? '')).slice(0, 200)
+    const named = text(String(form.get('title') ?? '')).slice(0, MOST.title)
     needed(named)
     const id = await drafts.editDraft(tenant, draft, sub, (handbook) => {
       const wanted = String(form.get('chapter') ?? '')
@@ -858,8 +916,9 @@ export async function keepUp(place: Place, kind: KeptKind, thing: string, title:
 export async function referDraft(place: Place, draft: string, _state: ActionState, form: FormData): Promise<ActionState> {
   return act(place, async ({ tenant, sub }) => {
     const { verb, path } = intentOf(form)
-    if (verb === 'back') return takeBack(tenant, draft, sub, Id.parse(path[0]))
-    await refer(tenant, draft, sub, { from: Id.parse(form.get('from')), to: Id.parse(form.get('to')) })
+    if (verb === 'back') await takeBack(tenant, draft, sub, Id.parse(path[0]))
+    else await refer(tenant, draft, sub, { from: Id.parse(form.get('from')), to: Id.parse(form.get('to')) })
+    return unlessTheirs(tenant, draft, sub)
   })
 }
 

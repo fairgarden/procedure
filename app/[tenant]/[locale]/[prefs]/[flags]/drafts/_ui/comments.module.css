@@ -1,0 +1,43 @@
+/* Everything a draft changes, a part after another, under what can be done with the words somebody selects. */
+.all {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-7);
+}
+
+/* The first is right under the line that row stands on. */
+.all > section:first-of-type {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
+/* At the end of a line, and no part of what is selected and copied. */
+.ways {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Several comments on the same words. */
+.threads {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-7);
+}
+
+/* A comment, or a box for one, with what it is about over it. */
+.said {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-3);
+}
+
+.way {
+  margin: 0;
+}
+
+/* The lines themselves, apart from what is said of them. */
+.quoted {
+  padding: var(--size-px-3);
+  border: var(--border-size-1) solid var(--role-hairline);
+  border-radius: var(--radius-2);
+}

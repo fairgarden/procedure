@@ -252,8 +252,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@fairgarden/design':
-        specifier: ^0.1.0-alpha.8
-        version: 0.1.0-alpha.8(@base-ui/react@1.9.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@fairgarden/docs@0.14.0-canary.1(@types/react@19.3.4)(next@16.5.2(@babel/core@7.29.20)(@playwright/test@1.66.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(prettier@3.10.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(react@19.3.1)(redux@5.0.1)
+        specifier: ^0.1.0-alpha.9
+        version: 0.1.0-alpha.9(@base-ui/react@1.9.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@fairgarden/docs@0.14.0-canary.1(@types/react@19.3.4)(next@16.5.2(@babel/core@7.29.20)(@playwright/test@1.66.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(prettier@3.10.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(react@19.3.1)(redux@5.0.1)
       '@playwright/test':
         specifier: ^1.65.2
         version: 1.66.0
@@ -309,8 +309,8 @@ importers:
         specifier: ^1.9.0
         version: 1.9.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@fairgarden/design':
-        specifier: ^0.1.0-alpha.8
-        version: 0.1.0-alpha.8(@base-ui/react@1.9.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@fairgarden/docs@0.14.0-canary.1(@types/react@19.3.4)(next@16.5.2(@babel/core@7.29.20)(@playwright/test@1.66.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(prettier@3.10.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(react@19.3.1)(redux@5.0.1)
+        specifier: ^0.1.0-alpha.9
+        version: 0.1.0-alpha.9(@base-ui/react@1.9.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@fairgarden/docs@0.14.0-canary.1(@types/react@19.3.4)(next@16.5.2(@babel/core@7.29.20)(@playwright/test@1.66.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(prettier@3.10.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(react@19.3.1)(redux@5.0.1)
       '@fairgarden/docs':
         specifier: ^0.14.0-canary.1
         version: 0.14.0-canary.1(@types/react@19.3.4)(next@16.5.2(@babel/core@7.29.20)(@playwright/test@1.66.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(prettier@3.10.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
@@ -1096,8 +1096,8 @@ packages:
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
 
-  '@fairgarden/design@0.1.0-alpha.8':
-    resolution: {integrity: sha512-s7pDiFJlIVMnDvuvPDbdMOJM48Jo0XvZrQx6NyNQKXATVKuQUALgrTtim0dpRUH/vxe82UvzH+KXG53GjxUCMg==}
+  '@fairgarden/design@0.1.0-alpha.9':
+    resolution: {integrity: sha512-NYmdU1dKel7ooQIqm4ut/u1O/pqQpTrMXDeIaTv3URUg0o78ZKGVAckFOrKT4YxkWbUM2/Pk1w6b6Y6j6Ldxjg==}
     peerDependencies:
       '@base-ui/react': ^1.8.0
       '@fairgarden/docs': ^0.14.0-canary.1
@@ -5696,7 +5696,7 @@ snapshots:
       '@eslint/core': 1.2.1
       levn: 0.4.1
 
-  '@fairgarden/design@0.1.0-alpha.8(@base-ui/react@1.9.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@fairgarden/docs@0.14.0-canary.1(@types/react@19.3.4)(next@16.5.2(@babel/core@7.29.20)(@playwright/test@1.66.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(prettier@3.10.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(react@19.3.1)(redux@5.0.1)':
+  '@fairgarden/design@0.1.0-alpha.9(@base-ui/react@1.9.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@fairgarden/docs@0.14.0-canary.1(@types/react@19.3.4)(next@16.5.2(@babel/core@7.29.20)(@playwright/test@1.66.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(prettier@3.10.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(react@19.3.1)(redux@5.0.1)':
     dependencies:
       '@base-ui/react': 1.9.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@fontsource-variable/figtree': 5.3.1

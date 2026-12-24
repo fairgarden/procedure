@@ -4,8 +4,13 @@
   gap: var(--size-px-7);
 }
 
+/*
+ * A page of text: its own measure, and no less than the 768 px from which the
+ * design system's Breadcrumb shows every page over this one. Any narrower, and
+ * it is only the way back to the last of them, however wide the window is.
+ */
 .narrow {
-  max-inline-size: calc(46 * var(--fgd-rem));
+  max-inline-size: var(--fgd-container-text);
 }
 
 .header {
@@ -40,4 +45,10 @@
 
 .note {
   color: var(--role-muted);
+}
+
+@media print {
+  .screen {
+    display: none;
+  }
 }

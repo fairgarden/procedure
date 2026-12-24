@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import { AgentSteps } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/AgentSteps'
-import { BackToDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BackToDraft'
+import { trailOf } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/trail'
 import { draftOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
 import { href } from '@fairgarden/procedure/lib/href'
 import { Link } from '@fairgarden/procedure/lib/link'
@@ -25,13 +25,13 @@ export default async function AgentPage({ params }: { params: Promise<DraftParam
   const asking = <PromptButtons from={href(`${at}/questions`, place)} copied={<Locale.PromptCopiedAsk />} />
   if (!editable) {
     return (
-      <Page eyebrow={<BackToDraft draft={draft} />} title={<LocaleDrafts.AgentAsk />} lede={<LocaleDrafts.AgentAskLede />}>
+      <Page trail={trailOf(draft)} title={<LocaleDrafts.AgentAsk />} lede={<LocaleDrafts.AgentAskLede />}>
         {asking}
       </Page>
     )
   }
   return (
-    <Page eyebrow={<BackToDraft draft={draft} />} title={<LocaleDrafts.Agent />} lede={<LocaleDrafts.AgentLede />}>
+    <Page trail={trailOf(draft)} title={<LocaleDrafts.Agent />} lede={<LocaleDrafts.AgentLede />}>
       <Note>
         <LocaleDrafts.AgentHave />{' '}
         <Link href={`${at}/import`}>

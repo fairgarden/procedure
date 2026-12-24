@@ -13,7 +13,7 @@ import { problemsIn } from '@fairgarden/procedure/lib/handbook/structure'
 import { ProcedureSteps } from '@fairgarden/procedure/lib/ui/Documents'
 import { askedFor } from '@fairgarden/procedure/lib/handbook/checklist'
 import { AskedBefore } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/AskedBefore'
-import { BackToDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BackToDraft'
+import { trailOf } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/trail'
 import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
 import { RepositoryAlert, RepositoryBadge } from '@fairgarden/procedure/lib/ui/InRepository'
 import { Page, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
@@ -39,7 +39,7 @@ export default async function ProcedureEditorPage({ params, searchParams }: Prop
   const action = saveProcedure.bind(null, place, draft.id, id)
   if (onlyThere(handbook, { kind: 'procedures', id })) {
     return (
-      <Page eyebrow={<BackToDraft draft={draft} />} title={procedure.title}>
+      <Page trail={trailOf(draft)} title={procedure.title}>
         <RepositoryAlert handbook={handbook} />
         <ProcedureSteps handbook={handbook} id={id} homes={homesOf(handbook)} />
       </Page>
@@ -48,7 +48,7 @@ export default async function ProcedureEditorPage({ params, searchParams }: Prop
   const holder = holderOf(handbook, { kind: 'procedures', id })
   if (holder) {
     return (
-      <Page eyebrow={<BackToDraft draft={draft} />} title={procedure.title}>
+      <Page trail={trailOf(draft)} title={procedure.title}>
         <Alert status="info" statusLabel={<Locale.StatusInformation />} title={<LocaleDrafts.HeldTitle name={holder.name} />}>
           <LocaleDrafts.HeldNote />
         </Alert>
@@ -68,11 +68,8 @@ export default async function ProcedureEditorPage({ params, searchParams }: Prop
   return (
     <Page
       wide
-      eyebrow={
-        <>
-          <BackToDraft draft={draft} /> {inRepository(handbook, { kind: 'procedures', id }) ? <RepositoryBadge handbook={handbook} /> : null}
-        </>
-      }
+      trail={trailOf(draft)}
+      eyebrow={inRepository(handbook, { kind: 'procedures', id }) ? <RepositoryBadge handbook={handbook} /> : undefined}
       title={procedure.title || <LocaleDrafts.EditProcedure />}
     >
       <AskedBefore draft={draft.id} at={askedFor(handbook, 'procedures', id)} />

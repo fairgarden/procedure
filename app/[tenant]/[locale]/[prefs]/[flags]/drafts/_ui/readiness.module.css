@@ -1,0 +1,16 @@
+/* Said in as little room as it can be, since it is over everything else there is to do here. */
+.ready {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-3);
+}
+
+/* A line for each thing that counts, close enough together to be taken in at once. */
+.rows li {
+  padding-block: var(--size-px-2);
+}
+
+.also {
+  margin: 0;
+  color: var(--role-muted);
+}

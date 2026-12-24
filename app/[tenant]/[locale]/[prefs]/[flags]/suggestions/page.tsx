@@ -19,7 +19,7 @@ export default async function SuggestionsPage({ params }: PageProps) {
   const { suggestions, writing } = await checklistNow(site, standing)
   const draft = writing?.id ?? null
   return (
-    <Page title={<Locale.SuggestionsTitle />} lede={<Locale.SuggestionsAbout />}>
+    <Page trail={[{ label: <Locale.NavOverview />, href: '/' }]} title={<Locale.SuggestionsTitle />} lede={<Locale.SuggestionsAbout />}>
       {suggestions.length === 0 ? (
         <Note>
           <Locale.SuggestionsNone />

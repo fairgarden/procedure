@@ -5,12 +5,6 @@ import type { DateValue, LocaleMessages, Message, NumberValue } from '@fairgarde
 /** The messages of en.ftl as components, each taking its variables as props. */
 export interface Messages {
   /**
-   * ```ftl
-   * apps-lede = Each app goes by your documents. Here is who looks after it, and whether it can write drafts for you.
-   * ```
-   */
-  AppsLede: Message<Record<never, never>>
-  /**
    * `$app` is the name the service goes by: `members`, `id`, or another. The names are as each calls itself.
    *
    * ```ftl

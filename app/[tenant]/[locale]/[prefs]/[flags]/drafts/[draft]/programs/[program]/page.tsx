@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { Button } from '@fairgarden/design/actions/button'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
-import { BackToDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BackToDraft'
+import { trailOf } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/trail'
 import { NewProcedure } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/DraftForms'
 import { ProgramForm } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/ProgramForm'
 import { saveProgram, writeProcedure } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
@@ -37,7 +37,7 @@ export default async function DraftProgramPage({ params }: Props) {
   const [template, keeper] = [templateOf(handbook, chapter), keeperOf(handbook, chapter)]
   const action = saveProgram.bind(null, place, draft.id, id)
   return (
-    <Page eyebrow={<BackToDraft draft={draft} />} title={chapter.title} lede={keeper ? <Locale.ProgramRunBy committee={keeper} /> : <Locale.ProgramRunByNobody />}>
+    <Page trail={trailOf(draft)} title={chapter.title} lede={keeper ? <Locale.ProgramRunBy committee={keeper} /> : <Locale.ProgramRunByNobody />}>
       <Prose>{chapter.intro}</Prose>
       {template ? (
         <Stack row>

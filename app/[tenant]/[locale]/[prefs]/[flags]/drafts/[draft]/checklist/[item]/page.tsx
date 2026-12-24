@@ -2,7 +2,7 @@ import { LocaleDrafts as LocaleStart } from '@fairgarden/procedure/app/[tenant]/
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
-import { BackToDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BackToDraft'
+import { trailOf } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/trail'
 import { ItemBody } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/ItemBody'
 import { settleItem } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { listedIn } from '@fairgarden/procedure/lib/checklist-page'
@@ -32,7 +32,7 @@ export default async function ItemPage({ params }: Props) {
   const next = goesOn && [...listed.slice(index + 1), ...listed.slice(0, index)].find(({ standing }) => standing === 'open')
 
   return (
-    <Page eyebrow={<BackToDraft draft={draft} />} title={item.title} lede={item.asks}>
+    <Page trail={trailOf(draft, { label: <Locale.Checklist />, href: `/drafts/${draft.id}/checklist` })} title={item.title} lede={item.asks}>
       {item.from ? (
         <Note>
           <LocaleStart.ChecklistAsked name={item.from.name} />

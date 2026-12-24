@@ -11,6 +11,7 @@ import { standardsIn } from '@fairgarden/procedure/lib/handbook/standards'
 import { canPropose } from '@fairgarden/procedure/lib/propose'
 import { momentOnItsWay } from '@fairgarden/procedure/lib/pulls'
 import { Changes } from '@fairgarden/procedure/lib/ui/Changes'
+import { Citation } from '@fairgarden/procedure/lib/ui/Citation'
 import { Fold, Folds } from '@fairgarden/procedure/lib/ui/Folds'
 import { Item, Items } from '@fairgarden/procedure/lib/ui/Items'
 import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
@@ -41,7 +42,7 @@ export default async function ParentChangesPage({ params }: Props) {
   const { organization } = own
   if (!waiting || !parent.parent) {
     return (
-      <Page eyebrow={<Locale.FromParent name={name} />} title={<LocaleParents.ChangesTitle name={name} />}>
+      <Page title={<LocaleParents.ChangesTitle name={name} />}>
         <Note>
           <LocaleParents.ChangesNone name={name} />
         </Note>
@@ -53,7 +54,6 @@ export default async function ParentChangesPage({ params }: Props) {
   const underway = moment?.asOf?.getTime() === waiting.adoptedAt.getTime() ? moment : undefined
   return (
     <Page
-      eyebrow={<Locale.FromParent name={name} />}
       title={<LocaleParents.ChangesTitle name={name} />}
       lede={<LocaleParents.ChangesLede adopted={localTo(organization, parent.asOf)} latest={localTo(organization, waiting.adoptedAt)} />}
     >
@@ -66,7 +66,14 @@ export default async function ParentChangesPage({ params }: Props) {
           </Note>
           <Items>
             {beside.map(({ id, title }) => (
-              <Item key={id} href={`/policies/${id}`} title={title} />
+              <Item
+                key={id}
+                title={
+                  <Citation handbook={own} kind="policies" id={id} href={`/policies/${id}`}>
+                    {title}
+                  </Citation>
+                }
+              />
             ))}
           </Items>
         </Section>

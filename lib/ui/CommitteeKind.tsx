@@ -1,4 +1,4 @@
-import { Badge } from '@fairgarden/design/feedback/badge'
+import { Tag } from '@fairgarden/design/feedback/tag'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { votersOf } from '@fairgarden/procedure/lib/handbook/calling'
 import { committeeKind } from '@fairgarden/procedure/lib/handbook/committee-names'
@@ -10,7 +10,7 @@ export function CommitteeKind({ organization, committee }: { organization: Organ
   const voter = capitalize(votersOf(organization).one)
   const kind = committeeKind(organization, committee)
   return (
-    <Badge variant="static">
+    <Tag>
       {kind === 'board' ? (
         committee.taskForce ? <Locale.KindBoardTaskForce /> : <Locale.KindBoard />
       ) : committee.taskForce ? (
@@ -20,6 +20,6 @@ export function CommitteeKind({ organization, committee }: { organization: Organ
       ) : (
         <Locale.KindMember voter={voter} />
       )}
-    </Badge>
+    </Tag>
   )
 }

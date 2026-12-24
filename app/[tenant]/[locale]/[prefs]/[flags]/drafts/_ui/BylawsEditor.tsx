@@ -10,6 +10,7 @@ import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { EditorForm, IntentButton, RowControls, SaveButton } from '@fairgarden/procedure/lib/ui/EditorForm'
 import { RadioField, SelectField, TextField } from '@fairgarden/procedure/lib/ui/fields'
+import { sectionPlace } from './places'
 import { Part } from './PolicyEditor'
 import type { KnownPolicy } from './ProcedureEditor'
 import { ShareField } from './ShareField'
@@ -61,7 +62,7 @@ export function BylawsEditor({
                   {article.sections.map((section, at) => {
                     const policy = section.policy ? known.get(section.policy) : undefined
                     return (
-                      <li key={section.id} className={styles.exception}>
+                      <li key={section.id} id={sectionPlace(article.id, section.id)} className={styles.exception}>
                         <input type="hidden" name={`${name}.sections.${at}.id`} value={section.id} />
                         {section.policy ? <input type="hidden" name={`${name}.sections.${at}.policy`} value={section.policy} /> : null}
                         <TextField name={`${name}.sections.${at}.title`} label={<LocaleDrafts.Section number={`${after + index + 1}.${at + 1}`} />} defaultValue={section.title} />
