@@ -69,6 +69,8 @@ edit-details-note = Its title, why, who is working on it, and when it takes effe
 effective-on = When does it take effect?
 effective-on-note = Left empty, as soon as it is adopted. It is a part of what people agree to, so changing it starts the review over.
 save-details = Save
+# Each over who it was, under the draft's title.
+started-by = Started by
 worked-on-by = Worked on by
 next = What is next
 next-nothing = Nothing is written yet. Pick something from the checklist, and answer a few questions about it.
@@ -234,7 +236,7 @@ delete-policy = Delete This Policy
 ## Saving a version
 unsaved-title = You have changes that are not in a saved version
 unsaved-note = They are kept as you go, and everyone working on this draft sees them. Save a version when they say what you mean: every example is run first.
-# Said for somebody who sends a draft without saving a version of it themselves.
+# Said for somebody who sends a draft without saving a version of it themselves, and over or beside when it was.
 version-sent = Sent for review
 version-note = What changed?
 version-for = On behalf of
@@ -243,10 +245,11 @@ save-version = Save a Version
 discard = Discard Changes Since the Last Version
 saved-versions = Saved versions
 saved-versions-note = How it has changed so far. One is saved whenever you send it.
-saved-by = { $name }, { DATETIME($date, dateStyle: "medium", timeStyle: "short") }
-saved-by-for = { $name } for { $group }, { DATETIME($date, dateStyle: "medium", timeStyle: "short") }
+# After somebody's name, in a list of who saved the draft and when, newest first.
+did-save = saved a version
+did-save-for = saved a version for { $group }
+did-catch-up = caught up with what was adopted meanwhile
 with-others = With { $names }
-caught-up = Caught up with what was adopted meanwhile
 no-versions-yet = No version has been saved yet.
 
 ## The checks
@@ -318,7 +321,6 @@ need-effective = It says when it takes effect
 need-effective-on = An officer can put it into force from { DATETIME($date, dateStyle: "long", timeZone: "UTC") }
 need-vote = A vote at a meeting, since it changes the bylaws
 need-vote-none = Not written down yet
-need-vote-result = { $for } for, { $against } against, { $abstained } abstained, of { $entitled } entitled
 need-vote-lost = It did not get enough votes.
 need-vote-inquorate = Too few took part.
 need-vote-early = It was held before everyone had their notice.
@@ -356,6 +358,8 @@ vote-for = For
 vote-against = Against
 vote-abstained = Abstained
 vote-entitled = Entitled to vote
+# Under how many voted each way.
+vote-turnout = { $voted } of the { $entitled } entitled to vote took part
 vote-minutes = Where the minutes are
 vote-agreed-on = The day { $by } agreed to it, in writing
 vote-agreed-on-note = Left empty until it has.

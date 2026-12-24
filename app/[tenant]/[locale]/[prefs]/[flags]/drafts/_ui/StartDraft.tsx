@@ -99,7 +99,7 @@ export function StartDraft({
         <Button type="submit" variant="solid">
           <LocaleDrafts.CreateDraft />
         </Button>
-        <Button type="submit" name="with" value="agent">
+        <Button icon="smart_toy" type="submit" name="with" value="agent">
           <LocaleDrafts.CreateDraftWithAgent />
         </Button>
       </div>

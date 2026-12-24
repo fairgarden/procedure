@@ -26,7 +26,7 @@ export function SaveVersion({ action, groups }: { action: EditorAction; groups: 
         <LocaleDrafts.SaveVersion />
       </SaveButton>
       <div>
-        <IntentButton intent="discard" variant="text">
+        <IntentButton icon="restart_alt" intent="discard" variant="text">
           <LocaleDrafts.Discard />
         </IntentButton>
       </div>

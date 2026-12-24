@@ -1,9 +1,8 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Accordion, AccordionItem } from '@fairgarden/design/disclosure/accordion'
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@fairgarden/design/disclosure/collapsible'
-import type from '@fairgarden/design/utils/type.module.css'
 import styles from './folds.module.css'
 
 /**
@@ -49,18 +48,7 @@ export function Fold({
   children: ReactNode
 }) {
   return (
-    <AccordionItem
-      value={value}
-      data-row={value}
-      headingLevel={level}
-      panelProps={{ className: styles.panel }}
-      title={
-        <span className={styles.title}>
-          {title}
-          {note ? <span className={`${type.typeSmall} ${styles.note}`}>{note}</span> : null}
-        </span>
-      }
-    >
+    <AccordionItem value={value} data-row={value} headingLevel={level} title={title} description={note}>
       <div className={styles.inside}>{children}</div>
     </AccordionItem>
   )
@@ -68,11 +56,10 @@ export function Fold({
 
 /** The same for one thing in the middle of a page. */
 export function Folded({ title, open = false, children }: { title: ReactNode; /** Whether it starts out open: as it was first shown, whatever is saved in it after. */ open?: boolean; children: ReactNode }) {
-  const [first] = useState(open)
   return (
-    <Collapsible defaultOpen={first}>
+    <Collapsible defaultOpen={open}>
       <CollapsibleTrigger>{title}</CollapsibleTrigger>
-      <CollapsiblePanel className={styles.panel}>
+      <CollapsiblePanel>
         <div className={styles.inside}>{children}</div>
       </CollapsiblePanel>
     </Collapsible>

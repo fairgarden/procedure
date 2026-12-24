@@ -4,6 +4,8 @@ import { Button } from '@fairgarden/design/actions/button'
 import { Alert } from '@fairgarden/design/feedback/alert'
 import { Badge } from '@fairgarden/design/feedback/badge'
 import { ActivityFeed, ActivityItem } from '@fairgarden/design/content/activity'
+import { MotionTally, MotionTallyRow } from '@fairgarden/design/content/motion'
+import { RecordHeaderFact } from '@fairgarden/design/page/record-header'
 import type from '@fairgarden/design/utils/type.module.css'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { adoptionOfDraft, baseHandbook, draftHandbook, findDraft, historyOf, isFinished, progressOf, savedHandbook } from '@fairgarden/procedure/lib/drafts'
@@ -11,7 +13,7 @@ import { draftOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
 import { BOARD, committeeRef, groupName, type KnownGroups, knownIn } from '@fairgarden/procedure/lib/groups'
 import { capitalize, listInEnglish } from '@fairgarden/procedure/lib/handbook/english'
 import { leadOf } from '@fairgarden/procedure/lib/handbook/bodies'
-import { BOARD_APPROVES, LEAD_APPROVES, type Need } from '@fairgarden/procedure/lib/handbook/approval'
+import { BOARD_APPROVES, LEAD_APPROVES, type Need, type Vote } from '@fairgarden/procedure/lib/handbook/approval'
 import { leftIn, listedIn, stageOfDraft, stagesIn } from '@fairgarden/procedure/lib/checklist-page'
 import { changesBeside } from '@fairgarden/procedure/lib/draft-contents'
 import { canonical, type ChangeKind } from '@fairgarden/procedure/lib/handbook/files'
@@ -68,11 +70,24 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: (await findDraft(site, draft))?.title }
 }
 
+/** How a vote went, as whoever wrote it down has it: each count beside the others, and how many there were who could have voted. */
+function Tally({ vote: { inFavor, against, abstained, entitled } }: { vote: Vote }) {
+  const voted = inFavor + against + abstained
+  return (
+    <MotionTally className={styles.tally} total={voted} threshold={<LocaleDraft.VoteTurnout voted={voted} entitled={entitled} />}>
+      <MotionTallyRow label={<LocaleDraft.VoteFor />} count={inFavor} />
+      <MotionTallyRow label={<LocaleDraft.VoteAgainst />} count={against} />
+      <MotionTallyRow label={<LocaleDraft.VoteAbstained />} count={abstained} />
+    </MotionTally>
+  )
+}
+
 /** One thing adopting it takes, and whether it has it. */
 async function NeedItem({ need, known, names, inForce: { organization, policies } }: { need: Need; known: KnownGroups; names: Map<string, string>; /** What it is held to. */ inForce: Handbook }) {
   const called = (people: string[]) => people.map((person) => names.get(person) ?? person).join(', ')
   let label
   let detail
+  let tally
   if (need.kind === 'approvals') {
     const group = await groupInSentence(need.from === LEAD_APPROVES ? leadOf(organization) : need.from === BOARD_APPROVES ? BOARD : committeeRef(need.from), known)
     label = <LocaleDraft.NeedApprovals needed={need.needed} group={group} />
@@ -107,9 +122,10 @@ async function NeedItem({ need, known, names, inForce: { organization, policies 
   } else if (need.kind === 'members') {
     const { vote, because, lost, ahead, alsoAsk } = need
     label = <LocaleDraft.NeedMembers />
-    detail = (
+    tally = vote ? <Tally vote={vote} /> : undefined
+    detail = vote && !ahead && !lost && because.length === 0 && need.rules.length === 0 ? undefined : (
       <>
-        {vote ? <LocaleDraft.NeedVoteResult for={vote.inFavor} against={vote.against} abstained={vote.abstained} entitled={vote.entitled} /> : <LocaleDraft.NeedVoteNone />}{' '}
+        {vote ? null : <LocaleDraft.NeedVoteNone />}{' '}
         {ahead ? <LocaleDraft.NeedMembersAhead /> : null} {lost ? <LocaleDraft.NeedVoteLost /> : null} {because.join(' ')}{' '}
         {need.rules.length > 0 ? <LocaleDraft.NeedMembersBy /> : null}{' '}
         {need.rules.map((id, index) => (
@@ -124,9 +140,9 @@ async function NeedItem({ need, known, names, inForce: { organization, policies 
   } else {
     const { vote } = need
     label = <LocaleDraft.NeedVote />
-    detail = vote ? (
+    tally = vote ? <Tally vote={vote} /> : undefined
+    detail = vote ? need.met ? undefined : (
       <>
-        <LocaleDraft.NeedVoteResult for={vote.inFavor} against={vote.against} abstained={vote.abstained} entitled={vote.entitled} />{' '}
         {need.passed ? null : <LocaleDraft.NeedVoteLost />} {need.quorate ? null : <LocaleDraft.NeedVoteInquorate />}{' '}
         {need.afterNotice ? null : <LocaleDraft.NeedVoteEarly />}
       </>
@@ -135,7 +151,7 @@ async function NeedItem({ need, known, names, inForce: { organization, policies 
     )
   }
   return (
-    <Item title={label} standing={need.met ? 'settled' : 'open'}>
+    <Item title={label} standing={need.met ? 'settled' : 'open'} action={tally}>
       {detail}
     </Item>
   )
@@ -378,6 +394,14 @@ export default async function DraftPage({ params }: Props) {
   const move = moveDraft.bind(null, place, draft.id, await LocaleDraft.VersionSent.text())
   const inSentence = new Map(await Promise.all(bodiesOn(draft).concat(history.flatMap(({ group }) => group ?? [])).map(async (group) => [group, await groupInSentence(group, known)] as const)))
 
+  const when = (at: Date) => (
+    <time dateTime={at.toISOString()}>
+      <LocaleDraft.SaidWhen date={localTo(organization, at)} />
+    </time>
+  )
+  // What was said of it, and when it was sent to be: nobody is kept as who did that. Changes sent while it is in review leave that time as it is, since notice runs from it.
+  const trail = [...reviews.map((review) => ({ at: review.createdAt, review })), ...(draft.reviewAt ? [{ at: draft.reviewAt, review: undefined }] : [])].toSorted((one, other) => other.at.getTime() - one.at.getTime())
+
   // What is wrong with it as it is now, rather than when it was last saved.
   const errors = finished || !editable ? [] : problemsIn(own).filter(({ level }) => level === 'error')
   const written = saved || draft.working !== null
@@ -446,24 +470,24 @@ export default async function DraftPage({ params }: Props) {
   // To read all of it, and what it changes: for whoever is writing, and for whoever is asked what they think.
   const reading = (
     <>
-      <Button icon="description" render={<Link href={`/print/all?draft=${draft.id}`} />} nativeButton={false}>
+      <Button icon="visibility" render={<Link href={`/print/all?draft=${draft.id}`} />} nativeButton={false}>
         <LocaleDraft.ReadDraft />
       </Button>
       {/* For those it names to sign, where they meet to adopt it. */}
       {founding && !progress.current.pnp.chapters.some(({ id }) => id === founding.id) ? (
-        <Button icon="description" render={<Link href={`/print/chapters/${founding.id}?draft=${draft.id}`} />} nativeButton={false}>
+        <Button icon="print" render={<Link href={`/print/chapters/${founding.id}?draft=${draft.id}`} />} nativeButton={false}>
           <LocaleDraft.PrintToSign title={founding.title} />
         </Button>
       ) : null}
       {/* Before anything is in force, all of it is new; and once it is in force itself, nothing of it is. What is typed and not saved yet is a change as much as what is. */}
       {progress.inForce && draft.state !== 'adopted' && (written || changed.length > 0) ? (
-        <Button render={<Link href={`/drafts/${draft.id}/changes`} />} nativeButton={false}>
+        <Button icon="difference" render={<Link href={`/drafts/${draft.id}/changes`} />} nativeButton={false}>
           <LocaleDraft.SeeChanges />
         </Button>
       ) : null}
       {/* For whoever is reading it: to ask an agent of their own about it. Whoever is writing has it among the ways to add to it. */}
       {editable && draft.state === 'open' ? null : (
-        <Button variant="text" render={<Link href={`/drafts/${draft.id}/agent`} />} nativeButton={false}>
+        <Button icon="smart_toy" variant="text" render={<Link href={`/drafts/${draft.id}/agent`} />} nativeButton={false}>
           <LocaleDraft.AskAgentAbout />
         </Button>
       )}
@@ -545,9 +569,25 @@ export default async function DraftPage({ params }: Props) {
     <Page
       eyebrow={<LocaleDraft.Draft />}
       title={draft.title}
-      lede={
+      status={
         <>
-          <DraftState state={draft.state} /> {toRepository ? <RepositoryBadge handbook={handbook} /> : null} <LocaleDrafts.ByAuthor name={nameOf(draft.author)} />
+          <DraftState state={draft.state} /> {toRepository ? <RepositoryBadge handbook={handbook} /> : null}
+        </>
+      }
+      facts={
+        <>
+          <RecordHeaderFact label={<LocaleDraft.StartedBy />}>{nameOf(draft.author)}</RecordHeaderFact>
+          {draft.groups.length > 0 ? (
+            <RecordHeaderFact label={<LocaleDraft.WorkedOnBy />}>
+              {draft.groups.map((group, index) => (
+                <span key={group}>
+                  {index > 0 ? ', ' : null}
+                  <GroupName group={group} known={known} />
+                </span>
+              ))}
+            </RecordHeaderFact>
+          ) : null}
+          {draft.state === 'review' && draft.reviewAt ? <RecordHeaderFact label={<LocaleDraft.VersionSent />}>{when(draft.reviewAt)}</RecordHeaderFact> : null}
         </>
       }
     >
@@ -581,7 +621,7 @@ export default async function DraftPage({ params }: Props) {
                 )
               )}
               {adoption ? (
-                <Button icon="arrow_forward" render={<Link href={`/versions/${adoption.number}`} />} nativeButton={false}>
+                <Button icon="difference" render={<Link href={`/versions/${adoption.number}`} />} nativeButton={false}>
                   <LocaleDraft.AdoptedSee />
                 </Button>
               ) : null}
@@ -615,7 +655,7 @@ export default async function DraftPage({ params }: Props) {
               </OneButton>
             ) : null}
             {standing.officer && draft.state === 'approved' ? (
-              <OneButton action={move} intent="reopen">
+              <OneButton icon="undo" action={move} intent="reopen">
                 <LocaleDraft.TakeItBack />
               </OneButton>
             ) : null}
@@ -625,7 +665,7 @@ export default async function DraftPage({ params }: Props) {
       {draft.state === 'approved' && needed.length === 0 ? (
         <OnItsWay pull={pull}>
           {standing.officer && !pull?.mergedAt ? (
-            <OneButton action={move} intent="reopen">
+            <OneButton icon="undo" action={move} intent="reopen">
               <LocaleDraft.TakeItBack />
             </OneButton>
           ) : null}
@@ -645,17 +685,6 @@ export default async function DraftPage({ params }: Props) {
           {handbook.repository?.public ? <LocaleDraft.PublicDraft /> : <LocaleDraft.ProtectedDraft />}
         </Note>
       ) : null}
-      {draft.groups.length > 0 ? (
-        <Note>
-          <LocaleDraft.WorkedOnBy />:{' '}
-          {draft.groups.map((group, index) => (
-            <span key={group}>
-              {index > 0 ? ', ' : null}
-              <GroupName group={group} known={known} />
-            </span>
-          ))}
-        </Note>
-      ) : null}
       {draft.referrals.map(({ from, to, by, at }) => (
         <Stack key={from} tight>
           <Note>
@@ -663,7 +692,7 @@ export default async function DraftPage({ params }: Props) {
             {progress.current.pnp.changes.referredDecide ? <LocaleDraft.ReferredDecides /> : <LocaleDraft.ReferredComesBack from={committeeName(from)} />}
           </Note>
           {!finished && refers.includes(from) ? (
-            <OneButton action={referDraft.bind(null, place, draft.id)} intent={`back:${from}`}>
+            <OneButton action={referDraft.bind(null, place, draft.id)} intent={`back:${from}`} icon="undo">
               <LocaleDraft.ReferTakeBack />
             </OneButton>
           ) : null}
@@ -730,7 +759,7 @@ export default async function DraftPage({ params }: Props) {
               action={move}
               intent="review"
               solid
-              icon="arrow_forward"
+              icon="send"
               beside={
                 <>
                   {goOn}
@@ -812,7 +841,7 @@ export default async function DraftPage({ params }: Props) {
                 <p>
                   <LocaleDraft.ChangedSinceSent />
                 </p>
-                <OneButton action={move} intent="review" solid icon="arrow_forward">
+                <OneButton action={move} intent="review" solid icon="send">
                   <LocaleDraft.SendChanges />
                 </OneButton>
               </Stack>
@@ -832,7 +861,7 @@ export default async function DraftPage({ params }: Props) {
                     <LocaleDraft.ScopeNote date={localTo(organization, draft.priorAt)} />
                   </p>
                   <Stack row>
-                    <Button render={<Link href={`/drafts/${draft.id}/changes?since=announced`} />} nativeButton={false}>
+                    <Button icon="difference" render={<Link href={`/drafts/${draft.id}/changes?since=announced`} />} nativeButton={false}>
                       <LocaleDraft.ScopeSee />
                     </Button>
                   </Stack>
@@ -878,19 +907,17 @@ export default async function DraftPage({ params }: Props) {
       {reviews.length > 0 ? (
         <Section title={<LocaleDraft.Said />}>
           <ActivityFeed>
-            {reviews.toReversed().map(({ id, person, verdict, body, commit, createdAt }) => {
-              const Did = (commit === draft.head ? REVIEWED : REVIEWED_EARLIER)[verdict]
+            {trail.map(({ at: said, review: one }) => {
+              if (!one) {
+                return (
+                  <ActivityItem key="sent" time={when(said)}>
+                    <LocaleDraft.VersionSent />
+                  </ActivityItem>
+                )
+              }
+              const Did = (one.commit === draft.head ? REVIEWED : REVIEWED_EARLIER)[one.verdict]
               return (
-                <ActivityItem
-                  key={id}
-                  actor={nameOf(person)}
-                  time={
-                    <time dateTime={createdAt.toISOString()}>
-                      <LocaleDraft.SaidWhen date={localTo(organization, createdAt)} />
-                    </time>
-                  }
-                  detail={body ? <Prose>{body}</Prose> : undefined}
-                >
+                <ActivityItem key={one.id} actor={nameOf(one.person)} time={when(said)} detail={one.body ? <Prose>{one.body}</Prose> : undefined}>
                   <Did />
                 </ActivityItem>
               )
@@ -931,30 +958,38 @@ export default async function DraftPage({ params }: Props) {
             </Stack>
           ) : null}
           {history.length > 0 ? (
-            <ol className={styles.history}>
+            <ActivityFeed>
               {history.map(({ id, author, contributors, group, message, parents, createdAt }) => {
                 const others = contributors.filter((person) => person !== author).map(nameOf)
                 const named = group ? inSentence.get(group) : undefined
-                return (
-                  <li key={id}>
-                    <p>{parents.length > 1 ? <LocaleDraft.CaughtUp /> : message}</p>
+                const caughtUp = parents.length > 1
+                const beside =
+                  others.length > 0 ? (
                     <Note>
-                      {named ? (
-                        <LocaleDraft.SavedByFor name={nameOf(author)} group={named} date={localTo(organization, createdAt)} />
-                      ) : (
-                        <LocaleDraft.SavedBy name={nameOf(author)} date={localTo(organization, createdAt)} />
-                      )}
-                      {others.length > 0 ? (
-                        <>
-                          {'. '}
-                          <LocaleDraft.WithOthers names={others.join(', ')} />
-                        </>
-                      ) : null}
+                      <LocaleDraft.WithOthers names={others.join(', ')} />
                     </Note>
-                  </li>
+                  ) : null
+                return (
+                  <ActivityItem
+                    key={id}
+                    actor={nameOf(author)}
+                    time={when(createdAt)}
+                    detail={
+                      caughtUp ? (
+                        beside
+                      ) : (
+                        <>
+                          <p>{message}</p>
+                          {beside}
+                        </>
+                      )
+                    }
+                  >
+                    {caughtUp ? <LocaleDraft.DidCatchUp /> : named ? <LocaleDraft.DidSaveFor group={named} /> : <LocaleDraft.DidSave />}
+                  </ActivityItem>
                 )
               })}
-            </ol>
+            </ActivityFeed>
           ) : (
             <Note>
               <LocaleDraft.NoVersionsYet />
@@ -977,7 +1012,7 @@ export default async function DraftPage({ params }: Props) {
             <OneButton
               action={move}
               intent="reopen"
-              icon="restart_alt"
+              icon="undo"
               confirm={{ title: <LocaleDraft.TakeBackAsk />, about: <LocaleDraft.TakeBackAbout />, yes: <LocaleDraft.TakeBack />, no: <LocaleDraft.TakeBackLeave /> }}
             >
               <LocaleDraft.TakeBack />

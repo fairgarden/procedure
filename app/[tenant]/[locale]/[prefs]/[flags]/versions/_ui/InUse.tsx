@@ -3,6 +3,7 @@ import { LocaleVersions } from '@fairgarden/procedure/app/[tenant]/[locale]/[pre
 import type { Delivered } from '@fairgarden/procedure/lib/deliveries'
 import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
+import { Folded } from '@fairgarden/procedure/lib/ui/Folds'
 import { Note, Section } from '@fairgarden/procedure/lib/ui/Page'
 import { Row, Rows } from '@fairgarden/procedure/lib/ui/Rows'
 
@@ -26,12 +27,9 @@ function Standing({ state, version, problem }: Delivered, next: number) {
 /** In a service's own words, for whoever can do something about it. */
 function WhatItSaid({ problem }: { problem: string }) {
   return (
-    <details>
-      <summary>
-        <LocaleVersions.WhatItSaid />
-      </summary>
+    <Folded title={<LocaleVersions.WhatItSaid />}>
       <p>{problem}</p>
-    </details>
+    </Folded>
   )
 }
 

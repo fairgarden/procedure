@@ -3,25 +3,28 @@
 import { useId } from 'react'
 import { Toggle } from '@fairgarden/design/actions/toggle'
 import { ToggleGroup } from '@fairgarden/design/actions/toggle-group'
-import type from '@fairgarden/design/utils/type.module.css'
+import { AccountMenuPreference } from '@fairgarden/design/navigation/account-menu'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { useTheme } from '@fairgarden/procedure/lib/theme'
-import styles from './account-menu.module.css'
 
 const SYSTEM = 'system'
 
-/** The theme, for this browser alone, on a line of its own. */
+/** The theme, for this browser alone. */
 export function ThemeChoice() {
   const [theme, setTheme] = useTheme()
-  const label = useId()
+  const id = useId()
   return (
-    <div className={styles.preference}>
-      <span id={label} className={type.typeFieldLabel}>
-        <Locale.Theme />
-      </span>
+    <AccountMenuPreference
+      label={
+        <span id={id}>
+          <Locale.Theme />
+        </span>
+      }
+    >
+      {/* A preference's label names a field's control, and this is a group of buttons: it is pointed at. */}
       <ToggleGroup
         variant="segmented"
-        aria-labelledby={label}
+        aria-labelledby={id}
         value={[theme ?? SYSTEM]}
         onValueChange={([next]) => {
           // Pressing the one in use takes it away, and there is always one.
@@ -38,6 +41,6 @@ export function ThemeChoice() {
           <Locale.ThemeDark />
         </Toggle>
       </ToggleGroup>
-    </div>
+    </AccountMenuPreference>
   )
 }

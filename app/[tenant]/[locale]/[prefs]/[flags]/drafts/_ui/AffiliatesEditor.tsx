@@ -42,7 +42,6 @@ export function AffiliatesEditor({
               <TextField name={`affiliates.${index}.name`} label={<LocaleDrafts.AffiliateName />} defaultValue={name} />
               {known.length > 0 ? (
                 <ChecksField
-                  key={known.map((one) => one.id).join()}
                   name={`affiliates.${index}.affiliations`}
                   label={<LocaleDrafts.AffiliateIs />}
                   items={known.map((one) => ({ value: one.id, label: one.name || one.id }))}

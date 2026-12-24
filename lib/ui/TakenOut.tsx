@@ -31,7 +31,7 @@ export async function TakenOut({ tenant, kind, id }: { tenant: string; kind: Kep
     >
       <Section title={<Locale.WhatItSaid />}>{said(handbook, kind, id)}</Section>
       <Stack row>
-        <Button render={<Link href={`/versions/${gone.out.number}`} />} nativeButton={false}>
+        <Button icon="history" render={<Link href={`/versions/${gone.out.number}`} />} nativeButton={false}>
           <Locale.WhatChangedIn number={gone.out.number} />
         </Button>
         <Button render={<Link href="/procedures" />} nativeButton={false}>

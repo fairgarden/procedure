@@ -43,6 +43,7 @@ export default async function FirstDraftPage({ params }: PageProps) {
           <OneButton
             action={startFirstWith.bind(null, place, title, 'agent')}
             intent="start"
+            icon="smart_toy"
             beside={
               <Button render={<Link href="/drafts/start/existing" />} nativeButton={false}>
                 <Locale.FirstHave />

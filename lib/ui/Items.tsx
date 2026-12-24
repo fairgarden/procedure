@@ -42,7 +42,7 @@ export function Item({
   /** On a checklist, whether it is checked off. */
   standing?: ListedStanding
   meta?: ReactNode
-  /** A form of its own, under it: what it says when it is refused takes the whole width. */
+  /** A form of its own, under it: what it says when it is refused takes the whole width. Or the count of a vote, which is no sentence. */
   action?: ReactNode
   children?: ReactNode
 }) {

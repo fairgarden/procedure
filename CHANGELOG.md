@@ -2,6 +2,13 @@
 
 ## 0.1.0-alpha.7
 
+- A draft's page shows who started it, who is working on it and when it was sent for review under its title, with its state beside it. A past version says who adopted it, and links to the draft it was written in ([#20](https://github.com/fairgarden/procedure/pull/20))
+- A recorded vote shows a bar for each choice, and how many of those entitled to vote took part ([#20](https://github.com/fairgarden/procedure/pull/20))
+- A draft's saved versions are a dated list of who saved what. What people said includes when the draft was sent for review ([#20](https://github.com/fairgarden/procedure/pull/20))
+- Buttons for printing, deleting, sending, taking back, comparing and AI agents have icons of their own ([#20](https://github.com/fairgarden/procedure/pull/20))
+- The account menu shows your name as well as your address ([#20](https://github.com/fairgarden/procedure/pull/20))
+- Takes the design system's own way of showing what is folded away where JavaScript is off, of opening a row whose field cannot be sent, and of a second line on a folded row, in place of the app's ([#20](https://github.com/fairgarden/procedure/pull/20))
+
 ## 0.1.0-alpha.6
 
 - The checklist is in milestones: what a small group settles first, and what it comes to need as it grows. The one a group is on is open, with what is left of it, and the rest are a line each. A draft takes on one milestone at most: a first draft is the first, whole. A parent can say which milestone each thing it asks for is in ([#17](https://github.com/fairgarden/procedure/pull/17))

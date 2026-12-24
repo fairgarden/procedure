@@ -66,7 +66,7 @@ export default async function PolicyPage({ params }: Props) {
                 <Locale.ChangeIn app={inApp.name} name={capitalize(inApp.name)} />
               </Button>
             ) : null}
-            <Button render={<Link href={`/ask?policy=${id}`} />} nativeButton={false}>
+            <Button icon="smart_toy" render={<Link href={`/ask?policy=${id}`} />} nativeButton={false}>
               <Locale.AskAgentButton />
             </Button>
           </Stack>

@@ -370,6 +370,14 @@ export interface Messages {
    */
   SaveDetails: Message<Record<never, never>>
   /**
+   * Each over who it was, under the draft's title.
+   *
+   * ```ftl
+   * started-by = Started by
+   * ```
+   */
+  StartedBy: Message<Record<never, never>>
+  /**
    * ```ftl
    * worked-on-by = Worked on by
    * ```
@@ -1240,7 +1248,7 @@ export interface Messages {
    */
   UnsavedNote: Message<Record<never, never>>
   /**
-   * Said for somebody who sends a draft without saving a version of it themselves.
+   * Said for somebody who sends a draft without saving a version of it themselves, and over or beside when it was.
    *
    * ```ftl
    * version-sent = Sent for review
@@ -1290,24 +1298,27 @@ export interface Messages {
    */
   SavedVersionsNote: Message<Record<never, never>>
   /**
+   * After somebody's name, in a list of who saved the draft and when, newest first.
+   *
    * ```ftl
-   * saved-by = { $name }, { DATETIME($date, dateStyle: "medium", timeStyle: "short") }
+   * did-save = saved a version
    * ```
    */
-  SavedBy: Message<{
-    date: Date | number | DateValue
-    name: string | number | NumberValue | Date | DateValue
+  DidSave: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * did-save-for = saved a version for { $group }
+   * ```
+   */
+  DidSaveFor: Message<{
+    group: string | number | NumberValue | Date | DateValue
   }>
   /**
    * ```ftl
-   * saved-by-for = { $name } for { $group }, { DATETIME($date, dateStyle: "medium", timeStyle: "short") }
+   * did-catch-up = caught up with what was adopted meanwhile
    * ```
    */
-  SavedByFor: Message<{
-    date: Date | number | DateValue
-    group: string | number | NumberValue | Date | DateValue
-    name: string | number | NumberValue | Date | DateValue
-  }>
+  DidCatchUp: Message<Record<never, never>>
   /**
    * ```ftl
    * with-others = With { $names }
@@ -1316,12 +1327,6 @@ export interface Messages {
   WithOthers: Message<{
     names: string | number | NumberValue | Date | DateValue
   }>
-  /**
-   * ```ftl
-   * caught-up = Caught up with what was adopted meanwhile
-   * ```
-   */
-  CaughtUp: Message<Record<never, never>>
   /**
    * ```ftl
    * no-versions-yet = No version has been saved yet.
@@ -1685,17 +1690,6 @@ export interface Messages {
   NeedVoteNone: Message<Record<never, never>>
   /**
    * ```ftl
-   * need-vote-result = { $for } for, { $against } against, { $abstained } abstained, of { $entitled } entitled
-   * ```
-   */
-  NeedVoteResult: Message<{
-    abstained: string | number | NumberValue | Date | DateValue
-    against: string | number | NumberValue | Date | DateValue
-    entitled: string | number | NumberValue | Date | DateValue
-    for: string | number | NumberValue | Date | DateValue
-  }>
-  /**
-   * ```ftl
    * need-vote-lost = It did not get enough votes.
    * ```
    */
@@ -1908,6 +1902,17 @@ export interface Messages {
    * ```
    */
   VoteEntitled: Message<Record<never, never>>
+  /**
+   * Under how many voted each way.
+   *
+   * ```ftl
+   * vote-turnout = { $voted } of the { $entitled } entitled to vote took part
+   * ```
+   */
+  VoteTurnout: Message<{
+    entitled: string | number | NumberValue | Date | DateValue
+    voted: string | number | NumberValue | Date | DateValue
+  }>
   /**
    * ```ftl
    * vote-minutes = Where the minutes are

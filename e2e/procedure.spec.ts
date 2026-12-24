@@ -447,6 +447,8 @@ test('it is in force once somebody else approves it, and then it is what the API
   await sam.goto(draft)
   await press(sam, 'Approve')
   await expect(sam.getByText('Sam approved it')).toBeVisible()
+  // After it was sent, which nobody is kept as having done.
+  await expect(sam.locator('section').filter({ has: sam.getByRole('heading', { name: 'What people said' }) }).getByRole('listitem')).toHaveText([/^Sam approved it/, /^Sent for review/])
   await confirm(sam, 'Adopt It')
   await expect(sam.getByText('This was adopted')).toBeVisible()
 
@@ -500,6 +502,8 @@ test('a past version shows what it changed', async ({ browser }) => {
   await expect(sam.getByText('The first version')).toBeVisible()
   await sam.getByRole('link', { name: /^Version 2/ }).click()
   await expect(sam.getByRole('heading', { name: 'What changed from version 1' })).toBeVisible()
+  // And the draft it was written in, with what was said of it.
+  await expect(sam.getByRole('link', { name: 'Younger borrowers', exact: true })).toHaveAttribute('href', /\/drafts\//)
   await expect(sam.locator('del')).toContainText(['18'])
   await expect(sam.locator('ins')).toContainText(['16'])
   // And it is what another program is told from then on.
@@ -650,7 +654,7 @@ test('a member works on a draft once it is given to the membership', async ({ br
   await saveVersion(kim, 'Who we are')
   await kim.getByRole('radio', { name: 'Everyone who votes' }).click()
   await press(kim, 'Save a Version')
-  await expect(kim.getByText(/Kim for everyone who votes/)).toBeVisible()
+  await expect(kim.getByText(/^Kim saved a version for everyone who votes/)).toBeVisible()
   await press(kim, 'Send It for Review')
   await expect(kim.getByText('A vote at a meeting, since it changes the bylaws')).toBeVisible()
 })
@@ -712,13 +716,34 @@ test('positions are there without anybody in them, and an example comes in whole
   await press(page, 'Add a Position')
   await expect(page.getByText('Saved', { exact: true }).first()).toBeVisible()
   await page.getByLabel('What does it handle?').fill('Keeps the tool shed')
+  // The chair's, which is the one that is open. What is ticked and saved shows as it was saved.
+  const sits = page.getByRole('checkbox', { name: 'Tool Committee', exact: true })
+  await sits.click()
+  await press(page, 'Save')
+  await expect(sits).toBeChecked()
+  // A row that is closed opens when something in it cannot be sent: here half a date, in a task force's row.
+  await page.getByLabel('New committee').fill('Shed Task Force')
+  await press(page, 'Add a Committee')
+  const force = page.locator('[data-row="shed-task-force"]')
+  await force.getByRole('combobox', { name: 'What kind is it?' }).click()
+  await page.getByRole('option', { name: /task force$/ }).first().click()
+  await settled(page)
+  const reports = force.getByLabel('When does it report by?')
+  await reports.pressSequentially('12')
+  const row = force.getByRole('button', { name: /^Shed Task Force/ })
+  await row.click()
+  await expect(row).toHaveAttribute('aria-expanded', 'false')
+  await page.getByRole('button', { name: 'Save', exact: true }).first().click()
+  await expect(row).toHaveAttribute('aria-expanded', 'true')
+  await expect(reports).toBeFocused()
+  await reports.fill('2027-06-30')
   await press(page, 'Save')
   // Without JavaScript nothing opens a fold: what is in each is in view, to be read, filled in and sent.
   const plain = await browser.newContext({ javaScriptEnabled: false, storageState: await page.context().storageState() })
   const unscripted = await plain.newPage()
   await unscripted.goto(`${at}/structure`)
   await expect(unscripted.locator('input[value="Tool Committee Head"]')).toBeVisible()
-  await expect(unscripted.locator('textarea[name$=".handles"]')).toBeVisible()
+  await expect(unscripted.locator('textarea[name$=".handles"]').first()).toBeVisible()
   await plain.close()
 
   // Tools are for other groups than the one this said it was, earlier: last, and still there.

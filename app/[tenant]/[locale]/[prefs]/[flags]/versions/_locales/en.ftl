@@ -12,6 +12,11 @@ version-adopted = In force from { DATETIME($date, dateStyle: "long") }, adopted 
 # One that came with an update of the site rather than being adopted here, and the title such a version has.
 version-from-repository = In force from { DATETIME($date, dateStyle: "long") }, when the site was updated
 in-force-now = In force
+# Each over what it is, under the title of a version: since when, by whom, and the draft it was written in.
+in-force-from = In force from
+in-force-from-date = { DATETIME($date, dateStyle: "long") }
+adopted-by = Adopted by
+written-as = Its draft
 # Over what a version changed from the one before it.
 changed-from = What changed from version { $number }
 changed-nothing = Nothing that anybody reads. Only what was answered to write it.
