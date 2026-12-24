@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.1.0-alpha.8
+
 ## 0.1.0-alpha.7
 
 - A draft's page shows who started it, who is working on it and when it was sent for review under its title, with its state beside it. A past version says who adopted it, and links to the draft it was written in ([#20](https://github.com/fairgarden/procedure/pull/20))
