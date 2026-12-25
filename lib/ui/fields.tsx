@@ -15,6 +15,7 @@ import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[fla
 import type { Fact, FactValue } from '@fairgarden/procedure/lib/handbook/model'
 import { seek, type Who } from '@fairgarden/procedure/lib/handbook/who'
 import styles from './fields.module.css'
+import { useScripted } from './scripted'
 
 /** The fields every editor here is made of: each posts under its name, and is read back by `lib/forms`. */
 
@@ -76,6 +77,7 @@ export function TextField({
   since,
   most,
   who,
+  first = false,
 }: Named & {
   example?: string
   defaultValue?: string | number
@@ -93,19 +95,25 @@ export function TextField({
   since?: string
   /** How many characters it takes. */
   most?: number
+  /** Whoever comes to the page is taken to it, without JavaScript as well: for one they were in the middle of. */
+  first?: boolean
   /** It is somebody who does something: these are offered, and anybody else can be typed. */
   who?: Who
 }) {
+  const about = useId()
+  // The design system has the note read out with the box once its JavaScript is there; until then, and where there is none, this does.
+  const read = !useScripted() && note ? { 'aria-describedby': about } : {}
   return (
     <Field name={name}>
       <FieldLabel marker={optional ? <Locale.Optional /> : undefined}>{label}</FieldLabel>
       {lines ? (
-        <Input multiline rows={lines} required={required} defaultValue={defaultValue ?? ''} placeholder={example} />
+        <Input {...read} multiline rows={lines} required={required} maxLength={most} autoFocus={first || undefined} defaultValue={defaultValue ?? ''} placeholder={example} />
       ) : who ? (
         // Afresh once what is kept is something else.
         <WhoInput key={defaultValue} who={who} defaultValue={String(defaultValue ?? '')} example={example} required={required} />
       ) : (
         <Input
+          {...read}
           required={required}
           type={kind}
           min={since}
@@ -119,7 +127,7 @@ export function TextField({
           autoComplete="off"
         />
       )}
-      {note ? <FieldDescription>{note}</FieldDescription> : null}
+      {note ? <FieldDescription id={about}>{note}</FieldDescription> : null}
       {required ? (
         <FieldError match="valueMissing">
           <Locale.FieldNeeded />
@@ -142,12 +150,14 @@ export function SelectField({
   defaultValue,
   placeholder,
   saves = false,
+  onPick,
 }: Named & {
   items: readonly Option[]
   defaultValue?: string
   placeholder?: string
   /** What is picked decides which fields come with it, so it is saved at once. Otherwise they come with the next save. */
   saves?: boolean
+  onPick?: (value: string) => void
 }) {
   const root = useRef<HTMLDivElement>(null)
   return (
@@ -158,7 +168,7 @@ export function SelectField({
         defaultValue={defaultValue ?? null}
         placeholder={placeholder}
         // Once the field has the value that the form is to post.
-        onValueChange={saves ? () => setTimeout(() => root.current?.closest('form')?.requestSubmit()) : undefined}
+        onValueChange={saves ? () => setTimeout(() => root.current?.closest('form')?.requestSubmit()) : onPick && ((value) => onPick(String(value)))}
       />
       {note ? <FieldDescription>{note}</FieldDescription> : null}
     </Field>

@@ -201,7 +201,7 @@ function Said({ problem: { code, what = '', disagrees } }: { problem: Problem })
 }
 
 /** What a problem is about, and where in a draft it is put right. */
-const subjectOf = ({ about, code }: Pick<Problem, 'about' | 'code'>, handbook: Handbook, draft: string): { title: string | undefined; href: string } => {
+export const subjectOf = ({ about, code }: Pick<Problem, 'about' | 'code'>, handbook: Handbook, draft: string): { title: string | undefined; href: string } => {
   const at = `/drafts/${draft}`
   switch (about.kind) {
     case 'policy':

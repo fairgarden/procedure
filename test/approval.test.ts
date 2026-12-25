@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { BASICS, buildBasic } from '@fairgarden/procedure/lib/handbook/basics'
 import { carries, isQuorate, needsOf, type Need, type Roster } from '@fairgarden/procedure/lib/handbook/approval'
 import { touchedBy } from '@fairgarden/procedure/lib/handbook/changes'
 import { dayOf } from '@fairgarden/procedure/lib/handbook/dates'
 import { emptyHandbook, type Handbook } from '@fairgarden/procedure/lib/handbook/model'
+import { answering } from './helpers/answering'
 
 const handbook = (): Handbook => ({
   ...emptyHandbook('Maple Street Garden'),
@@ -169,7 +171,9 @@ describe('what adopting it takes', () => {
     const next = after(say('joining', 'Anyone.'))
     expect(find(needs(next), 'vote')).toMatchObject({ vote: null, met: false })
     expect(find(needs(next, { vote }), 'vote')).toMatchObject({ passed: true, quorate: true, afterNotice: true, met: true })
-    expect(find(needs(next, { vote: { ...vote, heldOn: '2026-06-10' } }), 'vote')).toMatchObject({ afterNotice: false, met: false })
+    expect(find(needs(next, { vote: { ...vote, heldOn: '2026-06-10' } }), 'vote')).toMatchObject({ ahead: false, afterNotice: false, met: false })
+    // Nor one that is still to come, whatever was written down for it.
+    expect(find(needs(next, { vote: { ...vote, heldOn: '2099-06-10' } }), 'vote')).toMatchObject({ ahead: true, met: false })
     expect(find(needs(next, { vote: { ...vote, against: 5 } }), 'vote')).toMatchObject({ passed: false, met: false })
     expect(find(needs(next, { vote: { ...vote, entitled: 200 } }), 'vote')).toMatchObject({ quorate: false, met: false })
     expect(find(needs(next, { vote, noticeFrom: null }), 'vote').met).toBe(false)
@@ -293,5 +297,41 @@ describe('what the members adopted', () => {
     expect(members(theirs(), next, { inFavor: 5, against: 5 }).need).toMatchObject({ met: false, lost: true })
     // Written down before the day it is held.
     expect(members(theirs(), next, { heldOn: '2026-07-04' }).need).toMatchObject({ met: false, ahead: true })
+  })
+
+  it('tells too few there from too few for it, by their own rule', () => {
+    const rule = (next: Handbook) => {
+      const basic = BASICS.find(({ policies }) => policies.includes('deciding-at-a-meeting'))!
+      buildBasic(next, basic, answering(basic.questions, {}))
+    }
+    const next = theirs((handbook) => {
+      rule(handbook)
+      say('borrowing', 'Keep it a week.')(handbook)
+    })
+    const voted = (inFavor: number, against: number) => members(theirs(rule), next, { inFavor, against, entitled: 14 }).need
+    expect(voted(5, 3)).toMatchObject({ met: true })
+    expect(voted(4, 0)).toMatchObject({ met: false, carried: true })
+    expect(voted(3, 5)).toMatchObject({ met: false, carried: false })
+    // Both: with more of them there, too few would still be for it.
+    expect(voted(1, 2)).toMatchObject({ met: false, carried: false })
+  })
+
+  it('takes a number of votes, where that is their rule, for too few there where there were fewer', () => {
+    const rule = (next: Handbook) => {
+      next.policies['how-we-decide'] = {
+        id: 'how-we-decide', standard: 'meetings.fairgarden.org/policies/deciding', title: 'How we decide', topic: 'voting', kind: 'permission', subject: 'The members', action: 'decide', examples: [],
+        facts: [{ id: 'votes-for', type: 'number', label: 'votes for it' }],
+        requirements: [{ id: 'eight', condition: { match: 'all', tests: [{ fact: 'votes-for', compare: 'at-least', to: { number: 8 } }] }, reason: 'Eight have to be for it.' }],
+      }
+    }
+    const next = theirs((handbook) => {
+      rule(handbook)
+      say('borrowing', 'Keep it a week.')(handbook)
+    })
+    const voted = (inFavor: number, against: number) => members(theirs(rule), next, { inFavor, against }).need
+    expect(voted(8, 0)).toMatchObject({ met: true })
+    expect(voted(3, 2)).toMatchObject({ met: false, lost: false, carried: true, because: ['Eight have to be for it.'] })
+    expect(voted(6, 5)).toMatchObject({ met: false, lost: false, carried: false })
+    expect(voted(2, 3)).toMatchObject({ met: false, carried: false })
   })
 })

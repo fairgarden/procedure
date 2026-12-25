@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import { AgentSteps } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/AgentSteps'
-import { BackToDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BackToDraft'
+import { trailOf } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/trail'
 import { draftOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
 import { Page } from '@fairgarden/procedure/lib/ui/Page'
 
@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function AgentReviewPage({ params }: { params: Promise<DraftParams> }) {
   const { place, standing, draft } = await draftOf(params, '/agent/review', { editing: true })
   return (
-    <Page eyebrow={<BackToDraft draft={draft} />} title={<LocaleDrafts.AgentReview />} lede={<LocaleDrafts.AgentReviewLede />}>
+    <Page trail={trailOf(draft, { label: <LocaleDrafts.Agent />, href: `/drafts/${draft.id}/agent` })} title={<LocaleDrafts.AgentReview />} lede={<LocaleDrafts.AgentReviewLede />}>
       <AgentSteps place={place} draft={draft} person={standing.sub} prompt={`/drafts/${draft.id}/agent/review/prompt`} copied={<LocaleDrafts.AgentReviewCopied />} note={<LocaleDrafts.AgentReviewNote />} talk={<LocaleDrafts.AgentReviewStep />}>
         <LocaleDrafts.AgentReviewStepNote />
       </AgentSteps>

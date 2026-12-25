@@ -5,7 +5,8 @@ import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[fla
 import { foundersIn } from '@fairgarden/procedure/lib/handbook/library/founding'
 import { homesOf } from '@fairgarden/procedure/lib/handbook/placement'
 import { ChapterDocument } from '@fairgarden/procedure/lib/ui/Documents'
-import { printedAt, PrintPage, Titled, type PrintProps } from '../../_ui/Printed'
+import { printedAt, type PrintProps } from '../../_ui/Printed'
+import { PrintPage, Titled } from '../../_ui/PrintPage'
 import styles from '../../_ui/print.module.css'
 
 type Props = PrintProps<{ chapter: string }>

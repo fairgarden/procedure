@@ -335,22 +335,10 @@ export interface Messages {
   AgentAfter: Message<Record<never, never>>
   /**
    * ```ftl
-   * draft = Draft
-   * ```
-   */
-  Draft: Message<Record<never, never>>
-  /**
-   * ```ftl
    * edit-details = About this draft
    * ```
    */
   EditDetails: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * edit-details-note = Its title, why, who is working on it, and when it takes effect.
-   * ```
-   */
-  EditDetailsNote: Message<Record<never, never>>
   /**
    * ```ftl
    * effective-on = When does it take effect?
@@ -407,12 +395,6 @@ export interface Messages {
    * ```
    */
   NextDone: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * next-fix = A few things have to be put right before anybody else reads it:
-   * ```
-   */
-  NextFix: Message<Record<never, never>>
   /**
    * { $title } is an item of the checklist.
    * A draft of a group that has something in force: what it changes comes before what it could add.
@@ -645,6 +627,20 @@ export interface Messages {
     policies: number | NumberValue
     procedures: number | NumberValue
   }>
+  /**
+   * The folders of the draft's documents, and the one for what is in neither of them.
+   *
+   * ```ftl
+   * so-far-loose = In no article or chapter yet
+   * ```
+   */
+  SoFarLoose: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * so-far-untitled = Without a title yet
+   * ```
+   */
+  SoFarUntitled: Message<Record<never, never>>
   /**
    * ```ftl
    * by-hand = Write by hand
@@ -1075,14 +1071,8 @@ export interface Messages {
    */
   ProtectedDraft: Message<Record<never, never>>
   /**
-   * Over a draft that cannot go to the repository by itself. Before a list of what it goes by, each by its name.
+   * Over a list of what a draft goes by that is kept only here, each by its name.
    *
-   * ```ftl
-   * needs-title = This goes by something that is kept only here
-   * ```
-   */
-  NeedsTitle: Message<Record<never, never>>
-  /**
    * ```ftl
    * needs-note = What this changes is kept with the files this site is built from, and has to work there by itself. It goes by what is listed here, which was adopted on this site and is not there. Nothing more of this draft is sent until that is.
    * ```
@@ -1141,18 +1131,6 @@ export interface Messages {
    * ```
    */
   RepositoryLocal: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * no-procedures-yet = No procedures yet. What is one thing your group does again and again?
-   * ```
-   */
-  NoProceduresYet: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * no-policies-yet = No policies yet. They come out of the steps of a procedure.
-   * ```
-   */
-  NoPoliciesYet: Message<Record<never, never>>
   /**
    * ```ftl
    * new-procedure = A procedure, step by step
@@ -1235,6 +1213,489 @@ export interface Messages {
    * ```
    */
   DeletePolicy: Message<Record<never, never>>
+  /**
+   * The names of the tabs under a draft's title: what is in it and what it still takes, all that it changes of what is in force, and what was said and saved.
+   *
+   * ```ftl
+   * tab-overview = Overview
+   * ```
+   */
+  TabOverview: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * tab-changes = Changes
+   * ```
+   */
+  TabChanges: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * tab-history = History
+   * ```
+   */
+  TabHistory: Message<Record<never, never>>
+  /**
+   * The button beside its title, and the page it leads to: what is done to the draft itself.
+   *
+   * ```ftl
+   * settings = Settings
+   * ```
+   */
+  Settings: Message<Record<never, never>>
+  /**
+   * What the row of those is called, to somebody who cannot see it.
+   *
+   * ```ftl
+   * tabs-label = Parts of this draft
+   * ```
+   */
+  TabsLabel: Message<Record<never, never>>
+  /**
+   * The button that shows the ones there is no room for.
+   *
+   * ```ftl
+   * tabs-more = More
+   * ```
+   */
+  TabsMore: Message<Record<never, never>>
+  /**
+   * Over a line for each thing that counts, ticked or not: whether a draft can be sent for review, or adopted.
+   *
+   * ```ftl
+   * ready-to-send = Ready to send for review
+   * ```
+   */
+  ReadyToSend: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * not-ready-to-send = Not ready to send yet
+   * ```
+   */
+  NotReadyToSend: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * ready-to-adopt = Ready to adopt
+   * ```
+   */
+  ReadyToAdopt: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * not-ready-to-adopt = Not ready to adopt yet
+   * ```
+   */
+  NotReadyToAdopt: Message<Record<never, never>>
+  /**
+   * Before one of those lines, to somebody who cannot see its box: ticked, and empty beside something that is wrong. Beside one still to come, it is “Not yet:”.
+   *
+   * ```ftl
+   * row-in-order = In order:
+   * ```
+   */
+  RowInOrder: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * row-in-the-way = In the way:
+   * ```
+   */
+  RowInTheWay: Message<Record<never, never>>
+  /**
+   * Those lines, on a draft that is being written.
+   *
+   * ```ftl
+   * row-things = { $count ->
+   *     [one] One thing is written or changed
+   *    *[other] { $count } things are written or changed
+   *   }
+   * ```
+   */
+  RowThings: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * row-errors = { $count ->
+   *     [0] Nothing in it is left unfinished
+   *     [one] One thing has to be put right
+   *    *[other] { $count } things have to be put right
+   *   }
+   * ```
+   */
+  RowErrors: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * row-up-to-date = It is up to date with what is in force
+   * ```
+   */
+  RowUpToDate: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * row-behind = Something has been adopted since this was started
+   * ```
+   */
+  RowBehind: Message<Record<never, never>>
+  /**
+   * Under the line before it: changed in the draft, and in what was adopted since.
+   *
+   * ```ftl
+   * row-conflicts = { $count ->
+   *     [one] One thing was changed in both.
+   *    *[other] { $count } things were changed in both.
+   *   }
+   * ```
+   */
+  RowConflicts: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * The same line, where nothing was.
+   *
+   * ```ftl
+   * row-behind-about = Catching up takes it in. Nothing you wrote is lost.
+   * ```
+   */
+  RowBehindAbout: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * row-needed = { $count ->
+   *     [one] It goes by something that is kept only here
+   *    *[other] It goes by { $count } things that are kept only here
+   *   }
+   * ```
+   */
+  RowNeeded: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * On one in review. How many people have said something of the version there is, and how many of them ask for changes.
+   *
+   * ```ftl
+   * row-words = { $people ->
+   *     [one] One person has said what they think
+   *    *[other] { $people } people have said what they think
+   *   }{ $asking ->
+   *     [0] , and nobody asks for changes
+   *     [one] , and one asks for changes
+   *    *[other] , and { $asking } ask for changes
+   *   }
+   * ```
+   */
+  RowWords: Message<{
+    asking: number | NumberValue
+    people: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * row-checks-stale = The checks have to be run again
+   * ```
+   */
+  RowChecksStale: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * row-unsent = It has been changed since it was sent for review
+   * ```
+   */
+  RowUnsent: Message<Record<never, never>>
+  /**
+   * On one that everybody has agreed to, which is in force once the site it is kept with has been updated.
+   *
+   * ```ftl
+   * row-agreed = Everyone it takes has agreed to it
+   * ```
+   */
+  RowAgreed: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * row-in-force = This site has been updated with it
+   * ```
+   */
+  RowInForce: Message<Record<never, never>>
+  /**
+   * Before what is not in the way, each a link.
+   *
+   * ```ftl
+   * worth-a-look = Worth a look:
+   * ```
+   */
+  WorthALook: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * also-behind = Something has been adopted since
+   * ```
+   */
+  AlsoBehind: Message<Record<never, never>>
+  /**
+   * Under those lines, over the button that does it.
+   *
+   * ```ftl
+   * next-fix-first = { $count ->
+   *     [one] Put It Right
+   *    *[other] Put the First One Right
+   *   }
+   * ```
+   */
+  NextFixFirst: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * next-save = Save what you have as a version, and then catch up.
+   * ```
+   */
+  NextSave: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * next-save-first = Save a Version First
+   * ```
+   */
+  NextSaveFirst: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * next-see-checks = See What Does Not Pass
+   * ```
+   */
+  NextSeeChecks: Message<Record<never, never>>
+  /**
+   * Where somebody asked for changes, to whoever is writing it.
+   *
+   * ```ftl
+   * next-answer = Read what was asked for, change it, and send it again.
+   * ```
+   */
+  NextAnswer: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * next-answer-go = See What Was Said
+   * ```
+   */
+  NextAnswerGo: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * next-review = Read what it changes, and say what you think at the end of that.
+   * ```
+   */
+  NextReview: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * next-review-go = Give Your Review
+   * ```
+   */
+  NextReviewGo: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * next-vote = Once the meeting has been held, write down how the vote went.
+   * ```
+   */
+  NextVote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * next-vote-go = Write Down the Vote
+   * ```
+   */
+  NextVoteGo: Message<Record<never, never>>
+  /**
+   * Where the vote that was written down did not get enough votes for it.
+   *
+   * ```ftl
+   * next-vote-again = The vote that was written down is not enough to adopt it. If it is voted on again, write down how that went.
+   * ```
+   */
+  NextVoteAgain: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * next-vote-again-go = Write Down Another Vote
+   * ```
+   */
+  NextVoteAgainGo: Message<Record<never, never>>
+  /**
+   * The same, before the button that takes it out of review: to an officer who also works on it, after the lines above.
+   *
+   * ```ftl
+   * next-vote-again-change = Or change it first, and send it for review again.
+   * ```
+   */
+  NextVoteAgainChange: Message<Record<never, never>>
+  /**
+   * Where it was held too soon, or with too few there, and not for being voted down: its line, over this, says which. How many were for it is not said, since that depends on their own rule, which can ask for a number of votes, or for a share of them.
+   *
+   * ```ftl
+   * next-vote-over = It was not voted down, but that vote does not count, for the reason above. Once it has been voted on again, and counts, write down how that went.
+   * ```
+   */
+  NextVoteOver: Message<Record<never, never>>
+  /**
+   * Where it did not get enough, to somebody who works on it and is no officer.
+   *
+   * ```ftl
+   * next-change-again = The vote that was written down is not enough to adopt it. Change it so that more people can agree to it, and send it for review again.
+   * ```
+   */
+  NextChangeAgain: Message<Record<never, never>>
+  /**
+   * Where the members have voted for it, and { $by }, another organization, has to agree in writing.
+   *
+   * ```ftl
+   * next-consent = Once { $by } has agreed to it in writing, write down the day.
+   * ```
+   */
+  NextConsent: Message<{
+    by: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * next-consent-go = Write It Down
+   * ```
+   */
+  NextConsentGo: Message<Record<never, never>>
+  /**
+   * In review, where what it changed is as it was, or is in force already. Before the button that takes it out of review.
+   *
+   * ```ftl
+   * next-take-back = Nothing is left in it for anybody to agree to. Take it out of review, and go on with it when there is something to change.
+   * ```
+   */
+  NextTakeBack: Message<Record<never, never>>
+  /**
+   * Where there is nothing for somebody to do: whom it waits for. { $group } is such as “the executive committee”.
+   *
+   * ```ftl
+   * waits-approval = There is nothing for you to do now. It waits for { $group }.
+   * ```
+   */
+  WaitsApproval: Message<{
+    group: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * waits-meeting = There is nothing for you to do now. It waits for the meeting, and for an officer to write down how the vote went.
+   * ```
+   */
+  WaitsMeeting: Message<Record<never, never>>
+  /**
+   * The same.
+   *
+   * ```ftl
+   * waits-vote-over = There is nothing for you to do now. It was not voted down, but that vote does not count, for the reason above. It waits to be voted on again, and for an officer to write down how that went.
+   * ```
+   */
+  WaitsVoteOver: Message<Record<never, never>>
+  /**
+   * Where too few were for it in the vote that was written down. { $name } is who started it.
+   *
+   * ```ftl
+   * waits-vote-again = There is nothing for you to do now. The vote that was held is not enough to adopt it. It waits for another vote, or for { $name }, or whoever is working on it, to change it.
+   * ```
+   */
+  WaitsVoteAgain: Message<{
+    name: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * waits-notice = There is nothing for you to do now. Everyone who votes has it in front of them until { DATETIME($date, dateStyle: "long") }.
+   * ```
+   */
+  WaitsNotice: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * ```ftl
+   * waits-consent = There is nothing for you to do now. It waits for { $by } to agree to it in writing.
+   * ```
+   */
+  WaitsConsent: Message<{
+    by: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * waits-day = There is nothing for you to do now. An officer can adopt it from { DATETIME($date, dateStyle: "long", timeZone: "UTC") }.
+   * ```
+   */
+  WaitsDay: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * { $name } is who started it.
+   *
+   * ```ftl
+   * waits-writer = There is nothing for you to do now. It waits for { $name }, or whoever is working on it.
+   * ```
+   */
+  WaitsWriter: Message<{
+    name: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * waits-checks = There is nothing for you to do now. It waits for the checks to be run again.
+   * ```
+   */
+  WaitsChecks: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * waits-nothing = There is nothing for you to do now.
+   * ```
+   */
+  WaitsNothing: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * need-vote-count = { $inFavor } for, { $against } against, { $abstained } abstained.
+   * ```
+   */
+  NeedVoteCount: Message<{
+    abstained: string | number | NumberValue | Date | DateValue
+    against: string | number | NumberValue | Date | DateValue
+    inFavor: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * Over how the members voted, further down.
+   *
+   * ```ftl
+   * the-vote = The vote
+   * ```
+   */
+  TheVote: Message<Record<never, never>>
+  /**
+   * In review, before the button that takes in what was adopted since.
+   *
+   * ```ftl
+   * behind-in-review = Something has been adopted since this was sent. It can be adopted all the same, on top of that. Catching up instead takes it out of review, and everyone says again what they think.
+   * ```
+   */
+  BehindInReview: Message<Record<never, never>>
+  /**
+   * The same, where it cannot.
+   *
+   * ```ftl
+   * settle-in-review = This takes it out of review: send it again once you have chosen.
+   * ```
+   */
+  SettleInReview: Message<Record<never, never>>
+  /**
+   * One of a draft's facts, under its title: the committee it was left to.
+   *
+   * ```ftl
+   * referred-to = Referred to
+   * ```
+   */
+  ReferredTo: Message<Record<never, never>>
+  /**
+   * Folded away under what was said of the version there is now.
+   *
+   * ```ftl
+   * said-earlier = { $count ->
+   *     [one] One thing said of an earlier version
+   *    *[other] { $count } things said of earlier versions
+   *   }
+   * ```
+   */
+  SaidEarlier: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * said-none-yet = Nobody has said anything of it as it is now.
+   * ```
+   */
+  SaidNoneYet: Message<Record<never, never>>
   /**
    * ```ftl
    * unsaved-title = You have changes that are not in a saved version
@@ -1438,12 +1899,6 @@ export interface Messages {
   BehindTitle: Message<Record<never, never>>
   /**
    * ```ftl
-   * behind-note = Something has been adopted since this draft was started or last caught up.
-   * ```
-   */
-  BehindNote: Message<Record<never, never>>
-  /**
-   * ```ftl
    * catch-up = Catch Up
    * ```
    */
@@ -1480,22 +1935,18 @@ export interface Messages {
   NothingThere: Message<Record<never, never>>
   /**
    * ```ftl
-   * review = In review
-   * ```
-   */
-  Review: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * review-note = Everyone can read it now. This is what it still takes:
-   * ```
-   */
-  ReviewNote: Message<Record<never, never>>
-  /**
-   * ```ftl
    * review-ready = It has everything it takes. Once an officer adopts it, it is in force for everyone.
    * ```
    */
   ReviewReady: Message<Record<never, never>>
+  /**
+   * The same, where what it changes is kept with the files the site is built from.
+   *
+   * ```ftl
+   * review-ready-repository = It has everything it takes. Once an officer agrees to it, it goes to the files this site is built from, and it is in force once the site has been updated with it.
+   * ```
+   */
+  ReviewReadyRepository: Message<Record<never, never>>
   /**
    * ```ftl
    * review-ready-officer = It has everything it takes. You can put it in force now.
@@ -1514,12 +1965,6 @@ export interface Messages {
    * ```
    */
   AskForReview: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * changed-since-sent = It has been changed since it was sent, and the others do not see that yet.
-   * ```
-   */
-  ChangedSinceSent: Message<Record<never, never>>
   /**
    * ```ftl
    * send-changes = Send the Changes
@@ -1664,13 +2109,13 @@ export interface Messages {
   NeedNoticeStarts: Message<Record<never, never>>
   /**
    * ```ftl
-   * need-effective = It says when it takes effect
+   * need-effective = The day it takes effect
    * ```
    */
   NeedEffective: Message<Record<never, never>>
   /**
    * ```ftl
-   * need-effective-on = An officer can put it into force from { DATETIME($date, dateStyle: "long", timeZone: "UTC") }
+   * need-effective-on = An officer can adopt it from { DATETIME($date, dateStyle: "long", timeZone: "UTC") }
    * ```
    */
   NeedEffectiveOn: Message<{
@@ -1774,7 +2219,7 @@ export interface Messages {
   YourReview: Message<Record<never, never>>
   /**
    * ```ftl
-   * review-only-comment = Anyone can say what they think. Approving it is for those named above.
+   * review-only-comment = Anyone can say what they think. Whose approval it takes is in the overview.
    * ```
    */
   ReviewOnlyComment: Message<Record<never, never>>
@@ -1858,6 +2303,16 @@ export interface Messages {
    * ```
    */
   DidCommentEarlier: Message<Record<never, never>>
+  /**
+   * The same, of a comment on some lines of what the draft changes. { $part } is what they are in: “Dues”, or “The articles of the bylaws”.
+   *
+   * ```ftl
+   * did-comment-on = commented on { $part }
+   * ```
+   */
+  DidCommentOn: Message<{
+    part: string | number | NumberValue | Date | DateValue
+  }>
   /**
    * ```ftl
    * said-when = { DATETIME($date, dateStyle: "medium", timeStyle: "short") }
@@ -2087,30 +2542,18 @@ export interface Messages {
   ClosedTitle: Message<Record<never, never>>
   /**
    * ```ftl
-   * what-changes = What it changes
-   * ```
-   */
-  WhatChanges: Message<Record<never, never>>
-  /**
-   * The button that opens it.
-   *
-   * ```ftl
-   * see-changes = See What It Changes
-   * ```
-   */
-  SeeChanges: Message<Record<never, never>>
-  /**
-   * ```ftl
    * changes-nothing = Nothing yet.
    * ```
    */
   ChangesNothing: Message<Record<never, never>>
   /**
+   * Over everything a draft in review changes, for whoever has gone on changing it since.
+   *
    * ```ftl
-   * before = In force
+   * changes-unsent = This is what was sent for review. What you have changed since is here once you send that too.
    * ```
    */
-  Before: Message<Record<never, never>>
+  ChangesUnsent: Message<Record<never, never>>
   /**
    * ```ftl
    * after = In this draft
@@ -2125,6 +2568,416 @@ export interface Messages {
    * ```
    */
   AsAnnounced: Message<Record<never, never>>
+  /**
+   * Over everything a draft changes, for whoever may comment on it: what the row with the button that does it is called, to somebody who cannot see it; and beside that button, until some words are selected.
+   *
+   * ```ftl
+   * comment-tools = Selected words
+   * ```
+   */
+  CommentTools: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * comment-hint = Select words to comment on them, or press the button beside a paragraph.
+   * ```
+   */
+  CommentHint: Message<Record<never, never>>
+  /**
+   * In place of all that, for somebody whose browser has no JavaScript.
+   *
+   * ```ftl
+   * comment-no-script = To comment on a paragraph, press the button beside it.
+   * ```
+   */
+  CommentNoScript: Message<Record<never, never>>
+  /**
+   * What that button is called, to somebody who cannot see it. { $words } are the first words of the paragraph.
+   *
+   * ```ftl
+   * comment-on = Comment on “{ $words }”
+   * ```
+   */
+  CommentOn: Message<{
+    words: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * The form, under the paragraph or on a page of its own.
+   *
+   * ```ftl
+   * comment-body = Your comment
+   * ```
+   */
+  CommentBody: Message<Record<never, never>>
+  /**
+   * Over a choice of how many paragraphs it is about: the one it was started from, or on through one of the next few.
+   *
+   * ```ftl
+   * comment-reach = It is about
+   * ```
+   */
+  CommentReach: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * comment-reach-this = This paragraph
+   * ```
+   */
+  CommentReachThis: Message<Record<never, never>>
+  /**
+   * In the panel, where the paragraph is not shown over it: by its first words.
+   *
+   * ```ftl
+   * comment-reach-itself = “{ $words }”
+   * ```
+   */
+  CommentReachItself: Message<{
+    words: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * comment-reach-through = This one, through “{ $words }”
+   * ```
+   */
+  CommentReachThrough: Message<{
+    words: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * comment-post = Post Comment
+   * ```
+   */
+  CommentPost: Message<Record<never, never>>
+  /**
+   * Under the box, where somebody else changed the draft while it was written: with the paragraph it is about still there, which can be another one of them than it was; with that changed as well, or gone, in the panel over the page; and the same on a page that has the form by itself.
+   *
+   * ```ftl
+   * comment-changed-meanwhile = Somebody changed this draft while you were writing, so your comment is not posted yet. Look at what it is about now, and post it again if it still holds.
+   * ```
+   */
+  CommentChangedMeanwhile: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * comment-adrift = This paragraph was changed while you were writing, so your comment is not posted. Press the button beside the paragraph it is about now, or select its words. What you wrote goes with you.
+   * ```
+   */
+  CommentAdrift: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * comment-adrift-page = This paragraph was changed while you were writing, so your comment is not posted. Copy what you wrote, go back to the changes, and press the button beside the paragraph it is about now.
+   * ```
+   */
+  CommentAdriftPage: Message<Record<never, never>>
+  /**
+   * Over why, where it was refused once the box it was written in had been closed, or can be posted no more: a comment, or a reply to one. Under it, where it was a comment on a draft that somebody changed.
+   *
+   * ```ftl
+   * comment-not-posted = What you wrote was not posted
+   * ```
+   */
+  CommentNotPosted: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * comment-not-posted-changed = Somebody changed this draft while you were writing. What you wrote is there when you press the button beside a paragraph.
+   * ```
+   */
+  CommentNotPostedChanged: Message<Record<never, never>>
+  /**
+   * After why nothing more can be said of a draft, with a box that has what somebody was writing.
+   *
+   * ```ftl
+   * comment-to-copy = Copy what you wrote if you want to keep it: it goes when you close this.
+   * ```
+   */
+  CommentToCopy: Message<Record<never, never>>
+  /**
+   * In a notice, where the page has gone on to something else by the time it is there.
+   *
+   * ```ftl
+   * comment-posted = Your comment is posted
+   * ```
+   */
+  CommentPosted: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * comment-reply-posted = Your reply is posted
+   * ```
+   */
+  CommentReplyPosted: Message<Record<never, never>>
+  /**
+   * On the button, for that and for a reply, while it is on its way.
+   *
+   * ```ftl
+   * comment-posting = Posting…
+   * ```
+   */
+  CommentPosting: Message<Record<never, never>>
+  /**
+   * The title of the page with the form by itself, and under it what the paragraph is in.
+   *
+   * ```ftl
+   * comment-page = Comment on a paragraph
+   * ```
+   */
+  CommentPage: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * comment-page-on = From { $part }
+   * ```
+   */
+  CommentPageOn: Message<{
+    part: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * Beside a paragraph that somebody has commented on: to the first of those, among what people said.
+   *
+   * ```ftl
+   * comments-on-it = { $count ->
+   *         [one] One comment
+   *        *[other] { $count } comments
+   *     }
+   * ```
+   */
+  CommentsOnIt: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * In place of the hint once some words are selected, and read out; and where they are more paragraphs than { $most }.
+   *
+   * ```ftl
+   * comment-offered = You can comment on what you selected.
+   * ```
+   */
+  CommentOffered: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * comment-too-much = That is too much to comment on at once. Select { $most } paragraphs or fewer.
+   * ```
+   */
+  CommentTooMuch: Message<{
+    most: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * Read out before words that somebody has commented on, wherever they are marked among what the draft changes.
+   *
+   * ```ftl
+   * comment-marked = Commented on:
+   * ```
+   */
+  CommentMarked: Message<Record<never, never>>
+  /**
+   * Over the form for a comment, and over what was said of some words.
+   *
+   * ```ftl
+   * comment-new = New comment
+   * ```
+   */
+  CommentNew: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * comments-here = { $count ->
+   *         [one] What was said here
+   *        *[other] What was said here, { $count } times
+   *     }
+   * ```
+   */
+  CommentsHere: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * The button that closes that, which is a cross.
+   *
+   * ```ftl
+   * comment-close = Close
+   * ```
+   */
+  CommentClose: Message<Record<never, never>>
+  /**
+   * Under a comment: to answer it, which opens a form.
+   *
+   * ```ftl
+   * comment-reply = Reply
+   * ```
+   */
+  CommentReply: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * comment-reply-body = Your reply
+   * ```
+   */
+  CommentReplyBody: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * comment-reply-post = Post Reply
+   * ```
+   */
+  CommentReplyPost: Message<Record<never, never>>
+  /**
+   * Under a comment: to say that it has been dealt with, and to say that it has not after all.
+   *
+   * ```ftl
+   * comment-settle = Mark as Settled
+   * ```
+   */
+  CommentSettle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * comment-open-again = Open It Again
+   * ```
+   */
+  CommentOpenAgain: Message<Record<never, never>>
+  /**
+   * Under the box for a reply, to somebody who goes to mark the comment as settled with a reply half written.
+   *
+   * ```ftl
+   * comment-answer-first = Post your reply first, or clear it. Then you can mark this as settled.
+   * ```
+   */
+  CommentAnswerFirst: Message<Record<never, never>>
+  /**
+   * In the list of what people said: beside a comment that has been settled, and under that, on the button that shows the rest of it.
+   *
+   * ```ftl
+   * comment-settled = Settled
+   * ```
+   */
+  CommentSettled: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * comment-settled-by = { $name } marked this as settled.
+   * ```
+   */
+  CommentSettledBy: Message<{
+    name: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * There, over and under the paragraphs that a comment is on, with the nearest to them: the buttons that show those further off, and put them away again.
+   *
+   * ```ftl
+   * comment-show-before = { $count ->
+   *         [one] Show the paragraph before
+   *        *[other] Show the { $count } paragraphs before
+   *     }
+   * ```
+   */
+  CommentShowBefore: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * comment-hide-before = { $count ->
+   *         [one] Hide the paragraph before
+   *        *[other] Hide the { $count } paragraphs before
+   *     }
+   * ```
+   */
+  CommentHideBefore: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * comment-show-after = { $count ->
+   *         [one] Show the paragraph after
+   *        *[other] Show the { $count } paragraphs after
+   *     }
+   * ```
+   */
+  CommentShowAfter: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * comment-hide-after = { $count ->
+   *         [one] Hide the paragraph after
+   *        *[other] Hide the { $count } paragraphs after
+   *     }
+   * ```
+   */
+  CommentHideAfter: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * Over a comment, and over the box for one: which words it is on, as they were selected, or the first of the paragraph.
+   *
+   * ```ftl
+   * comment-on-words = On the words “{ $words }”
+   * ```
+   */
+  CommentOnWords: Message<{
+    words: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * Read out before the words that a comment is on, which are marked among the paragraphs around them.
+   *
+   * ```ftl
+   * comment-chosen = What the comment is about:
+   * ```
+   */
+  CommentChosen: Message<Record<never, never>>
+  /**
+   * Under a comment in the list of what people said: to those paragraphs, among everything the draft changes.
+   *
+   * ```ftl
+   * comment-see-there = See it in the changes
+   * ```
+   */
+  CommentSeeThere: Message<Record<never, never>>
+  /**
+   * The other way: under a comment beside the words it is on, to the same in that list.
+   *
+   * ```ftl
+   * comment-see-history = See it in the history
+   * ```
+   */
+  CommentSeeHistory: Message<Record<never, never>>
+  /**
+   * In its place, where any of them reads another way now, or is there no more.
+   *
+   * ```ftl
+   * comment-changed-since = { $count ->
+   *         [one] This paragraph has been changed since.
+   *        *[other] These paragraphs have been changed since.
+   *     }
+   * ```
+   */
+  CommentChangedSince: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * One line among what is worth a look, before a draft goes on. It leads to the first of them.
+   *
+   * ```ftl
+   * comments-waiting = { $count ->
+   *         [one] One comment is not settled
+   *        *[other] { $count } comments are not settled
+   *     }
+   * ```
+   */
+  CommentsWaiting: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * In place of paragraphs that stay as they are, between others that change; and once they are shown.
+   *
+   * ```ftl
+   * unchanged-show = { $count ->
+   *         [one] Show one paragraph that stays the same
+   *        *[other] Show { $count } paragraphs that stay the same
+   *     }
+   * ```
+   */
+  UnchangedShow: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * unchanged-hide = { $count ->
+   *         [one] Hide one paragraph that stays the same
+   *        *[other] Hide { $count } paragraphs that stay the same
+   *     }
+   * ```
+   */
+  UnchangedHide: Message<{
+    count: number | NumberValue
+  }>
   /**
    * ```ftl
    * edit-procedure = Procedure
@@ -5046,18 +5899,6 @@ export interface Messages {
   }>
   /**
    * ```ftl
-   * inconsistencies-waiting-note = These documents disagree with themselves in places. Nothing makes you resolve them in this draft.
-   * ```
-   */
-  InconsistenciesWaitingNote: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * inconsistencies-see = See the Inconsistencies
-   * ```
-   */
-  InconsistenciesSee: Message<Record<never, never>>
-  /**
-   * ```ftl
    * updates-waiting = { $count ->
    *     [one] One update to look over
    *    *[other] { $count } updates to look over
@@ -5067,18 +5908,6 @@ export interface Messages {
   UpdatesWaiting: Message<{
     count: number | NumberValue
   }>
-  /**
-   * ```ftl
-   * updates-waiting-note = Some of what this draft was written from has been improved since.
-   * ```
-   */
-  UpdatesWaitingNote: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * updates-see = See What Changed
-   * ```
-   */
-  UpdatesSee: Message<Record<never, never>>
   /**
    * ```ftl
    * amending-differs-title = This and the bylaws say different things about changing them
@@ -5703,6 +6532,14 @@ export interface Messages {
    * ```
    */
   ProgramNoCommittee: Message<Record<never, never>>
+  /**
+   * Over who left it to whom.
+   *
+   * ```ftl
+   * referred-title = Left to another committee
+   * ```
+   */
+  ReferredTitle: Message<Record<never, never>>
   /**
    * { $from } and { $to } are committees, by name; { $name } is who wrote it down.
    *

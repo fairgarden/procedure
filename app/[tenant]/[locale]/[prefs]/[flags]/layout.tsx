@@ -1,9 +1,11 @@
+import type { ReactNode } from 'react'
 import type { Metadata } from 'next'
 // Before any component: it says which of their cascade layers comes first.
 import '@fairgarden/design/utils/global.css'
 import '@fairgarden/design/utils/fonts'
 // What a signature is written in: fetched where there is one.
 import '@fontsource/great-vibes/400.css'
+import { underwayFor } from '@fairgarden/procedure/lib/draft-settings'
 import { Ground } from '@fairgarden/design/foundations/ground'
 import { ClientProvider } from '@fairgarden/design/utils/ClientProvider'
 import { DocumentHead } from '@fairgarden/design/utils/document'
@@ -11,8 +13,10 @@ import { appsOf } from '@fairgarden/procedure/lib/apps'
 import { GROUND, SCALES } from '@fairgarden/procedure/lib/ground'
 import { href, idHref, type Place } from '@fairgarden/procedure/lib/href'
 import { indicators } from '@fairgarden/procedure/lib/indicators'
+import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
+import { homesOf } from '@fairgarden/procedure/lib/handbook/placement'
 import { countOf } from '@fairgarden/procedure/lib/handbook/updates'
-import { followedBy } from '@fairgarden/procedure/lib/parents'
+import { followedHere, inForceHere } from '@fairgarden/procedure/lib/reading'
 import { brandOf } from '@fairgarden/procedure/lib/site-brand'
 import { updatesNow } from '@fairgarden/procedure/lib/updates-page'
 import { Frame } from '@fairgarden/procedure/lib/ui/Frame'
@@ -54,12 +58,18 @@ export const generateStaticParams = indicators.generateStaticParams
 // learn that from.
 export const dynamic = 'force-dynamic'
 
+/** Which rules are in the bylaws: their pages say that is where they are, and so does the sidebar. */
+const inBylaws = (handbook: Handbook): string[] => [...homesOf(handbook)].flatMap(([id, { place }]) => (place === 'bylaws' ? [id] : []))
+
+/** Which of the documents there is anything in, as the sidebar lists them. */
+const writtenIn = (handbook: Handbook) => [...(handbook.pnp.chapters.length > 0 ? ['procedures' as const] : []), ...(handbook.bylaws.articles.length > 0 ? ['bylaws' as const] : [])]
+
 /**
  * The root layout sits below all four segments, as id's does, so the theme
  * can go on <html>, where the design system reads it: `data-theme` forces a
  * mode, and leaving it off follows the OS.
  */
-export default indicators.layout(async ({ children, params, locale, prefs }) => {
+const laidOut = (contents: ReactNode) => indicators.layout(async ({ children, params, locale, prefs }) => {
   const place: Place = { tenant: String(params.tenant), locale }
   const { site, session, standing, outsider } = await viewerOf(place.tenant)
   // Somebody who is no member has their account in the bar all the same: it says which they came with, and signs them out of it.
@@ -67,13 +77,17 @@ export default indicators.layout(async ({ children, params, locale, prefs }) => 
   // For whoever can change the documents: what is there to look over of what they were written from.
   const updates = standing?.drafts ? countOf((await updatesNow(site.tenant, standing)).updates) : undefined
   const parents = session
-    ? (await followedBy(site)).organizations.map(({ id, name, handbook, waiting }) => ({
+    ? (await followedHere(site)).organizations.map(({ id, name, handbook, waiting }) => ({
         id,
         name,
-        documents: [...(handbook.pnp.chapters.length > 0 ? ['procedures' as const] : []), ...(handbook.bylaws.articles.length > 0 ? ['bylaws' as const] : [])],
+        documents: writtenIn(handbook),
         changes: waiting !== undefined,
+        inBylaws: inBylaws(handbook),
       }))
     : []
+  const own = session ? (await inForceHere(site.tenant)).handbook : undefined
+  // For what stands in for the page of a draft.
+  const underway = standing && (await underwayFor(site.tenant, standing))
   const apps = session !== undefined && (await appsOf(site)).length > 0
   return (
     // The ground is on <html> too, for what is outside the body: the gutter
@@ -90,6 +104,11 @@ export default indicators.layout(async ({ children, params, locale, prefs }) => 
             brand={await brandOf(site, place)}
             parents={parents}
             apps={apps}
+            underway={underway}
+            inBylaws={own && inBylaws(own)}
+            written={own && writtenIn(own)}
+            named={own?.organization.name}
+            contents={contents}
             member={session !== undefined}
             account={
               who
@@ -110,3 +129,8 @@ export default indicators.layout(async ({ children, params, locale, prefs }) => 
     </LocaleProvider.Html>
   )
 })
+
+/** With what stands beside the page: `indicators.layout` hands on the page alone, and this app's own slot has to be handed on past it. */
+export default function RootLayout({ children, contents, params }: { children: ReactNode; /** See `@contents`. */ contents: ReactNode; params: Promise<Record<string, string | string[] | undefined>> }) {
+  return laidOut(contents)({ children, params })
+}

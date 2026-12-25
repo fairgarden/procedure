@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { useText } from '@fairgarden/localization/locale'
+import { MOST } from '@fairgarden/procedure/lib/forms/limits'
 import { EditorForm, IntentButton, SaveButton } from '@fairgarden/procedure/lib/ui/EditorForm'
 import { RadioField, SelectField, TextField } from '@fairgarden/procedure/lib/ui/fields'
 import styles from '@fairgarden/procedure/lib/ui/editor.module.css'
@@ -13,7 +14,7 @@ import styles from '@fairgarden/procedure/lib/ui/editor.module.css'
 export function SaveVersion({ action, groups }: { action: EditorAction; groups: readonly { value: string; label: ReactNode }[] }) {
   return (
     <EditorForm action={action}>
-      <TextField name="message" label={<LocaleDrafts.VersionNote />} />
+      <TextField name="message" label={<LocaleDrafts.VersionNote />} most={MOST.note} />
       {groups.length > 0 ? (
         <RadioField
           name="group"
@@ -39,7 +40,7 @@ export function NewProcedure({ action, chapters }: { action: EditorAction; chapt
   return (
     <EditorForm action={action}>
       <div className={styles.columns}>
-        <TextField name="title" label={<LocaleDrafts.NewProcedureTitle />} example={example} />
+        <TextField name="title" label={<LocaleDrafts.NewProcedureTitle />} example={example} most={MOST.title} />
         {chapters.length > 1 ? (
           <SelectField name="chapter" label={<LocaleDrafts.InChapter />} items={chapters} defaultValue={chapters[0].value} />
         ) : null}
@@ -54,11 +55,12 @@ export function NewProcedure({ action, chapters }: { action: EditorAction; chapt
 export function ReviewForm({ action, seen, mayApprove }: { action: EditorAction; seen: string; mayApprove: boolean }) {
   return (
     <EditorForm action={action} seen={seen} quiet>
-      <TextField name="body" label={<LocaleDrafts.ReviewBody />} note={mayApprove ? <LocaleDrafts.ReviewBodyNote /> : undefined} lines={3} />
+      <TextField name="body" label={<LocaleDrafts.ReviewBody />} note={mayApprove ? <LocaleDrafts.ReviewBodyNote /> : undefined} lines={3} most={MOST.said} />
       <div className={styles.buttons}>
         {mayApprove ? (
           <>
-            <IntentButton intent="approve" variant="solid" size="md" icon="check">
+            {/* None of the three is the one to press: which it is, is what they are asked. */}
+            <IntentButton intent="approve" size="md" icon="check">
               <LocaleDrafts.Approve />
             </IntentButton>
             <IntentButton intent="changes" size="md" icon="edit">
@@ -94,7 +96,7 @@ export function VoteForm({ action, seen, vote, consent }: { action: EditorAction
         <TextField name="abstained" numeric chars={6} label={<LocaleDrafts.VoteAbstained />} defaultValue={vote?.abstained ?? 0} />
         <TextField name="entitled" numeric chars={6} label={<LocaleDrafts.VoteEntitled />} defaultValue={vote?.entitled} />
       </div>
-      <TextField name="minutes" label={<LocaleDrafts.VoteMinutes />} optional defaultValue={vote?.minutes ?? undefined} />
+      <TextField name="minutes" label={<LocaleDrafts.VoteMinutes />} optional most={MOST.note} defaultValue={vote?.minutes ?? undefined} />
       {consent ? <TextField name="agreedOn" type="date" since={consent.since} label={<LocaleDrafts.VoteAgreedOn by={consent.by} />} note={<LocaleDrafts.VoteAgreedOnNote />} optional chars={12} defaultValue={vote?.agreedOn ?? undefined} /> : null}
       <SaveButton>
         <LocaleDrafts.SaveVote />
@@ -111,7 +113,7 @@ export interface Settling {
   theirs: string | null
 }
 
-export function CatchUp({ action, conflicts }: { action: EditorAction; conflicts: readonly Settling[] }) {
+export function CatchUp({ action, conflicts, solid, beside }: { action: EditorAction; conflicts: readonly Settling[]; /** Where it is what to do next. */ solid: boolean; /** Other buttons, after it. */ beside?: ReactNode }) {
   return (
     <EditorForm action={action} quiet>
       {conflicts.map(({ at, title, mine, theirs }) => (
@@ -125,9 +127,12 @@ export function CatchUp({ action, conflicts }: { action: EditorAction; conflicts
           ]}
         />
       ))}
-      <SaveButton>
-        <LocaleDrafts.CatchUp />
-      </SaveButton>
+      <div className={styles.buttons}>
+        <IntentButton intent="catch-up" variant={solid ? 'solid' : undefined} size="md">
+          <LocaleDrafts.CatchUp />
+        </IntentButton>
+        {beside}
+      </div>
     </EditorForm>
   )
 }

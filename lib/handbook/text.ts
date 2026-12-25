@@ -165,6 +165,20 @@ export const textOf = (handbook: Handbook, path: string): string | undefined => 
   return undefined
 }
 
+/** What the thing in a file is called, by the first of the documents that has it. Nothing, for a file that is not one of several: the articles, or how the bylaws change. */
+export const nameOfFile = (path: string, sides: readonly Handbook[]): string | undefined => {
+  const [folder, file = ''] = path.split('/')
+  const id = file.replace(/\.json$/, '')
+  for (const handbook of sides) {
+    if (folder === 'policies' || folder === 'procedures' || folder === 'positions') {
+      if (Object.hasOwn(handbook[folder], id) && handbook[folder][id].title) return handbook[folder][id].title
+    } else if (folder === 'committees' || folder === 'affiliations' || folder === 'affiliates' || folder === 'origins') {
+      if (Object.hasOwn(handbook[folder], id) && handbook[folder][id].name) return handbook[folder][id].name
+    }
+  }
+  return undefined
+}
+
 /** Files that list everything there is: the articles, the chapters, and where the documents disagree with themselves. */
 const LISTS = new Set(['bylaws/articles.json', 'pnp/chapters.json', INCONSISTENCIES])
 

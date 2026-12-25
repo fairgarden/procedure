@@ -199,6 +199,10 @@ error-unanswered = Their site did not take the signature, so nothing is signed. 
 error-unknown-key = Their site does not know the key that this one signs with now. An officer of each meets, and they confirm each other: see “Confirm Each Other in Person”.
 error-signs-there = They have a site of their own, and sign there. Nobody writes it down for them here.
 error-unknown = Something went wrong. Try again.
+# Where the browser had no answer from the site: most likely it never got there, and it can have.
+error-not-sent = There was no answer, so it may not have got through. Check your connection, and try again. What you wrote is here until you load the page again.
+# Where the site has been updated while the page was open, which can then send it nothing any more.
+error-outdated = This site has been updated since you opened this page, so nothing can be sent from it any more. Copy what you wrote, then load the page again.
 
 ## Any form, and what went wrong with it
 
@@ -485,6 +489,7 @@ also-read = Also read from these words
 used-in = Used in
 not-used = No procedure uses it yet.
 
+# Over the list of a document's articles or chapters, beside it or pinned over it; and the link up to that list, without JavaScript.
 contents = Contents
 # A table of what "a third of the members" comes to, for groups of a few sizes.
 in-numbers = What that comes to in groups of different sizes
@@ -665,9 +670,8 @@ who-does-what = Who does what
 
 print-note = Your browser prints this, or saves it as a PDF.
 print-page = Print This
-print-back-bylaws = Back to the bylaws
-print-back-procedures = Back to the policies and procedures
-print-back-version = Back to version { $number }
+# The version that is being printed, among the pages over a page for paper: Past versions, and then this, which goes to it.
+print-back-version = Version { $number }
 print-draft = Draft, not in force
 print-chapter = Print this chapter
 # The title of one chapter printed by itself: "Founding agreement of Maple Street Garden".
@@ -738,7 +742,6 @@ signing-whole-now = Read all of it, with what changed
 signing-title = What is signed
 signing-read = Read or download what was signed
 signing-print = Print it, or save a PDF to send
-signing-back = Back to the policy
 signing-between = Between { $us } and { $them }.
 signing-to-sign = To be signed by both sides.
 signing-change-to-sign = What changed since both sides last signed, to be signed by both.
@@ -862,5 +865,36 @@ program-run-by = Run by the { $committee }
 program-run-by-nobody = Run by the executive committee
 # { $often } is in the documents' own words: "every week from May to October".
 program-held = Held { $often }
-# The way back from any page of a draft, and from a draft on paper.
-back-to-draft = Back to the draft
+
+## Where a page is, over its title
+
+# What the row of links to the pages over this one is called, to somebody who cannot see it.
+trail = Where this page is
+# The button that shows the levels left out of that row, where there are too many for one line.
+trail-more = More levels
+
+## What a rule is about, on its own page
+
+# Each is a small label beside the rule's number: which of six subjects it is one of.
+subject-running = How the group is run
+subject-money = Money
+subject-people = People
+subject-programs = Programs and events
+subject-places = Safety and places
+subject-records = Records
+
+## While a page is on its way
+
+# Said aloud, where a page takes more than a second to come. Nobody sees it.
+loading-page = Loading the page…
+# Said aloud, where the answer to what somebody asked of a policy takes more than a second. Nobody sees it.
+answer-coming = Working out the answer…
+# Under the title of the list of drafts, there from the moment it is asked for.
+drafts-lede = A draft changes nothing until it is adopted. Work on it for as long as it takes.
+# The title of the list of drafts that are over, and what is under it, there from the moment it is asked for.
+drafts-finished-title = Finished drafts
+drafts-finished-lede = Every draft that was adopted, or given up.
+# Under the title of the list of past versions, there from the moment it is asked for.
+versions-lede = Every version that has been in force, and what each one changed.
+# Under the title of the page of apps, there from the moment it is asked for.
+apps-lede = Each app goes by your documents. Here is who looks after it, and whether it can write drafts for you.

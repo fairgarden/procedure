@@ -30,13 +30,7 @@ export default async function AskPage({ params, searchParams }: PageProps & { se
   }
   return (
     <Page
-      eyebrow={
-        policy ? (
-          <Link href={`/policies/${policy.id}`}>
-            <Reference home={homesOf(handbook).get(policy.id)} />
-          </Link>
-        ) : undefined
-      }
+      trail={policy ? [{ label: <Locale.AskAgent />, href: '/ask' }, { label: policy.title, href: `/policies/${policy.id}` }] : undefined}
       title={policy ? <Locale.AskAgentAbout title={policy.title} /> : <Locale.AskAgent />}
       lede={<Locale.AskAgentLede />}
     >

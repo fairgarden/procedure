@@ -39,11 +39,7 @@ export default async function AppPage({ params, searchParams }: Props) {
 
   return (
     <Page
-      eyebrow={
-        <Link href="/apps">
-          <Locale.NavApps />
-        </Link>
-      }
+      trail={[{ label: <Locale.NavApps />, href: '/apps' }]}
       title={complete || nothing ? <LocaleApps.AppName app={name} name={called} /> : <LocaleApps.LetTitle app={name} name={called} />}
     >
       {!theirs ? (

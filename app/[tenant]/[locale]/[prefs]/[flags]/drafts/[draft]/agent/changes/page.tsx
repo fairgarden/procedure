@@ -4,7 +4,7 @@ import { Alert } from '@fairgarden/design/feedback/alert'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import { PasteReply, TakeReply } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/AgentForms'
-import { BackToDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BackToDraft'
+import { trailOf } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/trail'
 import { ToFix } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Checks'
 import { pasteReply, takeReply } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { tellAgent } from '@fairgarden/procedure/lib/agent/findings'
@@ -34,7 +34,7 @@ export default async function AgentChangesPage({ params }: { params: Promise<Dra
   const { reply, before, after, state, report, bare, findings, over } = found
   const ready = findings.length === 0
   return (
-    <Page eyebrow={<BackToDraft draft={draft} />} title={<LocaleDrafts.AgentChanges />} lede={<LocaleDrafts.AgentChangesLede />}>
+    <Page trail={trailOf(draft, { label: <LocaleDrafts.Agent />, href: `/drafts/${draft.id}/agent` })} title={<LocaleDrafts.AgentChanges />} lede={<LocaleDrafts.AgentChangesLede />}>
       {reply.summary ? (
         <Stack tight>
           <p>

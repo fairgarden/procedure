@@ -5,6 +5,7 @@ import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[fla
 import { BasicForm, TimeZoneHere } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BasicForm'
 import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
 import { startFirst, startFirstWith } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
+import { DRAFTS } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/trail'
 import { inForce } from '@fairgarden/procedure/lib/drafts'
 import { firstQuestions } from '@fairgarden/procedure/lib/handbook/first'
 import { asTheyAre } from '@fairgarden/procedure/lib/kept'
@@ -25,7 +26,7 @@ export default async function FirstDraftPage({ params }: PageProps) {
   if (adoption) redirect(href('/drafts', place))
   const title = await LocaleDrafts.FirstDraftTitle.text()
   return (
-    <Page title={<LocaleDrafts.First />} lede={<LocaleDrafts.FirstLede />}>
+    <Page trail={[DRAFTS]} title={<LocaleDrafts.First />} lede={<LocaleDrafts.FirstLede />}>
       {standing.drafts ? (
         <BasicForm questions={firstQuestions(await asTheyAre(site, handbook))} currency={handbook.organization.currency} action={startFirst.bind(null, place, title)} submit={<LocaleDrafts.FirstWrite />}>
           <TimeZoneHere />

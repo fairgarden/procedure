@@ -1,0 +1,9 @@
+/* As tall as a list of tabs, with its rule, however many there are: those there is no room for are cut off, as a list of tabs puts them away. */
+.tabs {
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: var(--size-px-5);
+  box-sizing: border-box;
+  block-size: calc(var(--fgd-size-hit) + var(--border-size-1));
+}

@@ -1,3 +1,4 @@
+import { withLines } from './line-ends.ts'
 import { readNumber } from '../forms/fields.ts'
 import type { Handbook, Id, Said } from './model.ts'
 
@@ -123,7 +124,7 @@ export const readAnswers = (questions: readonly Question[], given: (id: Id) => u
     if (!question) throw new Error(`There is no ${kind} question ${id}`)
     return question
   }
-  const line = (value: unknown, most: number) => (typeof value === 'string' ? value.trim().slice(0, most) : '')
+  const line = (value: unknown, most: number) => (typeof value === 'string' ? withLines(value).trim().slice(0, most) : '')
   return {
     choice(id) {
       const { options, value } = of(id, 'choice')

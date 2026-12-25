@@ -1,5 +1,7 @@
 import { Fragment } from 'react'
 import type { Metadata } from 'next'
+import { Link as TextLink } from '@fairgarden/design/actions/link'
+import { ActivityFeed, ActivityItem } from '@fairgarden/design/content/activity'
 import { Badge } from '@fairgarden/design/feedback/badge'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { LocaleVersions } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/versions/_locales'
@@ -8,12 +10,12 @@ import { deliveredTo } from '@fairgarden/procedure/lib/deliveries'
 import { adoptionCount, adoptionsOf, inForce } from '@fairgarden/procedure/lib/drafts'
 import type { ChangeKind } from '@fairgarden/procedure/lib/handbook/files'
 import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
+import { Link } from '@fairgarden/procedure/lib/link'
 import { pagesIn, pagingOf } from '@fairgarden/procedure/lib/paging'
 import { namesOf } from '@fairgarden/procedure/lib/people'
 import { BY_REPOSITORY } from '@fairgarden/procedure/lib/repository'
-import { Note, Page } from '@fairgarden/procedure/lib/ui/Page'
+import { Note, Page, Stack } from '@fairgarden/procedure/lib/ui/Page'
 import { Pages } from '@fairgarden/procedure/lib/ui/Pages'
-import { Row, Rows } from '@fairgarden/procedure/lib/ui/Rows'
 import { readerOf, type PageProps } from '@fairgarden/procedure/lib/viewer'
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -37,7 +39,7 @@ function Counts({ added, changed, removed }: Record<ChangeKind, number>) {
 
 const A_PAGE = 25
 
-/** Every version that has been in force, the latest first, and how much each one changed. */
+/** Every version that has been in force, the latest first: who adopted it, when, and how much it changed. */
 export default async function VersionsPage({ params, searchParams }: PageProps & { searchParams: Promise<{ page?: string }> }) {
   const { site } = await readerOf(params, '/versions')
   const count = await adoptionCount(site.tenant)
@@ -47,38 +49,51 @@ export default async function VersionsPage({ params, searchParams }: PageProps &
   const { organization } = handbook
   const names = await namesOf(site.tenant, versions.map(({ adoptedBy }) => adoptedBy).filter((by) => by !== BY_REPOSITORY), await Locale.Unnamed.text())
   return (
-    <Page title={<Locale.Versions />} lede={<LocaleVersions.VersionsLede />}>
+    <Page title={<Locale.Versions />} lede={<Locale.VersionsLede />}>
       {versions.length > 0 ? (
-        <Rows>
-          {versions.map(({ number, title, adoptedAt, adoptedBy, changed }) => (
-            <Row
-              key={number}
-              level={2}
-              href={`/versions/${number}`}
-              title={
-                <>
-                  <LocaleVersions.Version number={number} />: {adoptedBy === BY_REPOSITORY ? <Locale.VersionFromRepositoryTitle /> : title}
-                </>
-              }
-              meta={
-                <>
-                  {number === adoption?.number ? (
-                    <Badge status="success">
-                      <LocaleVersions.InForceNow />
-                    </Badge>
-                  ) : null}{' '}
-                  {adoptedBy === BY_REPOSITORY ? (
-                    <LocaleVersions.VersionFromRepository date={localTo(organization, adoptedAt)} />
-                  ) : (
-                    <LocaleVersions.VersionAdopted date={localTo(organization, adoptedAt)} name={names.get(adoptedBy) ?? adoptedBy} />
-                  )}
-                </>
-              }
-            >
-              {number === 1 ? <LocaleVersions.VersionFirst /> : <Counts {...changed} />}
-            </Row>
-          ))}
-        </Rows>
+        <ActivityFeed aria-label={await LocaleVersions.VersionsHistory.text()}>
+          {versions.map(({ number, title, adoptedAt, adoptedBy, changed }) => {
+            const byRepository = adoptedBy === BY_REPOSITORY
+            const { value, timeZone } = localTo(organization, adoptedAt)
+            return (
+              <ActivityItem
+                key={number}
+                // One that an update of the site brought was adopted by nobody here: its title says so.
+                actor={byRepository ? undefined : (names.get(adoptedBy) ?? adoptedBy)}
+                time={
+                  <time dateTime={value.toISOString()}>
+                    <LocaleVersions.InForceFromDate date={{ value, timeZone }} />
+                  </time>
+                }
+                detail={
+                  <Stack row>
+                    {number === adoption?.number ? (
+                      <Badge status="success">
+                        <LocaleVersions.InForceNow />
+                      </Badge>
+                    ) : null}
+                    {number === 1 ? (
+                      <LocaleVersions.VersionFirst />
+                    ) : (
+                      <TextLink render={<Link href={`/versions/${number}#changed`} />}>
+                        <Counts {...changed} />
+                      </TextLink>
+                    )}
+                  </Stack>
+                }
+              >
+                {byRepository ? null : (
+                  <>
+                    <LocaleVersions.DidAdopt />{' '}
+                  </>
+                )}
+                <TextLink render={<Link href={`/versions/${number}`} />}>
+                  <LocaleVersions.Version number={number} />: {byRepository ? <Locale.VersionFromRepositoryTitle /> : title}
+                </TextLink>
+              </ActivityItem>
+            )
+          })}
+        </ActivityFeed>
       ) : (
         <Note>
           <LocaleVersions.NoVersions />

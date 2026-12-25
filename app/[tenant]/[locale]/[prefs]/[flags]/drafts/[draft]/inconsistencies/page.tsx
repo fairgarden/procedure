@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
-import { BackToDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BackToDraft'
+import { trailOf } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/trail'
 import { settleInconsistency } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { editorOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
 import { baseHandbook } from '@fairgarden/procedure/lib/drafts'
@@ -29,7 +29,7 @@ export default async function DraftInconsistenciesPage({ params }: { params: Pro
   const open = inconsistenciesOf(handbook)
   const settled = settledSince(handbook, await baseHandbook(draft))
   return (
-    <Page eyebrow={<BackToDraft draft={draft} />} title={<LocaleDrafts.DraftInconsistencies />} lede={<LocaleDrafts.DraftInconsistenciesLede />}>
+    <Page trail={trailOf(draft)} title={<LocaleDrafts.DraftInconsistencies />} lede={<LocaleDrafts.DraftInconsistenciesLede />}>
       {open.length === 0 ? (
         <>
           <Note>{settled.length > 0 ? <LocaleDrafts.InconsistenciesAllResolved /> : <Locale.InconsistenciesNone />}</Note>

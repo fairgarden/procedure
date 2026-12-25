@@ -2,6 +2,18 @@
 
 ## 0.1.0-alpha.8
 
+- A draft's page leads with what it still takes before it can be adopted, and the one next step. Under that it has three tabs: Overview, Changes and History. Its settings are a page of their own ([#22](https://github.com/fairgarden/procedure/pull/22))
+- People can comment on what a draft changes: on the words they select, or on a whole paragraph by the button beside it. Commented words are highlighted, on paper too. Pressing them opens what was said in a panel beside the page, or at the foot of the window on a phone. History shows each comment with its lines and a link to the place. A comment stays with its paragraph for as long as that reads the same ([#22](https://github.com/fairgarden/procedure/pull/22))
+- Every page under another has a breadcrumb. The bylaws and the policies and procedures list their contents beside them, or in a line over them where there is no room. A link to another rule shows a card with its title and first words ([#22](https://github.com/fairgarden/procedure/pull/22))
+- While the next page is on its way, something in its shape stands in for it, so nothing moves when it arrives ([#22](https://github.com/fairgarden/procedure/pull/22))
+- What a draft has written so far is a tree, the saved versions are a dated list, and a rule's subject and a committee's kind are tags ([#22](https://github.com/fairgarden/procedure/pull/22))
+- Pages have the same margin at both sides. Where JavaScript is off the menu opens, a document's contents are a list over it, and commenting goes through a page with a form. A draft's page prints every tab ([#22](https://github.com/fairgarden/procedure/pull/22))
+- In a draft's history a settled comment is folded to who settled it, and a comment shows one paragraph on each side of what it is about, with the rest a press away ([#22](https://github.com/fairgarden/procedure/pull/22))
+- "New", "Changed" and "Removed" have a color each, as do a settled comment and what a rule's examples come to ([#22](https://github.com/fairgarden/procedure/pull/22))
+- A form that never got through, for a lost connection or an update to the site, leaves the page as it was and says so, with what was typed still in it. Before, the whole page gave way to an error. A refusal that is out of sight is also said in a notice ([#22](https://github.com/fairgarden/procedure/pull/22))
+- Fixed: a half-written review was emptied when somebody else's review arrived ([#22](https://github.com/fairgarden/procedure/pull/22))
+- Takes design 0.1.0-alpha.9: its App Layout in place of the documentation layout, and its tools for commenting on a text in place of the app's own ([#22](https://github.com/fairgarden/procedure/pull/22))
+
 ## 0.1.0-alpha.7
 
 - A draft's page shows who started it, who is working on it and when it was sent for review under its title, with its state beside it. A past version says who adopted it, and links to the draft it was written in ([#20](https://github.com/fairgarden/procedure/pull/20))

@@ -20,11 +20,11 @@ const SAID: Record<ListedStanding, ReactNode> = {
 }
 
 /** The box beside an item of a checklist: ticked, half filled while it is being drafted, crossed through, or empty. What it says is written out for someone who hears it. */
-function Box({ standing }: { standing: ListedStanding }) {
+function Box({ standing, said = SAID[standing] }: { standing: ListedStanding; said?: ReactNode }) {
   return (
     <span className={styles.box} data-standing={standing}>
       {standing === 'settled' ? <Icon name="check" weight="emphasis" /> : standing === 'unneeded' ? <Icon name="remove" /> : null}
-      <span className={styles.said}>{SAID[standing]}</span>
+      <span className={styles.said}>{said}</span>
     </span>
   )
 }
@@ -33,6 +33,7 @@ export function Item({
   href,
   title,
   standing,
+  said,
   meta,
   action,
   children,
@@ -41,6 +42,8 @@ export function Item({
   title: ReactNode
   /** On a checklist, whether it is checked off. */
   standing?: ListedStanding
+  /** What its box says to somebody who hears it, where the title is not of a thing to check off: “Not yet: Some checks do not pass” would say the opposite. */
+  said?: ReactNode
   meta?: ReactNode
   /** A form of its own, under it: what it says when it is refused takes the whole width. Or the count of a vote, which is no sentence. */
   action?: ReactNode
@@ -48,7 +51,7 @@ export function Item({
 }) {
   return (
     <li className={standing ? styles.checked : styles.item}>
-      {standing ? <Box standing={standing} /> : null}
+      {standing ? <Box standing={standing} said={said} /> : null}
       <div className={styles.text}>
         <p className={styles.title}>{href ? <TextLink render={<Link href={href} />}>{title}</TextLink> : title}</p>
         {children ? <p className={styles.about}>{children}</p> : null}

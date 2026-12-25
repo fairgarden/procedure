@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import { Button } from '@fairgarden/design/actions/button'
 import { Alert } from '@fairgarden/design/feedback/alert'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
-import { BackToDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BackToDraft'
+import { trailOf } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/trail'
 import { BasicForm } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BasicForm'
 import { writeStarter } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { editorOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
@@ -74,7 +74,7 @@ export default async function StarterPage({ params }: Props) {
     ) : null
   return (
     <Page
-      eyebrow={<BackToDraft draft={draft} />}
+      trail={trailOf(draft, { label: <LocaleDraft.StartersTitle />, href: `/drafts/${draft.id}/starters` })}
       title={about.title}
       lede={about.description}
     >

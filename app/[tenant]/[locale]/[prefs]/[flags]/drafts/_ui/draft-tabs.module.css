@@ -1,0 +1,34 @@
+/* The page keeps its parts apart by itself: this is one of them. */
+.panel {
+  margin-block-start: 0;
+}
+
+/* What the page is laid out as, again for the part of it that is in view. */
+.inside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-7);
+}
+
+/* The first of a part is right under the line the tabs stand on. */
+.inside > section:first-child {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
+/* For a link to all of it: with the tabs over it, which say where somebody has come to. */
+.panel {
+  scroll-margin-block-start: calc(var(--fgd-size-hit) + var(--size-px-3));
+}
+
+.name {
+  display: none;
+}
+
+/* On paper the design system has a label over each. */
+@media screen and (scripting: none) {
+  .name {
+    display: block;
+    margin-block-end: var(--size-px-5);
+  }
+}

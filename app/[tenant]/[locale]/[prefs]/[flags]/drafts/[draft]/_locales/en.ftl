@@ -63,9 +63,7 @@ agent-before = In the draft now
 agent-after = From your agent
 
 ## One draft
-draft = Draft
 edit-details = About this draft
-edit-details-note = Its title, why, who is working on it, and when it takes effect.
 effective-on = When does it take effect?
 effective-on-note = Left empty, as soon as it is adopted. It is a part of what people agree to, so changing it starts the review over.
 save-details = Save
@@ -76,7 +74,6 @@ next = What is next
 next-nothing = Nothing is written yet. Pick something from the checklist, and answer a few questions about it.
 next-more = Everything is kept as you go. Add whatever else your group needs, and send it for review when it says what you mean.
 next-done = Everything in this milestone is written. Read it over, and send it for review. What comes after can wait for a draft of its own.
-next-fix = A few things have to be put right before anybody else reads it:
 # { $title } is an item of the checklist.
 # A draft of a group that has something in force: what it changes comes before what it could add.
 next-change = Nothing is changed yet. What is in force stays as it is until this draft is adopted.
@@ -127,6 +124,9 @@ so-far-note = { $procedures ->
     [one] { $policies } rule
    *[other] { $policies } rules
   }, to open and change.
+# The folders of the draft's documents, and the one for what is in neither of them.
+so-far-loose = In no article or chapter yet
+so-far-untitled = Without a title yet
 by-hand = Write by hand
 by-hand-note = A procedure step by step, the bylaws word for word, positions and committees, and chapters.
 checklist-all = The whole checklist
@@ -202,8 +202,7 @@ repository-structure = These are kept in the repository, and are changed there: 
 public-draft = This changes something public, so anybody can read this draft too, as you write it.
 # The same, where only some people can read what it changes.
 protected-draft = This changes something protected. Whoever can see the files this site is built from can read this draft too, as you write it.
-# Over a draft that cannot go to the repository by itself. Before a list of what it goes by, each by its name.
-needs-title = This goes by something that is kept only here
+# Over a list of what a draft goes by that is kept only here, each by its name.
 needs-note = What this changes is kept with the files this site is built from, and has to work there by itself. It goes by what is listed here, which was adopted on this site and is not there. Nothing more of this draft is sent until that is.
 needs-public = Anybody can read what is there.
 needs-protected = Whoever can see those files could read it from then on.
@@ -216,8 +215,6 @@ needs-more = { $count ->
 needs-send = Put Them There Too
 for-keepers-note = Where this is in the repository.
 repository-local = What you ask of your local groups is kept in the repository, and is changed there.
-no-procedures-yet = No procedures yet. What is one thing your group does again and again?
-no-policies-yet = No policies yet. They come out of the steps of a procedure.
 new-procedure = A procedure, step by step
 new-procedure-title = What happens?
 new-procedure-example = Someone asks to join
@@ -232,6 +229,125 @@ delete-yes = Delete It
 delete-keep = Keep It
 delete-procedure = Delete This Procedure
 delete-policy = Delete This Policy
+
+## The parts of a draft's page, and whether the draft can go forward
+
+# The names of the tabs under a draft's title: what is in it and what it still takes, all that it changes of what is in force, and what was said and saved.
+tab-overview = Overview
+tab-changes = Changes
+tab-history = History
+# The button beside its title, and the page it leads to: what is done to the draft itself.
+settings = Settings
+# What the row of those is called, to somebody who cannot see it.
+tabs-label = Parts of this draft
+# The button that shows the ones there is no room for.
+tabs-more = More
+# Over a line for each thing that counts, ticked or not: whether a draft can be sent for review, or adopted.
+ready-to-send = Ready to send for review
+not-ready-to-send = Not ready to send yet
+ready-to-adopt = Ready to adopt
+not-ready-to-adopt = Not ready to adopt yet
+# Before one of those lines, to somebody who cannot see its box: ticked, and empty beside something that is wrong. Beside one still to come, it is “Not yet:”.
+row-in-order = In order:
+row-in-the-way = In the way:
+# Those lines, on a draft that is being written.
+row-things = { $count ->
+    [one] One thing is written or changed
+   *[other] { $count } things are written or changed
+  }
+row-errors = { $count ->
+    [0] Nothing in it is left unfinished
+    [one] One thing has to be put right
+   *[other] { $count } things have to be put right
+  }
+row-up-to-date = It is up to date with what is in force
+row-behind = Something has been adopted since this was started
+# Under the line before it: changed in the draft, and in what was adopted since.
+row-conflicts = { $count ->
+    [one] One thing was changed in both.
+   *[other] { $count } things were changed in both.
+  }
+# The same line, where nothing was.
+row-behind-about = Catching up takes it in. Nothing you wrote is lost.
+row-needed = { $count ->
+    [one] It goes by something that is kept only here
+   *[other] It goes by { $count } things that are kept only here
+  }
+# On one in review. How many people have said something of the version there is, and how many of them ask for changes.
+row-words = { $people ->
+    [one] One person has said what they think
+   *[other] { $people } people have said what they think
+  }{ $asking ->
+    [0] , and nobody asks for changes
+    [one] , and one asks for changes
+   *[other] , and { $asking } ask for changes
+  }
+row-checks-stale = The checks have to be run again
+row-unsent = It has been changed since it was sent for review
+# On one that everybody has agreed to, which is in force once the site it is kept with has been updated.
+row-agreed = Everyone it takes has agreed to it
+row-in-force = This site has been updated with it
+# Before what is not in the way, each a link.
+worth-a-look = Worth a look:
+also-behind = Something has been adopted since
+# Under those lines, over the button that does it.
+next-fix-first = { $count ->
+    [one] Put It Right
+   *[other] Put the First One Right
+  }
+next-save = Save what you have as a version, and then catch up.
+next-save-first = Save a Version First
+next-see-checks = See What Does Not Pass
+# Where somebody asked for changes, to whoever is writing it.
+next-answer = Read what was asked for, change it, and send it again.
+next-answer-go = See What Was Said
+next-review = Read what it changes, and say what you think at the end of that.
+next-review-go = Give Your Review
+next-vote = Once the meeting has been held, write down how the vote went.
+next-vote-go = Write Down the Vote
+# Where the vote that was written down did not get enough votes for it.
+next-vote-again = The vote that was written down is not enough to adopt it. If it is voted on again, write down how that went.
+next-vote-again-go = Write Down Another Vote
+# The same, before the button that takes it out of review: to an officer who also works on it, after the lines above.
+next-vote-again-change = Or change it first, and send it for review again.
+# Where it was held too soon, or with too few there, and not for being voted down: its line, over this, says which. How many were for it is not said, since that depends on their own rule, which can ask for a number of votes, or for a share of them.
+next-vote-over = It was not voted down, but that vote does not count, for the reason above. Once it has been voted on again, and counts, write down how that went.
+# Where it did not get enough, to somebody who works on it and is no officer.
+next-change-again = The vote that was written down is not enough to adopt it. Change it so that more people can agree to it, and send it for review again.
+# Where the members have voted for it, and { $by }, another organization, has to agree in writing.
+next-consent = Once { $by } has agreed to it in writing, write down the day.
+next-consent-go = Write It Down
+# In review, where what it changed is as it was, or is in force already. Before the button that takes it out of review.
+next-take-back = Nothing is left in it for anybody to agree to. Take it out of review, and go on with it when there is something to change.
+# Where there is nothing for somebody to do: whom it waits for. { $group } is such as “the executive committee”.
+waits-approval = There is nothing for you to do now. It waits for { $group }.
+waits-meeting = There is nothing for you to do now. It waits for the meeting, and for an officer to write down how the vote went.
+# The same.
+waits-vote-over = There is nothing for you to do now. It was not voted down, but that vote does not count, for the reason above. It waits to be voted on again, and for an officer to write down how that went.
+# Where too few were for it in the vote that was written down. { $name } is who started it.
+waits-vote-again = There is nothing for you to do now. The vote that was held is not enough to adopt it. It waits for another vote, or for { $name }, or whoever is working on it, to change it.
+waits-notice = There is nothing for you to do now. Everyone who votes has it in front of them until { DATETIME($date, dateStyle: "long") }.
+waits-consent = There is nothing for you to do now. It waits for { $by } to agree to it in writing.
+waits-day = There is nothing for you to do now. An officer can adopt it from { DATETIME($date, dateStyle: "long", timeZone: "UTC") }.
+# { $name } is who started it.
+waits-writer = There is nothing for you to do now. It waits for { $name }, or whoever is working on it.
+waits-checks = There is nothing for you to do now. It waits for the checks to be run again.
+waits-nothing = There is nothing for you to do now.
+need-vote-count = { $inFavor } for, { $against } against, { $abstained } abstained.
+# Over how the members voted, further down.
+the-vote = The vote
+# In review, before the button that takes in what was adopted since.
+behind-in-review = Something has been adopted since this was sent. It can be adopted all the same, on top of that. Catching up instead takes it out of review, and everyone says again what they think.
+# The same, where it cannot.
+settle-in-review = This takes it out of review: send it again once you have chosen.
+# One of a draft's facts, under its title: the committee it was left to.
+referred-to = Referred to
+# Folded away under what was said of the version there is now.
+said-earlier = { $count ->
+    [one] One thing said of an earlier version
+   *[other] { $count } things said of earlier versions
+  }
+said-none-yet = Nobody has said anything of it as it is now.
 
 ## Saving a version
 unsaved-title = You have changes that are not in a saved version
@@ -273,7 +389,6 @@ conflicts-found = { $count ->
 
 ## Catching up with what has been adopted since
 behind-title = The documents have moved on
-behind-note = Something has been adopted since this draft was started or last caught up.
 catch-up = Catch Up
 settle-title = Both changed the same thing
 settle-note = Choose which to keep. Nothing is lost: each version stays in the history.
@@ -282,13 +397,12 @@ keep-theirs = What is in force
 nothing-there = Taken out
 
 ## Review and adopting
-review = In review
-review-note = Everyone can read it now. This is what it still takes:
 review-ready = It has everything it takes. Once an officer adopts it, it is in force for everyone.
+# The same, where what it changes is kept with the files the site is built from.
+review-ready-repository = It has everything it takes. Once an officer agrees to it, it goes to the files this site is built from, and it is in force once the site has been updated with it.
 review-ready-officer = It has everything it takes. You can put it in force now.
 review-ready-officer-repository = It has everything it takes. You can agree to it now: it is in force once the site has been updated with it.
 ask-for-review = Send It for Review
-changed-since-sent = It has been changed since it was sent, and the others do not see that yet.
 send-changes = Send the Changes
 take-back = Take It Out of Review
 take-back-fold = Take it out of review
@@ -317,8 +431,8 @@ need-notice = { $days ->
 need-notice-until = Until { DATETIME($date, dateStyle: "long") }
 need-notice-waived = Not needed: enough of everyone who votes was for it
 need-notice-starts = Starts when it is put in review
-need-effective = It says when it takes effect
-need-effective-on = An officer can put it into force from { DATETIME($date, dateStyle: "long", timeZone: "UTC") }
+need-effective = The day it takes effect
+need-effective-on = An officer can adopt it from { DATETIME($date, dateStyle: "long", timeZone: "UTC") }
 need-vote = A vote at a meeting, since it changes the bylaws
 need-vote-none = Not written down yet
 need-vote-lost = It did not get enough votes.
@@ -336,7 +450,7 @@ need-consent-on = On { DATETIME($date, dateStyle: "long", timeZone: "UTC") }
 need-consent-none = Written down with the vote, once it has
 need-objections = { $names } asked for changes
 your-review = Your review
-review-only-comment = Anyone can say what they think. Approving it is for those named above.
+review-only-comment = Anyone can say what they think. Whose approval it takes is in the overview.
 review-again = You approved it. Add a comment
 approve = Approve
 ask-for-changes = Ask for Changes
@@ -351,6 +465,8 @@ did-comment = commented
 did-approve-earlier = approved an earlier version
 did-changes-earlier = asked for changes to an earlier version
 did-comment-earlier = commented on an earlier version
+# The same, of a comment on some lines of what the draft changes. { $part } is what they are in: “Dues”, or “The articles of the bylaws”.
+did-comment-on = commented on { $part }
 said-when = { DATETIME($date, dateStyle: "medium", timeStyle: "short") }
 record-vote = Write down how the vote went
 vote-date = The meeting was on
@@ -389,14 +505,122 @@ adopted-sign = Sign “{ $title }”
 adopted-see-agreement = See “{ $title }”
 adopted-see = See What It Changed
 closed-title = This draft was given up
-what-changes = What it changes
-# The button that opens it.
-see-changes = See What It Changes
 changes-nothing = Nothing yet.
-before = In force
+# Over everything a draft in review changes, for whoever has gone on changing it since.
+changes-unsent = This is what was sent for review. What you have changed since is here once you send that too.
 after = In this draft
 # The same side, where it is what the members were told of rather than what is in force.
 as-announced = As announced
+
+## Comments on particular lines of what a draft changes
+
+# Over everything a draft changes, for whoever may comment on it: what the row with the button that does it is called, to somebody who cannot see it; and beside that button, until some words are selected.
+comment-tools = Selected words
+comment-hint = Select words to comment on them, or press the button beside a paragraph.
+# In place of all that, for somebody whose browser has no JavaScript.
+comment-no-script = To comment on a paragraph, press the button beside it.
+# What that button is called, to somebody who cannot see it. { $words } are the first words of the paragraph.
+comment-on = Comment on “{ $words }”
+# The form, under the paragraph or on a page of its own.
+comment-body = Your comment
+# Over a choice of how many paragraphs it is about: the one it was started from, or on through one of the next few.
+comment-reach = It is about
+comment-reach-this = This paragraph
+# In the panel, where the paragraph is not shown over it: by its first words.
+comment-reach-itself = “{ $words }”
+comment-reach-through = This one, through “{ $words }”
+comment-post = Post Comment
+# Under the box, where somebody else changed the draft while it was written: with the paragraph it is about still there, which can be another one of them than it was; with that changed as well, or gone, in the panel over the page; and the same on a page that has the form by itself.
+comment-changed-meanwhile = Somebody changed this draft while you were writing, so your comment is not posted yet. Look at what it is about now, and post it again if it still holds.
+comment-adrift = This paragraph was changed while you were writing, so your comment is not posted. Press the button beside the paragraph it is about now, or select its words. What you wrote goes with you.
+comment-adrift-page = This paragraph was changed while you were writing, so your comment is not posted. Copy what you wrote, go back to the changes, and press the button beside the paragraph it is about now.
+# Over why, where it was refused once the box it was written in had been closed, or can be posted no more: a comment, or a reply to one. Under it, where it was a comment on a draft that somebody changed.
+comment-not-posted = What you wrote was not posted
+comment-not-posted-changed = Somebody changed this draft while you were writing. What you wrote is there when you press the button beside a paragraph.
+# After why nothing more can be said of a draft, with a box that has what somebody was writing.
+comment-to-copy = Copy what you wrote if you want to keep it: it goes when you close this.
+# In a notice, where the page has gone on to something else by the time it is there.
+comment-posted = Your comment is posted
+comment-reply-posted = Your reply is posted
+# On the button, for that and for a reply, while it is on its way.
+comment-posting = Posting…
+# The title of the page with the form by itself, and under it what the paragraph is in.
+comment-page = Comment on a paragraph
+comment-page-on = From { $part }
+# Beside a paragraph that somebody has commented on: to the first of those, among what people said.
+comments-on-it = { $count ->
+        [one] One comment
+       *[other] { $count } comments
+    }
+# In place of the hint once some words are selected, and read out; and where they are more paragraphs than { $most }.
+comment-offered = You can comment on what you selected.
+comment-too-much = That is too much to comment on at once. Select { $most } paragraphs or fewer.
+# Read out before words that somebody has commented on, wherever they are marked among what the draft changes.
+comment-marked = Commented on:
+# Over the form for a comment, and over what was said of some words.
+comment-new = New comment
+comments-here = { $count ->
+        [one] What was said here
+       *[other] What was said here, { $count } times
+    }
+# The button that closes that, which is a cross.
+comment-close = Close
+# Under a comment: to answer it, which opens a form.
+comment-reply = Reply
+comment-reply-body = Your reply
+comment-reply-post = Post Reply
+# Under a comment: to say that it has been dealt with, and to say that it has not after all.
+comment-settle = Mark as Settled
+comment-open-again = Open It Again
+# Under the box for a reply, to somebody who goes to mark the comment as settled with a reply half written.
+comment-answer-first = Post your reply first, or clear it. Then you can mark this as settled.
+# In the list of what people said: beside a comment that has been settled, and under that, on the button that shows the rest of it.
+comment-settled = Settled
+comment-settled-by = { $name } marked this as settled.
+# There, over and under the paragraphs that a comment is on, with the nearest to them: the buttons that show those further off, and put them away again.
+comment-show-before = { $count ->
+        [one] Show the paragraph before
+       *[other] Show the { $count } paragraphs before
+    }
+comment-hide-before = { $count ->
+        [one] Hide the paragraph before
+       *[other] Hide the { $count } paragraphs before
+    }
+comment-show-after = { $count ->
+        [one] Show the paragraph after
+       *[other] Show the { $count } paragraphs after
+    }
+comment-hide-after = { $count ->
+        [one] Hide the paragraph after
+       *[other] Hide the { $count } paragraphs after
+    }
+# Over a comment, and over the box for one: which words it is on, as they were selected, or the first of the paragraph.
+comment-on-words = On the words “{ $words }”
+# Read out before the words that a comment is on, which are marked among the paragraphs around them.
+comment-chosen = What the comment is about:
+# Under a comment in the list of what people said: to those paragraphs, among everything the draft changes.
+comment-see-there = See it in the changes
+# The other way: under a comment beside the words it is on, to the same in that list.
+comment-see-history = See it in the history
+# In its place, where any of them reads another way now, or is there no more.
+comment-changed-since = { $count ->
+        [one] This paragraph has been changed since.
+       *[other] These paragraphs have been changed since.
+    }
+# One line among what is worth a look, before a draft goes on. It leads to the first of them.
+comments-waiting = { $count ->
+        [one] One comment is not settled
+       *[other] { $count } comments are not settled
+    }
+# In place of paragraphs that stay as they are, between others that change; and once they are shown.
+unchanged-show = { $count ->
+        [one] Show one paragraph that stays the same
+       *[other] Show { $count } paragraphs that stay the same
+    }
+unchanged-hide = { $count ->
+        [one] Hide one paragraph that stays the same
+       *[other] Hide { $count } paragraphs that stay the same
+    }
 
 ## The procedure editor
 edit-procedure = Procedure
@@ -929,14 +1153,10 @@ inconsistencies-waiting = { $count ->
     [one] One inconsistency to resolve
    *[other] { $count } inconsistencies to resolve
 }
-inconsistencies-waiting-note = These documents disagree with themselves in places. Nothing makes you resolve them in this draft.
-inconsistencies-see = See the Inconsistencies
 updates-waiting = { $count ->
     [one] One update to look over
    *[other] { $count } updates to look over
 }
-updates-waiting-note = Some of what this draft was written from has been improved since.
-updates-see = See What Changed
 amending-differs-title = This and the bylaws say different things about changing them
 amending-differs-note = A change to the bylaws is held to what “How the bylaws change” says. Choose which is right, and the other will say the same.
 amending-bylaws-say = How the bylaws change:
@@ -1037,6 +1257,8 @@ program-no-committee = None of them
 
 ## Leaving it to another committee
 
+# Over who left it to whom.
+referred-title = Left to another committee
 # { $from } and { $to } are committees, by name; { $name } is who wrote it down.
 referred = The { $from } referred this to the { $to }, on { DATETIME($date, dateStyle: "medium") } ({ $name }).
 referred-decides = They write it, and theirs is the approval it takes.

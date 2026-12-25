@@ -12,12 +12,6 @@ export interface Messages {
   Drafts: Message<Record<never, never>>
   /**
    * ```ftl
-   * drafts-lede = A draft changes nothing until it is adopted. Work on it for as long as it takes.
-   * ```
-   */
-  DraftsLede: Message<Record<never, never>>
-  /**
-   * ```ftl
    * new-draft = Start a draft
    * ```
    */
@@ -134,18 +128,6 @@ export interface Messages {
   DraftsFinishedAll: Message<{
     count: string | number | NumberValue | Date | DateValue
   }>
-  /**
-   * ```ftl
-   * drafts-finished-title = Finished drafts
-   * ```
-   */
-  DraftsFinishedTitle: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * drafts-finished-lede = Every draft that was adopted, or given up.
-   * ```
-   */
-  DraftsFinishedLede: Message<Record<never, never>>
   /**
    * ```ftl
    * drafts-finished-none = No draft is finished yet.

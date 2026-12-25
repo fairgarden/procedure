@@ -3,6 +3,7 @@ import type from '@fairgarden/design/utils/type.module.css'
 import { ownPoliciesIn, type Handbook, type Id, type Passage } from '@fairgarden/procedure/lib/handbook/model'
 import { blocksOfWords, type WordBlock } from '@fairgarden/procedure/lib/handbook/word-blocks'
 import { Link } from '@fairgarden/procedure/lib/link'
+import { Citation } from './Citation'
 import styles from './words.module.css'
 
 /**
@@ -16,21 +17,24 @@ export function Words({
   handbook,
   hrefOf,
   anchor,
+  theirs,
 }: {
   children: string | undefined
   passages?: readonly Passage[]
-  handbook?: Pick<Handbook, 'policies'>
+  handbook?: Handbook
   /** Where a policy can be opened; none on paper. */
   hrefOf?: (kind: 'policies', id: Id) => string
   /** What each passage is gone to by, before its id. */
   anchor?: string
+  /** Whose these are, where they are another organization's. */
+  theirs?: string
 }) {
   if (!children) return null
   const shown = {
     idOf: (passage: Passage | undefined) => (passage && anchor ? `${anchor}-${passage.id}` : undefined),
     linkOf: (passage: Passage | undefined) => {
       const policy = passage && [...ownPoliciesIn(passage), ...(passage.readWith ?? [])].find((id) => handbook && Object.hasOwn(handbook.policies, id))
-      return policy ? hrefOf?.('policies', policy) : undefined
+      return policy && handbook && hrefOf ? { handbook, id: policy, href: hrefOf('policies', policy), theirs } : undefined
     },
   }
   return (
@@ -40,17 +44,25 @@ export function Words({
   )
 }
 
+/** The rule a passage is, and where it is. */
+interface Rule {
+  handbook: Handbook
+  id: Id
+  href: string
+  theirs?: string
+}
+
 interface Shown {
   idOf: (passage: Passage | undefined) => string | undefined
-  linkOf: (passage: Passage | undefined) => string | undefined
+  linkOf: (passage: Passage | undefined) => Rule | undefined
 }
 
 /** A line, and the link to the page of the passage that ends with it: the line itself, where it is that passage's title. */
-function Line({ text, passage, href }: { text: string; passage?: Passage; href: string | undefined }): ReactNode {
-  if (!passage || !href) return text
+function Line({ text, passage, rule }: { text: string; passage?: Passage; rule: Rule | undefined }): ReactNode {
+  if (!passage || !rule) return text
   if (text.trim() === passage.title) {
     return (
-      <Link href={href} className={styles.titleLink}>
+      <Link href={rule.href} className={styles.titleLink}>
         {text}
       </Link>
     )
@@ -58,9 +70,11 @@ function Line({ text, passage, href }: { text: string; passage?: Passage; href: 
   return (
     <>
       {text}{' '}
-      <Link href={href} className={`${type.typeSmall} ${styles.passageLink}`}>
-        {passage.title}
-      </Link>
+      <span className={`${type.typeSmall} ${styles.passageLink}`}>
+        <Citation {...rule} kind="policies" read muted>
+          {passage.title}
+        </Citation>
+      </span>
     </>
   )
 }
@@ -69,14 +83,14 @@ function Blocks({ blocks, idOf, linkOf }: Shown & { blocks: WordBlock<Passage>[]
   return blocks.map((block, index) =>
     block.kind === 'text' ? (
       <p key={index} id={idOf(block.passage)}>
-        <Line text={block.text} passage={block.ends} href={linkOf(block.ends)} />
+        <Line text={block.text} passage={block.ends} rule={linkOf(block.ends)} />
       </p>
     ) : (
       <ul key={index} className={block.items.some(({ mark }) => mark) ? styles.marked : undefined}>
         {block.items.map((item, at) => (
           <li key={at} id={idOf(item.passage)}>
             {item.mark ? <span className={styles.mark}>{item.mark} </span> : null}
-            <Line text={item.text} passage={item.ends} href={linkOf(item.ends)} />
+            <Line text={item.text} passage={item.ends} rule={linkOf(item.ends)} />
             {item.inner.length > 0 ? <Blocks blocks={item.inner} idOf={idOf} linkOf={linkOf} /> : null}
           </li>
         ))}

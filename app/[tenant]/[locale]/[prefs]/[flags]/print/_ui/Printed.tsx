@@ -1,15 +1,12 @@
 import type { ReactNode } from 'react'
 import { notFound } from 'next/navigation'
-import type from '@fairgarden/design/utils/type.module.css'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { draftHandbook, findDraft, inForce, versionOf } from '@fairgarden/procedure/lib/drafts'
 import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
-import { BackToDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BackToDraft'
-import { Link } from '@fairgarden/procedure/lib/link'
-import { PrintButton } from '@fairgarden/procedure/lib/ui/PrintButton'
+import { trailOf } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/trail'
+import { Trail, type Crumb } from '@fairgarden/procedure/lib/ui/Trail'
 import { readerOf } from '@fairgarden/procedure/lib/viewer'
-import styles from './print.module.css'
 
 export interface PrintProps<Params> {
   params: Promise<{ tenant: string; locale: string } & Params>
@@ -21,7 +18,7 @@ export interface PrintProps<Params> {
  * in force, a version that was, or a draft, which says on every copy that it is
  * one.
  */
-export const printedAt = async (params: Promise<{ tenant: string; locale: string }>, searchParams: PrintProps<object>['searchParams'], path: string): Promise<{ handbook: Handbook; standing: ReactNode; /** The way back to where they came from: a page for paper has no other. */ back: ReactNode }> => {
+export const printedAt = async (params: Promise<{ tenant: string; locale: string }>, searchParams: PrintProps<object>['searchParams'], path: string): Promise<{ handbook: Handbook; standing: ReactNode; /** Where it is among the pages, and so the way back to where they came from: a page for paper has no other. */ back: ReactNode }> => {
   const { draft: draftId, version } = await searchParams
   const query = new URLSearchParams({ ...(draftId ? { draft: draftId } : {}), ...(version ? { version } : {}) })
   const { site } = await readerOf(params, `/print/${path}${query.size ? `?${query}` : ''}`)
@@ -49,53 +46,14 @@ export const printedAt = async (params: Promise<{ tenant: string; locale: string
   ) : (
     <Locale.NotInForceYet />
   )
-  const back = draft ? (
-    <BackToDraft draft={draft} />
-  ) : version ? (
-    <Link href={`/versions/${number}`}>
-      <Locale.PrintBackVersion number={number} />
-    </Link>
-  ) : path === 'bylaws' ? (
-    <Link href="/bylaws">
-      <Locale.PrintBackBylaws />
-    </Link>
-  ) : (
-    <Link href="/procedures">
-      <Locale.PrintBackProcedures />
-    </Link>
-  )
-  return { handbook, standing, back }
-}
-
-/** The page, with what is printed in it, and a button that is not. */
-export function PrintPage({ back, children }: { back: ReactNode; children: ReactNode }) {
-  return (
-    <div className={styles.page}>
-      <p className={`${type.typeEyebrow} ${styles.back}`}>{back}</p>
-      <div className={styles.controls}>
-        <PrintButton>
-          <Locale.PrintPage />
-        </PrintButton>
-        <p className={`${type.typeSmall} ${styles.note}`}>
-          <Locale.PrintNote />
-        </p>
-      </div>
-      {children}
-    </div>
-  )
-}
-
-/** One document, under its title and what it is: in force since when, or a draft. */
-export function Titled({ id, title, standing, children }: { id: string; title: ReactNode; standing: ReactNode; children: ReactNode }) {
-  return (
-    <article className={styles.document}>
-      <header className={styles.header}>
-        <h1 id={id} className={type.typeDisplay}>
-          {title}
-        </h1>
-        <p className={type.typeLead}>{standing}</p>
-      </header>
-      {children}
-    </article>
-  )
+  // The documents by the sidebar's own words for them, and both of them together under the longer.
+  const over: Crumb[] = draft
+    ? trailOf(draft)
+    : version
+      ? [
+          { label: <Locale.NavVersions />, href: '/versions' },
+          { label: <Locale.PrintBackVersion number={number} />, href: `/versions/${number}` },
+        ]
+      : [path === 'bylaws' ? { label: <Locale.NavBylaws />, href: '/bylaws' } : { label: <Locale.NavPoliciesAndProcedures />, href: '/procedures' }]
+  return { handbook, standing, back: <Trail items={over} current={<Locale.Print />} /> }
 }

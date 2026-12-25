@@ -2,11 +2,10 @@ import { Empty } from '@fairgarden/procedure/lib/ui/Empty'
 import type { Metadata } from 'next'
 import { Button } from '@fairgarden/design/actions/button'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
-import { inForce } from '@fairgarden/procedure/lib/drafts'
 import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import { Link } from '@fairgarden/procedure/lib/link'
-import { followedBy } from '@fairgarden/procedure/lib/parents'
-import { BylawsDocument, Contents } from '@fairgarden/procedure/lib/ui/Documents'
+import { followedHere, inForceHere } from '@fairgarden/procedure/lib/reading'
+import { BylawsDocument } from '@fairgarden/procedure/lib/ui/Documents'
 import { FollowedDocuments } from '@fairgarden/procedure/lib/ui/Followed'
 import { wholeBadge } from '@fairgarden/procedure/lib/ui/InRepository'
 import { Note, Page, Stack } from '@fairgarden/procedure/lib/ui/Page'
@@ -19,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** The bylaws in force. */
 export default async function BylawsPage({ params }: PageProps) {
   const { site } = await readerOf(params, '/bylaws')
-  const [{ adoption, handbook }, followed] = await Promise.all([inForce(site.tenant), followedBy(site)])
+  const [{ adoption, handbook }, followed] = await Promise.all([inForceHere(site.tenant), followedHere(site)])
   const theirs = <FollowedDocuments followed={followed} document="bylaws" />
   if (!adoption || handbook.bylaws.articles.length === 0) {
     return (
@@ -53,7 +52,6 @@ export default async function BylawsPage({ params }: PageProps) {
         </Button>
       </Stack>
       {theirs}
-      <Contents handbook={handbook} document="bylaws" />
       <BylawsDocument handbook={handbook} hrefOf={(kind, id) => `/${kind}/${id}`} />
     </Page>
   )

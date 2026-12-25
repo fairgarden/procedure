@@ -960,6 +960,22 @@ export interface Messages {
    */
   ErrorUnknown: Message<Record<never, never>>
   /**
+   * Where the browser had no answer from the site: most likely it never got there, and it can have.
+   *
+   * ```ftl
+   * error-not-sent = There was no answer, so it may not have got through. Check your connection, and try again. What you wrote is here until you load the page again.
+   * ```
+   */
+  ErrorNotSent: Message<Record<never, never>>
+  /**
+   * Where the site has been updated while the page was open, which can then send it nothing any more.
+   *
+   * ```ftl
+   * error-outdated = This site has been updated since you opened this page, so nothing can be sent from it any more. Copy what you wrote, then load the page again.
+   * ```
+   */
+  ErrorOutdated: Message<Record<never, never>>
+  /**
    * ```ftl
    * saved = Saved
    * ```
@@ -2330,6 +2346,8 @@ export interface Messages {
    */
   NotUsed: Message<Record<never, never>>
   /**
+   * Over the list of a document's articles or chapters, beside it or pinned over it; and the link up to that list, without JavaScript.
+   *
    * ```ftl
    * contents = Contents
    * ```
@@ -3237,20 +3255,10 @@ export interface Messages {
    */
   PrintPage: Message<Record<never, never>>
   /**
+   * The version that is being printed, among the pages over a page for paper: Past versions, and then this, which goes to it.
+   *
    * ```ftl
-   * print-back-bylaws = Back to the bylaws
-   * ```
-   */
-  PrintBackBylaws: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * print-back-procedures = Back to the policies and procedures
-   * ```
-   */
-  PrintBackProcedures: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * print-back-version = Back to version { $number }
+   * print-back-version = Version { $number }
    * ```
    */
   PrintBackVersion: Message<{
@@ -3602,12 +3610,6 @@ export interface Messages {
    * ```
    */
   SigningPrint: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * signing-back = Back to the policy
-   * ```
-   */
-  SigningBack: Message<Record<never, never>>
   /**
    * ```ftl
    * signing-between = Between { $us } and { $them }.
@@ -4335,13 +4337,113 @@ export interface Messages {
     often: string | number | NumberValue | Date | DateValue
   }>
   /**
-   * The way back from any page of a draft, and from a draft on paper.
+   * What the row of links to the pages over this one is called, to somebody who cannot see it.
    *
    * ```ftl
-   * back-to-draft = Back to the draft
+   * trail = Where this page is
    * ```
    */
-  BackToDraft: Message<Record<never, never>>
+  Trail: Message<Record<never, never>>
+  /**
+   * The button that shows the levels left out of that row, where there are too many for one line.
+   *
+   * ```ftl
+   * trail-more = More levels
+   * ```
+   */
+  TrailMore: Message<Record<never, never>>
+  /**
+   * Each is a small label beside the rule's number: which of six subjects it is one of.
+   *
+   * ```ftl
+   * subject-running = How the group is run
+   * ```
+   */
+  SubjectRunning: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * subject-money = Money
+   * ```
+   */
+  SubjectMoney: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * subject-people = People
+   * ```
+   */
+  SubjectPeople: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * subject-programs = Programs and events
+   * ```
+   */
+  SubjectPrograms: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * subject-places = Safety and places
+   * ```
+   */
+  SubjectPlaces: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * subject-records = Records
+   * ```
+   */
+  SubjectRecords: Message<Record<never, never>>
+  /**
+   * Said aloud, where a page takes more than a second to come. Nobody sees it.
+   *
+   * ```ftl
+   * loading-page = Loading the page…
+   * ```
+   */
+  LoadingPage: Message<Record<never, never>>
+  /**
+   * Said aloud, where the answer to what somebody asked of a policy takes more than a second. Nobody sees it.
+   *
+   * ```ftl
+   * answer-coming = Working out the answer…
+   * ```
+   */
+  AnswerComing: Message<Record<never, never>>
+  /**
+   * Under the title of the list of drafts, there from the moment it is asked for.
+   *
+   * ```ftl
+   * drafts-lede = A draft changes nothing until it is adopted. Work on it for as long as it takes.
+   * ```
+   */
+  DraftsLede: Message<Record<never, never>>
+  /**
+   * The title of the list of drafts that are over, and what is under it, there from the moment it is asked for.
+   *
+   * ```ftl
+   * drafts-finished-title = Finished drafts
+   * ```
+   */
+  DraftsFinishedTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * drafts-finished-lede = Every draft that was adopted, or given up.
+   * ```
+   */
+  DraftsFinishedLede: Message<Record<never, never>>
+  /**
+   * Under the title of the list of past versions, there from the moment it is asked for.
+   *
+   * ```ftl
+   * versions-lede = Every version that has been in force, and what each one changed.
+   * ```
+   */
+  VersionsLede: Message<Record<never, never>>
+  /**
+   * Under the title of the page of apps, there from the moment it is asked for.
+   *
+   * ```ftl
+   * apps-lede = Each app goes by your documents. Here is who looks after it, and whether it can write drafts for you.
+   * ```
+   */
+  AppsLede: Message<Record<never, never>>
 }
 
 declare const messages: LocaleMessages<Messages>

@@ -8,7 +8,8 @@ import { touchedBy, type Touched } from './handbook/changes.ts'
 import { signedOnto } from './handbook/agreed.ts'
 import { bindingsIn, signedAsIn } from './handbook/bindings.ts'
 import { check, type Checked, type Report } from './handbook/checks.ts'
-import { changedFiles, digestOf, filesOf, handbookOf, sameTree, treeOf, type ChangeKind } from './handbook/files.ts'
+import { canonical, changedFiles, digestOf, filesOf, handbookOf, sameTree, treeOf, type ChangeKind, type Files } from './handbook/files.ts'
+import { linesIn } from './handbook/line-ends.ts'
 import { committeesNow, keepListed } from './handbook/committee-list.ts'
 import { keepInStep, stepOf } from './handbook/in-step.ts'
 import { retitled } from './handbook/checklist.ts'
@@ -248,6 +249,21 @@ const mayWorkOn = async (executor: Executor, draft: Draft, sub: string): Promise
 }
 
 /**
+ * A file that a form gave back with other ends of lines and nothing else is as
+ * it was: before they were made alike, what was typed in a box was kept as the
+ * browser sent it. Saved again, nobody has changed a word of it, and nobody is
+ * asked to agree to it.
+ */
+const asItWas = (had: Readonly<Record<string, string>>, files: Files): Files =>
+  Object.fromEntries(
+    Object.entries(files).map(([path, content]) => {
+      // As it is written in JSON, which is how a string that has any of them shows.
+      const was = had[path]?.includes('\\r') ? (JSON.parse(had[path]) as unknown) : undefined
+      return [path, was !== undefined && canonical(linesIn(was)) === canonical(linesIn(content)) ? was : content]
+    })
+  )
+
+/**
  * Change a draft's documents. `seen` says which file the change was made to
  * and how it was then: somebody else's change to the same one is not written
  * over. A form that is of more than one file, or of less, says what `of` them.
@@ -270,6 +286,7 @@ export const editDraft = async <T>(
       if (now === undefined || digestOf(now) !== seen.digest) throw new DraftError('changed_meanwhile')
     }
     const [before, committees] = [stepOf(handbook), committeesNow(handbook)]
+    const had = Object.fromEntries(Object.entries(filesOf(handbook)).map(([path, content]) => [path, canonical(content)]))
     const result = change(handbook)
     // How the bylaws change is said twice: whichever was changed, the other says the same.
     keepInStep(handbook, before)
@@ -279,7 +296,7 @@ export const editDraft = async <T>(
     // Read back as it will be: what does not fit the model is refused here rather than kept.
     // Nor is anything signed in a draft, by whoever writes it or an agent: see `signatures.ts`.
     const kept = bindingsIn(handbook).some(({ binds }) => binds.signings) ? signedAsIn(handbook, await handbookAt(tx, tenant, draft.base)) : handbook
-    const tree = await writeFiles(tx, tenant, filesOf(handbookOf(filesOf(kept))))
+    const tree = await writeFiles(tx, tenant, asItWas(had, filesOf(handbookOf(filesOf(kept)))))
     const unchanged = sameTree(tree, saved ?? treeOf(filesOf(emptyHandbook())))
     // A title the checklist gave follows what the draft checks off of it.
     const title = draft.kind === 'checklist' ? retitled(draft.title, handbook, await handbookAt(tx, tenant, draft.base)) : draft.title

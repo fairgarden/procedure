@@ -7,6 +7,7 @@ import type { Tree } from './handbook/files.ts'
 import type { Needed } from './handbook/for-repository.ts'
 import type { Handbook } from './handbook/model.ts'
 import type { AdHocKind, GroupRef } from './groups.ts'
+import type { Lines } from './lines.ts'
 
 /**
  * The procedure database. `pnpm db:generate` writes the next migration into
@@ -453,6 +454,42 @@ export const reviews = pgTable(
   (table) => [
     primaryKey({ columns: [table.tenant, table.id] }),
     index('procedure_reviews_draft').on(table.tenant, table.draft, table.createdAt),
+  ]
+)
+
+/**
+ * What somebody said about particular lines of what a draft changes: a
+ * paragraph of one part of it, or a run of them; or an answer to that. Each is
+ * there as soon as it is posted, and stays whatever becomes of the draft, so
+ * it keeps the lines it is on as they were then. See `lines.ts` and
+ * `comments.ts`.
+ */
+export const comments = pgTable(
+  'procedure_comments',
+  {
+    tenant: tenant(),
+    id: text('id').notNull(),
+    draft: text('draft').notNull(),
+    /** The draft's `head` then, as a review has. Null where no version of it had been saved, off a blank slate. */
+    commit: text('commit'),
+    person: text('person').notNull(),
+    body: text('body').notNull(),
+    /** The comment it answers, which is on some lines: an answer has none of its own, and nothing under it to settle. */
+    replyTo: text('reply_to'),
+    /** The part it is on, by its file: `policies/dues.json`. */
+    path: text('path'),
+    /** The first and the last paragraph it is on, counted from nought among those of that part as they were. */
+    first: integer('first'),
+    last: integer('last'),
+    /** Those paragraphs, with a few on each side of them, as they were. */
+    lines: jsonb('lines').$type<Lines>(),
+    settledAt: timestamp('settled_at', { withTimezone: true }),
+    settledBy: text('settled_by'),
+    createdAt: created(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.tenant, table.id] }),
+    index('procedure_comments_draft').on(table.tenant, table.draft, table.createdAt),
   ]
 )
 

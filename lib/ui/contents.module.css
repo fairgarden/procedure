@@ -1,0 +1,6 @@
+/* Nothing would open it: the list is there in its place. */
+@media (scripting: none) {
+  .bar {
+    display: none;
+  }
+}

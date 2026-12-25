@@ -18,6 +18,7 @@ import { ownAt, partiesIn, piecesAt, provenNow, theirsAt, type ReadAt } from '@f
 import type { Site } from '@fairgarden/procedure/lib/site'
 import type { Viewer } from '@fairgarden/procedure/lib/viewer'
 import { BindingState, BindsWhom, BoundWho, onDay, SignatureSides, signedBy, WhatIsSigned } from './Binding'
+import { Citation } from './Citation'
 import { Folded } from './Folds'
 import { Item, Items } from './Items'
 import { KeepPaper } from './KeepPaper'
@@ -40,7 +41,10 @@ function HowSent({ handbook }: { handbook: Handbook }) {
   const policy = standardsIn(handbook).get('delivery.fairgarden.org/policies/agreements')
   return policy ? (
     <Note>
-      <Locale.HowItIsSent /> <Link href={`/policies/${policy.id}`}>{policy.title}</Link>
+      <Locale.HowItIsSent /> {' '}
+      <Citation handbook={handbook} kind="policies" id={policy.id} href={`/policies/${policy.id}`}>
+        {policy.title}
+      </Citation>
     </Note>
   ) : null
 }
@@ -255,7 +259,7 @@ export async function BindingOnUs({ parent, binding, own, site, place, session, 
     ) : (
       <>
         <Note>
-          <Locale.AgreedIn /> <AgreementLink agreement={agreement!} />
+          <Locale.AgreedIn /> <AgreementLink agreement={agreement!} handbook={own} />
         </Note>
         {signs ? (
           <SignForm organization={names.them} name={session!.name ?? undefined} as={signs.position?.title} action={signTheirPolicy.bind(null, place, parent.id, binding.id)} />
@@ -279,8 +283,12 @@ export async function BindingOnUs({ parent, binding, own, site, place, session, 
   )
 }
 
-function AgreementLink({ agreement: { id, title } }: { agreement: AgreeingPolicy }) {
-  return <Link href={`/policies/${id}`}>{title}</Link>
+function AgreementLink({ agreement: { id, title }, handbook }: { agreement: AgreeingPolicy; handbook: Handbook }) {
+  return (
+    <Citation handbook={handbook} kind="policies" id={id} href={`/policies/${id}`}>
+      {title}
+    </Citation>
+  )
 }
 
 /** Where this organization agrees to another's policy: that policy, to read, and to sign. */
@@ -321,7 +329,15 @@ export function BindingItems({ handbook, bindings, from = '' }: { handbook: Hand
   return (
     <Items>
       {bindings.map((binding) => (
-        <Item key={binding.id} href={`${from}/policies/${binding.id}`} title={binding.title} meta={<BindingState binding={binding} />}>
+        <Item
+          key={binding.id}
+          title={
+            <Citation handbook={handbook} kind="policies" id={binding.id} href={`${from}/policies/${binding.id}`} theirs={from ? handbook.organization.name : undefined}>
+              {binding.title}
+            </Citation>
+          }
+          meta={<BindingState binding={binding} />}
+        >
           <BoundWho handbook={handbook} binding={binding} />
         </Item>
       ))}

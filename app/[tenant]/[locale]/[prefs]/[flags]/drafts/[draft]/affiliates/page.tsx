@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import { AffiliatesEditor } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/AffiliatesEditor'
-import { BackToDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BackToDraft'
+import { trailOf } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/trail'
 import { StartBinding } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BindingEditor'
 import { saveAffiliates, startBinding } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { documentsToBind, whomToBind } from '@fairgarden/procedure/lib/binding-page'
@@ -28,7 +28,7 @@ export default async function AffiliatesPage({ params }: { params: Promise<Draft
   const [bindings, each] = [bindingsIn(handbook), await Locale.BindingEach.text({ name: '%' })]
   const within = handbook.pnp.changes.affiliatesWithin ?? null
   return (
-    <Page eyebrow={<BackToDraft draft={draft} />} title={<LocaleDrafts.Affiliates />} lede={<LocaleDrafts.AffiliatesLede />}>
+    <Page trail={trailOf(draft)} title={<LocaleDrafts.Affiliates />} lede={<LocaleDrafts.AffiliatesLede />}>
       {kept.length > 0 ? (
         <Note>
           <LocaleDrafts.RepositoryStructure titles={new Intl.ListFormat(place.locale).format(kept)} />

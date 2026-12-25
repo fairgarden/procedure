@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
-import { BackToDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BackToDraft'
+import { trailOf } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/trail'
 import { StructureEditor } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/StructureEditor'
 import { saveStructure } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { editorOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
@@ -21,7 +21,7 @@ export default async function StructurePage({ params }: { params: Promise<DraftP
     ...Object.values(handbook.positions).flatMap(({ id, title }) => (onlyThere(handbook, { kind: 'positions', id }) ? [title] : [])),
   ]
   return (
-    <Page eyebrow={<BackToDraft draft={draft} />} title={<LocaleDrafts.Structure />} lede={<LocaleDrafts.StructureLede />}>
+    <Page trail={trailOf(draft)} title={<LocaleDrafts.Structure />} lede={<LocaleDrafts.StructureLede />}>
       {kept.length > 0 ? (
         <Note>
           <LocaleDrafts.RepositoryStructure titles={new Intl.ListFormat(place.locale).format(kept)} />

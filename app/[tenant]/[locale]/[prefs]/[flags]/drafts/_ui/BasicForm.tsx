@@ -3,6 +3,7 @@
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Button } from '@fairgarden/design/actions/button'
 import { Badge } from '@fairgarden/design/feedback/badge'
+import { Tag } from '@fairgarden/design/feedback/tag'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
 import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { isAsked, type Question } from '@fairgarden/procedure/lib/handbook/questions'
@@ -58,7 +59,7 @@ function Answer({ question, currency, who, onPick }: { question: Question; curre
   const label = question.fresh ? (
     <>
       {question.label}{' '}
-      <Badge variant="static">
+      <Badge variant="static" secondary="green">
         <LocaleDrafts.QuestionNew />
       </Badge>
     </>
@@ -81,9 +82,9 @@ function Answer({ question, currency, who, onPick }: { question: Question; curre
             <>
               {option.label}{' '}
               {option.standard ? (
-                <Badge variant="static">
+                <Tag>
                   <LocaleDrafts.RobertsRules />
-                </Badge>
+                </Tag>
               ) : null}{' '}
               {option.note ? <span className={styles.note}>{option.note}</span> : null}
             </>
@@ -131,7 +132,8 @@ function Answer({ question, currency, who, onPick }: { question: Question; curre
           note={note}
           optional={question.optional}
           required={question.needed}
-          most={question.most}
+          // As many as are kept of it: see `readAnswers`.
+          most={question.most ?? (question.lines ? 4000 : 200)}
           lines={question.lines}
           example={question.example}
           who={question.who && who}

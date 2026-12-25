@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
 import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
 import { promoteDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
+import { DRAFTS } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/trail'
 import { adoptionsOf, canPromote, draftsOf } from '@fairgarden/procedure/lib/drafts'
 import { DraftState } from '@fairgarden/procedure/lib/ui/DraftState'
 import { Item, Items } from '@fairgarden/procedure/lib/ui/Items'
@@ -19,7 +20,7 @@ export default async function PromotePage({ params }: PageProps) {
   const { site, place } = await readerOf(params, '/drafts/promote')
   const [drafts, adoptions] = await Promise.all([draftsOf(site.tenant), adoptionsOf(site.tenant, { limit: 10 })])
   return (
-    <Page title={<LocaleDrafts.Promote />} lede={<LocaleDrafts.PromoteLede />}>
+    <Page trail={[DRAFTS]} title={<LocaleDrafts.Promote />} lede={<LocaleDrafts.PromoteLede />}>
       {drafts.length > 0 ? (
         <Items>
           {drafts.map((draft) => (

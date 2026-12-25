@@ -38,7 +38,7 @@ export default async function DraftsPage({ params, searchParams }: PageProps & {
   const { names, known } = await saidOf(site.tenant, handbook, [...underway, ...finished])
 
   return (
-    <Page title={<LocaleDrafts.Drafts />} lede={<LocaleDrafts.DraftsLede />}>
+    <Page title={<LocaleDrafts.Drafts />} lede={<Locale.DraftsLede />}>
       {underway.length > 0 ? (
         <DraftRows drafts={underway} names={names} known={known} organization={handbook.organization} level={2} />
       ) : (

@@ -4,7 +4,7 @@ import { saveOutline } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]
 import { editorOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
 import { digestOf } from '@fairgarden/procedure/lib/handbook/files'
 import { onlyThere, isFixed } from '@fairgarden/procedure/lib/handbook/repository'
-import { BackToDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BackToDraft'
+import { trailOf } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/trail'
 import { OutlineEditor } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/OutlineEditor'
 import { Note, Page } from '@fairgarden/procedure/lib/ui/Page'
 
@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function OutlinePage({ params }: { params: Promise<DraftParams> }) {
   const { place, draft, handbook } = await editorOf(params, '/outline')
   return (
-    <Page eyebrow={<BackToDraft draft={draft} />} title={<LocaleDrafts.Outline />} lede={<LocaleDrafts.OutlineLede />}>
+    <Page trail={trailOf(draft)} title={<LocaleDrafts.Outline />} lede={<LocaleDrafts.OutlineLede />}>
       {handbook.pnp.chapters.some(({ id }) => onlyThere(handbook, { kind: 'chapters', id })) ? (
         <Note>
           <LocaleDrafts.RepositoryChapters />

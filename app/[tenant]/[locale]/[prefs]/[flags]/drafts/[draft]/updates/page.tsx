@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
-import { BackToDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/BackToDraft'
+import { trailOf } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/trail'
 import { UpdateList } from '@fairgarden/procedure/lib/ui/Updates'
 import { settleUpdate } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { editorOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
@@ -17,7 +17,7 @@ export default async function DraftUpdatesPage({ params }: { params: Promise<Dra
   const { site, place, draft, handbook } = await editorOf(params, '/updates')
   const updates = updatesIn(handbook, await keptIn(site.tenant))
   return (
-    <Page eyebrow={<BackToDraft draft={draft} />} title={<LocaleDrafts.DraftUpdates />} lede={<LocaleDrafts.DraftUpdatesLede />}>
+    <Page trail={trailOf(draft)} title={<LocaleDrafts.DraftUpdates />} lede={<LocaleDrafts.DraftUpdatesLede />}>
       <UpdateList updates={updates} handbook={handbook} settle={settleUpdate.bind(null, place, draft.id)} draft={draft.id} />
     </Page>
   )

@@ -5,16 +5,19 @@ import type { ReactNode } from 'react'
 import type from '@fairgarden/design/utils/type.module.css'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import type { BylawsChanges, Chapter, Handbook, Id, Part, Policy } from '@fairgarden/procedure/lib/handbook/model'
-import { chapterOf, homesOf, type Home } from '@fairgarden/procedure/lib/handbook/placement'
+import { anchor } from '@fairgarden/procedure/lib/handbook/contents'
+import { homesOf, type Home } from '@fairgarden/procedure/lib/handbook/placement'
 import { hasOwnAdditions, inRepository } from '@fairgarden/procedure/lib/handbook/repository'
 import { scheduleOf } from '@fairgarden/procedure/lib/handbook/routines'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { Affiliates, hasAffiliates } from './Affiliates'
+import { Citation } from './Citation'
 import { Handles } from './Handles'
 import { CommitteeKind } from './CommitteeKind'
 import { RepositoryBadge } from './InRepository'
 import { PolicyText, Prose } from './PolicyText'
 import { Positions } from './Positions'
+import { ProcedureReference, Reference } from './Reference'
 import { Words } from './Words'
 import styles from './documents.module.css'
 
@@ -29,6 +32,8 @@ export interface DocumentProps {
   hrefOf?: (kind: 'policies' | 'procedures', id: Id) => string
   /** Where a chapter can be printed by itself. */
   printOf?: (chapter: Id) => string
+  /** Whose the documents are, where they are another organization's: a card about one of its rules says so. */
+  theirs?: string
 }
 
 function Titled({ href, children }: { href: string | undefined; children: ReactNode }) {
@@ -41,24 +46,22 @@ function Titled({ href, children }: { href: string | undefined; children: ReactN
   )
 }
 
-/** "Section 2.3" for a policy in the bylaws, and "Policy 2.1" for one in the P&P. */
-export function Reference({ home }: { home: Home | undefined }) {
-  if (!home) return null
-  const [part, number] = home.number
-  // In a document, its own heading, as it prints it.
-  if (home.heading !== undefined) return home.item ? <Locale.HeadingItemNumber heading={home.heading} item={home.item} /> : home.heading
-  if (home.place === 'bylaws' && home.item) return <Locale.SectionItemNumber article={part} number={number} item={home.item} />
-  return home.place === 'bylaws' ? (
-    <Locale.SectionNumber article={part} number={number} />
-  ) : (
-    <Locale.PolicyNumber chapter={part} number={number} />
-  )
-}
+export { ProcedureReference, Reference }
 
-/** "Procedure 2.1". */
-export function ProcedureReference({ handbook, id }: { handbook: Handbook; id: Id }) {
-  const [chapter, number] = chapterOf(handbook, id)?.number ?? []
-  return chapter && number ? <Locale.ProcedureNumber chapter={chapter} number={number} /> : null
+/** A rule named in a step: its number and its title, and more of it to a mouse that rests there. */
+function CitedRule({ handbook, id, homes, hrefOf, theirs }: DocumentProps & { id: Id; homes: Map<Id, Home> }) {
+  const words = (
+    <>
+      <Reference home={homes.get(id)} /> · {handbook.policies[id].title}
+    </>
+  )
+  return hrefOf ? (
+    <Citation handbook={handbook} kind="policies" id={id} href={hrefOf('policies', id)} theirs={theirs}>
+      {words}
+    </Citation>
+  ) : (
+    words
+  )
 }
 
 /** That an article or a chapter is the repository's, among ones that were adopted here: where all of them are, or none, there is nothing to tell apart. */
@@ -81,8 +84,6 @@ function From({ handbook, id }: { handbook: Handbook; id: Id | undefined }) {
     </p>
   )
 }
-
-const anchor = (kind: string, id: Id) => `${kind}-${id.replaceAll('_', '-')}`
 
 /** What it takes to change the bylaws, as they say it. */
 export function ChangesInWords({ changes }: { changes: BylawsChanges }) {
@@ -124,7 +125,7 @@ export function ChangesInWords({ changes }: { changes: BylawsChanges }) {
   )
 }
 
-export function BylawsDocument({ handbook, hrefOf }: DocumentProps) {
+export function BylawsDocument({ handbook, hrefOf, theirs }: DocumentProps) {
   const { articles, changes } = handbook.bylaws
   const { currency } = handbook.organization
   return (
@@ -149,7 +150,7 @@ export function BylawsDocument({ handbook, hrefOf }: DocumentProps) {
                   </span>{' '}
                   <Titled href={policy && hrefOf?.('policies', policy.id)}>{section.title || policy?.title}</Titled>
                 </h3>
-                <Words passages={section.passages} handbook={handbook} hrefOf={hrefOf} anchor={anchor(`article-${article.id}`, section.id)}>
+                <Words passages={section.passages} handbook={handbook} hrefOf={hrefOf} theirs={theirs} anchor={anchor(`article-${article.id}`, section.id)}>
                   {section.text}
                 </Words>
                 {/* Its own words are what is binding, where it has them: its policy is how a program reads them, a link away. */}
@@ -176,7 +177,7 @@ export function BylawsDocument({ handbook, hrefOf }: DocumentProps) {
 }
 
 /** A procedure, as its steps: who does what, and what each turns on. */
-export function ProcedureSteps({ handbook, id, homes, hrefOf }: DocumentProps & { id: Id; homes: Map<Id, Home> }) {
+export function ProcedureSteps({ handbook, id, homes, hrefOf, theirs }: DocumentProps & { id: Id; homes: Map<Id, Home> }) {
   const procedure = handbook.procedures[id]
   const numbers = new Map(procedure.steps.map((step, index) => [step.id, index + 1]))
   // How often is the policy's to say, and not the procedure's: said here from there, for whoever is to do it.
@@ -191,9 +192,7 @@ export function ProcedureSteps({ handbook, id, homes, hrefOf }: DocumentProps & 
           </strong>{' '}
           {scheduleInEnglish(due.term.value)}
           {' · '}
-          <Titled href={hrefOf?.('policies', due.policy)}>
-            <Reference home={homes.get(due.policy)} /> · {handbook.policies[due.policy].title}
-          </Titled>
+          <CitedRule handbook={handbook} id={due.policy} homes={homes} hrefOf={hrefOf} theirs={theirs} />
         </p>
       ) : null}
       {procedure.trigger ? (
@@ -218,9 +217,7 @@ export function ProcedureSteps({ handbook, id, homes, hrefOf }: DocumentProps & 
               return (
                 <div key={policyId} className={styles.turns}>
                   <p className={styles.prose}>
-                    <Titled href={hrefOf?.('policies', policyId)}>
-                      <Reference home={homes.get(policyId)} /> · {policy.title}
-                    </Titled>
+                    <CitedRule handbook={handbook} id={policyId} homes={homes} hrefOf={hrefOf} theirs={theirs} />
                   </p>
                   {otherwise || goTo ? (
                     <p className={styles.prose}>
@@ -249,7 +246,7 @@ export function ProcedureSteps({ handbook, id, homes, hrefOf }: DocumentProps & 
 }
 
 /** A chapter: whose it is, and everything in it. `alone`, it is the whole of what is printed, under a title that is the page's. */
-export function ChapterDocument({ handbook, hrefOf, printOf, chapter, number, homes, alone = false }: DocumentProps & { chapter: Chapter; number: number; homes: Map<Id, Home>; alone?: boolean }) {
+export function ChapterDocument({ handbook, hrefOf, printOf, theirs, chapter, number, homes, alone = false }: DocumentProps & { chapter: Chapter; number: number; homes: Map<Id, Home>; alone?: boolean }) {
   const { currency } = handbook.organization
   const Heading = alone ? 'h2' : 'h3'
   const looksAfter = (chapter.owner && handbook.committees[chapter.owner]?.name) || (hasBoard(handbook.organization) ? boardName(handbook.organization) : handbook.organization.executive)
@@ -279,11 +276,11 @@ export function ChapterDocument({ handbook, hrefOf, printOf, chapter, number, ho
           </Link>
         </p>
       ) : null}
-      <Words passages={chapter.passages} handbook={handbook} hrefOf={hrefOf} anchor={`chapter-${chapter.id}`}>
+      <Words passages={chapter.passages} handbook={handbook} hrefOf={hrefOf} theirs={theirs} anchor={`chapter-${chapter.id}`}>
         {chapter.intro}
       </Words>
-      <Parts parts={chapter.parts ?? []} chapter={chapter.id} depth={alone ? 0 : 1} handbook={handbook} hrefOf={hrefOf} />
-      <Words passages={chapter.passages} handbook={handbook} hrefOf={hrefOf} anchor={`chapter-${chapter.id}`}>
+      <Parts parts={chapter.parts ?? []} chapter={chapter.id} depth={alone ? 0 : 1} handbook={handbook} hrefOf={hrefOf} theirs={theirs} />
+      <Words passages={chapter.passages} handbook={handbook} hrefOf={hrefOf} theirs={theirs} anchor={`chapter-${chapter.id}`}>
         {chapter.closing}
       </Words>
       {chapter.procedures.map((id, p) =>
@@ -295,7 +292,7 @@ export function ChapterDocument({ handbook, hrefOf, printOf, chapter, number, ho
               </span>{' '}
               <Titled href={hrefOf?.('procedures', id)}>{handbook.procedures[id].title}</Titled>
             </Heading>
-            <ProcedureSteps handbook={handbook} id={id} homes={homes} hrefOf={hrefOf} />
+            <ProcedureSteps handbook={handbook} id={id} homes={homes} hrefOf={hrefOf} theirs={theirs} />
           </section>
         ) : null
       )}
@@ -316,7 +313,7 @@ export function ChapterDocument({ handbook, hrefOf, printOf, chapter, number, ho
   )
 }
 
-export function ProceduresDocument({ handbook, hrefOf, printOf }: DocumentProps) {
+export function ProceduresDocument({ handbook, hrefOf, printOf, theirs }: DocumentProps) {
   const homes = homesOf(handbook)
   const { chapters, changes } = handbook.pnp
   const [positions, committees] = [Object.values(handbook.positions), Object.values(handbook.committees)]
@@ -348,7 +345,7 @@ export function ProceduresDocument({ handbook, hrefOf, printOf }: DocumentProps)
         </section>
       ) : null}
       {chapters.map((chapter, c) => (
-        <ChapterDocument key={chapter.id} handbook={handbook} hrefOf={hrefOf} printOf={printOf} chapter={chapter} number={c + 1} homes={homes} />
+        <ChapterDocument key={chapter.id} handbook={handbook} hrefOf={hrefOf} printOf={printOf} theirs={theirs} chapter={chapter} number={c + 1} homes={homes} />
       ))}
       <section id="pnp-change" className={styles.part}>
         <h2 className={type.typeH2}>
@@ -378,7 +375,7 @@ export function ProceduresDocument({ handbook, hrefOf, printOf }: DocumentProps)
  * A document's parts, as it prints them: each heading, number and all, and its
  * words, which are binding. The policies read from them are a link away.
  */
-function Parts({ parts, chapter, depth, handbook, hrefOf }: { parts: readonly Part[]; chapter: Id; depth: number; handbook: Handbook; hrefOf?: DocumentProps['hrefOf'] }) {
+function Parts({ parts, chapter, depth, handbook, hrefOf, theirs }: { parts: readonly Part[]; chapter: Id; depth: number; handbook: Handbook; hrefOf?: DocumentProps['hrefOf']; theirs?: string }) {
   return parts.map((part) => {
     const Heading = (['h2', 'h3', 'h4', 'h5'] as const)[depth] ?? 'h6'
     return (
@@ -386,48 +383,12 @@ function Parts({ parts, chapter, depth, handbook, hrefOf }: { parts: readonly Pa
         <Heading className={type.typeSubhead}>
           <Titled href={part.policy && Object.hasOwn(handbook.policies, part.policy) ? hrefOf?.('policies', part.policy) : undefined}>{part.title}</Titled>
         </Heading>
-        <Words passages={part.passages} handbook={handbook} hrefOf={hrefOf} anchor={anchor(`chapter-${chapter}`, part.id)}>
+        <Words passages={part.passages} handbook={handbook} hrefOf={hrefOf} theirs={theirs} anchor={anchor(`chapter-${chapter}`, part.id)}>
           {part.text}
         </Words>
-        <Parts parts={part.parts ?? []} chapter={`${chapter}-${part.id}`} depth={depth + 1} handbook={handbook} hrefOf={hrefOf} />
+        <Parts parts={part.parts ?? []} chapter={`${chapter}-${part.id}`} depth={depth + 1} handbook={handbook} hrefOf={hrefOf} theirs={theirs} />
         <Words>{part.closing}</Words>
       </section>
     )
   })
-}
-
-/** Every article, or every chapter and what is in it, to go to. Where a page has more than one, `titledBy` is the title of what it is of. */
-export function Contents({ handbook, document, titledBy }: { handbook: Handbook; document: 'bylaws' | 'procedures'; titledBy?: string }) {
-  if ((document === 'bylaws' ? handbook.bylaws.articles : handbook.pnp.chapters).length === 0) return null
-  return (
-    <nav className={styles.contents} aria-labelledby={`contents-${document}${titledBy ? ` ${titledBy}` : ''}`}>
-      <h2 id={`contents-${document}`} className={type.typeFieldLabel}>
-        <Locale.Contents />
-      </h2>
-      <ol>
-        {document === 'bylaws'
-          ? handbook.bylaws.articles.map((article, a) => (
-              <li key={article.id}>
-                <a href={`#${anchor('article', article.id)}`}>
-                  <Locale.ArticleNumber number={a + 1} /> {article.title}
-                </a>
-              </li>
-            ))
-          : handbook.pnp.chapters.map((chapter, c) => (
-              <li key={chapter.id}>
-                <a href={`#${anchor('chapter', chapter.id)}`}>
-                  <Locale.ChapterNumber number={c + 1} /> {chapter.title}
-                </a>
-                <ol>
-                  {chapter.procedures.map((id) => (
-                    <li key={id}>
-                      <a href={`#${anchor('procedure', id)}`}>{handbook.procedures[id]?.title}</a>
-                    </li>
-                  ))}
-                </ol>
-              </li>
-            ))}
-      </ol>
-    </nav>
-  )
 }

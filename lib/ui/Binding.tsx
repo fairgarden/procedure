@@ -9,6 +9,7 @@ import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import type { Handbook, Signature, Signing } from '@fairgarden/procedure/lib/handbook/model'
 import { Link } from '@fairgarden/procedure/lib/link'
 import type { Proven } from '@fairgarden/procedure/lib/proofs'
+import { Citation } from './Citation'
 import { Folded } from './Folds'
 import { Note, Stack } from './Page'
 import { Prose } from './PolicyText'
@@ -52,7 +53,13 @@ export function BindsWhom({ handbook, binding, from = '' }: { handbook: Handbook
         {binding.binds.to.map((to, index) => (
           <span key={to}>
             {index > 0 ? '; ' : null}
-            <Link href={`${from}${boundHref(to)}`}>{boundTitle(handbook, to)}</Link>
+            {to.startsWith('policies/') ? (
+              <Citation handbook={handbook} kind="policies" id={to.slice('policies/'.length)} href={`${from}${boundHref(to)}`} theirs={from ? handbook.organization.name : undefined}>
+                {boundTitle(handbook, to)}
+              </Citation>
+            ) : (
+              <Link href={`${from}${boundHref(to)}`}>{boundTitle(handbook, to)}</Link>
+            )}
           </span>
         ))}
       </p>

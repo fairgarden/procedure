@@ -1,12 +1,13 @@
 import { Fragment, type ReactNode } from 'react'
 import { notesInEnglish, policyInEnglish, type ConditionInEnglish } from '@fairgarden/procedure/lib/handbook/english'
 import type { Policy } from '@fairgarden/procedure/lib/handbook/model'
+import { withLines } from '@fairgarden/procedure/lib/handbook/line-ends'
 import styles from './policy-text.module.css'
 
 /** Words with a blank line between paragraphs, as paragraphs; and a list, as a list. */
 export function Prose({ children }: { children: string | undefined }) {
   if (!children) return null
-  return children.split(/\n\s*\n/).map((paragraph, index) => {
+  return withLines(children).split(/\n\s*\n/).map((paragraph, index) => {
     const { lead, items } = listIn(paragraph)
     return (
       <Fragment key={index}>

@@ -13,6 +13,8 @@ import { href } from '@fairgarden/procedure/lib/href'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { namesOf } from '@fairgarden/procedure/lib/people'
 import { BY_REPOSITORY } from '@fairgarden/procedure/lib/repository'
+import { contentsOf } from '@fairgarden/procedure/lib/ui/contents-of'
+import { ContentsOver } from '@fairgarden/procedure/lib/ui/Contents'
 import { BylawsDocument, ProceduresDocument } from '@fairgarden/procedure/lib/ui/Documents'
 import { Changes } from '@fairgarden/procedure/lib/ui/Changes'
 import { Fold, Folds } from '@fairgarden/procedure/lib/ui/Folds'
@@ -39,20 +41,18 @@ export default async function VersionPage({ params }: { params: Promise<{ tenant
   const whole = (
     <>
       <Section title={<Locale.Bylaws />}>
+        <ContentsOver {...await contentsOf(handbook, 'bylaws')} />
         <BylawsDocument handbook={handbook} />
       </Section>
       <Section title={<Locale.PoliciesAndProcedures />}>
+        <ContentsOver {...await contentsOf(handbook, 'procedures')} />
         <ProceduresDocument handbook={handbook} />
       </Section>
     </>
   )
   return (
     <Page
-      eyebrow={
-        <Link href="/versions">
-          <Locale.Versions />
-        </Link>
-      }
+      trail={[{ label: <Locale.NavVersions />, href: '/versions' }]}
       title={<LocaleVersions.Version number={number} />}
       status={
         latest === number ? (
@@ -98,7 +98,7 @@ export default async function VersionPage({ params }: { params: Promise<{ tenant
       </Note>
       {before ? (
         <>
-          <h2 className={type.typeItemhead}>
+          <h2 id="changed" className={type.typeItemhead}>
             <LocaleVersions.ChangedFrom number={number - 1} />
           </h2>
           <Changes
