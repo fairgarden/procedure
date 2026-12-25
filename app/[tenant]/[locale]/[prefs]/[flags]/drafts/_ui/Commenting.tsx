@@ -16,7 +16,7 @@ import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[fla
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import type { ActionState, EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { MOST } from '@fairgarden/procedure/lib/forms/limits'
-import { drawnAs, placeOf, readChosen, type Chosen, type Kept, type Line, type Lines, type Part, type Place } from '@fairgarden/procedure/lib/line-places'
+import { drawnAs, nearIn, placeOf, readChosen, type Chosen, type Kept, type Line, type Lines, type Part, type Place } from '@fairgarden/procedure/lib/line-places'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { addressOf, keptBy, lineId, MOST_LINES, reachesOf, reachOf, type LineNames } from '@fairgarden/procedure/lib/reaches'
 import { REFUSED } from '@fairgarden/procedure/lib/ui/EditorForm'
@@ -86,14 +86,43 @@ export function LinesOf({
   )
 }
 
-/** The lines a comment is on, as they were, among a few of those around them, with what it is on of them marked. */
-export function Quoted({ lines: { before, on, after, whole, chosen } }: { lines: Lines }) {
+/** The lines a comment is on, as they were, among a few of those around them, with what it is on of them marked. With `folded`, no more than the nearest of those are in view, and the others are a press away, where they are. */
+export function Quoted({ lines, folded = false }: { lines: Lines; folded?: boolean }) {
+  const { on, whole, chosen } = lines
+  const { over, before, after, under } = useMemo(() => (folded ? nearIn(lines) : { over: [], before: lines.before, after: lines.after, under: [] }), [lines, folded])
   return (
     <div className={styles.quoted}>
+      {over.length > 0 ? (
+        <Collapsible>
+          <div className={styles.over}>
+            <CollapsibleTrigger openLabel={<LocaleDrafts.CommentHideBefore count={over.length} />}>
+              <LocaleDrafts.CommentShowBefore count={over.length} />
+            </CollapsibleTrigger>
+          </div>
+          <CollapsiblePanel>
+            <LinesOf lines={over} whole={whole} marks={NO_MARKS} markLabel={null} />
+          </CollapsiblePanel>
+        </Collapsible>
+      ) : null}
       <LinesOf lines={useMemo(() => [...before, ...on, ...after], [before, on, after])} whole={whole} marks={[{ id: 'chosen', first: before.length, last: before.length + on.length - 1, ...chosen }]} markLabel={<LocaleDrafts.CommentChosen />} />
+      {under.length > 0 ? (
+        <Collapsible>
+          {/* Over what opens it, so that they read on from the last. */}
+          <CollapsiblePanel>
+            <LinesOf lines={under} whole={whole} marks={NO_MARKS} markLabel={null} />
+          </CollapsiblePanel>
+          <div className={styles.under}>
+            <CollapsibleTrigger openLabel={<LocaleDrafts.CommentHideAfter count={under.length} />}>
+              <LocaleDrafts.CommentShowAfter count={under.length} />
+            </CollapsibleTrigger>
+          </div>
+        </Collapsible>
+      ) : null}
     </div>
   )
 }
+
+const NO_MARKS: readonly TextMark[] = []
 
 /** What somebody is writing about, as it was when they chose it. */
 interface Writing {
@@ -731,8 +760,14 @@ function ReplyBox({ on, form, action, done, refused }: { on: string; form: strin
   )
 }
 
-/** A comment and what was answered to it, in the list of what people said: what a link to it goes to. Settled, or open again, whoever did that is still at it. */
-export function ThreadBox({ comment, settled, children }: { comment: string; settled: boolean; children: ReactNode }) {
+/**
+ * A comment and what was answered to it, in the list of what people said: what
+ * a link to it goes to. Settled, it is folded away under who said so, which a
+ * link to it or to an answer in it opens: see `arrive` in `DraftTabs`. Settled,
+ * or open again, whoever did that is still at it.
+ */
+export function ThreadBox({ comment, settledBy, children }: { comment: string; /** That it is, and by whom; not there for one that is not. */ settledBy: ReactNode; children: ReactNode }) {
+  const settled = settledBy !== undefined
   const root = useRef<HTMLDivElement>(null)
   const was = useRef(settled)
   const pressed = useRef(false)
@@ -743,11 +778,28 @@ export function ThreadBox({ comment, settled, children }: { comment: string; set
     if (!pressed.current) return
     pressed.current = false
     root.current?.focus({ preventScroll: true })
-    root.current?.scrollIntoView({ block: 'nearest' })
+    // Folded away, it can be above where they were in it. With where it begins in view, nothing is to move, however long it is by then.
+    const top = root.current?.getBoundingClientRect().top ?? 0
+    if (top < 0 || top > window.innerHeight) root.current?.scrollIntoView({ block: 'nearest' })
   }, [settled])
   return (
     <Answering ref={root} id={`comment-${comment}`} tabIndex={-1} className={styles.said} onSubmit={() => (pressed.current = true)}>
-      {children}
+      {settled ? (
+        <Collapsible data-own-fold="">
+          <CollapsibleTrigger>{settledBy}</CollapsibleTrigger>
+          <CollapsiblePanel>
+            <div className={styles.said}>
+              {/* Where nothing is folded, without JavaScript and on paper, what opens it is not there to say it. */}
+              <div className={styles.unfolded}>
+                <Note>{settledBy}</Note>
+              </div>
+              {children}
+            </div>
+          </CollapsiblePanel>
+        </Collapsible>
+      ) : (
+        children
+      )}
     </Answering>
   )
 }

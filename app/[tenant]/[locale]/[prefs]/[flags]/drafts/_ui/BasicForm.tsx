@@ -59,7 +59,7 @@ function Answer({ question, currency, who, onPick }: { question: Question; curre
   const label = question.fresh ? (
     <>
       {question.label}{' '}
-      <Badge variant="static">
+      <Badge variant="static" secondary="green">
         <LocaleDrafts.QuestionNew />
       </Badge>
     </>

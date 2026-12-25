@@ -217,7 +217,7 @@ export async function PolicyDetails({
                 const answer = 'allow' in example.expect ? undefined : example.expect.outcome
                 return (
                   <li key={example.id}>
-                    <Badge variant="static">
+                    <Badge variant="static" secondary={'allow' in example.expect ? (example.expect.allow ? 'green' : 'red') : undefined}>
                       {'allow' in example.expect ? (
                         example.expect.allow ? (
                           <Locale.ExampleAllowed />

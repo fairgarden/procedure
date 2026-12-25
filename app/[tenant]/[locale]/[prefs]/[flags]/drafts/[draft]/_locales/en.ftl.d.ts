@@ -2833,7 +2833,7 @@ export interface Messages {
    */
   CommentAnswerFirst: Message<Record<never, never>>
   /**
-   * In the list of what people said: beside a comment that has been settled, and under it.
+   * In the list of what people said: beside a comment that has been settled, and under that, on the button that shows the rest of it.
    *
    * ```ftl
    * comment-settled = Settled
@@ -2847,6 +2847,52 @@ export interface Messages {
    */
   CommentSettledBy: Message<{
     name: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * There, over and under the paragraphs that a comment is on, with the nearest to them: the buttons that show those further off, and put them away again.
+   *
+   * ```ftl
+   * comment-show-before = { $count ->
+   *         [one] Show the paragraph before
+   *        *[other] Show the { $count } paragraphs before
+   *     }
+   * ```
+   */
+  CommentShowBefore: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * comment-hide-before = { $count ->
+   *         [one] Hide the paragraph before
+   *        *[other] Hide the { $count } paragraphs before
+   *     }
+   * ```
+   */
+  CommentHideBefore: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * comment-show-after = { $count ->
+   *         [one] Show the paragraph after
+   *        *[other] Show the { $count } paragraphs after
+   *     }
+   * ```
+   */
+  CommentShowAfter: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * comment-hide-after = { $count ->
+   *         [one] Hide the paragraph after
+   *        *[other] Hide the { $count } paragraphs after
+   *     }
+   * ```
+   */
+  CommentHideAfter: Message<{
+    count: number | NumberValue
   }>
   /**
    * Over a comment, and over the box for one: which words it is on, as they were selected, or the first of the paragraph.

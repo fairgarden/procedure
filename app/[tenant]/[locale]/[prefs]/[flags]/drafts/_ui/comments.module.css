@@ -35,11 +35,47 @@
   margin: 0;
 }
 
-/* The lines themselves, apart from what is said of them. */
+/* Who settled it, where what says that otherwise is only there to open what it is over. */
+.unfolded {
+  display: none;
+}
+
+@media (scripting: none) {
+  .unfolded {
+    display: block;
+  }
+}
+
+@media print {
+  .unfolded {
+    display: block;
+  }
+}
+
+/* The lines themselves, apart from what is said of them: those that are folded away as far from the others as Text Diff has its own from each other, once they are in view. */
 .quoted {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-3);
   padding: var(--size-px-3);
   border: var(--border-size-1) solid var(--role-hairline);
   border-radius: var(--radius-2);
+}
+
+/* What shows those is as tall as anything to press is, and reaches into the room there is round the lines, so that it takes little more of it than its words. Where it is not there, neither is this. */
+.over,
+.under {
+  display: flex;
+}
+
+@media screen and (scripting: enabled) {
+  .over {
+    margin-block: calc(var(--size-px-3) * -1) calc(var(--size-px-2) * -1);
+  }
+
+  .under {
+    margin-block: calc(var(--size-px-2) * -1) calc(var(--size-px-3) * -1);
+  }
 }
 
 /* About nothing there is any more, what somebody wrote can be posted nowhere, and there is no button to. CommentFields cannot leave its own out, as of design 0.1.0-alpha.9. */

@@ -1708,8 +1708,12 @@ test('without JavaScript people comment on a paragraph from a page of its own, a
   await expect(theirs).not.toContainText('marked this as settled')
   await theirs.getByLabel('Your reply').fill('')
   await theirs.getByRole('button', { name: 'Mark as Settled' }).click()
-  await expect(theirs).toContainText('Sam marked this as settled.')
+  await expect(theirs.getByText('Sam marked this as settled.').filter({ visible: true })).toHaveCount(1)
   await expect(theirs.getByRole('button', { name: 'Open It Again' })).toBeVisible()
+  // Nothing of it is folded away, where nothing could show it: what was said, and all of the lines that are kept with it.
+  await expect(theirs.getByText('Or a neighbor?')).toBeVisible()
+  await expect(theirs.getByText('3. The member brings it back')).toBeVisible()
+  await expect(theirs.getByRole('button', { name: /^(Show|Hide)/ })).toHaveCount(0)
   // Beside the line it is how many are not settled, and so are its marks: none.
   await expect(lent(off, 2).getByRole('link', { name: 'One comment' })).toHaveCount(0)
   expect(await marked(off, '#changes')).toEqual([])
@@ -2246,6 +2250,8 @@ test('what was said of a draft stays with the words it is on, and with how they 
   await expect(said(days).getByRole('link', { name: 'See it in the changes' })).toBeVisible()
 
   // Opened again it is still to settle, with only one place left to go to for it: which is folded away.
+  await expect(said(neighbor).getByText(neighbor)).toBeHidden()
+  await said(neighbor).getByRole('button', { name: 'Sam marked this as settled.' }).click()
   await said(neighbor).getByRole('button', { name: 'Open It Again' }).click()
   await settled(ana)
   // The same here, with the reply folded away over what was written.
@@ -2777,6 +2783,105 @@ test('what never got through is still in its box, and an answer is one wherever 
   await expect(answer).toHaveValue('')
   await panel.getByRole('button', { name: 'Mark as Settled' }).click()
   await expect(panel).toHaveCount(0)
+})
+
+test('in the history a settled comment is folded away, and so are the lines further off from what one is on', async ({ browser }) => {
+  const sam = await signIn(browser, SAM)
+  await sam.setViewportSize({ width: 1500, height: 900 })
+  const draft = await whoDoesWhat(sam)
+  await part(sam, 'Changes')
+  const { panel } = commenting(sam)
+  const leave = async (line: string, words: string) => {
+    await saying(sam, line).getByRole('link', { name: /^Comment on/ }).click()
+    await panel.getByLabel('Your comment').fill(words)
+    await panel.getByRole('button', { name: 'Post Comment' }).click()
+    await expect(panel.getByRole('listitem').getByText(words)).toBeVisible()
+  }
+  await leave('2. The key holder checks', 'Folded once it is settled.')
+  await panel.getByLabel('Your reply').first().fill('An answer in it.')
+  await panel.getByRole('button', { name: 'Post Reply' }).first().click()
+  await expect(panel.getByRole('listitem').getByText('An answer in it.', { exact: true })).toBeVisible()
+  await sam.keyboard.press('Escape')
+  await leave('Starts when:', 'With one line over it.')
+  await sam.keyboard.press('Escape')
+  await part(sam, 'History')
+  const entry = (words: string) => sam.locator('#said [id^=comment-]').filter({ has: sam.getByRole('button', { name: /^(Mark as Settled|Open It Again)/, includeHidden: true }) }).filter({ hasText: words }).first()
+  const [mine, other] = [entry('Folded once it is settled.'), entry('With one line over it.')]
+  const place = (await mine.getAttribute('id'))!
+  const answer = (await mine.locator('[data-reply]').getAttribute('id'))!
+  const line = (words: string) => mine.getByText(words)
+
+  // One on each side of it is in view; and further ones are where they were, once they are asked for.
+  for (const near of ['1. The member asks', '3. The member brings it back']) await expect(line(near)).toBeVisible()
+  const [over, under] = [['So tools go out', 'Starts when:'], ['4. The key holder checks it back in', 'Ends when:']]
+  for (const further of [...over, ...under]) await expect(line(further)).toBeHidden()
+  await mine.getByRole('button', { name: 'Show the 2 paragraphs before' }).click()
+  for (const further of over) await expect(line(further)).toBeVisible()
+  for (const further of under) await expect(line(further)).toBeHidden()
+  await mine.getByRole('button', { name: 'Show the 2 paragraphs after' }).click()
+  for (const further of under) await expect(line(further)).toBeVisible()
+  // All of them read on as one text, each as far from the next as any other.
+  await expect(async () => {
+    const apart = await mine.locator('p').filter({ hasText: /^(So tools|Starts when|\d\. |What the comment is about: 2\. |Ends when)/ }).evaluateAll((lines) => lines.slice(1).map((line, index) => Math.round(line.getBoundingClientRect().top - lines[index].getBoundingClientRect().bottom)))
+    expect(apart).toHaveLength(6)
+    expect(new Set(apart).size).toBe(1)
+  }).toPass()
+  await mine.getByRole('button', { name: 'Hide the 2 paragraphs before' }).click()
+  await expect(line(over[0])).toBeHidden()
+  // With no more than one there, there is nothing to put away.
+  await expect(other.getByRole('button', { name: /before$/ })).toHaveCount(0)
+  await expect(other.getByRole('button', { name: 'Show the 2 paragraphs after' })).toBeVisible()
+
+  // Settled, all that is left is who said so, where it was, and they are still at it.
+  await mine.evaluate((there) => there.scrollIntoView({ block: 'start', behavior: 'instant' }))
+  await atRest(sam)
+  const top = async () => Math.round((await mine.boundingBox())!.y)
+  const was = await top()
+  await mine.getByRole('button', { name: 'Mark as Settled' }).click()
+  const fold = mine.getByRole('button', { name: 'Sam marked this as settled.' })
+  await expect(fold).toHaveAttribute('aria-expanded', 'false')
+  await expect(line('Folded once it is settled.')).toBeHidden()
+  await expect(mine).toBeFocused()
+  // Within a pixel: the badge on the line over it is that little taller than its words.
+  expect(Math.abs((await top()) - was)).toBeLessThanOrEqual(1)
+  await expect(mine.locator('xpath=ancestor::li[1]').getByText('Settled', { exact: true })).toBeVisible()
+  await expect(other.getByText('With one line over it.')).toBeVisible()
+  await fold.click()
+  await expect(line('Folded once it is settled.')).toBeVisible()
+  await expect(line('An answer in it.')).toBeVisible()
+  await fold.click()
+  await expect(line('Folded once it is settled.')).toBeHidden()
+  // On paper there is all of it.
+  await sam.emulateMedia({ media: 'print' })
+  await expect(line('Folded once it is settled.')).toBeVisible()
+  await expect(mine.getByText('Sam marked this as settled.').filter({ visible: true })).toHaveCount(1)
+  for (const further of [...over, ...under]) await expect(line(further)).toBeVisible()
+  await sam.emulateMedia({ media: null })
+
+  // A link to it opens it, and so does one to what was answered.
+  for (const [to, words] of [[answer, 'An answer in it.'], [place, 'Folded once it is settled.']]) {
+    await sam.goto('/drafts')
+    await sam.goto(`${draft}#${to}`)
+    await expect(sam.getByRole('tab', { name: 'History', exact: true })).toHaveAttribute('aria-selected', 'true')
+    await expect(line(words)).toBeInViewport()
+    await expect(fold).toHaveAttribute('aria-expanded', 'true')
+    await expect(sam.locator(`[id="${to}"]`)).toBeFocused()
+  }
+
+  // Open again, there is no fold round it, and they are at it still.
+  await atRest(sam)
+  const stood = await top()
+  await mine.getByRole('button', { name: 'Open It Again' }).click()
+  await expect(mine.getByRole('button', { name: 'Mark as Settled' })).toBeVisible()
+  await expect(fold).toHaveCount(0)
+  await expect(line('Folded once it is settled.')).toBeVisible()
+  await expect(mine).toBeFocused()
+  await atRest(sam)
+  expect(Math.abs((await top()) - stood)).toBeLessThanOrEqual(1)
+  for (const each of [mine, other]) {
+    await each.getByRole('button', { name: 'Mark as Settled' }).click()
+    await expect(each.getByRole('button', { name: 'Sam marked this as settled.' })).toBeVisible()
+  }
 })
 
 test('a review that is half written is there still when somebody else’s arrives', async ({ browser }) => {

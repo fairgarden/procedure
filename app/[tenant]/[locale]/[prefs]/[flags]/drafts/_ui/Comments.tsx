@@ -141,10 +141,10 @@ export function InHistory({ thread, place, saying, shows }: { thread: Thread; pl
   const { on } = thread
   const words = chosenWords(on.lines)
   return (
-    <ThreadBox comment={on.id} settled={on.settledAt !== null}>
+    <ThreadBox comment={on.id} settledBy={on.settledBy ? <LocaleDrafts.CommentSettledBy name={saying.nameOf(on.settledBy)} /> : undefined}>
       {/* Said, and not only marked among those lines: not everybody sees that. */}
       {words ? <OnWords words={words} /> : null}
-      <Quoted lines={on.lines} />
+      <Quoted lines={on.lines} folded />
       {place ? (
         <p className={styles.way}>
           <TextLink href={`#${lineId(place.part.path, place.first)}`}>
@@ -157,11 +157,6 @@ export function InHistory({ thread, place, saying, shows }: { thread: Thread; pl
         </Note>
       ) : null}
       <Discussion thread={thread} saying={saying} place="history" />
-      {on.settledBy ? (
-        <Note>
-          <LocaleDrafts.CommentSettledBy name={saying.nameOf(on.settledBy)} />
-        </Note>
-      ) : null}
     </ThreadBox>
   )
 }

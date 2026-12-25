@@ -78,16 +78,20 @@ function Parts({ tabs, arrivedRef, children }: { tabs: readonly DraftTab[]; /** 
     flushSync(() => setPicked(panel.dataset.part!))
     // What it is folded away in is opened, as the browser does for a place it goes to itself.
     for (let shut = place.closest('[hidden]'); shut; shut = shut.parentElement?.closest('[hidden]') ?? null) shut.dispatchEvent(new Event('beforematch'))
-    // The part that was open goes a frame or two later, and what is under it moves up as it does.
+    // And what it has folded away in it itself, under the line that is there of it.
+    place.querySelector(':scope > [data-own-fold] > [hidden]')?.dispatchEvent(new Event('beforematch'))
+    // The part that was open goes a frame or two later, and what is under it moves up as it does; and a fold is as long in opening.
     const others = [...root.current!.querySelectorAll<HTMLElement>('[data-part]')].filter((part) => part !== panel)
     const go = (frames: number) => {
       place.scrollIntoView()
-      if (frames > 0 && others.some((part) => part.offsetParent !== null)) requestAnimationFrame(() => go(frames - 1))
+      if (frames > 0 && (others.some((part) => part.offsetParent !== null) || place.closest('[hidden]'))) requestAnimationFrame(() => go(frames - 1))
     }
     go(30)
     // As the browser does with a place it can see: the next Tab goes on from there.
     if (!place.hasAttribute('tabindex')) place.tabIndex = -1
     place.focus({ preventScroll: true })
+    // Until a fold it is in is open, it takes none.
+    if (document.activeElement !== place) requestAnimationFrame(() => place.focus({ preventScroll: true }))
   }, [])
 
   useEffect(() => {

@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
 import { TextDiff } from '@fairgarden/design/content/text-diff'
-import { Badge } from '@fairgarden/design/feedback/badge'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { changesBetween } from '@fairgarden/procedure/lib/handbook/changes'
 import type { ChangeKind } from '@fairgarden/procedure/lib/handbook/files'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import { nameOfFile, sidesOf, wholeOf } from '@fairgarden/procedure/lib/handbook/text'
+import { ChangeBadge } from './ChangeBadge'
 import { Note, Section } from './Page'
 import styles from './changes.module.css'
 
@@ -25,13 +25,6 @@ const isOneOf = (path: string): path is keyof typeof FILES => Object.hasOwn(FILE
 /** The file's own name, for something that neither of the documents gives any other. */
 const idOf = (path: string): string => path.slice(path.indexOf('/') + 1).replace(/\.json$/, '')
 
-/** What came of it: new, changed or removed. */
-export const CHANGES: Record<ChangeKind, ReactNode> = {
-  added: <Locale.ChangeAdded />,
-  changed: <Locale.ChangeChanged />,
-  removed: <Locale.ChangeRemoved />,
-}
-
 /** What a file is called, by the first of the documents that has it. */
 export const changedTitle = (path: string, sides: readonly Handbook[]): ReactNode => {
   if (!isOneOf(path)) return nameOfFile(path, sides) ?? idOf(path)
@@ -48,7 +41,7 @@ export function Changed({ title, change, children }: { title: ReactNode; change:
     <Section
       title={
         <>
-          {title} <Badge variant="static">{CHANGES[change]}</Badge>
+          {title} <ChangeBadge change={change} />
         </>
       }
     >

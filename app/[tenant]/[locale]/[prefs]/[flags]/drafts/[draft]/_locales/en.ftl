@@ -574,9 +574,26 @@ comment-settle = Mark as Settled
 comment-open-again = Open It Again
 # Under the box for a reply, to somebody who goes to mark the comment as settled with a reply half written.
 comment-answer-first = Post your reply first, or clear it. Then you can mark this as settled.
-# In the list of what people said: beside a comment that has been settled, and under it.
+# In the list of what people said: beside a comment that has been settled, and under that, on the button that shows the rest of it.
 comment-settled = Settled
 comment-settled-by = { $name } marked this as settled.
+# There, over and under the paragraphs that a comment is on, with the nearest to them: the buttons that show those further off, and put them away again.
+comment-show-before = { $count ->
+        [one] Show the paragraph before
+       *[other] Show the { $count } paragraphs before
+    }
+comment-hide-before = { $count ->
+        [one] Hide the paragraph before
+       *[other] Hide the { $count } paragraphs before
+    }
+comment-show-after = { $count ->
+        [one] Show the paragraph after
+       *[other] Show the { $count } paragraphs after
+    }
+comment-hide-after = { $count ->
+        [one] Hide the paragraph after
+       *[other] Hide the { $count } paragraphs after
+    }
 # Over a comment, and over the box for one: which words it is on, as they were selected, or the first of the paragraph.
 comment-on-words = On the words “{ $words }”
 # Read out before the words that a comment is on, which are marked among the paragraphs around them.

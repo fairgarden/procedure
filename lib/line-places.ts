@@ -166,3 +166,13 @@ export const placeOf = (parts: readonly Part[], { path, first, lines: { on, chos
 
 /** Some lines, to be drawn. In plain words where all of what they are in is new, or gone, which is said over them: marked, every one of them would be underlined, or struck out. */
 export const drawnAs = (lines: readonly Line[], whole: Part['whole']): Line[] => lines.map((line) => (whole && line.type !== 'changed' ? { type: 'equal', text: line.text } : line))
+
+/** How many of the lines around those a comment is on are in view with it, on each side, in the list of what people said. */
+const NEAR = 1
+
+/** Those, and the ones further off on each side, which are folded away there. By itself, one of those is no taller than the line that would stand in for it, and is in view too. */
+export const nearIn = ({ before, after }: Pick<Lines, 'before' | 'after'>): { over: Line[]; before: Line[]; after: Line[]; under: Line[] } => {
+  const from = before.length > NEAR + 1 ? before.length - NEAR : 0
+  const to = after.length > NEAR + 1 ? NEAR : after.length
+  return { over: before.slice(0, from), before: before.slice(from), after: after.slice(0, to), under: after.slice(to) }
+}

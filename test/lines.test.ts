@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { rowText } from '@fairgarden/design/content/text-diff'
 import { emptyHandbook, type Handbook, type Policy } from '@fairgarden/procedure/lib/handbook/model'
-import { chosenWords, digestOf, drawnAs, firstWords, foundAgain, keptOf, lineAt, namesOfLines, partsBetween, placeOf, readChosen, readReach, sidesOfLine, type Line, type Part } from '@fairgarden/procedure/lib/lines'
+import { chosenWords, digestOf, drawnAs, firstWords, foundAgain, keptOf, lineAt, namesOfLines, nearIn, partsBetween, placeOf, readChosen, readReach, sidesOfLine, type Line, type Part } from '@fairgarden/procedure/lib/lines'
 import { lineId, reachesOf } from '@fairgarden/procedure/lib/reaches'
 
 const same = (text: string): Line => ({ type: 'equal', text })
@@ -79,6 +79,14 @@ describe('what a comment is on', () => {
     const seen = (from: number, to: number) => lines.slice(from, to + 1).map(digestOf).join('.')
     for (const [first, sent] of [[3, `2:${seen(2, 2)}`], [-1, `0:${seen(0, 0)}`], [6, `7:${seen(6, 7)}`], [0, ''], [0.5, `1:${seen(0, 1)}`]] as const) expect(readReach(part(...lines), first, sent)).toBeUndefined()
     expect(readReach(undefined, 3, itself.value)).toBeUndefined()
+  })
+
+  it('is shown with the nearest on each side, and those further off only where there are enough of them to put away', () => {
+    const [a, b, c] = [same('A.'), same('B.'), same('C.')]
+    expect(nearIn({ before: [a, b, c], after: [a, b, c] })).toEqual({ over: [a, b], before: [c], after: [a], under: [b, c] })
+    // One further is as tall by itself as what would stand in for it.
+    expect(nearIn({ before: [a, b], after: [a, b] })).toEqual({ over: [], before: [a, b], after: [a, b], under: [] })
+    expect(nearIn({ before: [a], after: [] })).toEqual({ over: [], before: [a], after: [], under: [] })
   })
 
   it('is found again by what its form sent, wherever its first line is by then, or nowhere', () => {

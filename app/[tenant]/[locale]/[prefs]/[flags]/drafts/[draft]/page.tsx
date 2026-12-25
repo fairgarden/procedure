@@ -57,7 +57,8 @@ import { KeepUnposted } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs
 import { PanelColumn } from '@fairgarden/procedure/lib/ui/PanelColumn'
 import { Note, Page, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
 import { Prose } from '@fairgarden/procedure/lib/ui/PolicyText'
-import { CHANGES, changedInWords, changedTitle } from '@fairgarden/procedure/lib/ui/Changes'
+import { ChangeBadge, CHANGES } from '@fairgarden/procedure/lib/ui/ChangeBadge'
+import { changedInWords, changedTitle } from '@fairgarden/procedure/lib/ui/Changes'
 import { MilestoneNow } from '@fairgarden/procedure/lib/ui/Checklist'
 import { RepositoryBadge } from '@fairgarden/procedure/lib/ui/InRepository'
 import { Item, Items } from '@fairgarden/procedure/lib/ui/Items'
@@ -160,7 +161,7 @@ function Written({ draft, handbook, before }: { draft: string; handbook: Handboo
     id,
     label: title || <LocaleDraft.SoFarUntitled />,
     href: at && `/drafts/${draft}/${at}`,
-    end: change ? <Badge variant="static">{CHANGES[change]}</Badge> : undefined,
+    end: change ? <ChangeBadge change={change} /> : undefined,
     holds: holds?.map(node),
   })
   const documents = [
@@ -1062,7 +1063,7 @@ export default async function DraftPage({ params }: Props) {
               time={when(one.at)}
               detail={<InHistory thread={one.thread} place={placed.get(on.id)} saying={saying} shows={parts.length > 0 || draft.state !== 'adopted'} />}
             >
-              <LocaleDraft.DidCommentOn part={titles.get(on.path)!} /> {on.settledAt ? <Badge variant="static"><LocaleDraft.CommentSettled /></Badge> : null}
+              <LocaleDraft.DidCommentOn part={titles.get(on.path)!} /> {on.settledAt ? <Badge status="success"><LocaleDraft.CommentSettled /></Badge> : null}
             </ActivityItem>
           )
         }
