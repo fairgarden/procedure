@@ -53,6 +53,8 @@ import { DRAFTS } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[fla
 import { DraftState } from '@fairgarden/procedure/lib/ui/DraftState'
 import { GroupName, groupInSentence } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Groups'
 import { Fold, Folded, Folds } from '@fairgarden/procedure/lib/ui/Folds'
+import { KeepUnposted } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Unposted'
+import { PanelColumn } from '@fairgarden/procedure/lib/ui/PanelColumn'
 import { Note, Page, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
 import { Prose } from '@fairgarden/procedure/lib/ui/PolicyText'
 import { CHANGES, changedInWords, changedTitle } from '@fairgarden/procedure/lib/ui/Changes'
@@ -722,7 +724,8 @@ export default async function DraftPage({ params }: Props) {
   const approved = reviews.findLast(({ person, verdict, commit }) => person === standing.sub && verdict !== 'comment' && commit === draft.head)?.verdict === 'approve'
   const review = draft.head ? (
     <ReviewForm
-      key={reviews.length}
+      // Emptied by their own, and not by anybody else's that comes in while they write.
+      key={reviews.filter(({ person }) => person === standing.sub).length}
       action={saveReview.bind(null, place, draft.id)}
       seen={draft.head}
       mayApprove={standing.leads || standing.committees.length > 0}
@@ -1232,11 +1235,16 @@ export default async function DraftPage({ params }: Props) {
       )}
     </Page>
   )
-  return tabbed ? (
-    <DraftTabs at={draft.state} tabs={tabs}>
-      {whole}
-    </DraftTabs>
-  ) : (
-    whole
+  return (
+    <KeepUnposted over={comments ? undefined : draft.state === 'approved' ? <Locale.ErrorOnItsWay /> : finished ? <Locale.ErrorFinished /> : <Locale.ErrorNotAllowed />}>
+      {tabbed ? (
+        <DraftTabs at={draft.state} tabs={tabs}>
+          {whole}
+        </DraftTabs>
+      ) : (
+        whole
+      )}
+      <PanelColumn />
+    </KeepUnposted>
   )
 }

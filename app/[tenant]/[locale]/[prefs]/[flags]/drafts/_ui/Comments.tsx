@@ -5,13 +5,13 @@ import { Comment, CommentThread } from '@fairgarden/design/content/comments'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import type { Thread } from '@fairgarden/procedure/lib/comments'
-import { AROUND, chosenWords, drawnAs, namesOfLines, type Lines, type Part, type Place } from '@fairgarden/procedure/lib/lines'
+import { AROUND, chosenWords, namesOfLines, type Part, type Place } from '@fairgarden/procedure/lib/lines'
 import { lineId, linesId } from '@fairgarden/procedure/lib/reaches'
 import { Changed, changedTitle } from '@fairgarden/procedure/lib/ui/Changes'
 import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
 import { Note } from '@fairgarden/procedure/lib/ui/Page'
 import { Prose } from '@fairgarden/procedure/lib/ui/PolicyText'
-import { Answering, Commenting, Here, LinesOf, OnWords, Reply, ThreadBox, Ways } from './Commenting'
+import { Answering, Commenting, Here, LinesOf, OnWords, Quoted, Reply, ThreadBox, Ways } from './Commenting'
 import styles from './comments.module.css'
 
 /** What a comment is drawn by: how people and moments are said, and what whoever is looking can do. */
@@ -85,6 +85,7 @@ export function WhatChanges({ at, action, parts, threads, places, saying }: { at
     <Commenting
       action={action}
       at={at}
+      parts={action ? parts : []}
       names={action ? Object.fromEntries(parts.map((part) => [part.path, namesOfLines(part)])) : {}}
       said={waiting.map(({ id, thread, part, first }) => ({
         comment: id,
@@ -105,13 +106,14 @@ export function WhatChanges({ at, action, parts, threads, places, saying }: { at
         const { path, change, whole, lines } = part
         const here = waiting.filter((one) => one.part === part)
         const marks = here.map(({ id, first, last, chosen, sides }) => ({ id, first, last, ...chosen, side: sides?.map((side) => (side === 'in' ? ('after' as const) : ('before' as const))), details: `comment-${id}` }))
-        // Text Diff leaves in view what is marked, and only that: a mark of none of its words is not drawn, and keeps the line of one that is settled from folding away under whoever settles it.
+        // Text Diff leaves in view what is marked, and nothing else that does not change, as of design 0.1.0-alpha.9: a mark of none of its words is not drawn, and keeps the line of one that is settled from folding away under whoever settles it.
         const settled = placed.flatMap(({ id, thread, part: its, first, last }) => (its === part && thread.on.settledAt ? Array.from({ length: last - first + 1 }, (_, index) => ({ id, first: first + index, last: first + index, from: 0, to: 0 })) : []))
         return (
           <Changed key={path} title={part.title ?? changedTitle(path, [])} change={change}>
             <LinesOf
               source={path}
-              rows={drawnAs(lines, whole)}
+              lines={lines}
+              whole={whole}
               rowIdPrefix={linesId(path)}
               marks={[...marks, ...settled]}
               markLabel={<LocaleDrafts.CommentMarked />}
@@ -127,15 +129,6 @@ export function WhatChanges({ at, action, parts, threads, places, saying }: { at
         )
       })}
     </Commenting>
-  )
-}
-
-/** The lines a comment is on, as they were, among a few of those around them, with what it is on of them marked. */
-export function Quoted({ lines: { before, on, after, whole, chosen } }: { lines: Lines }) {
-  return (
-    <div className={styles.quoted}>
-      <LinesOf rows={drawnAs([...before, ...on, ...after], whole)} marks={[{ id: 'chosen', first: before.length, last: before.length + on.length - 1, ...chosen }]} markLabel={<LocaleDrafts.CommentChosen />} />
-    </div>
   )
 }
 

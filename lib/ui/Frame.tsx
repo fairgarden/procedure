@@ -9,6 +9,7 @@ import { AppLayout, AppLayoutDrawer } from '@fairgarden/design/page/app-layout'
 import { useText } from '@fairgarden/localization/locale'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import type { Brand } from '@fairgarden/procedure/lib/brand'
+import type { Underway } from '@fairgarden/procedure/lib/draft-settings'
 import { SCALES } from '@fairgarden/procedure/lib/ground'
 import { Link, useHref } from '@fairgarden/procedure/lib/link'
 import { useThemeOnPage } from '@fairgarden/procedure/lib/theme'
@@ -96,7 +97,7 @@ export function Frame({
   inBylaws = [],
   written = [],
   named = '',
-  settles = [],
+  underway,
   contents,
   children,
 }: {
@@ -117,8 +118,8 @@ export function Frame({
   written?: readonly ('bylaws' | 'procedures')[]
   /** What the organization calls itself, in its documents. */
   named?: string
-  /** The drafts underway whose settings are theirs, by their ids. */
-  settles?: readonly string[]
+  /** Of the drafts underway, what stands in for the page of one goes by. */
+  underway?: Underway
   /** What the page has to list of its contents, where it is one of the documents. */
   contents?: ReactNode
   children: ReactNode
@@ -214,7 +215,7 @@ export function Frame({
             ) : undefined
           }
           toc={beside}
-          pending={standing ? <PageSkeleton standing={standing} parents={parents} named={named} written={written} settles={settles.includes(piecesOf(next)[1])} /> : undefined}
+          pending={standing ? <PageSkeleton standing={standing} parents={parents} named={named} written={written} settles={underway?.settles.includes(piecesOf(next)[1]) === true} blank={underway?.blank.includes(piecesOf(next)[1]) === true} /> : undefined}
         >
           <LeavingContext value={standing !== undefined}>
             <Citations leaving={standing !== undefined}>{children}</Citations>

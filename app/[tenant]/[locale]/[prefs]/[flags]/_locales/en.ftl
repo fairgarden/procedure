@@ -199,6 +199,10 @@ error-unanswered = Their site did not take the signature, so nothing is signed. 
 error-unknown-key = Their site does not know the key that this one signs with now. An officer of each meets, and they confirm each other: see “Confirm Each Other in Person”.
 error-signs-there = They have a site of their own, and sign there. Nobody writes it down for them here.
 error-unknown = Something went wrong. Try again.
+# Where the browser had no answer from the site: most likely it never got there, and it can have.
+error-not-sent = There was no answer, so it may not have got through. Check your connection, and try again. What you wrote is here until you load the page again.
+# Where the site has been updated while the page was open, which can then send it nothing any more.
+error-outdated = This site has been updated since you opened this page, so nothing can be sent from it any more. Copy what you wrote, then load the page again.
 
 ## Any form, and what went wrong with it
 

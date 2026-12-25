@@ -41,3 +41,8 @@
   border: var(--border-size-1) solid var(--role-hairline);
   border-radius: var(--radius-2);
 }
+
+/* About nothing there is any more, what somebody wrote can be posted nowhere, and there is no button to. CommentFields cannot leave its own out, as of design 0.1.0-alpha.9. */
+.adrift button[type='submit'] {
+  display: none;
+}

@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { db } from './db.ts'
 import { isFinished } from './drafts.ts'
 import type { Handbook, Id } from './handbook/model.ts'
@@ -19,14 +19,32 @@ export interface Settings {
   settles: boolean
 }
 
-/** The drafts underway whose settings are somebody's: for what stands in for the page of one, which has a way to them or does not. As near as can be told without reading any of them. */
-export const settledBy = async (tenant: string, standing: Standing): Promise<string[]> => {
-  if (!standing.drafts) return []
+/** Of the drafts underway, by their ids, what stands in for the page of one goes by. */
+export interface Underway {
+  /** Whose settings are theirs, whoever is looking: there is a way to them. */
+  settles: string[]
+  /** In which there is nothing yet, as each begins: it has only the one part, and so no tabs. */
+  blank: string[]
+}
+
+/** That, as near as can be told without reading any of them. */
+export const underwayFor = async (tenant: string, standing: Standing): Promise<Underway> => {
+  if (!standing.drafts) return { settles: [], blank: [] }
   const underway = await (await db())
-    .select({ id: drafts.id, author: drafts.author, groups: drafts.groups, referrals: drafts.referrals })
+    .select({
+      id: drafts.id,
+      author: drafts.author,
+      groups: drafts.groups,
+      referrals: drafts.referrals,
+      // Nothing saved since the version it started from, nor written.
+      blank: sql<boolean>`${drafts.head} is not distinct from ${drafts.base} and ${drafts.working} is null`,
+    })
     .from(drafts)
     .where(and(eq(drafts.tenant, tenant), inArray(drafts.state, ['open', 'review'])))
-  return underway.flatMap((draft) => (worksOn(standing, draft) || draft.referrals.some(({ from }) => standing.committees.includes(from)) ? [draft.id] : []))
+  return {
+    settles: underway.flatMap((draft) => (worksOn(standing, draft) || draft.referrals.some(({ from }) => standing.committees.includes(from)) ? [draft.id] : [])),
+    blank: underway.flatMap(({ id, blank }) => (blank ? [id] : [])),
+  }
 }
 
 export const settingsOf = async (draft: Draft, standing: Standing, /** Those in force, which is whose approval counts. */ current: Handbook): Promise<Settings> => {

@@ -9,8 +9,11 @@ export const linesId = (path: string): string => `line-${path.replace(/\.json$/,
 /** And with it, counted as in its address. */
 export const lineId = (path: string, index: number): string => `${linesId(path)}-${index + 1}`
 
+/** What a comment on a draft is kept by until it is posted, wherever it is begun: by where its lines have pages of their own. */
+export const keptBy = (at: string): string => `comment-${at}`
+
 /** How many lines after the one somebody comments on it can go on through. */
-export const FURTHER = 3
+const FURTHER = 3
 
 /** As many as somebody can comment on at once: more than that is no particular lines. */
 export const MOST_LINES = 40

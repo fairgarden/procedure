@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import path from 'node:path'
-import { expect, test, type Browser, type Page, type Request } from '@playwright/test'
+import { expect, test, type Browser, type Locator, type Page, type Request } from '@playwright/test'
 import { EXAMPLE } from '../lib/agent/format.ts'
 
 /**
@@ -42,9 +42,20 @@ const press = async (page: Page, name: string) => {
   await page.getByRole('button', { name, exact: true }).first().click()
   await settled(page)
 }
+/** Once the page has drawn what a press did to it: or is another by now, which is that too. */
+const drawn = (page: Page) => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))).catch(() => {})
+/** Once it has stopped scrolling. */
+const atRest = async (page: Page) => {
+  let at = -1
+  await expect(async () => {
+    const was = at
+    at = await page.evaluate(() => window.scrollY)
+    expect(at).toBe(was)
+  }).toPass({ intervals: [150] })
+}
 const settled = async (page: Page) => {
   // The form is inert while its action runs, and has what it did once it is not.
-  await page.waitForTimeout(100)
+  await drawn(page)
   await expect(page.locator('form[aria-busy=true]')).toHaveCount(0)
 }
 /** Press a button that asks first, and say yes: with the same words, unless the question has its own. */
@@ -144,7 +155,7 @@ test('a group has a first draft from one page of questions, and changes a rule w
   await expect(page.getByText('2 examples come out another way now')).toBeVisible()
   await page.goto(at)
   await press(page, 'Send It for Review')
-  await expect(page.getByText('Something in it has to be put right first.')).toBeVisible()
+  await expect(page.locator('main').getByText('Something in it has to be put right first.')).toBeVisible()
   await page.getByRole('link', { name: 'Who approves spending' }).first().click()
   await press(page, 'Yes, That Is What We Mean')
   await expect(page.getByText('come out another way now')).toHaveCount(0)
@@ -330,7 +341,7 @@ test('what an AI agent made of bylaws on paper is looked over, put right, and th
     await page.getByRole('button', { name: 'See What It Changes' }).click()
   }
   await paste('It is all in there now.')
-  await expect(page.getByText('What your agent gave back does not fit in the draft')).toBeVisible()
+  await expect(page.locator('main').getByText('What your agent gave back does not fit in the draft')).toBeVisible()
   await expect(page.getByLabel('What your agent gave you')).toHaveValue('It is all in there now.')
   expect(await copying(page, 'Copy What to Tell It')).toContain('There was no JSON in it that can be read.')
 
@@ -442,7 +453,7 @@ test('a policy comes out of a procedure, and is not saved until its examples hol
   await page.goto(draft)
   await saveVersion(page, 'How tools are borrowed')
   await press(page, 'Save a Version')
-  await expect(page.getByText('Something in it has to be put right first.')).toBeVisible()
+  await expect(page.locator('main').getByText('Something in it has to be put right first.')).toBeVisible()
 
   await page.goto(`${draft}/policies/who-may-borrow-a-power-tool`)
   await unfold(page, 'Examples')
@@ -711,7 +722,7 @@ test('a group that comes after starts from what is here, and a local one follows
     await press(page, 'Bring Them In')
   }
   await bring('notes.json', '{"kind":"Notes"}')
-  await expect(page.getByText('That is not a file of documents this can read.')).toBeVisible()
+  await expect(page.locator('main').getByText('That is not a file of documents this can read.')).toBeVisible()
   await bring('global.json', JSON.stringify(theirs))
   await expect(page.getByRole('heading', { name: 'Global Garden' })).toBeVisible()
 
@@ -1132,6 +1143,18 @@ for (const width of [1500, 1280, 1100, 390]) {
     await page.goto('/drafts')
     // Its title is one line, whatever the width: how many it takes is not known before it is there.
     const draft = (await page.locator('main').getByRole('link', { name: 'Who does what' }).getAttribute('href'))!
+    const empty = (await page.locator('main').getByRole('link', { name: 'A better tool shed' }).getAttribute('href'))!
+    // And one that was only just started, whose page has one part, and so no tabs.
+    const started = page.locator('main').getByRole('link', { name: 'A sign at the gate' })
+    if ((await started.count()) === 0) {
+      await page.getByLabel('What is it about?').first().fill('A sign at the gate')
+      await page.keyboard.press('Escape')
+      await page.getByRole('button', { name: 'Start It', exact: true }).click()
+      await expect(page.getByRole('heading', { name: 'A sign at the gate', level: 1 })).toBeVisible()
+      await expect(page.getByRole('tab')).toHaveCount(0)
+      await page.goto('/drafts')
+    }
+    const blank = (await started.getAttribute('href'))!
     await page.setViewportSize({ width, height: 900 })
     // Where each part that can be seen is: the page being left is still there, unseen.
     const places = (to: string) =>
@@ -1140,8 +1163,8 @@ for (const width of [1500, 1280, 1100, 390]) {
         const found = (part: string) => [...document.querySelectorAll(part)].find(seen)?.getBoundingClientRect()
         // Of all of them, how wide it is; and of a draft, which has the most in its header, where that ends.
         const header = found('main header:has(h1)')
-        return [...['main nav[aria-label="Where this page is"]', 'main h1', 'main h1 + p'].map((part) => found(part)?.top), header?.right, whole ? header?.bottom : undefined].map((place) => (place === undefined ? null : Math.round(place)))
-      }, to === draft)
+        return [...['main nav[aria-label="Where this page is"]', 'main h1', 'main h1 + p'].map((part) => found(part)?.top), header?.right, ...(whole ? [header?.bottom, found('main section')?.top] : [])].map((place) => (place === undefined ? null : Math.round(place)))
+      }, to === draft || to === blank)
     for (const [from, to] of [
       ['/structure', '/programs'],
       ['/versions', '/procedures'],
@@ -1153,6 +1176,9 @@ for (const width of [1500, 1280, 1100, 390]) {
       ['/drafts', '/drafts/finished'],
       ['/drafts', draft],
       [draft, '/programs'],
+      // One that changes nothing yet, as every draft begins.
+      ['/drafts', empty],
+      ['/drafts', blank],
       // For paper: its own way back, and the button that prints it, over the title.
       ['/procedures', '/print/procedures'],
       // There are none in force: a document with no contents has no line for them.
@@ -1586,7 +1612,7 @@ const whoDoesWhat = async (page: Page): Promise<string> => {
 /** Select some words of a line, as a mouse does. */
 const selectWords = async (page: Page, number: number, words: string) => {
   await lent(page, number).evaluate((line) => line.scrollIntoView({ block: 'center', behavior: 'instant' }))
-  await page.waitForTimeout(200)
+  await drawn(page)
   // They can begin on one row and end on the next.
   const [begins, ends] = await lent(page, number)
     .locator('p')
@@ -1736,15 +1762,16 @@ for (const { width, height, number, words } of [
     await expect(panel.getByText(`On the words “${words}”`)).toBeVisible()
     expect(await sam.evaluate(() => [...(CSS.highlights.get('fgd-held') as unknown as Iterable<Range>)].map(String).join(''))).toContain(words)
     await sam.keyboard.type(`Is “${words}” right?`)
-    // The page is still theirs to use: a press beside it closes nothing. What is begun is not lost for going to another line, nor given to that one.
+    // The page is still theirs to use: a press beside it closes nothing. What is begun goes with them to another line, and back.
     await sam.locator('main h1').click({ force: true })
     await expect(box).toHaveValue(`Is “${words}” right?`)
     const plus = lent(sam, number).getByRole('link', { name: /^Comment on/ })
     await lent(sam, 3).getByRole('link', { name: /^Comment on/ }).press('Enter')
-    await expect(box).toHaveValue('')
+    await expect(panel.getByRole('combobox', { name: 'It is about' })).toHaveText(/^“1\. The member asks a key holder/)
+    await expect(box).toHaveValue(`Is “${words}” right?`)
     await plus.press('Enter')
     await expect(box).toHaveValue(`Is “${words}” right?`)
-    // Escape closes it all the same, and so does its button; and what they had written is there when they are back, by either way to that line.
+    // Escape closes it all the same, and so does its button; and what they had written is there when they are back, by either way to any line.
     await sam.keyboard.press('Escape')
     await expect(panel).toHaveCount(0)
     await expect(plus).toBeFocused()
@@ -1753,7 +1780,7 @@ for (const { width, height, number, words } of [
     await panel.getByRole('button', { name: 'Close' }).click()
     await expect(panel).toHaveCount(0)
     await lent(sam, 1).getByRole('link', { name: /^Comment on/ }).press('Enter')
-    await expect(box).toHaveValue('')
+    await expect(box).toHaveValue(`Is “${words}” right?`)
     await sam.keyboard.press('Escape')
     await selectWords(sam, number, words)
     await comment.click()
@@ -1850,7 +1877,12 @@ for (const { width, height, number, words } of [
     // By the keyboard alone, on a paragraph and the next: the button beside it opens the same panel.
     await lent(sam, 1).getByRole('link', { name: /^Comment on “So tools go out/ }).press('Enter')
     await expect(box).toBeFocused()
-    await expect(panel.getByRole('radio')).toHaveCount(4)
+    await panel.getByRole('combobox', { name: 'It is about' }).click()
+    await expect(sam.getByRole('option')).toHaveCount(4)
+    // One Escape closes one thing.
+    await sam.keyboard.press('Escape')
+    await expect(sam.getByRole('option')).toHaveCount(0)
+    await expect(panel).toBeVisible()
     await sam.keyboard.press('Escape')
     await expect(lent(sam, 1).getByRole('link', { name: /^Comment on “So tools go out/ })).toBeFocused()
     await expect(sam).toHaveURL(new RegExp(draft))
@@ -1877,6 +1909,8 @@ test('the panel is beside the page or at its foot, clear of the words it is abou
     await lent(sam, 4).evaluate((line) => line.scrollIntoView({ block: 'end', behavior: 'instant' }))
     await lent(sam, 4).getByRole('link', { name: /^Comment on/ }).click()
     await expect(panel.getByLabel('Your comment')).toBeFocused()
+    // With what posts it in reach from the start: all of it, but for its edge in a window as low as 650 px.
+    await expect(panel.getByRole('button', { name: 'Post Comment' })).toBeInViewport({ ratio: height < 700 ? 0.7 : 1 })
     await expect(async () => {
       const [box, about] = [(await panel.boundingBox())!, await under()]
       expect(about.top, `${width}`).toBeGreaterThanOrEqual(0)
@@ -1891,10 +1925,9 @@ test('the panel is beside the page or at its foot, clear of the words it is abou
     expect(await paragraphs(sam), `${width}`).toEqual(before)
     // What it goes on through is marked with it.
     expect((await under()).lines).toBe(1)
-    await panel.getByText(/^This one, through “4\. /).click()
+    await panel.getByRole('combobox', { name: 'It is about' }).click()
+    await sam.getByRole('option', { name: /^This one, through “4\. / }).click()
     await expect(async () => expect((await under()).lines).toBe(3)).toPass()
-    await panel.getByRole('button', { name: 'Post Comment' }).scrollIntoViewIfNeeded()
-    await expect(panel.getByRole('button', { name: 'Post Comment' })).toBeInViewport({ ratio: 1 })
     await sam.keyboard.press('Escape')
     await expect(panel).toHaveCount(0)
   }
@@ -1952,7 +1985,7 @@ test('the panel is beside the page or at its foot, clear of the words it is abou
   const small = commenting(phone)
   await lent(phone, 3).getByRole('link', { name: /^Comment on/ }).tap()
   await expect(small.panel).toBeVisible()
-  await phone.waitForTimeout(500)
+  await atRest(phone)
   const from = await phone.evaluate(() => window.scrollY)
   const finger = await phone.context().newCDPSession(phone)
   const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) => finger.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x: 120, y }] })
@@ -1962,12 +1995,7 @@ test('the panel is beside the page or at its foot, clear of the words it is abou
   await expect(async () => expect(await phone.evaluate(() => window.scrollY)).toBeGreaterThan(from + 40)).toPass()
   await expect(small.panel).toBeVisible()
   // Once it has come to rest: a finger that stops a page on its way presses nothing.
-  let at = -1
-  await expect(async () => {
-    const was = at
-    at = await phone.evaluate(() => window.scrollY)
-    expect(at).toBe(was)
-  }).toPass({ intervals: [150] })
+  await atRest(phone)
   await small.panel.getByRole('button', { name: 'Close' }).tap()
   await expect(small.panel).toHaveCount(0)
   await lent(phone, 5).evaluate((line) => {
@@ -2050,6 +2078,12 @@ test('what somebody has just posted is not given back to them to post again, and
     await answered
     await sam.unrouteAll({ behavior: 'wait' })
     if (!refused) await expect(lent(sam, 4).getByRole('link', { name: 'One comment' })).toBeVisible()
+    // The box is gone that would say why: they are told all the same.
+    const notices = sam.getByRole('region', { name: 'Notifications' })
+    await expect(notices.getByText('What you wrote was not posted')).toHaveCount(refused ? 1 : 0)
+    await expect(notices.getByText('Your comment is posted')).toHaveCount(refused ? 0 : 1)
+    // It is read out at once by itself, and what is seen of it is not read a second time.
+    if (refused) await notices.getByRole('button', { name: 'Close', includeHidden: true }).first().click()
     await expect(async () => {
       await plus.click()
       await expect(box).toHaveValue(refused ? 'Too late' : '', { timeout: 500 })
@@ -2058,13 +2092,76 @@ test('what somebody has just posted is not given back to them to post again, and
       // Refused with the panel open, it is still in the box, with why under it.
       await outdated()
       await panel.getByRole('button', { name: 'Post Comment' }).click()
-      await expect(panel.getByText(/^Someone else changed this at the same time/)).toBeVisible()
+      await expect(panel.getByText(/^Somebody changed this draft while you were writing/)).toBeVisible()
       await expect(box).toHaveValue('Too late')
       await box.fill('')
     }
     await sam.keyboard.press('Escape')
     await expect(panel).toHaveCount(0)
   }
+  // Another begun while one is on its way: it stays as it is once that is there; and where that was refused, both are there, the first first.
+  const other = lent(sam, 5).getByRole('link', { name: /^Comment on/ })
+  for (const refused of [false, true]) {
+    let letGo = () => {}
+    const held = new Promise<void>((resolve) => (letGo = resolve))
+    await sam.route(`**${draft}`, async (route) => {
+      if (route.request().method() === 'POST') await held
+      await route.continue()
+    })
+    await plus.click()
+    await box.fill('The first')
+    if (refused) await outdated()
+    const answered = sam.waitForResponse((response) => response.request().method() === 'POST')
+    await panel.getByRole('button', { name: 'Post Comment' }).click()
+    await other.click()
+    await expect(box).toHaveValue('')
+    await box.fill('The second')
+    letGo()
+    await answered
+    await sam.unrouteAll({ behavior: 'wait' })
+    const notices = sam.getByRole('region', { name: 'Notifications' })
+    if (refused) {
+      await expect(notices.getByText('What you wrote was not posted')).toHaveCount(1)
+      await notices.getByRole('button', { name: 'Close', includeHidden: true }).first().click()
+    } else await expect(lent(sam, 4).getByRole('link', { name: '2 comments' })).toBeVisible()
+    await expect(box).toHaveValue(refused ? 'The first\n\nThe second' : 'The second')
+    await box.fill('')
+    await sam.keyboard.press('Escape')
+    await expect(panel).toHaveCount(0)
+  }
+  // Two sent one after the other, and the first refused: that is said until it is sent again, whatever else is posted meanwhile.
+  let letGo = () => {}
+  const held = new Promise<void>((resolve) => (letGo = resolve))
+  await sam.route(`**${draft}`, async (route) => {
+    if (route.request().method() === 'POST') await held
+    await route.continue()
+  })
+  const refusal = sam.getByRole('region', { name: 'Notifications' }).getByText('What you wrote was not posted')
+  await plus.click()
+  await box.fill('One of two')
+  await outdated()
+  await panel.getByRole('button', { name: 'Post Comment' }).click()
+  await other.click()
+  await box.fill('Two of two')
+  await panel.getByRole('button', { name: 'Post Comment' }).click()
+  letGo()
+  await expect(panel.getByRole('listitem').getByText('Two of two')).toBeVisible()
+  await expect(refusal).toHaveCount(1)
+  await panel.getByLabel('Your reply').fill('And an answer')
+  await panel.getByRole('button', { name: 'Post Reply' }).click()
+  await expect(panel.getByRole('listitem').getByText('And an answer', { exact: true })).toBeVisible()
+  await sam.unrouteAll({ behavior: 'wait' })
+  await expect(refusal).toHaveCount(1)
+  await panel.getByRole('button', { name: 'Mark as Settled' }).click()
+  await expect(panel).toHaveCount(0)
+  await expect(refusal).toHaveCount(1)
+  await plus.click()
+  await expect(box).toHaveValue('One of two')
+  await panel.getByRole('button', { name: 'Post Comment' }).click()
+  await expect(panel.getByRole('listitem').getByText('One of two')).toBeVisible()
+  await expect(refusal).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Mark as Settled' }).click()
+  await expect(panel).toHaveCount(0)
   // On a line with words put in, it is on all that is seen of it, and not on what is only read out before those.
   const changed = sam.locator('#line-policies-committees-the-members-created-2')
   await changed.getByRole('link', { name: /^Comment on/ }).click()
@@ -2080,6 +2177,8 @@ test('what somebody has just posted is not given back to them to post again, and
   await expect(panel).toHaveCount(0)
   // Leave it as it was.
   await pressMark(sam, '2. The key holder')
+  await panel.getByRole('button', { name: 'Mark as Settled' }).first().click()
+  await expect(panel.getByRole('button', { name: 'Mark as Settled' })).toHaveCount(1)
   await panel.getByRole('button', { name: 'Mark as Settled' }).click()
   await expect(panel).toHaveCount(0)
 })
@@ -2172,6 +2271,575 @@ test('what was said of a draft stays with the words it is on, and with how they 
   await ana.getByRole('link', { name: 'One comment is not settled' }).click()
   await opened('History')
   await expect(said(neighbor).getByText(neighbor)).toBeInViewport()
+})
+
+/** Somebody else changes the draft that another is commenting on, and sends that. */
+const meanwhile = async (page: Page, draft: string, label: 'Why is there one?' | 'What sets it off?', words: string) => {
+  await page.goto(`${draft}/procedures/lending-a-tool`)
+  await unfold(page, 'Change the steps')
+  await unfold(page, 'When it starts')
+  await page.getByLabel(label).fill(words)
+  await press(page, 'Save')
+  await page.goto(draft)
+  await press(page, 'Send the Changes')
+  await expect(page.getByRole('button', { name: 'Send the Changes' })).toHaveCount(0)
+}
+const [FOR, STARTS] = ['So tools go out to people who can use them safely, and come back.', 'A member or a neighbor wants to borrow a tool']
+/** A line of it by what it says, wherever it is by now: with no words of it that somebody chose, which have what is read out before them in between. */
+const saying = (page: Page, words: string) => page.locator('#changes [id^=line-procedures-lending-a-tool-]').filter({ hasText: words })
+
+test('what somebody is writing stays on its paragraph, or on none, whatever is done to the draft meanwhile', async ({ browser }) => {
+  const [ana, sam] = [await signIn(browser, ANA), await signIn(browser, SAM)]
+  await sam.setViewportSize({ width: 1500, height: 900 })
+  const draft = await whoDoesWhat(sam)
+  await part(sam, 'Changes')
+  const { comment, panel } = commenting(sam)
+  const box = panel.getByLabel('Your comment')
+  const post = panel.getByRole('button', { name: 'Post Comment' })
+  const plus = (words: string) => saying(sam, words).getByRole('link', { name: /^Comment on/ })
+  const holds = () => sam.evaluate(() => [...((CSS.highlights.get('fgd-held') ?? []) as unknown as Iterable<Range>)].map(String).join(''))
+  const [still, lost] = [panel.getByText(/^Somebody changed this draft while you were writing/), panel.getByText(/^This paragraph was changed while you were writing/)]
+
+  // Another put in over it: refused once, and then it is on the words they chose, and not on those that have their number now.
+  await selectWords(sam, 6, 'checks it back')
+  await comment.click()
+  await box.fill('Who writes that down?')
+  await meanwhile(ana, draft, 'Why is there one?', `We lend what we have.\n\n${FOR}`)
+  await post.click()
+  await expect(still).toBeVisible()
+  await expect(box).toHaveValue('Who writes that down?')
+  await expect(panel.getByText('On the words “checks it back”')).toBeVisible()
+  expect(await holds()).toBe('checks it back')
+  await post.click()
+  await expect(panel.getByRole('listitem').getByText('Who writes that down?')).toBeVisible()
+  await expect(saying(sam, 'puts anything broken aside').getByRole('link', { name: 'One comment' })).toBeVisible()
+  expect(await marked(sam, '#changes')).toContain('checks it back')
+  await panel.getByRole('button', { name: 'Mark as Settled' }).click()
+  await expect(panel).toHaveCount(0)
+
+  // The one they write about taken out: nothing is posted anywhere, and their words stay, with what to do.
+  await plus('We lend what we have.').click()
+  await box.fill('And what we have not?')
+  await meanwhile(ana, draft, 'Why is there one?', FOR)
+  await post.click()
+  await expect(lost).toBeVisible()
+  await expect(box).toHaveValue('And what we have not?')
+  await expect(box).toBeFocused()
+  await expect(box).toHaveAccessibleDescription(/not posted/)
+  await expect(post).toBeHidden()
+  expect(await holds()).toBe('')
+  await expect(sam.locator('#said').getByText('And what we have not?')).toHaveCount(0)
+  // They go with them to another, by the button beside that; and closed in between, too. The last one, whose number is gone by the time it is posted.
+  await sam.keyboard.press('Escape')
+  await expect(panel).toHaveCount(0)
+  await meanwhile(ana, draft, 'Why is there one?', `We lend what we have.\n\n${FOR}`)
+  await sam.reload()
+  await part(sam, 'Changes')
+  await plus('Ends when: The tool is back').click()
+  await box.fill('And what we have not?')
+  await meanwhile(ana, draft, 'Why is there one?', FOR)
+  await post.click()
+  await expect(still).toBeVisible()
+  await post.click()
+  await expect(panel.getByRole('listitem').getByText('And what we have not?')).toBeVisible()
+  await expect(saying(sam, 'Ends when: The tool is back').getByRole('link', { name: 'One comment' })).toBeVisible()
+  await panel.getByRole('button', { name: 'Mark as Settled' }).click()
+  await expect(panel).toHaveCount(0)
+
+  // Written another way: the same. Picked again as it reads now, it is posted there; and how far it goes starts over with it.
+  await plus('Starts when:').click()
+  await panel.getByRole('combobox', { name: 'It is about' }).click()
+  await sam.getByRole('option', { name: /^This one, through “1\. / }).click()
+  await box.fill('Today as well?')
+  await meanwhile(ana, draft, 'What sets it off?', `${STARTS} today`)
+  await post.click()
+  await expect(lost).toBeVisible()
+  await expect(post).toBeHidden()
+  await plus('Starts when:').click()
+  await expect(box).toBeFocused()
+  await expect(box).toHaveValue('Today as well?')
+  await expect(lost).toHaveCount(0)
+  await expect(panel.getByRole('combobox', { name: 'It is about' })).toHaveText(/^“Starts when: /)
+  await post.click()
+  await expect(panel.getByRole('listitem').getByText('Today as well?')).toBeVisible()
+  expect(await marked(sam, '#changes')).toContain(`Starts when: ${STARTS} today`)
+  await panel.getByRole('button', { name: 'Mark as Settled' }).click()
+  await expect(panel).toHaveCount(0)
+
+  // Posted, and the panel closed before it is answered: no more is said than is true, whatever became of the paragraph.
+  await plus('Starts when:').click()
+  await box.fill('And tomorrow?')
+  await meanwhile(ana, draft, 'What sets it off?', `${STARTS} tomorrow`)
+  let letGo = () => {}
+  const held = new Promise<void>((resolve) => (letGo = resolve))
+  await sam.route(`**${draft}`, async (route) => {
+    if (route.request().method() === 'POST') await held
+    await route.continue()
+  })
+  await post.click()
+  await sam.keyboard.press('Escape')
+  await expect(panel).toHaveCount(0)
+  letGo()
+  const notices = sam.getByRole('region', { name: 'Notifications' })
+  await expect(notices.getByText('What you wrote was not posted')).toBeVisible()
+  await expect(notices.getByText(/^Somebody changed this draft while you were writing\. What you wrote is there when you press the button beside a paragraph\.$/)).toBeVisible()
+  await sam.unrouteAll({ behavior: 'wait' })
+  await plus('Starts when:').click()
+  await expect(box).toHaveValue('And tomorrow?')
+  await post.click()
+  await expect(panel.getByRole('listitem').getByText('And tomorrow?')).toBeVisible()
+  await expect(notices.getByText('What you wrote was not posted')).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Mark as Settled' }).click()
+  await expect(panel).toHaveCount(0)
+
+  // Only what it was to go on through is changed: it is on the paragraph it starts from, and says so before it is posted.
+  await plus(FOR).click()
+  await panel.getByRole('combobox', { name: 'It is about' }).click()
+  await sam.getByRole('option', { name: /^This one, through “1\. / }).click()
+  await box.fill('All of this?')
+  await expect(async () => expect(await holds()).toContain('1. The member asks')).toPass()
+  await meanwhile(ana, draft, 'What sets it off?', STARTS)
+  await post.click()
+  await expect(still).toBeVisible()
+  await expect(box).toHaveValue('All of this?')
+  await expect(panel.getByRole('combobox', { name: 'It is about' })).toHaveText(/^“So tools go out/)
+  expect(await holds()).toBe(FOR)
+  await post.click()
+  await expect(panel.getByRole('listitem').getByText('All of this?')).toBeVisible()
+  const on = await marked(sam, '#changes')
+  expect(on).toContain(FOR)
+  expect(on.filter((words) => /^(Starts when|1\. )/.test(words))).toEqual([])
+  await panel.getByRole('button', { name: 'Mark as Settled' }).click()
+  await expect(panel).toHaveCount(0)
+})
+
+test('without JavaScript what was refused is given back, and stays on the paragraph it is about', async ({ browser }) => {
+  const [ana, sam] = [await signIn(browser, ANA), await signIn(browser, SAM)]
+  const draft = await whoDoesWhat(sam)
+  const off = await (await browser.newContext({ storageState: await sam.context().storageState(), javaScriptEnabled: false })).newPage()
+  const box = off.getByLabel('Your comment')
+  const post = off.getByRole('button', { name: 'Post Comment' })
+  const about = off.locator('main mark')
+
+  // The page is at the paragraph's number, which is another's by the time it is posted: it is on theirs again all the same.
+  await off.goto(`${draft}/changes/procedures/lending-a-tool/4`)
+  await expect(about).toContainText('2. The key holder checks')
+  await box.fill('Which of them?\nThere are two.')
+  await meanwhile(ana, draft, 'Why is there one?', `We lend what we have.\n\n${FOR}`)
+  await post.click()
+  await expect(off.getByText(/^Somebody changed this draft while you were writing/)).toBeVisible()
+  await expect(box).toHaveValue('Which of them?\nThere are two.')
+  await expect(about).toContainText('2. The key holder checks')
+  await post.click()
+  await expect(off).toHaveURL(new RegExp(`${draft}#comment-`))
+  await expect(saying(off, '2. The key holder checks').getByRole('link', { name: 'One comment' })).toBeVisible()
+
+  // Gone, and with it the last number there was: nothing is posted, and the page is still there with what they wrote.
+  await off.goto(`${draft}/changes/procedures/lending-a-tool/1`)
+  await expect(about).toContainText('We lend what we have.')
+  await box.fill('And what we have not?')
+  await meanwhile(ana, draft, 'Why is there one?', FOR)
+  await post.click()
+  await expect(off.getByText(/^This paragraph was changed while you were writing.*Copy what you wrote/)).toBeVisible()
+  await expect(box).toHaveValue('And what we have not?')
+  await expect(post).toBeHidden()
+  await expect(about).toHaveCount(0)
+
+  // An answer that was refused, as one to a comment that is not there: with what they wrote in it, where it was.
+  await off.goto(draft)
+  const theirs = off.locator('#said [id^=comment-]').filter({ hasText: 'There are two.' }).first()
+  await theirs.getByLabel('Your reply').fill('The one by the gate.')
+  await theirs.locator('form').evaluate((form) => form.querySelectorAll<HTMLInputElement>('input[type=hidden]').forEach((input) => (input.value = input.value.replace(/[0-9a-f]{8}-[0-9a-f]{4}-4/g, '00000000-0000-4'))))
+  await theirs.getByRole('button', { name: 'Post Reply' }).click()
+  await expect(theirs.getByText('It is not there any more.')).toBeVisible()
+  await expect(theirs.getByLabel('Your reply')).toHaveValue('The one by the gate.')
+  await theirs.getByRole('button', { name: 'Post Reply' }).click()
+  await expect(theirs.getByRole('listitem').getByText('The one by the gate.')).toBeVisible()
+})
+
+test('the page with the form keeps what was refused with JavaScript too', async ({ browser }) => {
+  const [ana, sam] = [await signIn(browser, ANA), await signIn(browser, SAM)]
+  const draft = await whoDoesWhat(sam)
+  const box = sam.getByLabel('Your comment')
+  const post = sam.getByRole('button', { name: 'Post Comment' })
+  const about = sam.locator('main mark')
+
+  await sam.goto(`${draft}/changes/procedures/lending-a-tool/4`)
+  await expect(about).toContainText('2. The key holder checks')
+  await sam.waitForFunction(() => window.history.state !== null)
+  await box.fill('And on a holiday?')
+  await meanwhile(ana, draft, 'Why is there one?', `We lend what we have.\n\n${FOR}`)
+  await post.click()
+  await expect(sam.getByText(/^Somebody changed this draft while you were writing/)).toBeVisible()
+  await expect(box).toBeFocused()
+  await expect(box).toHaveAccessibleDescription(/^Somebody changed this draft while you were writing/)
+  await expect(box).toHaveValue('And on a holiday?')
+  await expect(about).toContainText('2. The key holder checks')
+  await post.click()
+  await expect(sam).toHaveURL(new RegExp(`${draft}#comment-`))
+  await expect(sam.locator('#said').getByText('And on a holiday?')).toBeInViewport()
+  await part(sam, 'Changes')
+  await expect(saying(sam, '2. The key holder checks').getByRole('link', { name: '2 comments' })).toBeVisible()
+
+  await sam.goto(`${draft}/changes/procedures/lending-a-tool/1`)
+  await expect(about).toContainText('We lend what we have.')
+  await sam.waitForFunction(() => window.history.state !== null)
+  await box.fill('And what we have not?')
+  await meanwhile(ana, draft, 'Why is there one?', FOR)
+  await post.click()
+  await expect(sam.getByText(/^This paragraph was changed while you were writing.*Copy what you wrote/)).toBeVisible()
+  await expect(box).toHaveValue('And what we have not?')
+  await expect(post).toBeHidden()
+  await expect(about).toHaveCount(0)
+})
+
+test('a review that never got through is still there, with the page it is on', async ({ browser }) => {
+  const sam = await signIn(browser, SAM)
+  await whoDoesWhat(sam)
+  await part(sam, 'Changes')
+  const review = sam.getByLabel('What do you think?')
+  await review.fill('Read on a train, all of it.')
+  await sam.context().setOffline(true)
+  await say(sam)
+  await expect(sam.locator('#your-review').getByText(/There was no answer/)).toBeInViewport()
+  // Read out where it is, and there alone.
+  await expect(sam.locator('#your-review').getByRole('alert')).toContainText('There was no answer')
+  await expect(sam.getByRole('alert').filter({ hasText: 'There was no answer' })).toHaveCount(1)
+  // Right over what they wrote, with nothing over the button to press again.
+  await expect(sam.getByRole('region', { name: 'Notifications' }).getByText('That was not done.')).toHaveCount(0)
+  await expect(sam.getByRole('heading', { name: 'Who does what', level: 1 })).toBeVisible()
+  await expect(review).toHaveValue('Read on a train, all of it.')
+  await sam.context().setOffline(false)
+  await say(sam)
+  await expect(sam.locator('#said').getByText('Read on a train, all of it.')).toHaveCount(1)
+  await expect(review).toHaveValue('')
+  await expect(sam.locator('#your-review').getByText(/There was no answer/)).toHaveCount(0)
+})
+
+test('a save that is refused is said where its button is, however long the form', async ({ browser }) => {
+  const ana = await signIn(browser, ANA)
+  await ana.setViewportSize({ width: 1500, height: 900 })
+  const draft = await whoDoesWhat(ana)
+  const notices = ana.getByRole('region', { name: 'Notifications' })
+  const why = ana.getByLabel('Why is there one?')
+  const save = ana.locator('form').filter({ has: why }).getByRole('button', { name: 'Save', exact: true })
+  await ana.goto(`${draft}/procedures/lending-a-tool`)
+  await unfold(ana, 'Change the steps')
+  await unfold(ana, 'When it starts')
+  await why.fill('An hour of writing.')
+  await save.scrollIntoViewIfNeeded()
+  await atRest(ana)
+  const at = (await save.boundingBox())!.y
+
+  await ana.context().setOffline(true)
+  await save.click()
+  await expect(notices.getByText('That was not done.')).toBeInViewport()
+  await expect(notices.getByText(/^There was no answer/)).toBeInViewport()
+  // Read out by the notice, and not a second time by the same over the form.
+  await expect(ana.getByRole('alert').filter({ hasText: 'There was no answer' })).toHaveCount(1)
+  await expect(ana.locator('main').getByRole('alert')).toHaveCount(0)
+  // They are where they were, and so is what they wrote; the same is over the form, out of sight.
+  await expect(save).toBeFocused()
+  expect(Math.abs((await save.boundingBox())!.y - at)).toBeLessThanOrEqual(1)
+  await expect(why).toHaveValue('An hour of writing.')
+  await expect(ana.locator('main').getByText(/There was no answer/)).not.toBeInViewport()
+  await ana.context().setOffline(false)
+
+  // The site was updated since: the server knows nothing any more of what the page asks for.
+  await ana.route('**/*', (route) => (route.request().method() === 'POST' ? route.continue({ headers: { ...route.request().headers(), 'next-action': `00${'ab'.repeat(20)}` } }) : route.continue()))
+  await save.click()
+  await expect(notices.getByText(/^This site has been updated since you opened this page.*Copy what you wrote, then load the page again\.$/)).toBeInViewport()
+  await expect(why).toHaveValue('An hour of writing.')
+  await ana.goto(draft)
+  await part(ana, 'Changes')
+  const { panel } = commenting(ana)
+  await saying(ana, 'Ends when:').getByRole('link', { name: /^Comment on/ }).click()
+  await panel.getByLabel('Your comment').fill('Before the update.')
+  await panel.getByRole('button', { name: 'Post Comment' }).click()
+  await expect(panel.getByText(/^This site has been updated since you opened this page/)).toBeVisible()
+  await expect(panel.getByLabel('Your comment')).toHaveValue('Before the update.')
+  await panel.getByLabel('Your comment').fill('')
+  await ana.unrouteAll({ behavior: 'wait' })
+
+  // Refused by the server, and then taken: what was said of the first goes with it.
+  const other = await ana.context().newPage()
+  for (const page of [ana, other]) {
+    await page.goto(`${draft}/procedures/lending-a-tool`)
+    await unfold(page, 'Change the steps')
+    await unfold(page, 'When it starts')
+  }
+  await other.getByLabel('Why is there one?').fill(`${FOR} Always.`)
+  await press(other, 'Save')
+  await why.fill('Something else.')
+  await save.click()
+  await expect(notices.getByText(/^Someone else changed this at the same time/)).toBeInViewport()
+  await expect(why).toHaveValue('Something else.')
+  await why.fill(FOR)
+  await save.click()
+  await expect(notices.getByText('Saved', { exact: true })).toBeVisible()
+  await expect(notices.getByText('That was not done.')).toHaveCount(0)
+})
+
+test('a page stays where it is as a button on it is pressed, whatever comes of it', async ({ browser }) => {
+  const ana = await signIn(browser, ANA)
+  await ana.setViewportSize({ width: 1500, height: 900 })
+  const draft = await whoDoesWhat(ana)
+  const notices = ana.getByRole('region', { name: 'Notifications' })
+  const editor = async (page: Page) => {
+    await page.goto(`${draft}/procedures/lending-a-tool`)
+    await unfold(page, 'Change the steps')
+    await unfold(page, 'When it starts')
+  }
+  const at = () => ana.evaluate(() => window.scrollY)
+  /** Every place it was scrolled to from here on. */
+  const moves = () => ana.evaluate(() => Object.assign(window, { moves: [] as number[] }) && window.addEventListener('scroll', () => (window as unknown as { moves: number[] }).moves.push(window.scrollY)))
+  const moved = () => ana.evaluate(() => (window as unknown as { moves: number[] }).moves)
+
+  // Refused with what is wrong in sight; and then sent again from far below that.
+  await editor(ana)
+  const title = ana.getByLabel('Title', { exact: true })
+  await title.evaluate((box) => window.scrollBy({ top: box.getBoundingClientRect().top - 300, behavior: 'instant' }))
+  await title.focus()
+  await ana.context().setOffline(true)
+  await ana.keyboard.press('Enter')
+  await expect(ana.locator('main').getByRole('alert')).toBeInViewport()
+  const add = ana.getByRole('button', { name: 'Add a Step' })
+  await add.evaluate((button) => button.scrollIntoView({ block: 'end', behavior: 'instant' }))
+  await atRest(ana)
+  await moves()
+  await add.click()
+  await expect(notices.getByText('That was not done.')).toBeVisible()
+  await atRest(ana)
+  expect(await moved()).toEqual([])
+  await ana.context().setOffline(false)
+
+  // The step it is on is gone by then, taken out somewhere else: the page is shorter for that, and no more than that.
+  await editor(ana)
+  const other = await ana.context().newPage()
+  await editor(other)
+  await other.getByRole('button', { name: 'Remove', exact: true }).filter({ visible: true }).last().click()
+  await settled(other)
+  const up = ana.getByRole('button', { name: 'Move Up' }).filter({ visible: true })
+  const steps = await up.count()
+  await up.last().evaluate((button) => button.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await atRest(ana)
+  const was = await at()
+  await up.last().click()
+  await expect(notices.getByText(/^Someone else changed this at the same time/)).toBeVisible()
+  await expect(up).toHaveCount(steps - 1)
+  await atRest(ana)
+  expect(await at()).toBe(await ana.evaluate((was) => Math.min(was, document.documentElement.scrollHeight - window.innerHeight), was))
+
+  // A form at the foot of a phone's window, and one that is under it by the time there is an answer: what is wrong comes in below what they are looking at.
+  await ana.setViewportSize({ width: 390, height: 844 })
+  await editor(ana)
+  const remove = ana.getByRole('button', { name: 'Delete This Procedure', exact: true })
+  const toFoot = () => remove.evaluate((button) => window.scrollBy({ top: button.getBoundingClientRect().top - (window.innerHeight - 50), behavior: 'instant' }))
+  await toFoot()
+  await atRest(ana)
+  await ana.context().setOffline(true)
+  await moves()
+  await confirm(ana, 'Delete This Procedure', 'Delete It')
+  await expect(ana.locator('main').getByText(/There was no answer/)).toHaveCount(1)
+  await atRest(ana)
+  expect(await moved()).toEqual([])
+  await ana.context().setOffline(false)
+
+  await editor(ana)
+  await toFoot()
+  let refuse = () => {}
+  const slow = new Promise<void>((resolve) => (refuse = resolve))
+  await ana.route('**/*', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    await slow
+    await route.abort()
+  })
+  await remove.click()
+  await ana.getByRole('alertdialog').getByRole('button', { name: 'Delete It', exact: true }).click()
+  await expect(ana.locator('form[aria-busy=true]')).toHaveCount(1)
+  await ana.mouse.move(195, 280)
+  await ana.mouse.wheel(0, -600)
+  await atRest(ana)
+  await moves()
+  refuse()
+  await expect(notices.getByText(/^There was no answer/)).toBeVisible()
+  await atRest(ana)
+  expect(await moved()).toEqual([])
+  await ana.unrouteAll({ behavior: 'ignoreErrors' })
+
+  // As it was, for what comes after.
+  await ana.goto(draft)
+  await part(ana, 'History')
+  await press(ana, 'Discard Changes Since the Last Version')
+  await ana.goto(`${draft}/procedures/lending-a-tool`)
+  await expect(ana.locator('main').getByText('checks it back in').first()).toBeVisible()
+})
+
+test('what never got through is still in its box, and an answer is one wherever it was begun', async ({ browser }) => {
+  const sam = await signIn(browser, SAM)
+  await sam.setViewportSize({ width: 1500, height: 900 })
+  const draft = await whoDoesWhat(sam)
+  await part(sam, 'Changes')
+  const { panel } = commenting(sam)
+  const [box, answer] = [panel.getByLabel('Your comment'), panel.getByLabel('Your reply')]
+  const unsent = /^There was no answer/
+
+  /** A box whose words were refused: they are in it, and why is read with it. */
+  const isTold = async (refused: Locator) => {
+    await expect(refused).toBeFocused()
+    await expect(refused).toHaveAttribute('aria-invalid', 'true')
+    await expect(refused).toHaveAccessibleDescription(unsent)
+  }
+  await saying(sam, 'Ends when:').getByRole('link', { name: /^Comment on/ }).click()
+  await box.fill('Written on a train')
+  await atRest(sam)
+  const y = await sam.evaluate(() => window.scrollY)
+  await sam.context().setOffline(true)
+  await panel.getByRole('button', { name: 'Post Comment' }).click()
+  await expect(panel.getByText(unsent)).toBeVisible()
+  await isTold(box)
+  expect(await sam.evaluate(() => window.scrollY)).toBe(y)
+  await expect(box).toHaveValue('Written on a train')
+  await expect(sam.getByRole('heading', { name: 'Who does what', level: 1 })).toBeVisible()
+  await sam.context().setOffline(false)
+  await panel.getByRole('button', { name: 'Post Comment' }).click()
+  await expect(panel.getByRole('listitem').getByText('Written on a train')).toBeVisible()
+  await answer.fill('In a tunnel')
+  await sam.context().setOffline(true)
+  await panel.getByRole('button', { name: 'Post Reply' }).click()
+  await expect(panel.getByText(unsent)).toBeVisible()
+  await isTold(answer)
+  await expect(answer).toHaveValue('In a tunnel')
+  // Nor does it take the button having focus, which a press does not give it in Safari: on the panel, or on nothing, is nowhere else either.
+  for (const elsewhere of [() => panel.focus(), () => sam.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())]) {
+    await elsewhere()
+    await expect(answer).not.toBeFocused()
+    await panel.getByRole('button', { name: 'Post Reply' }).evaluate((button: HTMLButtonElement) => button.click())
+    await isTold(answer)
+  }
+  await sam.context().setOffline(false)
+  // Not somebody who has gone on to something else by the time there is an answer.
+  let refuse = () => {}
+  const slow = new Promise<void>((resolve) => (refuse = resolve))
+  await sam.route(`**${draft}`, async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    await slow
+    await route.abort()
+  })
+  await panel.getByRole('button', { name: 'Post Reply' }).click()
+  await expect(panel.locator('form[aria-busy=true]')).toHaveCount(1)
+  await sam.getByLabel('What do you think?').focus()
+  refuse()
+  await expect(panel.locator('form[aria-busy=true]')).toHaveCount(0)
+  await expect(panel.getByText(unsent)).toBeVisible()
+  await drawn(sam)
+  await expect(sam.getByLabel('What do you think?')).toBeFocused()
+  await sam.unrouteAll({ behavior: 'wait' })
+  await answer.fill('')
+  await sam.keyboard.press('Escape')
+
+  // Begun in the history, it is what is in the panel too; and the other way round, with the box in view.
+  const said = sam.locator('#said [id^=comment-]').filter({ hasText: 'Written on a train' }).first()
+  await part(sam, 'History')
+  await said.getByRole('button', { name: 'Reply', exact: true }).click()
+  await said.getByLabel('Your reply').fill('A long answer')
+  await part(sam, 'Changes')
+  await saying(sam, 'Ends when:').getByRole('link', { name: 'One comment' }).click()
+  await expect(answer).toHaveValue('A long answer')
+  await panel.getByRole('button', { name: 'Mark as Settled' }).click()
+  await expect(panel.getByText('Post your reply first, or clear it.')).toBeVisible()
+  await expect(panel.getByRole('button', { name: 'Mark as Settled' })).toBeVisible()
+  await answer.fill('A longer answer')
+  await part(sam, 'History')
+  await expect(said.getByLabel('Your reply')).toBeVisible()
+  await expect(said.getByLabel('Your reply')).toHaveValue('A longer answer')
+  await sam.context().setOffline(true)
+  await said.getByRole('button', { name: 'Post Reply' }).click()
+  await isTold(said.getByLabel('Your reply'))
+  await sam.context().setOffline(false)
+  await part(sam, 'Changes')
+  await saying(sam, 'Ends when:').getByRole('link', { name: 'One comment' }).click()
+
+  // On its way, it is not to be settled over; and once it is there the box is empty.
+  let letGo = () => {}
+  const held = new Promise<void>((resolve) => (letGo = resolve))
+  await sam.route(`**${draft}`, async (route) => {
+    if (route.request().method() === 'POST') await held
+    await route.continue()
+  })
+  await panel.getByRole('button', { name: 'Post Reply' }).click()
+  await expect(panel.locator('form[aria-busy=true]')).toHaveCount(1)
+  await panel.getByRole('button', { name: 'Mark as Settled' }).click()
+  await expect(panel.getByText('Post your reply first, or clear it.')).toHaveCount(0)
+  letGo()
+  await expect(panel.getByRole('listitem').getByText('A longer answer', { exact: true })).toBeVisible()
+  await sam.unrouteAll({ behavior: 'wait' })
+  await expect(answer).toHaveValue('')
+  await panel.getByRole('button', { name: 'Mark as Settled' }).click()
+  await expect(panel).toHaveCount(0)
+})
+
+test('a review that is half written is there still when somebody else’s arrives', async ({ browser }) => {
+  const [kim, sam] = [await signIn(browser, 'kim-1@example.com'), await signIn(browser, SAM)]
+  const draft = await whoDoesWhat(kim)
+  await part(kim, 'Changes')
+  const review = kim.getByLabel('What do you think?')
+  await review.fill('I have read half of it, and')
+  await sam.goto(draft)
+  await part(sam, 'Changes')
+  await sam.getByLabel('What do you think?').fill('Nothing from me.')
+  await say(sam)
+  // Theirs is on the page as soon as something draws it again.
+  const { panel } = commenting(kim)
+  await saying(kim, 'Ends when:').getByRole('link', { name: /^Comment on/ }).click()
+  await panel.getByLabel('Your comment').fill('One small thing.')
+  await panel.getByRole('button', { name: 'Post Comment' }).click()
+  await expect(panel.getByRole('listitem').getByText('One small thing.')).toBeVisible()
+  await expect(kim.locator('#said').getByText('Nothing from me.')).toHaveCount(1)
+  await expect(review).toHaveValue('I have read half of it, and')
+  await say(kim)
+  await expect(review).toHaveValue('')
+})
+
+test('what somebody writes of a draft that goes on to something else, or is given up meanwhile, does not go without a word', async ({ browser }) => {
+  const [ana, sam] = [await signIn(browser, ANA), await signIn(browser, SAM)]
+  const draft = await whoDoesWhat(sam)
+  await part(sam, 'Changes')
+  const { panel } = commenting(sam)
+  const notices = sam.getByRole('region', { name: 'Notifications' })
+  const plus = saying(sam, 'Ends when:').getByRole('link', { name: /^Comment on/ })
+  await plus.click()
+  await panel.getByLabel('Your comment').fill('Before it goes any further.')
+  await ana.goto(draft)
+  await settings(ana)
+  await unfold(ana, 'Take it out of review')
+  await confirm(ana, 'Take It Out of Review')
+  await panel.getByRole('button', { name: 'Post Comment' }).click()
+  // It is taken. All of the page is another by then, which opens on its first part, with no panel to show it in.
+  await expect(notices.getByText('Your comment is posted')).toBeVisible()
+  await expect(sam.getByRole('tab', { name: 'Overview', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await expect(sam.locator('#said').getByText('Before it goes any further.')).toHaveCount(1)
+
+  await part(sam, 'Changes')
+  await plus.click()
+  await expect(panel.getByLabel('Your comment')).toHaveValue('')
+  await panel.getByLabel('Your comment').fill('One last thing,\nand it is a long one.')
+  await settings(ana)
+  await confirm(ana, 'Give Up This Draft')
+  await panel.getByRole('button', { name: 'Post Comment' }).click()
+  // There is nothing to comment on any more, and nothing to post it with: what they wrote is there until they close it.
+  await expect(sam.getByText('This draft was given up')).toBeVisible()
+  await expect(panel.getByRole('heading', { name: 'What you wrote was not posted' })).toBeVisible()
+  await expect(panel.getByText(/^This draft is finished\. Copy what you wrote/)).toBeVisible()
+  await expect(panel.getByLabel('Your comment')).toHaveValue('One last thing,\nand it is a long one.')
+  await expect(panel.getByLabel('Your comment')).toBeFocused()
+  await expect(panel.getByRole('button', { name: 'Post Comment' })).toBeHidden()
+  await part(sam, 'History')
+  await expect(panel).toBeVisible()
+  await expect(sam.locator('#said').getByText('One last thing,')).toHaveCount(0)
+  await sam.keyboard.press('Escape')
+  await expect(panel).toHaveCount(0)
+  await expect(notices.getByText('What you wrote was not posted')).toHaveCount(0)
 })
 
 test('nothing under an answer moves while the same thing is asked again', async ({ browser }) => {

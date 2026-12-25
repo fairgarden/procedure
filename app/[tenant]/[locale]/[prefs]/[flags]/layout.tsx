@@ -5,7 +5,7 @@ import '@fairgarden/design/utils/global.css'
 import '@fairgarden/design/utils/fonts'
 // What a signature is written in: fetched where there is one.
 import '@fontsource/great-vibes/400.css'
-import { settledBy } from '@fairgarden/procedure/lib/draft-settings'
+import { underwayFor } from '@fairgarden/procedure/lib/draft-settings'
 import { Ground } from '@fairgarden/design/foundations/ground'
 import { ClientProvider } from '@fairgarden/design/utils/ClientProvider'
 import { DocumentHead } from '@fairgarden/design/utils/document'
@@ -86,8 +86,8 @@ const laidOut = (contents: ReactNode) => indicators.layout(async ({ children, pa
       }))
     : []
   const own = session ? (await inForceHere(site.tenant)).handbook : undefined
-  // Which drafts they have the settings of, for what stands in for the page of one.
-  const settles = standing ? await settledBy(site.tenant, standing) : []
+  // For what stands in for the page of a draft.
+  const underway = standing && (await underwayFor(site.tenant, standing))
   const apps = session !== undefined && (await appsOf(site)).length > 0
   return (
     // The ground is on <html> too, for what is outside the body: the gutter
@@ -104,7 +104,7 @@ const laidOut = (contents: ReactNode) => indicators.layout(async ({ children, pa
             brand={await brandOf(site, place)}
             parents={parents}
             apps={apps}
-            settles={settles}
+            underway={underway}
             inBylaws={own && inBylaws(own)}
             written={own && writtenIn(own)}
             named={own?.organization.name}

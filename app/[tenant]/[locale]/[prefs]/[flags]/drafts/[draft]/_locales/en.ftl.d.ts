@@ -2623,6 +2623,16 @@ export interface Messages {
    */
   CommentReachThis: Message<Record<never, never>>
   /**
+   * In the panel, where the paragraph is not shown over it: by its first words.
+   *
+   * ```ftl
+   * comment-reach-itself = “{ $words }”
+   * ```
+   */
+  CommentReachItself: Message<{
+    words: string | number | NumberValue | Date | DateValue
+  }>
+  /**
    * ```ftl
    * comment-reach-through = This one, through “{ $words }”
    * ```
@@ -2636,6 +2646,62 @@ export interface Messages {
    * ```
    */
   CommentPost: Message<Record<never, never>>
+  /**
+   * Under the box, where somebody else changed the draft while it was written: with the paragraph it is about still there, which can be another one of them than it was; with that changed as well, or gone, in the panel over the page; and the same on a page that has the form by itself.
+   *
+   * ```ftl
+   * comment-changed-meanwhile = Somebody changed this draft while you were writing, so your comment is not posted yet. Look at what it is about now, and post it again if it still holds.
+   * ```
+   */
+  CommentChangedMeanwhile: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * comment-adrift = This paragraph was changed while you were writing, so your comment is not posted. Press the button beside the paragraph it is about now, or select its words. What you wrote goes with you.
+   * ```
+   */
+  CommentAdrift: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * comment-adrift-page = This paragraph was changed while you were writing, so your comment is not posted. Copy what you wrote, go back to the changes, and press the button beside the paragraph it is about now.
+   * ```
+   */
+  CommentAdriftPage: Message<Record<never, never>>
+  /**
+   * Over why, where it was refused once the box it was written in had been closed, or can be posted no more: a comment, or a reply to one. Under it, where it was a comment on a draft that somebody changed.
+   *
+   * ```ftl
+   * comment-not-posted = What you wrote was not posted
+   * ```
+   */
+  CommentNotPosted: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * comment-not-posted-changed = Somebody changed this draft while you were writing. What you wrote is there when you press the button beside a paragraph.
+   * ```
+   */
+  CommentNotPostedChanged: Message<Record<never, never>>
+  /**
+   * After why nothing more can be said of a draft, with a box that has what somebody was writing.
+   *
+   * ```ftl
+   * comment-to-copy = Copy what you wrote if you want to keep it: it goes when you close this.
+   * ```
+   */
+  CommentToCopy: Message<Record<never, never>>
+  /**
+   * In a notice, where the page has gone on to something else by the time it is there.
+   *
+   * ```ftl
+   * comment-posted = Your comment is posted
+   * ```
+   */
+  CommentPosted: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * comment-reply-posted = Your reply is posted
+   * ```
+   */
+  CommentReplyPosted: Message<Record<never, never>>
   /**
    * On the button, for that and for a reply, while it is on its way.
    *

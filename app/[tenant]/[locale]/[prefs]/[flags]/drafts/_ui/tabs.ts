@@ -1,5 +1,5 @@
 /** The parts of a draft's page, in their order: see `DraftTabs.tsx`. What is done to the draft itself is no part of it, and has a page of its own: a fourth does not fit across a phone. */
-export type TabName = 'overview' | 'changes' | 'history'
+type TabName = 'overview' | 'changes' | 'history'
 
 /** What there is to put in each. */
 export interface Holds {

@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, startTransition, useActionState, useContext, useEffect, useRef, type ComponentProps, type FormEvent, type ReactNode } from 'react'
+import { createContext, Fragment, startTransition, useActionState, useCallback, useContext, useEffect, useLayoutEffect, useRef, type ComponentProps, type FormEvent, type ReactNode } from 'react'
 import { Button } from '@fairgarden/design/actions/button'
 import { Alert } from '@fairgarden/design/feedback/alert'
 import { useToastManager } from '@fairgarden/design/feedback/toast'
@@ -9,6 +9,8 @@ import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[fla
 import type { ActionState, EditorAction, Unread } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { CopyButton } from './CopyButton'
+import { orNotSent } from './or-unsent'
+import { useScripted } from './scripted'
 import styles from './editor-form.module.css'
 
 /** Why something was not done, in words. */
@@ -37,6 +39,8 @@ export const REFUSED: Record<NonNullable<ActionState['error']>, ReactNode> = {
   unknown_key: <Locale.ErrorUnknownKey />,
   signs_there: <Locale.ErrorSignsThere />,
   unknown: <Locale.ErrorUnknown />,
+  not_sent: <Locale.ErrorNotSent />,
+  outdated: <Locale.ErrorOutdated />,
 }
 
 const Answer = createContext<ActionState>({})
@@ -50,12 +54,44 @@ function Wanted({ label, min, max, whole }: Unread) {
   return whole ? <Locale.ErrorNumberWhole label={label} min={min} max={max} /> : <Locale.ErrorNumberAmount label={label} min={min} max={max} />
 }
 
+/** The notice that something was not done, which stays until somebody closes it: one, for whichever form it was last. */
+const NOT_DONE = 'not-done'
+
+/** What it takes over the form, at the least. */
+const ROOM = 80
+
+/** An answer, with what of the page was in the window as it came. */
+interface Answered extends ActionState {
+  /** Not the top of the form, where what is wrong with it is said. */
+  isOutOfSight?: boolean
+  /** How far down it what the form was sent by stood, where the form began above it: what comes in there would push that down. */
+  stood?: number
+}
+
+/** The same as over the form, on one line. What has to be put right first, with the way to each, is only there. */
+const Why = ({ error, numbers = [] }: ActionState) => (
+  <>
+    {error && REFUSED[error]}
+    {numbers.map((wanted, index) => (
+      <Fragment key={index}>
+        {' '}
+        <Wanted {...wanted} />
+      </Fragment>
+    ))}
+  </>
+)
+
 /**
  * A form an action on the server answers. Every button in it posts the whole
  * form, with what the button is for as `intent`, so adding a row never loses
  * what is typed in the others, and a form works before its JavaScript has.
  *
  * Pressing Enter in a field saves, whatever button comes first.
+ *
+ * Why it was refused is over the form, and a long one's button is far below
+ * that: with JavaScript, which leaves somebody where they pressed it, a notice
+ * says it as well wherever they could not see it. Where they can, a notice
+ * would only be in the way, over the foot of the window until it is closed.
  */
 export function EditorForm({
   action,
@@ -78,14 +114,44 @@ export function EditorForm({
   className?: string
   children: ReactNode
 }) {
-  const [state, submit, pending] = useActionState(action, {} as ActionState)
-  const { add } = useToastManager()
+  const scripted = useScripted()
   const root = useRef<HTMLDivElement>(null)
+  /** What it was sent by. */
+  const pressed = useRef<Element | null>(null)
+  const send = useCallback(
+    async (before: Answered, form: FormData): Promise<Answered> => {
+      const answer = await orNotSent(action)(before, form)
+      const top = root.current?.getBoundingClientRect().top ?? 0
+      return { ...answer, isOutOfSight: top < 0 || top + ROOM > window.innerHeight, stood: top < 0 ? pressed.current?.getClientRects()[0]?.top : undefined }
+    },
+    [action]
+  )
+  const [state, submit, pending] = useActionState<Answered, FormData>(scripted ? send : action, {})
+  const { add, close } = useToastManager()
   const told = useRef<number | undefined>(undefined)
+  /** What takes the notice away again that this form's last answer has up. */
+  const taken = useRef<(() => void) | undefined>(undefined)
+  // What comes in over the form, above the window, moves nothing that is in it: not every browser sees to that by itself.
+  // Only as an answer comes, and where what was pressed is still there to go by.
+  useLayoutEffect(() => {
+    const now = state.error && state.isOutOfSight ? pressed.current?.getClientRects()[0] : undefined
+    if (!now || state.stood === undefined) return
+    const moved = now.top - state.stood
+    if (Math.abs(moved) >= 1) window.scrollBy({ top: moved, behavior: 'instant' })
+  }, [state])
+  // On another page by then, where it is about nothing.
+  useEffect(() => () => taken.current?.(), [])
 
   useEffect(() => {
     if (!state.at || told.current === state.at) return
     told.current = state.at
+    if (state.error && state.isOutOfSight) {
+      add({ id: NOT_DONE, status: 'danger', title: <Locale.Failed />, description: <Why {...state} /> })
+      taken.current = () => close(NOT_DONE)
+      return
+    }
+    taken.current?.()
+    taken.current = undefined
     if (state.error) return
     // Back to what it has now, as React would have done with it.
     root.current?.querySelector('form')?.reset()
@@ -96,26 +162,28 @@ export function EditorForm({
     field?.focus()
     // Being there says that it was done. Where there is nowhere to be, or it is folded away, words say so.
     if (document.activeElement !== field && !quiet) add({ id: 'saved', status: 'success', title: <Locale.Saved /> })
-  }, [state, quiet, add])
+  }, [state, quiet, add, close])
 
   // React empties a form once its action is over, whatever came of it. This sends
   // it without that, so that nobody types the same thing twice because of one
   // thing that was missing. Without JavaScript, `action` does as it always has.
-  const send = (event: FormEvent<HTMLFormElement>) => {
+  const sent = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const { submitter } = event.nativeEvent as SubmitEvent
+    pressed.current = document.activeElement?.closest('form') === event.currentTarget ? document.activeElement : (submitter ?? event.currentTarget)
     const form = new FormData(event.currentTarget, submitter)
     startTransition(() => submit(form))
   }
 
   return (
     <div ref={root}>
-      <Form id={id} action={submit} onSubmit={send} busy={pending} className={className ?? styles.form}>
+      <Form id={id} action={submit} onSubmit={sent} busy={pending} className={className ?? styles.form}>
         {/* The first submit button is the one Enter presses: this one saves, or does what the form is for, and nothing else. */}
         <button type="submit" hidden tabIndex={-1} aria-hidden name={enter ? 'intent' : undefined} value={enter} />
         {seen ? <input type="hidden" name="seen" value={seen} /> : null}
         {state.error ? (
-          <Alert status="danger" statusLabel={<Locale.StatusError />} title={<Locale.Failed />}>
+          // Read out by itself; or with the notice, where there is one, and not twice.
+          <Alert {...(state.isOutOfSight ? { role: 'group' } : {})} status="danger" statusLabel={<Locale.StatusError />} title={<Locale.Failed />}>
             {REFUSED[state.error]}
             {state.numbers && state.numbers.length > 0 ? (
               <ul className={styles.fix}>

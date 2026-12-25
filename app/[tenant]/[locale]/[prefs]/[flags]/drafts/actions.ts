@@ -95,6 +95,9 @@ export interface Unread {
 
 export interface ActionState {
   error?: DraftErrorCode | 'session_ended' | 'incomplete' | 'address' | 'numbers' | 'unreadable' | 'unfit' | 'held' | 'unanswered' | 'unknown'
+    /** Said in the browser: it never got here, or its answer never got back; or the page is of the site as it was before an update. */
+    | 'not_sent'
+    | 'outdated'
   /** When it was answered, so the same answer twice is two. */
   at?: number
   /** The list a row was added to, to go on in. */
@@ -103,8 +106,10 @@ export interface ActionState {
   row?: string
   /** The comment that was left, or answered: where they are taken. */
   comment?: string
-  /** What somebody had begun to answer a comment with, when they went to settle it: it has not been, and that is given back to them. */
+  /** What somebody wrote of a draft, or in answer to that, and was not taken; or had begun to answer with when they went to settle it. Given back to them: without JavaScript the page they get has a new box. */
   begun?: string
+  /** For a comment that was refused without JavaScript: the paragraph it is about, where that is now. Null where it is nowhere; and not there where nobody has looked. */
+  found?: NonNullable<Awaited<ReturnType<typeof comments.stillThere>>> | null
   /** What its checks are stopped by, each with where it is put right. */
   fix?: { title: string; href: string }[]
   /** What an AI agent has to be told, for what it gave back to be any use. */
@@ -357,6 +362,9 @@ export async function saveReview(place: Place, draft: string, _state: ActionStat
  */
 const toComment = (draft: string, comment: string, form: FormData) => (form.has('here') ? { comment } : { to: `/drafts/${draft}#comment-${comment}` })
 
+/** With why it was refused, what they wrote: see `begun`. */
+const withWords = (answer: ActionState, form: FormData): ActionState => (answer.error ? { ...answer, begun: String(form.get('body') ?? '').slice(0, MOST.said) } : answer)
+
 const commentIn = (form: FormData): string => {
   const body = text(String(form.get('body') ?? '')).slice(0, MOST.said)
   needed(body)
@@ -364,23 +372,29 @@ const commentIn = (form: FormData): string => {
 }
 
 /** Say something about some lines of what a draft changes: which, is in the form, as somebody was shown them. */
-export async function leaveComment(place: Place, draft: string, _state: ActionState, form: FormData): Promise<ActionState> {
-  return act(place, async ({ tenant, sub }) => {
-    const { path, first, reach, from, to } = fieldsOf(form)
-    const comment = await comments.leaveComment(tenant, draft, sub, { path: text(path), first: number(first) ?? -1, reach: text(reach), from: number(from), to: number(to), body: commentIn(form) })
+export async function leaveComment(place: Place, draft: string, state: ActionState, form: FormData): Promise<ActionState> {
+  const { path, first, reach, from, to } = fieldsOf(form)
+  const on = { path: text(path), first: number(first) ?? -1, reach: text(reach) }
+  let who: Who | undefined
+  const answer = await act(place, async (it) => {
+    who = it
+    const comment = await comments.leaveComment(it.tenant, draft, it.sub, { ...on, from: number(from), to: number(to), body: commentIn(form) })
     return toComment(draft, comment, form)
   })
+  if (!answer.error || form.has('here')) return answer
+  return { ...withWords(answer, form), found: who ? ((await comments.stillThere(who.tenant, draft, who.sub, on)) ?? null) : state.found }
 }
 
 /** Answer a comment; or settle it, from the same form, so that an answer somebody has begun is not lost for pressing that: they are asked to post it first. */
 export async function answerComment(place: Place, draft: string, comment: string, _state: ActionState, form: FormData): Promise<ActionState> {
-  return act(place, async ({ tenant, sub }) => {
+  const answer = await act(place, async ({ tenant, sub }) => {
     if (intentOf(form).verb !== 'settle') return toComment(draft, await comments.replyTo(tenant, draft, sub, comment, commentIn(form)), form)
     const begun = text(String(form.get('body') ?? ''))
     if (begun) return { begun }
     await comments.settleComment(tenant, draft, sub, comment, true)
     return form.has('here') ? undefined : toComment(draft, comment, form)
   })
+  return form.has('here') ? answer : withWords(answer, form)
 }
 
 

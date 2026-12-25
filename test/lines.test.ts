@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { rowText } from '@fairgarden/design/content/text-diff'
 import { emptyHandbook, type Handbook, type Policy } from '@fairgarden/procedure/lib/handbook/model'
-import { chosenWords, digestOf, drawnAs, firstWords, keptOf, lineAt, namesOfLines, partsBetween, placeOf, readChosen, readReach, sidesOfLine, type Line, type Part } from '@fairgarden/procedure/lib/lines'
+import { chosenWords, digestOf, drawnAs, firstWords, foundAgain, keptOf, lineAt, namesOfLines, partsBetween, placeOf, readChosen, readReach, sidesOfLine, type Line, type Part } from '@fairgarden/procedure/lib/lines'
 import { lineId, reachesOf } from '@fairgarden/procedure/lib/reaches'
 
 const same = (text: string): Line => ({ type: 'equal', text })
@@ -81,6 +81,16 @@ describe('what a comment is on', () => {
     expect(readReach(undefined, 3, itself.value)).toBeUndefined()
   })
 
+  it('is found again by what its form sent, wherever its first line is by then, or nowhere', () => {
+    const [, , through] = reachesOf(namesOfLines(part(...lines)), 3)
+    expect(foundAgain(part(same('Before.'), ...lines), 3, through.value)).toBe(4)
+    expect(foundAgain(part(...lines.toSpliced(3, 1)), 3, through.value)).toBeUndefined()
+    expect(foundAgain(part(...lines.with(3, same('Four, then.'))), 3, through.value)).toBeUndefined()
+    // The nearest to where it was, of several that read the same.
+    expect(foundAgain(part(lines[3], same('A.'), same('B.'), same('C.'), lines[3]), 3, through.value)).toBe(4)
+    for (const sent of ['', '3', '3:', 'x:y.z']) expect(foundAgain(part(...lines), 3, sent)).toBeUndefined()
+  })
+
   it('keeps those lines, and up to three on each side', () => {
     expect(keptOf(part(...lines), 4, 5)).toEqual({ title: 'Dues', change: 'changed', before: lines.slice(1, 4), on: lines.slice(4, 6), after: [lines[6]] })
     expect(keptOf(part(...lines), 0, 0).before).toEqual([])
@@ -140,6 +150,29 @@ describe('what a comment is on', () => {
     expect(now(commentOn(was, 4), same('One.'), so, same('Three.'), same('Four.'))).toEqual([1, undefined])
     // Further down than the part goes now, that is the last of them: also where they are put in now, and were not then.
     expect(now(commentOn([...was, ...was], 9), added('It is so.'), same('b'), added('It is so.'))).toEqual([2, undefined])
+  })
+
+  it('is on the one with the same paragraph beside it, of two as near', () => {
+    // One put in over them all: the first is a line above where it was, and its own a line below.
+    const was = [same('The same.'), same('Between.'), same('The same.'), same('Last.')]
+    const now = part(same('First of all.'), ...was)
+    const kept = keptOf(part(...was), 2, 2)
+    expect(placeOf([now], { path: now.path, first: 2, lines: kept })?.first).toBe(3)
+    // As it is kept while somebody is still writing it: no more than the one beside it on each side.
+    expect(placeOf([now], { path: now.path, first: 2, lines: { on: [was[2]], before: [was[1]], after: [was[3]] } })?.first).toBe(3)
+    // By the one after it, where what is before both reads the same, or as neither did; with nothing before it, by there being nothing.
+    const [over, under] = [part(same('X.'), same('A.'), same('B.'), same('X.'), same('A.'), same('C.')), { on: [same('A.')], after: [same('C.')] }]
+    expect(placeOf([over], { path: over.path, first: 2.5, lines: { ...under, before: [same('X.')] } })?.first).toBe(4)
+    expect(placeOf([over], { path: over.path, first: 2.5, lines: { ...under, before: [same('Y.')] } })?.first).toBe(4)
+    const top = part(same('A.'), same('B.'), same('A.'))
+    expect(placeOf([top], { path: top.path, first: 1, lines: { on: [same('A.')], before: [], after: [same('C.')] } })?.first).toBe(0)
+    // The first, where neither says; and the nearer all the same, whatever is beside it.
+    expect(placeOf([now], { path: now.path, first: 2, lines: { on: [was[2]] } })?.first).toBe(1)
+    expect(placeOf([now], { path: now.path, first: 2, lines: { on: [was[2]], before: [same('Y.')], after: [same('Z.')] } })?.first).toBe(1)
+    expect(placeOf([now], { path: now.path, first: 1, lines: kept })?.first).toBe(1)
+    // And never one that reads another way for having the same beside it.
+    const changed = part(same('First of all.'), same('Between.'), same('The same!'), same('Last.'))
+    expect(placeOf([changed], { path: changed.path, first: 2, lines: kept })).toBeUndefined()
   })
 
   describe('on words that another paragraph has too', () => {

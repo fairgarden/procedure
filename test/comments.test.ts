@@ -78,14 +78,28 @@ describe('who may comment, and settle', () => {
   })
 })
 
+it('where somebody’s paragraph is now, for a form that was refused, is said to nobody who may not comment on it', async () => {
+  const part = await partNow()
+  const sent = { path: part.path, first: 1, reach: reachesOf(namesOfLines(part), 1)[0].value }
+  await write('It is a big garden.\n\nEverybody has a key.\n\nThey bring it back.\n\nNobody lends theirs.')
+  expect(await on.comments.stillThere(TENANT, draft, 'sam', sent)).toMatchObject({ first: 2, lines: { on: [{ text: 'They bring it back.' }] }, reaches: [{ name: 'They bring it back.' }, { name: 'Nobody lends theirs.' }] })
+  expect(await on.comments.stillThere(TENANT, draft, 'kim', sent)).toBeUndefined()
+  await write('Everybody has a key.\n\nThey bring it back.\n\nNobody lends theirs.')
+  expect(await on.comments.stillThere(TENANT, draft, 'sam', { ...sent, reach: '1:gone' })).toBeUndefined()
+  expect(await on.comments.stillThere(TENANT, draft, 'sam', { ...sent, path: 'policies/none.json' })).toBeUndefined()
+})
+
 it('its settings are known of a draft before its page is, for whoever writes it and nobody else', async () => {
-  const { settledBy } = await import('@fairgarden/procedure/lib/draft-settings')
-  const theirs = async (sub: string) => settledBy(TENANT, await on.people.standingOf(TENANT, sub))
+  const { underwayFor } = await import('@fairgarden/procedure/lib/draft-settings')
+  const theirs = async (sub: string) => (await underwayFor(TENANT, await on.people.standingOf(TENANT, sub))).settles
   expect(await theirs('ana')).toEqual([draft])
   // A member may start a draft of their own, and has nothing to say of this one.
   expect((await on.people.standingOf(TENANT, 'sam')).drafts).toBe(true)
   expect(await theirs('sam')).toEqual([])
   expect(await theirs('kim')).toEqual([])
+  // Nor is there anything in one that was just started: this one has been written in.
+  const { id } = await on.drafts.createDraft(TENANT, 'sam', { title: 'The gate' })
+  expect((await underwayFor(TENANT, await on.people.standingOf(TENANT, 'ana'))).blank).toEqual([id])
 })
 
 describe('a comment', () => {

@@ -1,12 +1,13 @@
 'use client'
 
-import { createContext, useActionState, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentProps, type FormEvent, type MouseEvent, type ReactNode } from 'react'
+import { createContext, useActionState, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 import { Button } from '@fairgarden/design/actions/button'
-import { AnnotatedText, type TextRange, type TextRangePlace } from '@fairgarden/design/content/annotated-text'
+import { AnnotatedText, type TextRange } from '@fairgarden/design/content/annotated-text'
 import { CommentFields, keepUntilPosted } from '@fairgarden/design/content/comments'
 import type { TextMark } from '@fairgarden/design/content/mark'
-import { TextDiff, type TextDiffProps, type TextDiffRow } from '@fairgarden/design/content/text-diff'
+import { TextDiff, type TextDiffProps } from '@fairgarden/design/content/text-diff'
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@fairgarden/design/disclosure/collapsible'
+import { useToastManager } from '@fairgarden/design/feedback/toast'
 import { Form } from '@fairgarden/design/forms/form'
 import { TextToolbar, TextToolbarButton } from '@fairgarden/design/navigation/text-toolbar'
 import { DockedPanel } from '@fairgarden/design/overlays/docked-panel'
@@ -15,14 +16,16 @@ import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[fla
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import type { ActionState, EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { MOST } from '@fairgarden/procedure/lib/forms/limits'
+import { drawnAs, placeOf, readChosen, type Chosen, type Kept, type Line, type Lines, type Part, type Place } from '@fairgarden/procedure/lib/line-places'
 import { Link } from '@fairgarden/procedure/lib/link'
-import { addressOf, lineId, MOST_LINES, reachesOf, reachOf, type LineNames } from '@fairgarden/procedure/lib/reaches'
+import { addressOf, keptBy, lineId, MOST_LINES, reachesOf, reachOf, type LineNames } from '@fairgarden/procedure/lib/reaches'
 import { REFUSED } from '@fairgarden/procedure/lib/ui/EditorForm'
-import { RadioField } from '@fairgarden/procedure/lib/ui/fields'
-import { LeavingContext } from '@fairgarden/procedure/lib/ui/moving'
+import { RadioField, SelectField } from '@fairgarden/procedure/lib/ui/fields'
+import { orNotSent } from '@fairgarden/procedure/lib/ui/or-unsent'
 import { Note } from '@fairgarden/procedure/lib/ui/Page'
 import { useScripted } from '@fairgarden/procedure/lib/ui/scripted'
 import { InViewContext } from './DraftTabs'
+import { UnpostedContext } from './Unposted'
 import styles from './comments.module.css'
 
 /** Says that whoever sent the form is taken to the comment by the page itself: see `toComment` in the actions. */
@@ -53,12 +56,15 @@ const backTo = (box: HTMLTextAreaElement) => {
 
 /** The lines of something a draft changes, or some of them, with what there is to say of them: as they are compared everywhere, in this app's words. */
 export function LinesOf({
+  lines,
+  whole,
   marks,
   markLabel,
   context,
   ...diff
 }: {
-  rows: readonly TextDiffRow[]
+  lines: readonly Line[]
+  whole: Part['whole']
   marks: readonly TextMark[]
   /** Read out before what is marked: what it is marked for. */
   markLabel: ReactNode
@@ -68,6 +74,7 @@ export function LinesOf({
   return (
     <TextDiff
       {...diff}
+      rows={useMemo(() => drawnAs(lines, whole), [lines, whole])}
       marks={marks}
       markLabel={markLabel}
       deletedLabel={<Locale.Deleted />}
@@ -79,15 +86,39 @@ export function LinesOf({
   )
 }
 
-/** What somebody is writing about. */
-interface Writing extends TextRangePlace {
+/** The lines a comment is on, as they were, among a few of those around them, with what it is on of them marked. */
+export function Quoted({ lines: { before, on, after, whole, chosen } }: { lines: Lines }) {
+  return (
+    <div className={styles.quoted}>
+      <LinesOf lines={useMemo(() => [...before, ...on, ...after], [before, on, after])} whole={whole} marks={[{ id: 'chosen', first: before.length, last: before.length + on.length - 1, ...chosen }]} markLabel={<LocaleDrafts.CommentChosen />} />
+    </div>
+  )
+}
+
+/** What somebody is writing about, as it was when they chose it. */
+interface Writing {
+  /** Which time they chose something: the panel starts over for each. */
+  time: number
+  path: string
+  first: number
+  lines: Kept & Required<Pick<Kept, 'before' | 'after'>>
   /** What it reads, as the box has it over it. */
   words: string
   /** Chosen by selecting it, and not by the button beside a paragraph, from which it can go on through the next few. */
   selected: boolean
-  /** What is begun of it is kept by: the paragraph it starts in, as it was then, whichever of its words were selected. Nobody selects quite the same ones twice. */
-  keepAs: string
 }
+
+/**
+ * Where that is among what the draft changes now, which somebody else can have
+ * changed since: by the rule for a comment that is kept, and never by its
+ * number, which can be another paragraph's by then. Nowhere, once it reads any
+ * other way. What it was to go on through is let go of where only that does.
+ */
+const whereNow = (parts: readonly Part[], { path, first, lines, selected }: Writing): Place | undefined =>
+  placeOf(parts, { path, first, lines }) ?? (selected ? undefined : placeOf(parts, { path, first, lines: { on: lines.on.slice(0, 1), before: lines.before, after: [...lines.on.slice(1), ...lines.after] } }))
+
+/** Some lines that follow each other, and those beside them. */
+const linesOf = (lines: readonly Line[], first: number, last: number): Writing['lines'] => ({ on: lines.slice(first, last + 1), before: lines.slice(0, first).slice(-1), after: lines.slice(last + 1, last + 2) })
 
 /** What the panel is about, and the line somebody came to it from, by its place on the page. */
 type Showing = { writing: Writing } | { reading: readonly string[]; from?: string }
@@ -127,6 +158,7 @@ const CommentingContext = createContext<Going | null>(null)
 export function Commenting({
   action,
   at,
+  parts,
   names,
   said,
   children,
@@ -135,45 +167,71 @@ export function Commenting({
   action?: EditorAction
   /** Where each line has a page of its own: `/drafts/ab12/changes`. */
   at: string
+  /** All it changes, for whoever may comment on it: what they are writing about is looked for in it each time it is drawn. */
+  parts: readonly Part[]
   /** Each part's lines, by its file: see `reachesOf`. */
   names: Readonly<Record<string, LineNames>>
   said: readonly Said[]
   children: ReactNode
 }) {
   const inView = useContext(InViewContext)
-  const leaving = useContext(LeavingContext)
   const tools = useText(LocaleDrafts.CommentTools)
   const [showing, setShowing] = useState<Showing | undefined>()
-  // Once it has been posted, it is shown as soon as the page has it.
-  const [posted, setPosted] = useState<string | undefined>()
-  if (posted !== undefined && said.some(({ comment }) => comment === posted)) {
-    setPosted(undefined)
-    setShowing({ reading: [posted] })
-  }
-  // Not once there is no such line: what a draft changes can have been put back under it.
-  const writing = showing && 'writing' in showing && action && names[showing.writing.source]?.[showing.writing.first] ? showing.writing : undefined
+  const writing = action && showing && 'writing' in showing ? showing.writing : undefined
+  const place = useMemo(() => writing && whereNow(parts, writing), [parts, writing])
   const reading = showing && 'reading' in showing ? showing.reading : NONE
   const shown = said.filter(({ comment }) => reading.includes(comment))
-  // It is about words in this part of the page, and there are none of those in another; or all it was about has been settled, or is no longer there.
-  if (showing && (!inView || (!writing && shown.length === 0))) setShowing(undefined)
+  const [posted, setPosted] = useState<string | undefined>()
+  /** One that is in the history alone, for its paragraph being changed that very moment. */
+  const [elsewhere, setElsewhere] = useState<string | undefined>()
+  if (posted !== undefined) {
+    // Shown as soon as the page has it.
+    const isThere = said.some(({ comment }) => comment === posted)
+    if (isThere || !place) {
+      setPosted(undefined)
+      setShowing(isThere ? { reading: [posted] } : undefined)
+      if (!isThere) setElsewhere(posted)
+    }
+  } else if (showing && (!inView || (!writing && shown.length === 0))) {
+    // It is about words in this part of the page, and there are none of those in another; or nobody may comment any more; or all it was about has been settled, or is no longer there. Never because what somebody writes about was changed: that is said, and their words stay.
+    setShowing(undefined)
+  }
 
-  const write = useCallback((place: TextRangePlace & { words: string }, selected: boolean) => setShowing({ writing: { ...place, selected, keepAs: `${at}/${place.source}/${names[place.source][place.first][1]}` } }), [at, names])
+  const { add } = useToastManager()
+  const toldOf = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (elsewhere === undefined || toldOf.current === elsewhere) return
+    toldOf.current = elsewhere
+    add({ id: POSTED, status: 'success', title: KINDS.comment.posted })
+  }, [elsewhere, add])
+
+  // Only one of them at a time: what they wrote and can post no more is there until they close it.
+  const { isOpen: isUnposted } = useContext(UnpostedContext)
+  const times = useRef(0)
+  const write = useCallback(
+    (path: string, first: number, last: number, selected?: Chosen & { words: string }) => {
+      const lines = linesOf(parts.find((part) => part.path === path)?.lines ?? [], first, last)
+      if (lines.on.length === 0) return
+      times.current += 1
+      setShowing({ writing: { time: times.current, path, first, lines: { ...lines, chosen: readChosen(lines.on, selected?.from, selected?.to) }, words: selected?.words ?? names[path][first][0], selected: selected !== undefined } })
+    },
+    [parts, names]
+  )
   const going = useMemo<Going>(
     () => ({
       at,
       names,
-      write: action && ((path, index) => write({ source: path, first: index, last: index, words: names[path][index][0] }, false)),
+      write: action && ((path, index) => write(path, index, index)),
       read: (path, index, comments) => setShowing({ reading: comments, from: lineId(path, index) }),
     }),
     [at, names, action, write]
   )
-  // The same, for as long as it only goes on through more of the lines.
-  const about = writing ? [writing.source, writing.first, writing.from, writing.selected && [writing.last, writing.to]].join(' ') : reading.join(' ')
-  const line = writing ? lineId(writing.source, writing.first) : showing && 'reading' in showing ? (showing.from ?? shown[0]?.line) : undefined
+  const line = place ? lineId(place.part.path, place.first) : showing && 'reading' in showing ? (showing.from ?? shown[0]?.line) : undefined
 
   return (
     <CommentingContext value={going}>
-      <AnnotatedText className={styles.all} panelArea={!leaving} held={writing} current={reading} onMarkPress={(comments) => setShowing({ reading: comments })}>
+      {/* The column its panel opens in is kept by the page: see `PanelColumn`. */}
+      <AnnotatedText className={styles.all} panelArea={false} held={place && { source: place.part.path, first: place.first, last: place.last, ...place.chosen }} current={reading} onMarkPress={(comments) => setShowing({ reading: comments })}>
         {action ? (
           <TextToolbar
             label={tools}
@@ -181,7 +239,7 @@ export function Commenting({
             status={(range) => (isTooMuch(range) ? <LocaleDrafts.CommentTooMuch most={MOST_LINES} /> : <LocaleDrafts.CommentOffered />)}
             noScript={<LocaleDrafts.CommentNoScript />}
           >
-            <TextToolbarButton icon="add_comment" disabled={isTooMuch} onAction={(range) => range && write(range, true)}>
+            <TextToolbarButton icon="add_comment" disabled={isTooMuch} onAction={(range) => range && write(range.source, range.first, range.last, range)}>
               <LocaleDrafts.Comment />
             </TextToolbarButton>
           </TextToolbar>
@@ -189,11 +247,11 @@ export function Commenting({
         {children}
       </AnnotatedText>
       <DockedPanel
-        open={writing !== undefined || shown.length > 0}
+        open={!isUnposted && (writing !== undefined || shown.length > 0)}
         onOpenChange={() => setShowing(undefined)}
         title={writing ? <LocaleDrafts.CommentNew /> : <LocaleDrafts.CommentsHere count={shown.length} />}
         closeLabel={<LocaleDrafts.CommentClose />}
-        about={about}
+        about={writing ? `${writing.time}` : reading.join(' ')}
         initialFocus={writing ? 'field' : 'panel'}
         finalFocus={() => {
           const { activeElement, body } = document
@@ -205,18 +263,23 @@ export function Commenting({
       >
         {writing ? (
           <div className={styles.said}>
-            <OnWords words={writing.words} />
-            <CommentForm
-              // Another place is another form; and what is begun in one is still there when they are back at it.
-              key={about}
+            <CommentInPanel
+              key={writing.time}
               action={action!}
-              keepAs={writing.keepAs}
-              path={writing.source}
-              first={writing.first}
-              reaches={writing.selected ? [{ value: reachOf(names[writing.source], writing.first, writing.last), name: '' }] : reachesOf(names[writing.source], writing.first)}
-              chosen={writing.selected ? writing : undefined}
+              // One box for all of a draft: what is begun goes with whoever writes it, from one paragraph to another.
+              keepAs={keptBy(at)}
+              path={writing.path}
+              words={writing.words}
+              about={
+                place && {
+                  first: place.first,
+                  chosen: place.chosen,
+                  reaches: writing.selected ? [{ value: reachOf(names[writing.path], place.first, place.last), name: '' }] : reachesOf(names[writing.path], place.first),
+                  picked: place.last - place.first,
+                }
+              }
               // What it goes on through is marked with it.
-              reached={(last) => setShowing({ writing: { ...writing, last } })}
+              reached={(last) => place && setShowing({ writing: { ...writing, first: place.first, lines: linesOf(place.part.lines, place.first, last) } })}
               done={setPosted}
             />
           </div>
@@ -292,59 +355,170 @@ export function Ways({ path, index, comments }: { path: string; index: number; c
 /** Whether an answer leaves what somebody wrote with them, to be put right or posted. */
 const isRefused = ({ error, begun }: ActionState) => error !== undefined || begun !== undefined
 
+/** The notice that something was posted: one, for whichever it was last. */
+const POSTED = 'posted'
+
+/** What there is to write here, by its own words. */
+const KINDS = {
+  comment: { label: <LocaleDrafts.CommentBody />, submitLabel: <LocaleDrafts.CommentPost />, posted: <LocaleDrafts.CommentPosted /> },
+  reply: { label: <LocaleDrafts.CommentReplyBody />, submitLabel: <LocaleDrafts.CommentReplyPost />, posted: <LocaleDrafts.CommentReplyPosted /> },
+}
+type Kind = keyof typeof KINDS
+
+/** Refused for good: there is nothing more to be said of the draft, or not by them. */
+const isOver = ({ error }: ActionState) => error === 'finished' || error === 'on_its_way' || error === 'not_allowed'
+
+/** Why what somebody wrote was not taken, in words. */
+const whyNot = ({ error, begun }: ActionState): ReactNode =>
+  error === 'changed_meanwhile' ? <LocaleDrafts.CommentChangedMeanwhile /> : error ? REFUSED[error] : begun === undefined ? undefined : <LocaleDrafts.CommentAnswerFirst />
+
+/** What a form with something to say in it was answered, and what sends it. */
+interface Sending {
+  state: ActionState
+  submit: (form: FormData) => void
+  pending: boolean
+}
+
+/** The box again that something was written in, which can be posted no more, or not from there. */
+const boxAgain = (kind: Kind, keepAs: string) =>
+  function Again(why: ReactNode) {
+    return <Saying kind={kind} sending={NOTHING} keepAs={keepAs} adrift wrong={why} />
+  }
+const NOTHING: Sending = { state: {}, submit: () => {}, pending: false }
+
 /**
- * A box to say something in and the button that posts it: an ordinary form, for
- * whoever has no JavaScript. Each has what it was answered to itself, and says
- * under the box why something was not taken.
+ * To send what somebody says: each box has what it was answered to itself.
+ * Where the box is gone by the time there is an answer, for the panel being
+ * closed, or about something else, or the page being another by then, a notice
+ * says what became of it: it neither comes nor goes without a word.
  */
-function Saying({
-  id,
-  action,
-  keepAs,
-  done,
-  refused,
-  wrong,
-  children,
-  ...box
-}: {
-  id?: string
-  action: EditorAction
-  /** In the panel, which can be closed over it: what its words are kept by until they are posted. */
-  keepAs?: string
-  /** With the comment it made. */
-  done?: (comment: string) => void
-  refused?: () => void
-  /** What is in the way of it, besides what it was answered. */
-  wrong?: ReactNode
-  children?: ReactNode
-} & Pick<ComponentProps<typeof CommentFields>, 'label' | 'submitLabel' | 'rows' | 'required'>) {
-  // Whoever posts it can have closed the panel by the time it is answered, and the words are theirs again if it is refused.
-  const acting = useMemo(() => (keepAs === undefined ? action : keepUntilPosted(keepAs, action, isRefused)), [keepAs, action])
-  const [state, submit, pending] = useActionState(acting, {} as ActionState)
-  const { at, comment, error, begun } = state
+const useSending = ({ kind, action, keepAs, done, refused }: { kind: Kind; action: EditorAction; keepAs: string; done?: (comment: string) => void; refused?: () => void }): Sending => {
+  const scripted = useScripted()
+  const { add, close, toasts } = useToastManager()
+  /** The notice that what was written in this box was not posted: there until they close it, or that is sent again and taken. */
+  const notPosted = `not-posted-${keepAs}`
+  const isUp = toasts.some(({ id }) => id === notPosted)
+  const { refused: unposted } = useContext(UnpostedContext)
+  const tell = useRef<(answer: ActionState) => void>(() => {})
+  useEffect(() => {
+    tell.current = (answer) => {
+      if (answer.comment !== undefined) {
+        add({ id: POSTED, status: 'success', title: KINDS[kind].posted })
+        return
+      }
+      if (isOver(answer) && unposted(boxAgain(kind, keepAs), whyNot(answer))) return
+      // No more than is true wherever its paragraph is by now.
+      add({ id: notPosted, status: 'danger', title: <LocaleDrafts.CommentNotPosted />, description: answer.error === 'changed_meanwhile' ? <LocaleDrafts.CommentNotPostedChanged /> : whyNot(answer) })
+    }
+  }, [kind, keepAs, notPosted, add, unposted])
+  /** What became of it, and nowhere to be seen yet. */
+  const unseen = useRef<ActionState | undefined>(undefined)
+  const gone = useRef(false)
+  useEffect(() => {
+    gone.current = false
+    return () => {
+      gone.current = true
+      if (unseen.current) tell.current(unseen.current)
+      unseen.current = undefined
+    }
+  }, [])
+  const send = useCallback<EditorAction>(
+    async (state, form) => {
+      const sent = orNotSent(action)
+      const answer = await keepUntilPosted(keepAs, sent, isRefused)(state, form)
+      // It was up as this was sent, which had what it is about in it. One that was refused since is another.
+      if (answer.comment !== undefined && isUp) close(notPosted)
+      // Of nothing written there is nothing to say: a comment that was settled.
+      if (answer.comment !== undefined || (answer.error && String(form.get('body') ?? '').trim() !== '')) {
+        if (gone.current) tell.current(answer)
+        else unseen.current = answer
+      }
+      return answer
+    },
+    [keepAs, action, isUp, notPosted, close]
+  )
+  // Without JavaScript the browser posts the form by itself, which takes the action as the server sent it.
+  const [state, submit, pending] = useActionState(scripted ? send : action, {} as ActionState)
+  const { at, comment, error } = state
   const told = useRef<number | undefined>(undefined)
   useEffect(() => {
     if (!at || told.current === at) return
     told.current = at
+    unseen.current = undefined
     if (error) refused?.()
     else if (comment) done?.(comment)
   }, [at, comment, error, done, refused])
+  return { state, submit, pending }
+}
+
+/** A box to say something in and the button that posts it: an ordinary form, for whoever has no JavaScript. Why something was not taken is said under the box. */
+function Saying({
+  id,
+  kind,
+  sending: { state, submit, pending },
+  keepAs,
+  here = false,
+  wrong,
+  adrift = false,
+  children,
+  ...box
+}: {
+  id?: string
+  kind: Kind
+  sending: Sending
+  /** What its words are kept by, with JavaScript, for the box can be gone before they are posted. */
+  keepAs: string
+  /** The page it is on goes to what comes of it by itself. */
+  here?: boolean
+  /** What is in the way of it, besides what it was answered. */
+  wrong?: ReactNode
+  /** It is about nothing there is any more, and cannot be posted. */
+  adrift?: boolean
+  children?: ReactNode
+} & Pick<ComponentProps<typeof CommentFields>, 'rows' | 'required'>) {
+  const root = useRef<HTMLDivElement>(null)
   const back = isRefused(state)
+  // The button they pressed is no longer there: to the box, which has why under it. Not for somebody who is somewhere else on the page.
+  useEffect(() => {
+    const { activeElement, body } = document
+    if (adrift && (activeElement === body || root.current?.contains(activeElement))) root.current?.querySelector('textarea')?.focus()
+  }, [adrift])
+  // Why it was refused is read with the box, and nowhere by itself: so they are taken to that, once the form has given focus back to what they pressed in it. Not somebody who has gone on to something else.
+  const { at } = state
+  useEffect(() => {
+    if (!at || !back) return
+    const frame = requestAnimationFrame(() => {
+      const box = root.current?.querySelector('textarea')
+      const { activeElement } = document
+      if (!box) return
+      // Where a pressed button gets no focus, as in Safari, it is still on what holds the form, the panel or the page, or on nothing: that is nowhere else either.
+      const around = !activeElement || activeElement.contains(box)
+      if (!around && !(root.current?.contains(activeElement) || (activeElement as Partial<HTMLButtonElement>).form === box.form)) return
+      box.focus({ preventScroll: true })
+      // Which moves nothing, where it is in view.
+      box.scrollIntoView({ block: 'nearest' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [at, back])
+  const { goes } = useContext(UnpostedContext)
+  const again = useRef({ goes, kind, keepAs })
+  useLayoutEffect(() => {
+    again.current = { goes, kind, keepAs }
+  })
+  useLayoutEffect(() => {
+    const box = root.current?.querySelector('textarea')
+    return () => {
+      const { goes, kind, keepAs } = again.current
+      if (box?.value.trim()) goes(boxAgain(kind, keepAs))
+    }
+  }, [])
+  const { label, submitLabel } = KINDS[kind]
   return (
-    // Without JavaScript, the page they get back begins at what is to be put right.
-    <div tabIndex={back ? -1 : undefined} autoFocus={back}>
+    // Without JavaScript, the page they get back begins at what is to be put right: CommentFields has no way to say so of its box, as of design 0.1.0-alpha.9.
+    <div ref={root} tabIndex={back ? -1 : undefined} autoFocus={back} className={adrift ? styles.adrift : undefined}>
       <Form id={id} action={submit} busy={pending}>
-        {done ? <Here /> : null}
-        <CommentFields
-          {...box}
-          keepAs={keepAs}
-          maxLength={MOST.said}
-          defaultValue={begun}
-          busy={pending}
-          busyLabel={<LocaleDrafts.CommentPosting />}
-          emptyError={<Locale.ErrorIncomplete />}
-          error={wrong ?? (error ? REFUSED[error] : begun === undefined ? undefined : <LocaleDrafts.CommentAnswerFirst />)}
-        >
+        {here ? <Here /> : null}
+        <CommentFields {...box} label={label} submitLabel={submitLabel} keepAs={keepAs} maxLength={MOST.said} defaultValue={state.begun} busy={pending} busyLabel={<LocaleDrafts.CommentPosting />} emptyError={<Locale.ErrorIncomplete />} error={wrong ?? whyNot(state)}>
           {children}
         </CommentFields>
       </Form>
@@ -352,30 +526,19 @@ function Saying({
   )
 }
 
-/** What somebody says about some lines, and how far those go. */
-export function CommentForm({
-  path,
-  first,
-  reaches: through,
-  chosen,
-  reached,
-  ...saying
-}: {
-  action: EditorAction
-  keepAs?: string
-  path: string
+/** Which lines a comment is on, for its form. */
+interface About {
   first: number
+  /** The words of them that were selected. */
+  chosen?: Chosen
   /** This line, and each of the next few it can go on through: see `reachesOf`. */
   reaches: readonly { value: string; name: string }[]
-  /** The words of them that were selected. */
-  chosen?: Pick<TextRangePlace, 'from' | 'to'>
-  /** In the panel: up to which line it goes, as that is picked. */
-  reached?: (last: number) => void
-  /** In the panel: what comes of it once it is posted. */
-  done?: (comment: string) => void
-}) {
+}
+
+/** The same, as the form sends it. */
+function Sent({ path, about: { first, chosen, reaches } }: { path: string; about: About }) {
   return (
-    <Saying {...saying} label={<LocaleDrafts.CommentBody />} submitLabel={<LocaleDrafts.CommentPost />}>
+    <>
       <input type="hidden" name="path" value={path} />
       <input type="hidden" name="first" value={first} />
       {chosen ? (
@@ -384,18 +547,85 @@ export function CommentForm({
           <input type="hidden" name="to" value={chosen.to} />
         </>
       ) : null}
-      {through.length > 1 ? (
-        <RadioField
-          name="reach"
-          label={<LocaleDrafts.CommentReach />}
-          items={through.map(({ value, name }, index) => ({ value, label: index === 0 ? <LocaleDrafts.CommentReachThis /> : <LocaleDrafts.CommentReachThrough words={name} /> }))}
-          defaultValue={through[0].value}
-          onPick={reached && ((value) => reached(Number(value.split(':')[0])))}
-        />
-      ) : (
-        <input type="hidden" name="reach" value={through[0].value} />
-      )}
-    </Saying>
+      {reaches.length === 1 ? <input type="hidden" name="reach" value={reaches[0].value} /> : null}
+    </>
+  )
+}
+
+/** What somebody says about some lines, in the panel, with which those are; or, where they can go on, how far they do, which takes no more than that would: what posts it is to be in reach on a phone. About nothing, once they are gone or read another way: that is said, and what somebody wrote is still in the box. */
+function CommentInPanel({
+  action,
+  keepAs,
+  path,
+  words,
+  about,
+  reached,
+  done,
+}: {
+  action: EditorAction
+  keepAs: string
+  path: string
+  /** What the lines read, or how the first begins. */
+  words: string
+  about: (About & { /** How many more it goes on through. */ picked: number }) | undefined
+  /** Up to which line it goes, as that is picked. */
+  reached: (last: number) => void
+  /** What comes of it once it is posted. */
+  done: (comment: string) => void
+}) {
+  const sending = useSending({ kind: 'comment', action, keepAs, done })
+  const reaches = about?.reaches ?? []
+  const said = (index: number) => ({ words: reaches[index]?.name ?? '' })
+  const labels = [useText(LocaleDrafts.CommentReachItself, said(0)), useText(LocaleDrafts.CommentReachThrough, said(1)), useText(LocaleDrafts.CommentReachThrough, said(2)), useText(LocaleDrafts.CommentReachThrough, said(3))]
+  // It has been posted: nothing is in its way.
+  const adrift = !about && sending.state.comment === undefined
+  return (
+    <>
+      {about && reaches.length === 1 ? <OnWords words={words} /> : null}
+      <Saying kind="comment" sending={sending} keepAs={keepAs} here adrift={adrift} wrong={adrift ? <LocaleDrafts.CommentAdrift /> : undefined}>
+        {about ? <Sent path={path} about={about} /> : null}
+        {about && reaches.length > 1 ? (
+          <SelectField
+            // Those there are now: one that is no longer offered is no longer picked.
+            key={reaches.map(({ value }) => value).join(' ')}
+            name="reach"
+            label={<LocaleDrafts.CommentReach />}
+            items={reaches.map(({ value }, index) => ({ value, label: labels[index] }))}
+            defaultValue={reaches[about.picked].value}
+            onPick={(value) => reached(Number(value.split(':')[0]))}
+          />
+        ) : null}
+      </Saying>
+    </>
+  )
+}
+
+/**
+ * The same on a page of its own, where a paragraph is shown with those around
+ * it: for whoever has no JavaScript. Once it has been refused, the page can
+ * have another paragraph at its address: theirs is the one that they were
+ * shown, wherever that is now, or none.
+ */
+export function CommentOnPage({ action, keepAs, path, shown }: { action: EditorAction; keepAs: string; path: string; /** What is at the page's address, if anything still is. */ shown: (Omit<About, 'chosen'> & { lines: Lines }) | undefined }) {
+  const sending = useSending({ kind: 'comment', action, keepAs })
+  const { found, error } = sending.state
+  const about = found === undefined ? shown : (found ?? undefined)
+  return (
+    <>
+      {about ? <Quoted lines={about.lines} /> : null}
+      <Saying kind="comment" sending={sending} keepAs={keepAs} adrift={!about} wrong={about || isOver({ error }) ? undefined : <LocaleDrafts.CommentAdriftPage />}>
+        {about ? <Sent path={path} about={about} /> : null}
+        {about && about.reaches.length > 1 ? (
+          <RadioField
+            key={about.reaches.map(({ value }) => value).join(' ')}
+            name="reach"
+            label={<LocaleDrafts.CommentReach />}
+            items={about.reaches.map(({ value, name }, index) => ({ value, label: index === 0 ? <LocaleDrafts.CommentReachThis /> : <LocaleDrafts.CommentReachThrough words={name} /> }))}
+            defaultValue={about.reaches[0].value}
+          />
+        ) : null}
+      </Saying>
+    </>
   )
 }
 
@@ -411,7 +641,13 @@ export function Answering({ children, ...box }: ComponentProps<'div'>) {
   const [asked, setAsked] = useState(false)
   const submitted = (event: FormEvent<HTMLElement>) => {
     const { submitter } = event.nativeEvent as SubmitEvent
-    // It is being posted, as they were asked to. Not once it has been: what is said under a box as it is answered is taken for why it was refused, and the words are left in it.
+    // An answer is on its way, or the same press before: this one is of what the page says before either has come of it.
+    if (event.target instanceof HTMLFormElement && event.target.ariaBusy === 'true') {
+      event.preventDefault()
+      event.stopPropagation()
+      return
+    }
+    // It is being posted, as they were asked to. Not once it has been: CommentFields takes whatever is said under its box as it is answered for why it was refused, and leaves the words in it, as of design 0.1.0-alpha.9.
     if (!(submitter instanceof HTMLButtonElement) || submitter.value !== 'settle') return setAsked(false)
     const answer = event.currentTarget.querySelector('textarea')
     if (!answer || answer.value.trim() === '') return
@@ -436,11 +672,20 @@ export function Answering({ children, ...box }: ComponentProps<'div'>) {
  * To answer a comment, under it and what was answered already. In the history,
  * where there can be many of them, it is folded away until somebody means to,
  * and again once they have.
+ *
+ * There is one box for each comment, in the history or in the panel, whichever
+ * is in view: what is begun in one is there in the other, and is not lost to
+ * settling the comment from there.
  */
 export function Reply({ comment: on, form, action, folded = false }: { /** What it answers. */ comment: string; /** What the button that settles it sends: see `Settle`. */ form: string; action: EditorAction; folded?: boolean }) {
-  const asked = useContext(OverAnswerContext)
+  const inView = useContext(InViewContext)
+  const isThere = !useScripted() || inView
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
+  // As they come to it with something begun: that is not to be out of sight.
+  useLayoutEffect(() => {
+    if (folded && isThere && root.current?.querySelector('textarea')?.value.trim()) setOpen(true)
+  }, [folded, isThere])
   const unfold = useCallback(() => setOpen(true), [])
   const done = useCallback((comment: string) => {
     const thread = root.current?.closest('ul')
@@ -448,22 +693,8 @@ export function Reply({ comment: on, form, action, folded = false }: { /** What 
     // It is the last of them, and can be out of view.
     goTo(() => thread?.querySelector<HTMLElement>(`[data-reply="${CSS.escape(comment)}"]`) ?? null)
   }, [])
-  const box = (
-    <Saying
-      id={form}
-      action={action}
-      keepAs={folded ? undefined : `reply-${on}`}
-      done={done}
-      // What it says when it is refused is in the fold, whichever button sent it.
-      refused={unfold}
-      label={<LocaleDrafts.CommentReplyBody />}
-      submitLabel={<LocaleDrafts.CommentReplyPost />}
-      rows={2}
-      // The button that settles the comment sends this form too, with nothing in it. A Form goes by what is in its fields whichever button that was, `formNoValidate` or not, as of design 0.1.0-alpha.9.
-      required={false}
-      wrong={asked ? <LocaleDrafts.CommentAnswerFirst /> : undefined}
-    />
-  )
+  // What it says when it is refused is in the fold, whichever button sent it.
+  const box = isThere ? <ReplyBox on={on} form={form} action={action} done={done} refused={unfold} /> : null
   if (!folded) return <div ref={root}>{box}</div>
   return (
     <Collapsible
@@ -479,6 +710,24 @@ export function Reply({ comment: on, form, action, folded = false }: { /** What 
       </CollapsibleTrigger>
       <CollapsiblePanel>{box}</CollapsiblePanel>
     </Collapsible>
+  )
+}
+
+function ReplyBox({ on, form, action, done, refused }: { on: string; form: string; action: EditorAction; done: (comment: string) => void; refused: () => void }) {
+  const asked = useContext(OverAnswerContext)
+  const keepAs = `reply-${on}`
+  return (
+    <Saying
+      id={form}
+      kind="reply"
+      sending={useSending({ kind: 'reply', action, keepAs, done, refused })}
+      keepAs={keepAs}
+      here
+      rows={2}
+      // The button that settles the comment sends this form too, with nothing in it. A Form goes by what is in its fields whichever button that was, `formNoValidate` or not, as of design 0.1.0-alpha.9.
+      required={false}
+      wrong={asked ? <LocaleDrafts.CommentAnswerFirst /> : undefined}
+    />
   )
 }
 

@@ -8,6 +8,8 @@
 - While the next page is on its way, something in its shape stands in for it, so nothing moves when it arrives ([#22](https://github.com/fairgarden/procedure/pull/22))
 - What a draft has written so far is a tree, the saved versions are a dated list, and a rule's subject and a committee's kind are tags ([#22](https://github.com/fairgarden/procedure/pull/22))
 - Pages have the same margin at both sides. Where JavaScript is off the menu opens, a document's contents are a list over it, and commenting goes through a page with a form. A draft's page prints every tab ([#22](https://github.com/fairgarden/procedure/pull/22))
+- A form that never got through, for a lost connection or an update to the site, leaves the page as it was and says so, with what was typed still in it. Before, the whole page gave way to an error. A refusal that is out of sight is also said in a notice ([#22](https://github.com/fairgarden/procedure/pull/22))
+- Fixed: a half-written review was emptied when somebody else's review arrived ([#22](https://github.com/fairgarden/procedure/pull/22))
 - Takes design 0.1.0-alpha.9: its App Layout in place of the documentation layout, and its tools for commenting on a text in place of the app's own ([#22](https://github.com/fairgarden/procedure/pull/22))
 
 ## 0.1.0-alpha.7

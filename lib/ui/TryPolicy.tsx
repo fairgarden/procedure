@@ -15,6 +15,8 @@ import type { Asking } from '@fairgarden/procedure/lib/handbook/simulation'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { FactFields, SelectField } from './fields'
 import { Folded } from './Folds'
+import { orUnsent } from './or-unsent'
+import { useScripted } from './scripted'
 import styles from './editor.module.css'
 
 const ROUTED = 'policy:'
@@ -108,7 +110,8 @@ export function TryPolicy({
   about?: readonly { value: string; label: string }[]
 }) {
   const nobody = useText(Locale.TryAboutNobody)
-  const [state, submit, pending] = useActionState(action, {} as AskState)
+  // Where it never got there, the page is kept, and not what was picked: React puts this form back to what was last answered, as it does after any answer.
+  const [state, submit, pending] = useActionState(useScripted() ? orUnsent(action, (before) => ({ ...before, answer: undefined, failed: true })) : action, {} as AskState)
   // Whoever it was asked about may go by an earlier one, that asks something else.
   const { answer, behind = [], revision, settled, asSigned, asking = asks, titles = called } = state
   const last = Boolean(answer || state.failed)

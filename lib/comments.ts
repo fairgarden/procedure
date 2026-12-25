@@ -4,8 +4,9 @@ import { db } from './db.ts'
 import { adoptionOfDraft, DraftError, findDraft, finishedAs, isFinished, lockedDraft, onWhatIsInForce } from './drafts.ts'
 import { versionOf } from './documents.ts'
 import { emptyHandbook, type Handbook } from './handbook/model.ts'
-import { keptOf, partsBetween, placeOf, readChosen, readReach, type Lines, type Part, type Place } from './lines.ts'
+import { foundAgain, keptOf, namesOfLines, partsBetween, placeOf, readChosen, readReach, type Lines, type Part, type Place } from './lines.ts'
 import { standingOf, worksOn, type Standing } from './people.ts'
+import { reachesOf } from './reaches.ts'
 import { comments, type Draft } from './schema.ts'
 
 /**
@@ -42,7 +43,7 @@ export const maySettle = (standing: Standing, draft: Whose, { person }: Pick<Com
  * several that a single update of the site brought, which has no version of its
  * own.
  */
-export const comparedIn = async (draft: Draft): Promise<{ before: Handbook; after: Handbook } | undefined> => {
+const comparedIn = async (draft: Draft): Promise<{ before: Handbook; after: Handbook } | undefined> => {
   const { tenant, id, state } = draft
   if (state === 'adopted') {
     const adoption = await adoptionOfDraft(tenant, id)
@@ -110,6 +111,15 @@ export const leaveComment = async (tenant: string, id: string, by: string, { pat
     await tx.insert(comments).values({ tenant, id: comment, draft: id, commit: now.head, person: by, body, path, ...lines, lines: { ...kept, ...(chosen ? { chosen } : {}) } })
   })
   return comment
+}
+
+/** For whoever has no JavaScript to look for it with, and has just been refused: where the paragraph is now that their form was about, with those around it. Nowhere, once it reads any other way, or for somebody who may not comment on it. */
+export const stillThere = async (tenant: string, id: string, by: string, { path, first, reach }: { path: string; first: number; reach: string }): Promise<{ first: number; lines: Lines; reaches: ReturnType<typeof reachesOf> } | undefined> => {
+  const draft = await findDraft(tenant, id)
+  if (!draft || !mayComment(await standingOf(tenant, by), draft)) return undefined
+  const part = (await partsOf(draft)).find((one) => one.path === path)
+  const at = part && foundAgain(part, first, reach)
+  return part && at !== undefined ? { first: at, lines: keptOf(part, at, at), reaches: reachesOf(namesOfLines(part), at) } : undefined
 }
 
 /** Of one draft: a comment on some lines of it. */

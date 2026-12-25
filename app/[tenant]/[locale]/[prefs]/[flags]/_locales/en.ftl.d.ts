@@ -960,6 +960,22 @@ export interface Messages {
    */
   ErrorUnknown: Message<Record<never, never>>
   /**
+   * Where the browser had no answer from the site: most likely it never got there, and it can have.
+   *
+   * ```ftl
+   * error-not-sent = There was no answer, so it may not have got through. Check your connection, and try again. What you wrote is here until you load the page again.
+   * ```
+   */
+  ErrorNotSent: Message<Record<never, never>>
+  /**
+   * Where the site has been updated while the page was open, which can then send it nothing any more.
+   *
+   * ```ftl
+   * error-outdated = This site has been updated since you opened this page, so nothing can be sent from it any more. Copy what you wrote, then load the page again.
+   * ```
+   */
+  ErrorOutdated: Message<Record<never, never>>
+  /**
    * ```ftl
    * saved = Saved
    * ```

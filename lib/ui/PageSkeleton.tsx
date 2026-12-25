@@ -2,7 +2,6 @@
 
 import { useContext, type ReactNode } from 'react'
 import { Button } from '@fairgarden/design/actions/button'
-import { AnnotatedText } from '@fairgarden/design/content/annotated-text'
 import { Badge } from '@fairgarden/design/feedback/badge'
 import { Skeleton, SkeletonGroup, SkeletonText } from '@fairgarden/design/feedback/skeleton'
 import { Tag } from '@fairgarden/design/feedback/tag'
@@ -13,6 +12,7 @@ import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[fla
 import { PrintPage, Titled } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/print/_ui/PrintPage'
 import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import { Page, Section, Stack } from './Page'
+import { PanelColumn } from './PanelColumn'
 import { piecesOf, type Shape, type Standing } from './places'
 import { Row, Rows } from './Rows'
 import styles from './page-skeleton.module.css'
@@ -224,6 +224,7 @@ export function PageSkeleton({
   named,
   written,
   settles,
+  blank,
 }: {
   standing: Standing
   parents: readonly { id: string; name: string }[]
@@ -233,6 +234,8 @@ export function PageSkeleton({
   written: readonly string[]
   /** Of a draft: whether they have its settings, and so the way to them in its header. */
   settles: boolean
+  /** Of a draft: whether there is nothing in it yet, and so no tabs either. */
+  blank: boolean
 }) {
   const { shape, listed, under, only } = standing
   const loading = <Locale.LoadingPage />
@@ -275,14 +278,19 @@ export function PageSkeleton({
         }
         status={draft ? DRAFT_STATUS : undefined}
         actions={draft && settles ? DRAFT_ACTIONS : undefined}
-        tabs={draft ? DRAFT_TABS : undefined}
+        tabs={draft && !blank ? DRAFT_TABS : undefined}
       >
         {draft ? DRAFT_BODY : BODIES[shape](own)}
       </Page>
     </SkeletonGroup>
   )
-  // What a draft changes is there to comment on, which its page keeps a column for: as wide as it will be, then, from the start.
-  return draft ? <AnnotatedText>{skeleton}</AnnotatedText> : skeleton
+  if (!draft) return skeleton
+  return (
+    <>
+      {skeleton}
+      <PanelColumn />
+    </>
+  )
 }
 
 /** Its contents, where it is a document: the column of them, or the line over it, whichever there is room for. */

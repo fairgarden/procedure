@@ -150,12 +150,14 @@ export function SelectField({
   defaultValue,
   placeholder,
   saves = false,
+  onPick,
 }: Named & {
   items: readonly Option[]
   defaultValue?: string
   placeholder?: string
   /** What is picked decides which fields come with it, so it is saved at once. Otherwise they come with the next save. */
   saves?: boolean
+  onPick?: (value: string) => void
 }) {
   const root = useRef<HTMLDivElement>(null)
   return (
@@ -166,7 +168,7 @@ export function SelectField({
         defaultValue={defaultValue ?? null}
         placeholder={placeholder}
         // Once the field has the value that the form is to post.
-        onValueChange={saves ? () => setTimeout(() => root.current?.closest('form')?.requestSubmit()) : undefined}
+        onValueChange={saves ? () => setTimeout(() => root.current?.closest('form')?.requestSubmit()) : onPick && ((value) => onPick(String(value)))}
       />
       {note ? <FieldDescription>{note}</FieldDescription> : null}
     </Field>
