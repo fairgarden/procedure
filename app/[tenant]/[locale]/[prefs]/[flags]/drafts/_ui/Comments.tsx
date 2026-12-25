@@ -106,7 +106,7 @@ export function WhatChanges({ at, action, parts, threads, places, saying }: { at
         const { path, change, whole, lines } = part
         const here = waiting.filter((one) => one.part === part)
         const marks = here.map(({ id, first, last, chosen, sides }) => ({ id, first, last, ...chosen, side: sides?.map((side) => (side === 'in' ? ('after' as const) : ('before' as const))), details: `comment-${id}` }))
-        // Text Diff leaves in view what is marked, and nothing else that does not change, as of design 0.1.0-alpha.9: a mark of none of its words is not drawn, and keeps the line of one that is settled from folding away under whoever settles it.
+        // Text Diff leaves in view what is marked, and nothing else that does not change, as of design 0.1.0-alpha.10 (fairgarden/design#41): a mark of none of its words is not drawn, and keeps the line of one that is settled from folding away under whoever settles it.
         const settled = placed.flatMap(({ id, thread, part: its, first, last }) => (its === part && thread.on.settledAt ? Array.from({ length: last - first + 1 }, (_, index) => ({ id, first: first + index, last: first + index, from: 0, to: 0 })) : []))
         return (
           <Changed key={path} title={part.title ?? changedTitle(path, [])} change={change}>

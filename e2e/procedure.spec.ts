@@ -2634,7 +2634,9 @@ test('a page stays where it is as a button on it is pressed, whatever comes of i
   await expect(notices.getByText(/^Someone else changed this at the same time/)).toBeVisible()
   await expect(up).toHaveCount(steps - 1)
   await atRest(ana)
-  expect(await at()).toBe(await ana.evaluate((was) => Math.min(was, document.documentElement.scrollHeight - window.innerHeight), was))
+  // Less what a notice that stays has room for past the page's end: that comes with the notice, and moves nothing.
+  const end = await ana.evaluate(() => document.documentElement.scrollHeight - window.innerHeight - Number.parseFloat(getComputedStyle(document.body).paddingBlockEnd))
+  expect(await at()).toBe(Math.min(was, end))
 
   // A form at the foot of a phone's window, and one that is under it by the time there is an answer: what is wrong comes in below what they are looking at.
   await ana.setViewportSize({ width: 390, height: 844 })

@@ -543,7 +543,7 @@ function Saying({
   }, [])
   const { label, submitLabel } = KINDS[kind]
   return (
-    // Without JavaScript, the page they get back begins at what is to be put right: CommentFields has no way to say so of its box, as of design 0.1.0-alpha.9.
+    // Without JavaScript, the page they get back begins at what is to be put right: CommentFields has no way to say so of its box, as of design 0.1.0-alpha.10 (fairgarden/design#42).
     <div ref={root} tabIndex={back ? -1 : undefined} autoFocus={back} className={adrift ? styles.adrift : undefined}>
       <Form id={id} action={submit} busy={pending}>
         {here ? <Here /> : null}
@@ -676,7 +676,7 @@ export function Answering({ children, ...box }: ComponentProps<'div'>) {
       event.stopPropagation()
       return
     }
-    // It is being posted, as they were asked to. Not once it has been: CommentFields takes whatever is said under its box as it is answered for why it was refused, and leaves the words in it, as of design 0.1.0-alpha.9.
+    // It is being posted, as they were asked to. Not once it has been: CommentFields takes whatever is said under its box as it is answered for why it was refused, and leaves the words in it, as of design 0.1.0-alpha.10 (fairgarden/design#45).
     if (!(submitter instanceof HTMLButtonElement) || submitter.value !== 'settle') return setAsked(false)
     const answer = event.currentTarget.querySelector('textarea')
     if (!answer || answer.value.trim() === '') return
@@ -753,7 +753,7 @@ function ReplyBox({ on, form, action, done, refused }: { on: string; form: strin
       keepAs={keepAs}
       here
       rows={2}
-      // The button that settles the comment sends this form too, with nothing in it. A Form goes by what is in its fields whichever button that was, `formNoValidate` or not, as of design 0.1.0-alpha.9.
+      // The button that settles the comment sends this form too, with nothing in it. A Form goes by what is in its fields whichever button that was, `formNoValidate` or not, as of design 0.1.0-alpha.10 (fairgarden/design#43).
       required={false}
       wrong={asked ? <LocaleDrafts.CommentAnswerFirst /> : undefined}
     />
