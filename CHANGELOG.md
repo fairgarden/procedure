@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.1.0-alpha.9
+
 ## 0.1.0-alpha.8
 
 - A draft's page leads with what it still takes before it can be adopted, and the one next step. Under that it has three tabs: Overview, Changes and History. Its settings are a page of their own ([#22](https://github.com/fairgarden/procedure/pull/22))
