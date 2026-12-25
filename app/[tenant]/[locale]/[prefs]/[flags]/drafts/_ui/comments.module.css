@@ -78,7 +78,7 @@
   }
 }
 
-/* About nothing there is any more, what somebody wrote can be posted nowhere, and there is no button to. CommentFields cannot leave its own out, as of design 0.1.0-alpha.9. */
+/* About nothing there is any more, what somebody wrote can be posted nowhere, and there is no button to. CommentFields cannot leave its own out, as of design 0.1.0-alpha.10 (fairgarden/design#40). */
 .adrift button[type='submit'] {
   display: none;
 }

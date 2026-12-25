@@ -77,10 +77,10 @@
     "zod": "^4.6.7"
   },
   "peerDependencies": {
-    "@fairgarden/design": "^0.1.0-alpha.9"
+    "@fairgarden/design": "^0.1.0-alpha.10"
   },
   "devDependencies": {
-    "@fairgarden/design": "^0.1.0-alpha.9",
+    "@fairgarden/design": "^0.1.0-alpha.10",
     "@playwright/test": "^1.65.2",
     "@react-aria/optimize-locales-plugin": "^2.1.1",
     "@types/mdast": "^4.0.4",

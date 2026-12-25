@@ -13,6 +13,7 @@
 - A form that never got through, for a lost connection or an update to the site, leaves the page as it was and says so, with what was typed still in it. Before, the whole page gave way to an error. A refusal that is out of sight is also said in a notice ([#22](https://github.com/fairgarden/procedure/pull/22))
 - Fixed: a half-written review was emptied when somebody else's review arrived ([#22](https://github.com/fairgarden/procedure/pull/22))
 - Takes design 0.1.0-alpha.9: its App Layout in place of the documentation layout, and its tools for commenting on a text in place of the app's own ([#22](https://github.com/fairgarden/procedure/pull/22))
+- Takes design 0.1.0-alpha.10: a notice that stays no longer covers the end of a page, and what takes focus is scrolled clear of it. Forms and dialogs widen with larger text ([#23](https://github.com/fairgarden/procedure/pull/23))
 
 ## 0.1.0-alpha.7
 
