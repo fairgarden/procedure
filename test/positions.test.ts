@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { emptyHandbook, titleKey, type Handbook } from '@fairgarden/procedure/lib/handbook/model'
-import { bodiesOf, positionsHeld, positionsOn, titledAlike } from '@fairgarden/procedure/lib/handbook/positions'
+import { bodiesOf, positionsHeld, positionsOn, rolesThereAre, titledAlike } from '@fairgarden/procedure/lib/handbook/positions'
+import { proceduresText } from '@fairgarden/procedure/lib/handbook/document'
+import { headAsWas } from '@fairgarden/procedure/lib/handbook/committee-names'
 
 const handbook: Handbook = {
   ...emptyHandbook('Maple'),
@@ -101,6 +103,45 @@ describe('roles another service assigns', () => {
     expect(['', ' – ', '★', '\u200f'].map(titleKey)).toEqual(['', '', '', ''])
     const french: Handbook = { ...handbook, positions: { treasurer: { id: 'treasurer', title: 'Trésorier', on: ['officers'] } } }
     for (const role of ['Trésorier', 'tresorier', 'The TRÉSORIER', 'treasurer']) expect(positionsHeld(french, [role]).map(({ id }) => id)).toEqual(['treasurer'])
+  })
+  it('are told apart by the number they start with, which an id leaves out', () => {
+    const german: Handbook = {
+      ...emptyHandbook('Ahorn'),
+      positions: {
+        vorsitzender: { id: 'vorsitzender', title: '1. Vorsitzender', on: ['officers', 'committee:nd-street-committee'] },
+        'vorsitzender-2': { id: 'vorsitzender-2', title: '2. Vorsitzender', on: ['officers'] },
+      },
+      committees: { 'nd-street-committee': { id: 'nd-street-committee', name: 'Records Committee', head: 'nd-street-committee-head' } },
+    }
+    const held = (...roles: string[]) => positionsHeld(german, roles).map(({ id }) => id)
+    expect(held('1. Vorsitzender')).toEqual(['vorsitzender'])
+    expect(held('the 2 vorsitzender')).toEqual(['vorsitzender-2'])
+    expect(held('3. Vorsitzender')).toEqual([])
+    // By its id still: the second is not called that either.
+    expect(held('vorsitzender')).toEqual(['vorsitzender'])
+    expect(titledAlike(german)).toEqual([])
+    // One further on is in the id.
+    expect(titleKey('Vorsitzender 2')).toBe('vorsitzender-2')
+    // And a head still has the title it was made with, once its committee is called something else.
+    german.positions['nd-street-committee-head'] = { id: 'nd-street-committee-head', title: '2nd Street Committee Head', on: ['committee:nd-street-committee'] }
+    expect(headAsWas(german, german.committees['nd-street-committee'])?.id).toBe('nd-street-committee-head')
+  })
+  it('are given to whoever assigns them by name alone, and by an id only for a group whose name makes another', () => {
+    const since: Handbook = {
+      ...emptyHandbook('Maple'),
+      committees: { 'garden-committee': { id: 'garden-committee', name: 'Records Committee' }, 'garden-committee-2': { id: 'garden-committee-2', name: 'Garden Committee' } },
+      positions: { secretary: { id: 'secretary', title: 'Secretary', on: ['officers'] }, 'secretary-2': { id: 'secretary-2', title: 'Secretary', on: ['committee:garden-committee'] } },
+    }
+    const groups = [{ id: 'seed-swap-2', name: 'Seed Swap', createdBy: 'lee' }, { id: 'open-day', name: 'Open day', createdBy: 'lee' }]
+    const given = rolesThereAre(since, groups)
+    expect(given.map(({ name, as }) => [name, as])).toEqual([['Secretary', undefined], ['Secretary', undefined], ['Records Committee', undefined], ['Garden Committee', undefined], ['Seed Swap', 'seed-swap-2'], ['Open day', undefined]])
+    // Whichever it is, it comes to what it is the name of.
+    for (const { name, as } of given.slice(2)) expect(bodiesOf(since, groups, { sub: 'ana', roles: [as ?? name], member: false })).toHaveLength(1)
+    // For an agent, which writes ids, one that names something else by now is said for what it is.
+    const text = proceduresText(since)
+    expect(text).toContain('Records Committee\nKnown as [committee:garden-committee], from a name it had before. “Garden Committee” is another.')
+    expect(text).toContain('Garden Committee [committee:garden-committee-2]')
+    expect(text).toContain('Secretary [position:secretary]')
   })
   it('put somebody on what the position sits on, and an officer on the executive committee', () => {
     expect(bodies(['secretary'])).toEqual(['executive', 'officers'])

@@ -6,8 +6,14 @@ import type { Problem, Subject } from '@fairgarden/procedure/lib/handbook/struct
 import { Link } from '@fairgarden/procedure/lib/link'
 import styles from '@fairgarden/procedure/lib/ui/editor.module.css'
 
+/** What taking all of the year's dues keeps those who pay in parts from. */
+export function DuesWhole({ code, what }: { code: 'dues-whole-to-vote' | 'dues-whole-to-stand'; what?: string }) {
+  if (code === 'dues-whole-to-vote') return what ? <Words.ProblemDuesWholeToVoteSent what={what} /> : <Words.ProblemDuesWholeToVote />
+  return what ? <Words.ProblemDuesWholeToStandSent what={what} /> : <Words.ProblemDuesWholeToStand />
+}
+
 /** What is wrong, in words. */
-function Said({ problem: { code, what = '', disagrees, before = '' } }: { problem: Problem }): ReactNode {
+function Said({ problem: { code, what = '', disagrees, before = '', own } }: { problem: Problem }): ReactNode {
   switch (code) {
     case 'organization-unnamed':
       return <Words.ProblemOrganizationUnnamed />
@@ -103,6 +109,21 @@ function Said({ problem: { code, what = '', disagrees, before = '' } }: { proble
       return <Words.ProblemRoutineWithoutProcedure what={what} />
     case 'carries-out-unknown':
       return <Words.ProblemCarriesOutUnknown what={what} />
+    case 'dues-paid-otherwise':
+      return <Words.ProblemDuesPaidOtherwise what={what} />
+    case 'dues-collected-otherwise':
+      return (
+        <>
+          <Words.ProblemDuesCollectedOtherwise what={what} /> {own ? <Words.ProblemDuesCollectedOwn /> : <Words.ProblemDuesCollectedAgain />}
+        </>
+      )
+    case 'dues-whole-to-vote':
+    case 'dues-whole-to-stand':
+      return (
+        <>
+          <DuesWhole code={code} what={what} /> {own ? <Words.ProblemDuesWholeOwn /> : <Words.ProblemDuesWholeAgain />}
+        </>
+      )
     case 'bylaws-long':
       return <Words.ProblemBylawsLong count={Number(what)} />
     case 'procedure-untitled':

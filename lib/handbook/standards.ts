@@ -130,7 +130,7 @@ export const STANDARDS: readonly Standard[] = [
     'good-standing',
     'A member in good standing',
     'permission',
-    { 'dues-paid': yes, 'dues-waived': yes, 'dues-waived-by-executive': yes, 'member-hours': number, 'follows-rules': yes, 'agreement-kept': yes, 'takes-part': yes, 'meetings-attended': number, 'meetings-missed-in-a-row': number },
+    { 'dues-paid': yes, 'dues-up-to-date': yes, 'dues-waived': yes, 'dues-waived-by-executive': yes, 'member-hours': number, 'follows-rules': yes, 'agreement-kept': yes, 'takes-part': yes, 'meetings-attended': number, 'meetings-missed-in-a-row': number },
     { usual: 'member-in-good-standing' }
   ),
   standard('membership', 'voting', 'Who may vote', 'permission', { ...MEMBER, 'voting-member': yes, present: yes, 'through-representative': yes, 'by-absentee-ballot': yes, 'bylaws-amendment': yes, 'at-the-meeting': yes }, { usual: 'who-may-vote' }),
@@ -152,6 +152,8 @@ export const STANDARDS: readonly Standard[] = [
   standard('membership', 'founding-members', 'The founding members', 'statement', {}, { terms: ['members'], usual: 'founding-members' }),
   standard('membership', 'board', 'The board', 'statement', {}, { terms: ['directors', 'term', 'in-a-row'], usual: 'acting-between-meetings' }),
   standard('membership', 'dues', 'Dues', 'statement', {}, { terms: ['amount', 'annual-fee'], usual: 'dues' }),
+  // Each way there is to pay, and what a part of it comes to: see dues-ways.ts.
+  standard('membership', 'dues-payment', 'How the dues are paid', 'statement', {}, { terms: ['yearly', 'monthly', 'season', 'yearly-amount', 'monthly-amount', 'season-amount'], usual: 'how-the-dues-are-paid' }),
 
   // Growth.
   standard('growth', 'minimum-members', 'Enough members', 'permission', { 'active-members': number }),
@@ -656,6 +658,14 @@ export const standardFolder = ({ module, id }: Standard): string => `standards/$
 export const LOOKED_AFTER = 'procedure.fairgarden.org/policies/apps'
 /** Whose the record of dues is, which only Members asks. */
 export const DUES_KEPT = 'membership.fairgarden.org/policies/dues-keepers'
+/** What the dues are, and the ways there are to pay them. */
+export const WHAT_DUES_ARE = 'membership.fairgarden.org/policies/dues'
+export const DUES_PAYMENT = 'membership.fairgarden.org/policies/dues-payment'
+/** When they are collected, and what a newcomer pays of them. */
+export const COLLECTING_DUES = 'membership.fairgarden.org/policies/dues-collection'
+export const A_NEWCOMERS_DUES = 'membership.fairgarden.org/policies/dues-proration'
+/** What a member keeps up. */
+export const GOOD_STANDING = 'membership.fairgarden.org/policies/good-standing'
 /** What somebody who wants to join is asked. */
 export const APPLICATION = 'membership.fairgarden.org/policies/application'
 

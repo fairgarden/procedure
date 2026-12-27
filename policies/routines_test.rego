@@ -8,18 +8,27 @@ import rego.v1
 handbook := {
 	"garden": {
 		"organization": {"origins": [{"id": "trust", "name": "The Land Trust", "kind": "parent"}]},
-		"policies": {"care-of-the-garden": {
-			"terms": {
-				"watering": {"every": 1, "unit": "day", "months": ["may", "june", "july", "august", "september", "october"]},
-				"sweeping": {"every": 3, "unit": "day"},
+		"policies": {
+			"care-of-the-garden": {
+				"terms": {
+					"watering": {"every": 1, "unit": "day", "months": ["may", "june", "july", "august", "september", "october"]},
+					"sweeping": {"every": 3, "unit": "day"},
+				},
+				"responsibilities": {"watering": {
+					"says": "Sees that watering the beds is done",
+					"outcome": "grounds",
+					"label": "the Grounds Committee",
+					"authority": "committee:grounds",
+				}},
 			},
-			"responsibilities": {"watering": {
-				"says": "Sees that watering the beds is done",
-				"outcome": "grounds",
-				"label": "the Grounds Committee",
-				"authority": "committee:grounds",
-			}},
-		}},
+			"how-the-dues-are-paid": {
+				"terms": {
+					"season": {"every": 1, "unit": "month", "months": ["april", "may", "june", "july"]},
+					"sweeping": {"every": 1, "unit": "month"},
+				},
+				"ways_to_pay": true,
+			},
+		},
 		"committees": {"grounds": {"responsibilities": {"assigning-sweeping": {
 			"says": "Asks somebody to do sweeping the paths each time",
 			"outcome": "grounds-committee-head",
@@ -98,6 +107,17 @@ test_what_is_missing if {
 	unset := routines.decision with data.handbook as handbook
 		with input as asking({"routine": "nobody-set-this", "days-since": 1})
 	unset == {"outcome": null, "label": null, "missing": ["routine"]}
+}
+
+# A way to pay the dues is a schedule as well, and nobody's to do: neither one
+# of its own name, nor one that is called what a routine is.
+test_a_way_to_pay_is_no_routine if {
+	season := routines.decision with data.handbook as handbook
+		with input as asking({"routine": "season", "days-since": 31, "month": "june"})
+	season == {"outcome": null, "label": null, "missing": ["routine"]}
+	sweeping := routines.decision with data.handbook as handbook
+		with input as asking({"routine": "sweeping", "days-since": 3})
+	sweeping.outcome == "due"
 }
 
 test_what_it_follows_sets_too if {

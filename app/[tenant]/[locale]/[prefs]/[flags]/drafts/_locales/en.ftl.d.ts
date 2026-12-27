@@ -503,6 +503,85 @@ export interface Messages {
    */
   QuestionUnit: Message<Record<never, never>>
   /**
+   * Over the ways to pay the dues that can be ticked: those the group has besides, in its own words: “$5 each quarter”.
+   *
+   * ```ftl
+   * ways-besides = You also offer: { $ways }. { $count ->
+   *     [one] That stays as it is.
+   *    *[other] Those stay as they are.
+   * }
+   * ```
+   */
+  WaysBesides: Message<{
+    count: number | NumberValue
+    ways: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * Under an empty box, where the group's documents have the answer in words that no program can read, or don't have it.
+   *
+   * ```ftl
+   * question-unread = Your documents don’t say this in a way that can be read here, so please say it.
+   * ```
+   */
+  QuestionUnread: Message<Record<never, never>>
+  /**
+   * Beside the amount of one part of the dues: what the parts come to, and what the documents say a year is.
+   *
+   * ```ftl
+   * parts-come-to = { $parts ->
+   *     [one] One part of { $each } is { $all }.
+   *    *[other] { $parts } parts of { $each } are { $all }.
+   * }
+   * ```
+   */
+  PartsComeTo: Message<{
+    all: string | number | NumberValue | Date | DateValue
+    each: string | number | NumberValue | Date | DateValue
+    parts: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * parts-come-to-of = { $parts ->
+   *     [one] One part of { $each } is { $all }; the year is { $whole }.
+   *    *[other] { $parts } parts of { $each } are { $all }; the year is { $whole }.
+   * }
+   * ```
+   */
+  PartsComeToOf: Message<{
+    all: string | number | NumberValue | Date | DateValue
+    each: string | number | NumberValue | Date | DateValue
+    parts: number | NumberValue
+    whole: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * The same, where nothing is said of what one part is: the year’s, divided.
+   *
+   * ```ftl
+   * parts-divided = { $parts ->
+   *     [one] One part of { $each }; the year is { $whole }.
+   *    *[other] { $parts } parts of { $each }; the year is { $whole }.
+   * }
+   * ```
+   */
+  PartsDivided: Message<{
+    each: string | number | NumberValue | Date | DateValue
+    parts: number | NumberValue
+    whole: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * parts-divided-about = { $parts ->
+   *     [one] One part of about { $each }; the year is { $whole }.
+   *    *[other] { $parts } parts of about { $each }; the year is { $whole }.
+   * }
+   * ```
+   */
+  PartsDividedAbout: Message<{
+    each: string | number | NumberValue | Date | DateValue
+    parts: number | NumberValue
+    whole: string | number | NumberValue | Date | DateValue
+  }>
+  /**
    * ```ftl
    * left-out-status = Something of yours would be left out
    * ```
@@ -522,6 +601,22 @@ export interface Messages {
    * ```
    */
   LeftOutNote: Message<Record<never, never>>
+  /**
+   * The same, of a policy that decides nothing: a list of its sentences, and of the values in it.
+   *
+   * ```ftl
+   * left-out-title-says = “{ $title }” says more than these questions ask
+   * ```
+   */
+  LeftOutTitleSays: Message<{
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * left-out-note-says = Answered as they are, these questions write it again without this. Put it back by hand afterwards, or keep yours as it is:
+   * ```
+   */
+  LeftOutNoteSays: Message<Record<never, never>>
   /**
    * { $because } is what the group said, in its own words.
    *

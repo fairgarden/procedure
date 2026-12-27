@@ -5986,6 +5986,208 @@ export interface Messages {
     count: number | NumberValue
   }>
   /**
+   * On a rule of the group's own for good standing, which takes all of the year's dues though they can be paid in parts.
+   *
+   * ```ftl
+   * due-so-far-title = It asks for all of this year’s dues
+   * ```
+   */
+  DueSoFarTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * due-so-far-note = You can have it count what is due so far instead. First you see each text in it that speaks of the dues, to change as you like. Nothing changes until you save that.
+   * ```
+   */
+  DueSoFarNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * due-so-far-button = Count What Is Due So Far
+   * ```
+   */
+  DueSoFarButton: Message<Record<never, never>>
+  /**
+   * The page that button goes to: a box for each text of the rule that speaks of the dues.
+   *
+   * ```ftl
+   * due-so-far-page = Count what is due so far
+   * ```
+   */
+  DueSoFarPage: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * due-so-far-lede = “{ $title }” asks for all of this year’s dues. This has it ask for what is due so far, and nothing else of the rule changes.
+   * ```
+   */
+  DueSoFarLede: Message<{
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * due-so-far-together = These are the texts in it that speak of the dues. The rule and these texts are saved together, and nothing changes until then.
+   * ```
+   */
+  DueSoFarTogether: Message<Record<never, never>>
+  /**
+   * Where the rule is read from words that the group adopted, as those of its bylaws.
+   *
+   * ```ftl
+   * due-so-far-words = The words that this rule is read from are not changed with it. See that they still say what it does.
+   * ```
+   */
+  DueSoFarWords: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * due-so-far-asked = What it asks, where that is so
+   * ```
+   */
+  DueSoFarAsked: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * due-so-far-asked-not = The same, where it is not so
+   * ```
+   */
+  DueSoFarAskedNot: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * due-so-far-help = The note beside it
+   * ```
+   */
+  DueSoFarHelp: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * due-so-far-told = What somebody is told when it is not so
+   * ```
+   */
+  DueSoFarTold: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * due-so-far-purpose = Why the rule is there
+   * ```
+   */
+  DueSoFarPurpose: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * due-so-far-notes = What else goes with it
+   * ```
+   */
+  DueSoFarNotes: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * due-so-far-example = The title of an example where what is due so far is paid
+   * ```
+   */
+  DueSoFarExample: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * due-so-far-example-not = The title of an example where what is due so far is not paid
+   * ```
+   */
+  DueSoFarExampleNot: Message<Record<never, never>>
+  /**
+   * Under each box: the text as it is.
+   *
+   * ```ftl
+   * due-so-far-now = It says now: “{ $words }”
+   * ```
+   */
+  DueSoFarNow: Message<{
+    words: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * Where that text is the group's own, which is in the box as it is.
+   *
+   * ```ftl
+   * due-so-far-own = This may say something else than what is due so far. Change it if it does.
+   * ```
+   */
+  DueSoFarOwn: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * due-so-far-others = Other groups say: “{ $words }”
+   * ```
+   */
+  DueSoFarOthers: Message<{
+    words: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * due-so-far-save = Save the Rule and These Texts
+   * ```
+   */
+  DueSoFarSave: Message<Record<never, never>>
+  /**
+   * Where somebody else did it while this one was at it, over the same boxes.
+   *
+   * ```ftl
+   * due-so-far-meanwhile = “{ $title }” counts what is due so far by now. These are its texts as they are. What you typed is still in its box, and is not saved: save it if the rule is to say that.
+   * ```
+   */
+  DueSoFarMeanwhile: Message<{
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * due-so-far-save-texts = Save These Texts
+   * ```
+   */
+  DueSoFarSaveTexts: Message<Record<never, never>>
+  /**
+   * Before what somebody typed in boxes that are gone, since somebody else changed the draft. Each of those texts follows, on a line of its own.
+   *
+   * ```ftl
+   * due-so-far-left = What you typed here was not saved, and there is no box for it any more:
+   * ```
+   */
+  DueSoFarLeft: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * due-so-far-left-one = “{ $words }”
+   * ```
+   */
+  DueSoFarLeftOne: Message<{
+    words: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * In place of the boxes, where there is nothing to do.
+   *
+   * ```ftl
+   * due-so-far-nobody = Nobody can pay the dues in parts as this draft has it, so there is nothing to change here. “{ $title }” can go on asking for all of this year’s dues.
+   * ```
+   */
+  DueSoFarNobody: Message<{
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * due-so-far-nothing = There is nothing to change here in “{ $title }”.
+   * ```
+   */
+  DueSoFarNothing: Message<{
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * The same page once that is done.
+   *
+   * ```ftl
+   * due-so-far-done = It counts what is due so far
+   * ```
+   */
+  DueSoFarDone: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * due-so-far-done-note = “{ $title }” no longer asks for all of this year’s dues. It says now:
+   * ```
+   */
+  DueSoFarDoneNote: Message<{
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * due-so-far-back = Back to the Rule
+   * ```
+   */
+  DueSoFarBack: Message<Record<never, never>>
+  /**
    * ```ftl
    * amending-differs-title = This and the bylaws say different things about changing them
    * ```
@@ -6217,6 +6419,82 @@ export interface Messages {
   ProblemStandardUntold: Message<{
     what: string | number | NumberValue | Date | DateValue
   }>
+  /**
+   * ```ftl
+   * problem-dues-paid-otherwise = It says when the dues are paid, and “{ $what }” says it another way. Say it there alone, and leave it out here.
+   * ```
+   */
+  ProblemDuesPaidOtherwise: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * When the dues are collected, as the answers to “Collecting the dues” had it, where { $what } has other ways or months to pay by now.
+   *
+   * ```ftl
+   * problem-dues-collected-otherwise = It goes by other ways or months to pay than “{ $what }” has now.
+   * ```
+   */
+  ProblemDuesCollectedOtherwise: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * After it: the way out where the questions wrote the rule, or where it is in the group's own words.
+   *
+   * ```ftl
+   * problem-dues-collected-again = Answer “Collecting the dues” again, and it goes by those.
+   * ```
+   */
+  ProblemDuesCollectedAgain: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * problem-dues-collected-own = Change one of the two, so that both say the same.
+   * ```
+   */
+  ProblemDuesCollectedOwn: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * problem-dues-whole-to-vote = It asks for all of this year’s dues, though they can be paid in parts: whoever pays that way could not vote until the last one is paid.
+   * ```
+   */
+  ProblemDuesWholeToVote: Message<Record<never, never>>
+  /**
+   * { $what } is what belongs to a federation: “a club”.
+   *
+   * ```ftl
+   * problem-dues-whole-to-vote-sent = It asks for all of this year’s dues, though they can be paid in parts: nobody sent by { $what } that pays that way could vote until the last one is paid.
+   * ```
+   */
+  ProblemDuesWholeToVoteSent: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-dues-whole-to-stand = It asks for all of this year’s dues, though they can be paid in parts: whoever pays that way is not in good standing until the last one is paid.
+   * ```
+   */
+  ProblemDuesWholeToStand: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * problem-dues-whole-to-stand-sent = It asks for all of this year’s dues, though they can be paid in parts: nobody sent by { $what } that pays that way is in good standing until the last one is paid.
+   * ```
+   */
+  ProblemDuesWholeToStandSent: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * After any of the four: the way out where the questions wrote the rule, or where it is the group’s own.
+   *
+   * ```ftl
+   * problem-dues-whole-again = Answer “Good standing and voting” again, and it goes by what is due so far.
+   * ```
+   */
+  ProblemDuesWholeAgain: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * problem-dues-whole-own = On its page, “Count What Is Due So Far” has it go by that instead.
+   * ```
+   */
+  ProblemDuesWholeOwn: Message<Record<never, never>>
   /**
    * ```ftl
    * problem-bylaws-long = have { $count } sections, which few will read and nobody can easily change. What is only how things are done can go in the policies and procedures.

@@ -19,6 +19,12 @@ terms[namespace][policy] := settled if {
 	settled := data.handbook[namespace].policies[policy].terms
 }
 
+# Which policies settle how the dues are paid: what they do by the month or the year is no routine.
+ways_to_pay contains [namespace, policy] if {
+	some namespace, policy
+	data.handbook[namespace].policies[policy].ways_to_pay
+}
+
 # Whose each responsibility is, beside the position, committee, policy or procedure that gives it to somebody.
 responsibilities[namespace].positions[record] := given if {
 	some namespace, record

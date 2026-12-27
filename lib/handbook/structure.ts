@@ -6,6 +6,8 @@ import { conditionsOf, factsIn } from './conditions.ts'
 import { authorityIn, committeeRoles } from './authority.ts'
 import { budgetsOf, fiscalYearOf, startsFiscalYear } from './budget.ts'
 import { bodyExists } from './bodies.ts'
+import { withArticle } from './calling.ts'
+import { collectedOtherwise, paidOtherwise, wholeOnlyThough } from './dues-ways.ts'
 import { placedIn } from './english.ts'
 import { isForm, isQuestion, partsOfForm, unplacedIn, type FormPolicy } from './form.ts'
 import { seatsAppointedIn } from './library/directors.ts'
@@ -92,6 +94,10 @@ export const PROBLEMS = {
   'routine-twice': 'error',
   'routine-without-procedure': 'advice',
   'carries-out-unknown': 'error',
+  'dues-paid-otherwise': 'advice',
+  'dues-collected-otherwise': 'advice',
+  'dues-whole-to-vote': 'advice',
+  'dues-whole-to-stand': 'advice',
   'budget-spender-unknown': 'advice',
   'budget-without-year': 'error',
   'budget-off-fiscal-year': 'error',
@@ -159,6 +165,8 @@ export interface Problem {
   disagrees?: { says: string; other: string; otherSays: string }
   /** What an answer said before its words were changed. */
   before?: string
+  /** What does not go with the rest is in words of the group's own, which its questions would write over. */
+  own?: true
 }
 
 type Found = Omit<Problem, 'level' | 'about'>
@@ -301,6 +309,36 @@ const procedureProblems = (procedure: Procedure, handbook: Handbook): Found[] =>
     }
   })
   return found
+}
+
+/** One place where the documents do not go together on how the dues are paid, by the policy to change. */
+export interface OnDues {
+  policy: Id
+  code: 'dues-paid-otherwise' | 'dues-collected-otherwise' | 'dues-whole-to-vote' | 'dues-whole-to-stand'
+  what?: string
+  own?: true
+}
+
+/**
+ * Where the documents do not go together on how the dues are paid: what the
+ * dues are says it another way; the rule for collecting them goes by other
+ * ways or months than there are now; or what a member keeps up takes all of
+ * the year's, though they can be paid in parts, with whether nobody who pays
+ * so could vote before the last. Each of the last two is the group's `own`
+ * where its questions did not write it or no longer say all of it. A parent's
+ * is its own to think about; what is kept in the repository, and changed only
+ * there, is among them, for whoever looks after that.
+ */
+export const onDues = (handbook: Handbook): OnDues[] => {
+  const [otherwise, collected, whole] = [paidOtherwise(handbook), collectedOtherwise(handbook), wholeOnlyThough(handbook)]
+  // In a federation it is an organization that pays, and somebody it sends who votes.
+  const { sends } = handbook.organization
+  const found: OnDues[] = [
+    ...(otherwise ? [{ policy: otherwise.dues.id, code: 'dues-paid-otherwise' as const, what: otherwise.paid.title }] : []),
+    ...(collected ? [{ policy: collected.collecting.id, code: 'dues-collected-otherwise' as const, what: collected.paid.title, ...(collected.own ? { own: collected.own } : {}) }] : []),
+    ...(whole ? [{ policy: whole.standing.id, code: whole.votes ? ('dues-whole-to-vote' as const) : ('dues-whole-to-stand' as const), ...(sends ? { what: withArticle(sends.one) } : {}), ...(whole.own ? { own: whole.own } : {}) }] : []),
+  ]
+  return found.filter(({ policy }) => holderOf(handbook, { kind: 'policies', id: policy }) === undefined)
 }
 
 /** Sections past which nobody reads the bylaws, and any change to them is a fight. */
@@ -532,6 +570,7 @@ export const problemsIn = (handbook: Handbook): Problem[] => {
     routineAt.set(routine.id, routine.policy)
     if (routine.procedures.length === 0) add(about, [{ code: 'routine-without-procedure', what: routine.label }])
   }
+  for (const { policy, ...problem } of onDues(handbook)) add({ kind: 'policy', id: policy }, [problem])
   // Each budget is for one fiscal year, as the organization's starts, and no other is; two are kept at most. A line given to somebody is given to a role there is.
   const budgets = budgetsOf(handbook)
   const fiscalYear = fiscalYearOf(handbook)

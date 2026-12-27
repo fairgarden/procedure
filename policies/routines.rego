@@ -15,10 +15,12 @@ import data.org.fairgarden.authorities.policies.organizations
 import rego.v1
 
 # The routine asked about, wherever the documents set it: how near they are, its namespace and policy, and its schedule.
+# A way to pay the dues is a schedule as well, and no routine: nobody does it.
 known contains [rank, namespace, policy, schedule] if {
 	some namespace, policy
 	schedule := documents.terms[namespace][policy][input.facts.routine]
 	is_number(schedule.every)
+	not [namespace, policy] in documents.ways_to_pay
 	schedule.unit in {"day", "week", "month", "year"}
 	rank := organizations.rank[namespace]
 }

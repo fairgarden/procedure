@@ -77,6 +77,8 @@ export const idFrom = (title: string, taken: Iterable<string> = [], fallback = '
 
 /** Letters and digits that no id has, however they are taken apart. */
 const IN_NO_ID = /[^\P{L}\p{Script=Latin}\p{Script=Common}]|[^\P{N}0-9]/u
+/** Whether an id made from these words has all of their letters. */
+export const fitsAnId = (words: string): boolean => !IN_NO_ID.test(words.normalize('NFKD'))
 /** What nobody sees, and the marks that Arabic and Hebrew are mostly written without: their vowels, and the line that stretches an Arabic word. */
 const LEFT_OUT = /[\p{Default_Ignorable_Code_Point}\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7\u0640\u064b-\u0652\u0670]/gu
 
@@ -84,11 +86,13 @@ const LEFT_OUT = /[\p{Default_Ignorable_Code_Point}\u0591-\u05bd\u05bf\u05c1\u05
  * What tells one title from another, however each was typed. In Latin letters
  * it is the id they make: "Trésorier" is `tresorier`. An id has no others, and
  * would have "主席" and "会计" both `untitled`: such a title is its own words,
- * with one space for whatever is between them. Nothing, where no word is left.
+ * with one space for whatever is between them. So is one that starts with a
+ * number, which an id leaves out: "1. Vorsitzender" is not the second one.
+ * Nothing, where no word is left.
  */
 export const titleKey = (title: string): string => {
   const words = title.normalize('NFKC').replace(LEFT_OUT, '').toLowerCase()
-  const id = IN_NO_ID.test(words.normalize('NFKD')) ? '' : idFrom(title, [], '')
+  const id = !fitsAnId(words) || /^\P{L}*\d/u.test(words) ? '' : idFrom(title, [], '')
   return id || words.replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()
 }
 

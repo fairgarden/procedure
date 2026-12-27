@@ -6,7 +6,9 @@ import { changesUnderway, progressOf } from '@fairgarden/procedure/lib/drafts'
 import { isOpen } from '@fairgarden/procedure/lib/handbook/checklist'
 import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import { leftToNobody } from '@fairgarden/procedure/lib/handbook/left-to'
+import { changedInFile, testsToChange } from '@fairgarden/procedure/lib/handbook/pages'
 import { titledAlike } from '@fairgarden/procedure/lib/handbook/positions'
+import { onDues, type OnDues } from '@fairgarden/procedure/lib/handbook/structure'
 import { signInHref, type Place } from '@fairgarden/procedure/lib/href'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { followedBy } from '@fairgarden/procedure/lib/parents'
@@ -39,6 +41,36 @@ const WAITING = 10
 
 /** As many as are in view of a list of things to look over; the rest are a press away. */
 const FEW = 3
+
+/** Why a policy does not go with how the dues are paid, and what to do about it where it is changed: in a draft, or in the `file` that the repository has it in, and the tests beside that. */
+function DuesOne({ code, what = '', own, file, tests }: Pick<OnDues, 'code' | 'what' | 'own'> & { file?: string; tests?: string }) {
+  const beside = file ? (
+    <>
+      {tests ? <Locale.DuesThereTests tests={tests} /> : null} <Locale.DuesThereWords />
+    </>
+  ) : null
+  switch (code) {
+    case 'dues-paid-otherwise':
+      return (
+        <>
+          <Locale.DuesOtherwise what={what} /> {file ? <Locale.DuesOtherwiseThere file={file} /> : null} {beside}
+        </>
+      )
+    case 'dues-collected-otherwise':
+      return (
+        <>
+          <Locale.DuesCollectedOtherwise what={what} /> {file ? <Locale.DuesCollectedThere file={file} what={what} /> : own ? <Locale.DuesCollectedOwn /> : <Locale.DuesCollectedAgain />} {beside}
+        </>
+      )
+    default:
+      return (
+        <>
+          {code === 'dues-whole-to-vote' ? what ? <Locale.DuesToVoteSent what={what} /> : <Locale.DuesToVote /> : what ? <Locale.DuesToStandSent what={what} /> : <Locale.DuesToStand />}{' '}
+          {file ? <Locale.DuesWholeThere file={file} /> : own ? <Locale.DuesOwn /> : <Locale.DuesAgain />} {beside}
+        </>
+      )
+  }
+}
 
 /** What is in force and what is on its way; or, for someone not signed in, the way in; or, for someone who is no member, how to be one. */
 export default async function Home({ params, searchParams }: PageProps & { searchParams: Promise<{ error?: string }> }) {
@@ -217,6 +249,24 @@ export default async function Home({ params, searchParams }: PageProps & { searc
       </Section>
     ) : null
 
+  // How the dues are paid, and what does not go by it: somebody who pays in parts could be kept from voting all year.
+  const dues = adoption && standing.drafts ? onDues(handbook).map((one) => ({ ...one, file: changedInFile(handbook, one.policy), tests: testsToChange(handbook, one.policy) })) : []
+  const paying =
+    dues.length > 0 ? (
+      <Section title={<Locale.DuesTitle />}>
+        <p>
+          <Locale.DuesAbout /> {dues.some(({ file }) => !file) ? <Locale.DuesInDraft /> : null}
+        </p>
+        <Items>
+          {dues.map(({ policy, code, what, own, file, tests }) => (
+            <Item key={code} href={writing && !file ? `/drafts/${writing.id}/policies/${policy}` : `/policies/${policy}`} title={handbook.policies[policy].title}>
+              <DuesOne code={code} what={what} own={own} file={file} tests={tests} />
+            </Item>
+          ))}
+        </Items>
+      </Section>
+    ) : null
+
   // What would be easier to keep up to date in the P&P: a few at a time, for whoever can move them, and each to keep where it is.
   const SUGGESTED = 3
   const suggesting =
@@ -285,6 +335,7 @@ export default async function Home({ params, searchParams }: PageProps & { searc
       {disagreeing}
       {unnamed}
       {sharing}
+      {paying}
       {clashing}
       {suggesting}
       {adoption ? (

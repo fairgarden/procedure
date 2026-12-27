@@ -1,5 +1,6 @@
+import { saysHowDuesArePaid } from './dues-ways.ts'
 import { monthName } from './english.ts'
-import { MONTHS, type ChoicePolicy, type Handbook, type Id, type Procedure, type Schedule, type Term, type Test } from './model.ts'
+import { MONTHS, type ChoicePolicy, type Handbook, type Id, type Policy, type Procedure, type Schedule, type Term, type Test } from './model.ts'
 
 /**
  * Routines: what is done again and again, as watering the beds every day from
@@ -17,6 +18,8 @@ import { MONTHS, type ChoicePolicy, type Handbook, type Id, type Procedure, type
  * out from the routines (`WHEN_ROUTINES_ARE_DONE`); the policy every service
  * runs, with procedure's own (`policies/routines.rego`), from each
  * organization's schedules.
+ *
+ * A way to pay the dues is a schedule too, and no routine: see `dues-ways.ts`.
  *
  * Loaded natively by the CLI as well, so it keeps to syntax Node can strip.
  */
@@ -38,25 +41,22 @@ export interface Routine {
   procedures: Id[]
 }
 
+/** What a policy settles that is a routine: not the ways there are to pay the dues, which nobody carries out. */
+export const routineTermsOf = (policy: Policy): ScheduleTerm[] => (saysHowDuesArePaid(policy) ? [] : (policy.terms ?? []).filter((term): term is ScheduleTerm => term.type === 'schedule'))
+
 /** Every routine the documents set, in the order of their policies and terms. */
 export const routinesOf = (handbook: Pick<Handbook, 'policies' | 'procedures'>): Routine[] =>
   Object.values(handbook.policies).flatMap((policy) =>
-    (policy.terms ?? []).flatMap((term): Routine[] =>
-      term.type === 'schedule'
-        ? [
-            {
-              id: term.id,
-              label: term.label,
-              policy: policy.id,
-              schedule: term.value,
-              ...(term.by ? { by: term.by } : {}),
-              procedures: Object.values(handbook.procedures)
-                .filter(({ carriesOut }) => carriesOut?.policy === policy.id && carriesOut.term === term.id)
-                .map(({ id }) => id),
-            },
-          ]
-        : []
-    )
+    routineTermsOf(policy).map((term): Routine => ({
+      id: term.id,
+      label: term.label,
+      policy: policy.id,
+      schedule: term.value,
+      ...(term.by ? { by: term.by } : {}),
+      procedures: Object.values(handbook.procedures)
+        .filter(({ carriesOut }) => carriesOut?.policy === policy.id && carriesOut.term === term.id)
+        .map(({ id }) => id),
+    }))
   )
 
 /** How many days a schedule's every is: a month is taken as thirty, a year as 365. */
@@ -67,8 +67,8 @@ export const intervalOf = (schedule: Schedule): number => schedule.every * DAYS[
 export const scheduleOf = (handbook: Pick<Handbook, 'policies'>, procedure: Pick<Procedure, 'carriesOut'>): { term: ScheduleTerm; policy: Id } | undefined => {
   const { carriesOut } = procedure
   if (!carriesOut || !Object.hasOwn(handbook.policies, carriesOut.policy)) return undefined
-  const term = handbook.policies[carriesOut.policy].terms?.find(({ id }) => id === carriesOut.term)
-  return term?.type === 'schedule' ? { term, policy: carriesOut.policy } : undefined
+  const term = routineTermsOf(handbook.policies[carriesOut.policy]).find(({ id }) => id === carriesOut.term)
+  return term && { term, policy: carriesOut.policy }
 }
 
 /** The policy, worked out from the routines, that says whether each is due: see above. */

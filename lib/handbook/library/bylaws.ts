@@ -1,7 +1,8 @@
 import { capitalize, days, MONTH_NAMES, months, options, permission, phrase, type Part } from '../basics/write.ts'
 import { decides, emptyHandbook, type BylawsChanges, type PermissionPolicy, type Policy, type Procedure, type StatementPolicy, type Step } from '../model.ts'
-import type { Starter } from '../starters.ts'
+import type { Starter, Written } from '../starters.ts'
 import { agreedBy } from '../amending.ts'
+import { DUE_SO_FAR, duesAlone, JOINING_LATER, WHEN_THEY_ARE_PAID } from '../dues-ways.ts'
 import { asked } from './asked.ts'
 import { TIME_SINCE_JOINED, IN_GOOD_STANDING, VOTES_CAST, VOTES_FOR, VOTING_MEMBERS } from './facts.ts'
 import { all, atLeast, count, duration, fails, holds, lessThan, no, share, yes, yesNo } from './helpers.ts'
@@ -190,16 +191,16 @@ export const MEMBER_IN_GOOD_STANDING: PermissionPolicy = {
   verb: 'is',
   action: 'in good standing',
   facts: [
-    yesNo('dues-paid', "the member has paid this year's dues", "the member has not paid this year's dues"),
+    yesNo('dues-up-to-date', DUE_SO_FAR.label, DUE_SO_FAR.negative),
     yesNo('dues-waived', "the members waived this year's dues for the member", "the members did not waive this year's dues for the member"),
     duration('member-hours', 'the time the member has volunteered in the past 12 months', 'hours'),
   ],
   requirements: [
     {
       id: 'dues',
-      condition: all(holds('dues-paid')),
+      condition: all(holds('dues-up-to-date')),
       unless: all(holds('dues-waived')),
-      reason: "This year's dues are not paid yet. If they are hard to pay, ask: the members can waive them, and nobody has to say why.",
+      reason: "What is due so far of this year's dues is not paid yet. If they are hard to pay, ask: the members can waive them, and nobody has to say why.",
     },
     {
       id: 'hours',
@@ -208,15 +209,15 @@ export const MEMBER_IN_GOOD_STANDING: PermissionPolicy = {
     },
   ],
   examples: [
-    yes('paid-and-helping', 'Paid up, and comes most weekends', { 'dues-paid': true, 'dues-waived': false, 'member-hours': 40 }),
+    yes('paid-and-helping', 'Paid up, and comes most weekends', { 'dues-up-to-date': true, 'dues-waived': false, 'member-hours': 40 }),
     yes('waived-this-year', 'Could not afford the dues this year, and the members waived them', {
-      'dues-paid': false,
+      'dues-up-to-date': false,
       'dues-waived': true,
       'member-hours': 15,
     }),
-    yes('exactly-twelve', 'Paid up, with exactly 12 hours this year', { 'dues-paid': true, 'dues-waived': false, 'member-hours': 12 }),
-    no('forgot-dues', 'Forgot to pay this year', 'dues', { 'dues-paid': false, 'dues-waived': false, 'member-hours': 20 }),
-    no('busy-year', 'Paid, but came only twice this year', 'hours', { 'dues-paid': true, 'dues-waived': false, 'member-hours': 5 }),
+    yes('exactly-twelve', 'Paid up, with exactly 12 hours this year', { 'dues-up-to-date': true, 'dues-waived': false, 'member-hours': 12 }),
+    no('forgot-dues', 'Forgot to pay this year', 'dues', { 'dues-up-to-date': false, 'dues-waived': false, 'member-hours': 20 }),
+    no('busy-year', 'Paid, but came only twice this year', 'hours', { 'dues-up-to-date': true, 'dues-waived': false, 'member-hours': 5 }),
   ],
 }
 
@@ -354,13 +355,14 @@ export const aFairHearing = ({ hearing, secret }: { hearing: boolean; secret: bo
     { id: 'as-it-should-be', title: 'Everything done as it should be' }
   )
 
+/** What they are, and when they are paid until another policy says that: see `duesAlone`. */
 export const DUES: StatementPolicy = {
   id: 'dues',
   title: 'Dues',
   topic: 'money',
   kind: 'statement',
   purpose: 'So every member knows what they pay, and when. The members set the dues once a year.',
-  text: 'Dues are {amount} a year for each member, paid in {month}. Someone who joins later in the year pays for the months that are left. A member who finds the dues hard to pay can ask the members to waive them.',
+  text: `Dues are {amount} a year for each member${WHEN_THEY_ARE_PAID}. ${JOINING_LATER}A member who finds the dues hard to pay can ask the members to waive them.`,
   terms: [sum('amount', 'What a member pays for a year', 20), oneOf('month', 'When they are paid', 'january', MONTH_NAMES)],
 }
 
@@ -551,6 +553,19 @@ export const WHAT_THE_BYLAWS_STAND_ON: StatementPolicy = {
 
 const CHANGING_THEM = { article: 'About these bylaws', sections: [{ id: 'changing-the-bylaws', title: 'Changing the bylaws', policy: 'changing-the-bylaws' }] }
 
+const GOOD_STANDING: Written = {
+  procedures: [],
+  policies: [MEMBER_IN_GOOD_STANDING, WHO_SETS_THE_DUES, WHO_MAY_VOTE, DUES],
+  bylaws: {
+    article: 'Membership',
+    sections: [
+      { id: 'member-in-good-standing', title: 'A member in good standing', policy: 'member-in-good-standing' },
+      { id: 'who-sets-the-dues', title: 'Who sets the dues', policy: 'who-sets-the-dues' },
+      { id: 'who-may-vote', title: 'Who may vote', policy: 'who-may-vote' },
+    ],
+  },
+}
+
 export const BYLAWS_STARTERS: Starter[] = [
   asked({
     id: 'who-belongs',
@@ -593,16 +608,9 @@ export const BYLAWS_STARTERS: Starter[] = [
       'What a member keeps up to be in good standing, and who votes at meetings. The bylaws say who sets the dues; the policies say what they are.',
     topic: 'membership',
     chapter: 'Membership',
-    procedures: [],
-    policies: [MEMBER_IN_GOOD_STANDING, WHO_SETS_THE_DUES, WHO_MAY_VOTE, DUES],
-    bylaws: {
-      article: 'Membership',
-      sections: [
-        { id: 'member-in-good-standing', title: 'A member in good standing', policy: 'member-in-good-standing' },
-        { id: 'who-sets-the-dues', title: 'Who sets the dues', policy: 'who-sets-the-dues' },
-        { id: 'who-may-vote', title: 'Who may vote', policy: 'who-may-vote' },
-      ],
-    },
+    ...GOOD_STANDING,
+    // It asks nothing, and yet it goes by what there is: where the group says already how the dues are paid, and what a newcomer pays, they are only how much here.
+    fill: (_, known) => ({ ...GOOD_STANDING, policies: GOOD_STANDING.policies.map((policy) => (policy === DUES ? duesAlone(DUES, known) : policy)) }),
   },
   {
     id: 'membership-ends',

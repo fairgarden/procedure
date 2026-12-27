@@ -359,6 +359,147 @@ export interface Messages {
    */
   AlikeAbout: Message<Record<never, never>>
   /**
+   * Above policies that do not go by how the dues are paid, as another policy has it.
+   *
+   * ```ftl
+   * dues-title = Your documents do not agree on the dues
+   * ```
+   */
+  DuesTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * dues-about = One policy says how they can be paid, and these do not go by it yet.
+   * ```
+   */
+  DuesAbout: Message<Record<never, never>>
+  /**
+   * After it, where any of them can be changed on the site.
+   *
+   * ```ftl
+   * dues-in-draft = You can change them in a draft.
+   * ```
+   */
+  DuesInDraft: Message<Record<never, never>>
+  /**
+   * { $what } is the policy that says how they are paid.
+   *
+   * ```ftl
+   * dues-otherwise = It says when they are paid, and “{ $what }” says it another way. Say it there alone.
+   * ```
+   */
+  DuesOtherwise: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * dues-collected-otherwise = It goes by other ways or months to pay than “{ $what }” has now.
+   * ```
+   */
+  DuesCollectedOtherwise: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * After it: the way out where the questions wrote the rule, or where it is in the group's own words.
+   *
+   * ```ftl
+   * dues-collected-again = Answer “Collecting the dues” again, and it goes by those.
+   * ```
+   */
+  DuesCollectedAgain: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * dues-collected-own = Change one of the two in a draft, so that both say the same.
+   * ```
+   */
+  DuesCollectedOwn: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * dues-to-vote = It asks for all of this year’s dues, so whoever pays in parts could not vote until the last one is paid.
+   * ```
+   */
+  DuesToVote: Message<Record<never, never>>
+  /**
+   * { $what } is what belongs to a federation: “a club”.
+   *
+   * ```ftl
+   * dues-to-vote-sent = It asks for all of this year’s dues, so nobody sent by { $what } that pays in parts could vote until the last one is paid.
+   * ```
+   */
+  DuesToVoteSent: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * dues-to-stand = It asks for all of this year’s dues, so whoever pays in parts is not in good standing until the last one is paid.
+   * ```
+   */
+  DuesToStand: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * dues-to-stand-sent = It asks for all of this year’s dues, so nobody sent by { $what } that pays in parts is in good standing until the last one is paid.
+   * ```
+   */
+  DuesToStandSent: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * After any of the four: the way out where the questions wrote the rule, or where it is the group’s own.
+   *
+   * ```ftl
+   * dues-again = Answer “Good standing and voting” again, and it goes by what is due so far.
+   * ```
+   */
+  DuesAgain: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * dues-own = On its page in a draft, “Count What Is Due So Far” has it go by that instead, with your own words for you to look over.
+   * ```
+   */
+  DuesOwn: Message<Record<never, never>>
+  /**
+   * In place of any of those, where the policy is changed in the repository and not here. { $file } is where it is there: “bylaws/members/good-standing/good-standing.rego”. dues-paid and dues-up-to-date are as the files have them.
+   *
+   * ```ftl
+   * dues-otherwise-there = This one is kept in the repository, and changed there: in “{ $file }”, leave out when they are paid.
+   * ```
+   */
+  DuesOtherwiseThere: Message<{
+    file: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * dues-collected-there = This one is kept in the repository, and changed there: in “{ $file }”, name the ways and months that “{ $what }” has.
+   * ```
+   */
+  DuesCollectedThere: Message<{
+    file: string | number | NumberValue | Date | DateValue
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * dues-whole-there = This one is kept in the repository, and changed there: in “{ $file }”, have it ask for “dues-up-to-date”, what is due so far, everywhere in place of “dues-paid”, and see that its texts say so.
+   * ```
+   */
+  DuesWholeThere: Message<{
+    file: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * After any of those three: { $tests } is “good-standing_test.rego”.
+   *
+   * ```ftl
+   * dues-there-tests = Do the same in its tests, in “{ $tests }” beside it.
+   * ```
+   */
+  DuesThereTests: Message<{
+    tests: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * dues-there-words = The words in the “page.md” beside it are as your group adopted them. If those say it another way, change them once your group has agreed to that.
+   * ```
+   */
+  DuesThereWords: Message<Record<never, never>>
+  /**
    * ```ftl
    * inconsistencies-title = Inconsistencies to resolve
    * ```
@@ -3195,6 +3336,17 @@ export interface Messages {
    * ```
    */
   KnownAsTitle: Message<Record<never, never>>
+  /**
+   * A group whose own name another group had before it. { $role } is what the other service has to say, such as “seed-swap-2”.
+   *
+   * ```ftl
+   * known-as-role = { $name }, as “{ $role }”
+   * ```
+   */
+  KnownAsRole: Message<{
+    name: string | number | NumberValue | Date | DateValue
+    role: string | number | NumberValue | Date | DateValue
+  }>
   /**
    * ```ftl
    * chosen-elected = Elected

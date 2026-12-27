@@ -5,6 +5,7 @@ import { policiesOf, responsibilitiesOf } from './authority.ts'
 import { namesSomebody, shownBy } from './readers.ts'
 import { isForm, partsOfForm, type FormPolicy } from './form.ts'
 import type { Outcome } from './left-to.ts'
+import { saysHowDuesArePaid } from './dues-ways.ts'
 import { agreementNamed, agreementsIn, answeredByProcedure, packageOfStandard, standardNamed, standardPackage, standardsIn } from './standards.ts'
 import { itemText, letterFor, policyText, reasonFor, situationInEnglish, type EnglishOptions } from './english.ts'
 import {
@@ -1061,6 +1062,8 @@ const statementRego = (policy: StatementPolicy, options: RegoOptions): string[][
     ],
     wordsRule('statement', words, ['What it says, in words.']),
     ...(policy.terms?.length ? termBlocks(policy) : [[...comment('It settles nothing a program could read by itself: only its words.'), 'terms := {}']]),
+    // By the month or the year too, and yet no routine: for procedure's own policies, which look through every schedule for one.
+    ...(saysHowDuesArePaid(policy) && policy.terms?.some(({ type }) => type === 'schedule') ? [[...comment('Its schedules are ways to pay, and no routines: nobody carries them out.'), 'ways_to_pay := true']] : []),
     ...(asks ? formBlocks(policy, options) : []),
   ]
 }
@@ -1201,6 +1204,11 @@ const askedElsewhere = (policy: Policy, options: RegoOptions): Array<{ alias: st
   ]
 }
 
+const hasTests = (policy: Policy, options: RegoOptions): boolean => decides(policy) || (askedElsewhere(policy, options).length > 0 && (policy.terms?.length ?? 0) > 0)
+
+/** Whether there are tests beside a policy's rules: see `policyTestRego`. */
+export const isTested = (handbook: Handbook, id: Id): boolean => hasTests(handbook.policies[id], regoOptions(handbook))
+
 /**
  * A `_test` package with a `test_` rule for each of a policy's examples; and,
  * where it answers a standard or is a clause of an agreement, tests that what
@@ -1216,7 +1224,7 @@ export const policyTestRego = (policy: Policy, options: RegoOptions): string | u
   const id = name(policy.id)
   const elsewhere = askedElsewhere(policy, options)
   const deciding = decides(policy) ? policy : undefined
-  if (!deciding && (elsewhere.length === 0 || !policy.terms?.length)) return undefined
+  if (!hasTests(policy, options)) return undefined
   const blocks: string[][] = [
     [
       ...comment(

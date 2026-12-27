@@ -79,6 +79,32 @@ nobody-about = A position or a committee took another name, or there never was o
 nobody-one = It says “{ $what }”.
 alike-title = Two positions with one title
 alike-about = In the apps, a role of that name counts for both. Give one of them another title in a draft.
+# Above policies that do not go by how the dues are paid, as another policy has it.
+dues-title = Your documents do not agree on the dues
+dues-about = One policy says how they can be paid, and these do not go by it yet.
+# After it, where any of them can be changed on the site.
+dues-in-draft = You can change them in a draft.
+# { $what } is the policy that says how they are paid.
+dues-otherwise = It says when they are paid, and “{ $what }” says it another way. Say it there alone.
+dues-collected-otherwise = It goes by other ways or months to pay than “{ $what }” has now.
+# After it: the way out where the questions wrote the rule, or where it is in the group's own words.
+dues-collected-again = Answer “Collecting the dues” again, and it goes by those.
+dues-collected-own = Change one of the two in a draft, so that both say the same.
+dues-to-vote = It asks for all of this year’s dues, so whoever pays in parts could not vote until the last one is paid.
+# { $what } is what belongs to a federation: “a club”.
+dues-to-vote-sent = It asks for all of this year’s dues, so nobody sent by { $what } that pays in parts could vote until the last one is paid.
+dues-to-stand = It asks for all of this year’s dues, so whoever pays in parts is not in good standing until the last one is paid.
+dues-to-stand-sent = It asks for all of this year’s dues, so nobody sent by { $what } that pays in parts is in good standing until the last one is paid.
+# After any of the four: the way out where the questions wrote the rule, or where it is the group’s own.
+dues-again = Answer “Good standing and voting” again, and it goes by what is due so far.
+dues-own = On its page in a draft, “Count What Is Due So Far” has it go by that instead, with your own words for you to look over.
+# In place of any of those, where the policy is changed in the repository and not here. { $file } is where it is there: “bylaws/members/good-standing/good-standing.rego”. dues-paid and dues-up-to-date are as the files have them.
+dues-otherwise-there = This one is kept in the repository, and changed there: in “{ $file }”, leave out when they are paid.
+dues-collected-there = This one is kept in the repository, and changed there: in “{ $file }”, name the ways and months that “{ $what }” has.
+dues-whole-there = This one is kept in the repository, and changed there: in “{ $file }”, have it ask for “dues-up-to-date”, what is due so far, everywhere in place of “dues-paid”, and see that its texts say so.
+# After any of those three: { $tests } is “good-standing_test.rego”.
+dues-there-tests = Do the same in its tests, in “{ $tests }” beside it.
+dues-there-words = The words in the “page.md” beside it are as your group adopted them. If those say it another way, change them once your group has agreed to that.
 inconsistencies-title = Inconsistencies to resolve
 inconsistencies-lede = Places where your documents disagree with themselves, or say too little to be applied the same way twice. Until one is resolved, your policies keep to the reading noted under it. To resolve one, change the words in a draft so that they agree: only a draft your group agrees to changes what is in force.
 inconsistencies-none = Nothing to resolve. Nobody has noted anywhere your documents disagree with themselves.
@@ -658,6 +684,8 @@ looks-after = Looks after, in the policies and procedures: { $chapters }
 # Before a list of what a committee does.
 handles = Handles
 known-as-title = For whoever sets up accounts: the name each goes by
+# A group whose own name another group had before it. { $role } is what the other service has to say, such as “seed-swap-2”.
+known-as-role = { $name }, as “{ $role }”
 chosen-elected = Elected
 chosen-appointed = Appointed
 chosen-volunteers = Volunteers

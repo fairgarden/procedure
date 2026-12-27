@@ -10,7 +10,7 @@ import { releaseOfStarter } from './releases.ts'
 import { STARTERS } from './library/index.ts'
 import { readAnswers, remember, saidFor, usualAnswers, type Answers, type Question } from './questions.ts'
 import { keepSteps, stepsBefore } from './steps.ts'
-import { decides, idFrom, type Chapter, type Handbook, type Id, type Policy, type Procedure, type Readers, type Section, type Source, type Topic } from './model.ts'
+import { decides, idFrom, type Chapter, type Handbook, type Id, type Policy, type Procedure, type Readers, type Said, type Section, type Source, type Topic } from './model.ts'
 import { committeeNamed } from './committee-names.ts'
 import { homesOf, wordsAt } from './placement.ts'
 import { readersOfStandard } from './readers.ts'
@@ -71,8 +71,18 @@ export interface Starter extends Written {
    */
   questions?: readonly Question[]
   fill?(answers: Answers, handbook: Known): Written
+  /** What its questions would be answered by what the group has already, of those that can be told, whatever it answered them before: nothing, of what is there as they wrote it. Empty, for one that the documents answer in words that cannot be read here. */
+  reads?(handbook: Handbook): Said
+  /** By a question with things to tick: what the group has of its own besides, which the question cannot say, and which stays however it is answered. */
+  has?(handbook: Handbook): Readonly<Record<Id, readonly string[]>>
+  /** Whether its answers say too little to write anything from, as that nobody can pay in any way: then they are asked for again. */
+  lacks?(answers: Answers, handbook: Handbook): boolean
+  /** Changes `handbook`, once it is written there: what the group has that says the same thing, and says it no more. */
+  settles?(handbook: Handbook): void
   /** Policies another one writes too. What a group has already stays as it is. */
   shares?: readonly Id[]
+  /** Policies it writes for some answers and not for others, or only since lately: a group that has all the rest has it, without them. */
+  besides?: readonly Id[]
   /** Policies it writes another way than some other starter does, under the same name: a draft has one or the other. */
   replaces?: readonly Id[]
 }
@@ -98,10 +108,10 @@ export const isAdded = (handbook: Handbook, starter: Starter): boolean => !isIns
 export const writtenByStarter = (handbook: Pick<Handbook, 'written'>, starter: Pick<Starter, 'id'>): Id[] =>
   Object.entries(handbook.written ?? {}).flatMap(([path, { by }]) => (by === `starter:${starter.id}` && path.startsWith('policies/') ? [path.slice('policies/'.length, -'.json'.length)] : []))
 
-const hasAll = (handbook: Handbook, { id, procedures, policies, bylaws }: Starter): boolean =>
+const hasAll = (handbook: Handbook, { id, procedures, policies, bylaws, besides = [] }: Starter): boolean =>
   procedures.every(({ id: procedure }) => Object.hasOwn(handbook.procedures, procedure)) &&
   policies.every((policy) => {
-    if (Object.hasOwn(handbook.policies, policy.id)) return true
+    if (Object.hasOwn(handbook.policies, policy.id) || besides.includes(policy.id)) return true
     // Or written over a rule of the group's own for the same standard: see `takenOver`.
     const standard = standardOf(policy)
     if (standard === undefined) return false
@@ -140,6 +150,7 @@ export const addStarter = (handbook: Handbook, id: Id): void => {
   // Taken up as it is, it writes over nothing of the group's: where they have a rule for the same thing, it goes by theirs.
   const { written } = takenOver(handbook, starter.fill ? starter.fill(usualAnswers(starter.questions ?? []), handbook) : starter, () => false)
   put(handbook, starter, written, starter.replaces ?? [], { by: `starter:${starter.id}`, of: releaseOfStarter(starter) })
+  starter.settles?.(handbook)
 }
 
 /** The standard a policy it writes fills: the one it says, or the one that names it as its usual. */
@@ -287,6 +298,7 @@ export const buildStarter = (handbook: Handbook, starter: Starter, given: Answer
   for (const { id } of written.procedures) if (!isFixed(handbook, { kind: 'procedures', id })) delete handbook.procedures[id]
   put(handbook, starter, written, written.policies.filter(own).map(({ id }) => id), { by, of: releaseOfStarter(starter), again, before: answered?.program })
   keepSteps(handbook, worked, written.procedures.flatMap(({ id }) => handbook.procedures[id] ?? []))
+  starter.settles?.(handbook)
   noteWords(handbook, starter, renamed)
   // What it wrote for another answer, and does not for this one: as usually answered, or as it was answered before. Only its own: never a rule of the group's it wrote over, nor one of theirs in the bylaws that it never wrote.
   const writes = new Set(written.policies.map(({ id }) => id))

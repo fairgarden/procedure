@@ -1,5 +1,6 @@
 import { aboutOf, isFor, starterIsFor } from './about.ts'
 import { inTheirWords } from './bodies.ts'
+import { IncompleteError } from '../forms/fields.ts'
 import { addArticle, addChapter, addProcedure } from '../forms/outline.ts'
 import { BASICS, boardOf, buildBasic, builtHere, notAsked, standingIn, usualAnswers, without, type Basic, type Standing } from './basics.ts'
 import { KIND_OF_ORGANIZATION, kindOf } from './basics/kind.ts'
@@ -7,6 +8,7 @@ import { LEADING_BASIC } from './basics/board.ts'
 import { BOARD_SPECIAL, MEETINGS_BASIC } from './basics/meetings.ts'
 import { BLANKS } from './blanks.ts'
 import { committeesForm, describe, seatedIn } from './committees.ts'
+import { yearsDues } from './dues-ways.ts'
 import { canonical } from './files.ts'
 import { holderOf } from './inherit.ts'
 import { YOUR_COMMITTEES, YOUR_PROGRAMS } from './limits.ts'
@@ -14,7 +16,7 @@ import { askedBy, BYLAWS_MILESTONE, BYLAWS_MILESTONES, isMilestone, type Milesto
 import { programsForm, programsIn, suiting } from './programs.ts'
 import { keepingClear, regularMeetingsOf } from './meeting-days.ts'
 import { isFixed } from './repository.ts'
-import { idFrom, policiesHeld, policiesIn, type About, type Ask, type Chapter, type Committee, type Handbook, type Id, type Origin, type Policy, type Procedure, type Readers, type Section } from './model.ts'
+import { idFrom, policiesHeld, policiesIn, type About, type Ask, type Chapter, type Committee, type Handbook, type Id, type Origin, type Policy, type Procedure, type Readers, type Said, type Section } from './model.ts'
 import { withArticle } from './calling.ts'
 import { saidOfSenders, USUAL_SENDER, type Sender } from './library/delegates.ts'
 import { MEMBERSHIP_APPLICATION, WRITING_THE_APPLICATION } from './library/apps.ts'
@@ -78,26 +80,46 @@ export interface Form {
   questions: readonly Question[]
   /** What its answers are kept under. */
   saidAs: Id
+  /** What its questions would be answered by what the documents say by now: see `Starter`. */
+  reads?(handbook: Handbook): Said
+  /** What the group has besides what a question can say: see `Starter`. */
+  has?(handbook: Handbook): Readonly<Record<Id, readonly string[]>>
   build(handbook: Handbook, answers: Answers): void
 }
 
 const formOf = (basic: Basic): Form => ({ questions: basic.questions, saidAs: basic.id, build: (handbook, answers) => buildBasic(handbook, basic, answers) })
 
-/** An example's questions, where it has some. */
+/** An example's questions, where it has some. Answers that leave too little to write from are refused, as an empty answer to one that is needed is. */
 export const formFor = (example: Starter): Form | undefined =>
-  example.questions && { questions: example.questions, saidAs: saidAs(example), build: (handbook, answers) => buildStarter(handbook, example, answers) }
+  example.questions && {
+    questions: example.questions,
+    saidAs: saidAs(example),
+    ...(example.reads ? { reads: example.reads } : {}),
+    ...(example.has ? { has: example.has } : {}),
+    build: (handbook, answers) => {
+      if (example.lacks?.(answers, handbook)) throw new IncompleteError()
+      buildStarter(handbook, example, answers)
+    },
+  }
 
 /**
  * Its questions, answered already as the group did the last time; or, where it
  * never has, with each number its own rule for the same thing says (see
- * `readback.ts`), and else the way most do.
+ * `readback.ts`), and else the way most do. What the documents say otherwise
+ * by now, of what the form can read, comes before any of that.
  */
-const asAsked = (handbook: Handbook, { questions: usual, saidAs, build }: Form): Question[] => {
-  const questions = fitting(handbook, usual)
+const asAsked = (handbook: Handbook, { questions: usual, saidAs, build, reads, has }: Form): Question[] => {
+  const read = reads?.(handbook) ?? {}
+  const besides = has?.(handbook) ?? {}
+  const questions = fitting(handbook, usual).map((question): Question => {
+    if (question.kind === 'text' && read[question.id] === '') return { ...question, value: '', unread: true }
+    return question.kind === 'several' && besides[question.id]?.length ? { ...question, besides: besides[question.id] } : question
+  })
   const said = saidNow(handbook, saidAs, usual)
-  if (said) return answeredAs(questions, said)
+  if (said) return answeredAs(questions, { ...said, ...read })
   const { numbers, units, choices, several } = readBack(handbook, questions, build)
   return questions.map((question): Question => {
+    if (Object.hasOwn(read, question.id)) return answeredAs([question], read)[0]
     if (question.kind === 'choice' && Object.hasOwn(choices, question.id)) return { ...question, value: choices[question.id] }
     if (question.kind === 'several' && Object.hasOwn(several, question.id)) return { ...question, value: several[question.id] }
     if (question.kind !== 'number' || !Object.hasOwn(numbers, question.id)) return question
@@ -128,7 +150,9 @@ const saidIn = (handbook: Handbook, standard: string): string | undefined => {
 const fitting = (handbook: Handbook, questions: readonly Question[]): Question[] => {
   const about = aboutOf(handbook)
   const { name } = handbook.organization
+  const whole = yearsDues(handbook)
   return suiting(handbook, forThem(handbook, questions)).map((question): Question => {
+    if (question.kind === 'number' && question.comesTo) return { ...question, comesTo: { ...question.comesTo, ...(whole === undefined ? {} : { whole }) } }
     if (question.kind === 'text' && question.named) return name ? { ...question, value: name } : question
     const already = question.kind === 'text' && question.saidBy ? saidIn(handbook, question.saidBy) : undefined
     if (already) return { ...question, value: already } as Question
@@ -144,13 +168,24 @@ const fitting = (handbook: Handbook, questions: readonly Question[]): Question[]
  * taken, in its parent's words and not in its own.
  */
 export const questionsIn = (handbook: Handbook, form: Form): Question[] => {
-  const asked = inTheirWords(handbook, asAsked(handbook, form))
+  const usual = asAsked(handbook, form)
+  // What they have of their own is said in their words already.
+  const asked = inTheirWords(handbook, usual).map((question, at): Question => {
+    const { besides } = usual[at] as { besides?: readonly string[] }
+    return question.kind === 'several' && besides ? { ...question, besides } : question
+  })
   if (form.saidAs !== MEETINGS_BASIC.id && form.saidAs !== LEADING_BASIC.id) return asked
   // What they said already is theirs to say again.
   const answered = saidFor(handbook, form.saidAs)?.day !== undefined
   // A board of its own keeps clear of when the members meet as well.
   const besides = form.saidAs === LEADING_BASIC.id ? regularMeetingsOf(handbook).filter(({ who }) => who === 'members') : []
   return keepingClear(handbook, asked, { besides, answered })
+}
+
+/** Its questions as they are, but for one that this group has to answer, since its documents do so in words that cannot be read: what its answers are read by, once they are sent. */
+export const readBy = (handbook: Handbook, form: Form): Question[] => {
+  const unread = new Map(asAsked(handbook, form).flatMap((question) => (question.kind === 'text' && question.unread ? [[question.id, question]] : [])))
+  return form.questions.map((question) => unread.get(question.id) ?? question)
 }
 
 const starter = (id: Id): Starter[] => STARTERS.filter((candidate) => candidate.id === id)
@@ -401,10 +436,13 @@ const inWords = ({ organization }: Pick<Handbook, 'organization'>, { form, start
 export const everyItemOf = (handbook: Handbook): Item[] => itemsOf(handbook).map((item) => inWords(handbook, item))
 
 /** An example, in this group's own words: but its questions, which `questionsIn` says as they are asked. Said twice, a "voting member" would be a voting voting member. */
-export const named = (handbook: Pick<Handbook, 'organization'> & Partial<Pick<Handbook, 'answers'>>, { questions, fill, ...example }: Starter): Starter => ({
+export const named = (handbook: Pick<Handbook, 'organization'> & Partial<Pick<Handbook, 'answers'>>, { questions, fill, reads, has, settles, ...example }: Starter): Starter => ({
   ...inTheirWords(handbook, example),
   ...(questions ? { questions } : {}),
   ...(fill ? { fill } : {}),
+  ...(reads ? { reads } : {}),
+  ...(has ? { has } : {}),
+  ...(settles ? { settles } : {}),
 })
 
 /** What a few are called where no children take part. */

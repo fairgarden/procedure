@@ -1,5 +1,5 @@
 import { ON_LIST } from './limits.ts'
-import { titleKey, type Committee, type Handbook, type Id, type Organization, type Policy, type Position } from './model.ts'
+import { fitsAnId, idFrom, titleKey, type Committee, type Handbook, type Id, type Organization, type Policy, type Position } from './model.ts'
 
 /** What a committee is called, however somebody typed it, and which policies list them: see `committee-list.ts`. */
 
@@ -25,9 +25,10 @@ export const headTitle = (name: string): string => `${name} Head`
 export const headAsWas = ({ positions }: Pick<Handbook, 'positions'>, { id, name, head }: Pick<Committee, 'id' | 'name' | 'head'>): Position | undefined => {
   const position = head !== undefined && Object.hasOwn(positions, head) ? positions[head] : undefined
   if (!position || !name) return undefined
-  const title = titleKey(position.title)
+  if (titleKey(position.title) === titleKey(headTitle(name)) || !fitsAnId(position.title)) return undefined
+  const title = idFrom(position.title, [], '')
   // With a number after it, where that id was another's.
-  return title !== titleKey(headTitle(name)) && [id, id.replace(/-\d+$/, '')].some((made) => title === `${made}-head`) ? position : undefined
+  return [id, id.replace(/-\d+$/, '')].some((made) => title === `${made}-head`) ? position : undefined
 }
 
 /**

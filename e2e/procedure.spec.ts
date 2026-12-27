@@ -164,11 +164,11 @@ test('a group has a first draft from one page of questions, and changes a rule w
   await page.goto(`${at}/policies/who-may-vote`)
   await unfold(page, 'Try it')
   const dues = page.getByRole('group', { name: 'To know: A member in good standing' })
-  await expect(dues.getByText("The member has paid this year's dues")).toBeVisible()
+  await expect(dues.getByText("The member has paid what is due so far of this year's dues")).toBeVisible()
   await dues.getByRole('radio', { name: 'No' }).click()
   await page.getByRole('button', { name: 'See the Answer' }).click()
   await expect(page.getByRole('status').getByText('A member in good standing: No.')).toBeVisible()
-  await expect(page.getByRole('status').getByText("This year's dues are not paid yet.")).toBeVisible()
+  await expect(page.getByRole('status').getByText("What is due so far of this year's dues is not paid yet.")).toBeVisible()
   await dues.getByRole('radio', { name: 'Yes' }).click()
   await page.getByRole('button', { name: 'See the Answer' }).click()
   await expect(page.getByRole('status').getByText('A member in good standing: Yes.')).toBeVisible()
@@ -1894,6 +1894,8 @@ for (const { width, height, number, words } of [
 }
 
 test('the panel is beside the page or at its foot, clear of the words it is about, and nothing moves for it', async ({ browser }) => {
+  // At seven sizes of window, one after the other: only that makes it long, and it has taken a minute and a half beside other work.
+  test.slow()
   const sam = await signIn(browser, SAM)
   const draft = await whoDoesWhat(sam)
   const { comment, panel } = commenting(sam)
@@ -3131,4 +3133,327 @@ test('a committee that takes another name is offered one for its head, and is wa
   await expect(sam.getByText(/There is nothing for you to do/)).toHaveCount(0)
   await sam.getByRole('link', { name: 'For whoever sets up accounts: the name each goes by' }).click()
   await expect(sam).toHaveURL(/\/structure#names$/)
+  // By its name alone: the id it keeps is what it was called before, and could be another's by now.
+  await unfold(sam, 'For whoever sets up accounts')
+  await expect(sam.locator('#names').locator('li').filter({ hasText: /^Concerts Committee$/ })).toHaveCount(1)
+  await expect(sam.locator('#names code')).toHaveCount(0)
+})
+
+/** A new draft, by its address. */
+const begin = async (page: Page, about: string): Promise<string> => {
+  await page.goto('/drafts')
+  await page.getByLabel('What is it about?').fill(about)
+  await page.keyboard.press('Tab')
+  await page.getByRole('button', { name: 'Start It', exact: true }).click()
+  await expect(page).toHaveURL(/\/drafts\/[0-9a-f]+/)
+  return new URL(page.url()).pathname
+}
+/** Put files in a draft as an agent gives them back, from those there are. */
+const putFiles = async (page: Page, draft: string, change: (files: Record<string, object>) => Record<string, object>): Promise<void> => {
+  await page.goto(`${draft}/agent`)
+  const prompt = await (await page.request.get(`${draft}/agent/prompt`)).text()
+  const files = JSON.parse(prompt.split('\n<files>\n')[1].split('\n</files>')[0]) as Record<string, object>
+  await page.getByLabel('What your agent gave you').fill(JSON.stringify({ base: /"base": "([0-9a-f]+)"/.exec(prompt)![1], put: change(files) }))
+  await page.getByRole('button', { name: 'See What It Changes' }).click()
+  await press(page, 'Put It in the Draft')
+  await expect(page).toHaveURL(new RegExp(`${draft}$`))
+}
+const STANDING = 'policies/member-in-good-standing.json'
+const HOW_PAID = 'policies/how-the-dues-are-paid.json'
+const SO_FAR = 'policies/member-in-good-standing/so-far'
+/** The boxes on the page that has that rule count what is due so far. */
+const soFarBoxes = (page: Page) => ({
+  asked: page.getByLabel('What it asks, where that is so'),
+  not: page.getByLabel('The same, where it is not so'),
+  help: page.getByLabel('The note beside it'),
+  told: page.getByLabel('What somebody is told when it is not so'),
+  example: page.getByLabel('The title of an example where what is due so far is not paid'),
+})
+
+test('members can pay the dues in parts, as the form asks, and a rule that wants all of them first is advised on', async ({ browser }) => {
+  test.setTimeout(150_000)
+  const [ana, sam] = [await signIn(browser, ANA), await signIn(browser, SAM)]
+  await ana.goto('/drafts')
+  await ana.getByLabel('What is it about?').fill('Paying the dues in parts')
+  await ana.keyboard.press('Tab')
+  await ana.getByRole('button', { name: 'Start It', exact: true }).click()
+  await expect(ana).toHaveURL(/\/drafts\/[0-9a-f]+/)
+  const at = new URL(ana.url()).pathname
+
+  // What the dues are, as other groups have it.
+  await ana.goto(`${at}/checklist/good-standing`)
+  const example = ana.locator('button[name="intent"][value="example:good-standing"]')
+  if (await example.isHidden()) await unfold(ana, 'Do it another way')
+  await example.click()
+  await settled(ana)
+  await ana.goto(`${at}/policies/dues`)
+  await expect(ana.locator('main').getByText(/Dues are \$20 a year for each member, paid in January\./).first()).toBeVisible()
+  // Good standing by its own questions: with dues, and by what is due so far.
+  await ana.goto(`${at}/checklist/good-standing`)
+  const pay = ana.getByRole('radiogroup', { name: 'Do members pay dues?' })
+  if (await pay.isHidden()) await unfold(ana, 'Change your answers')
+  await pay.getByRole('radio', { name: 'Yes', exact: true }).click()
+  await press(ana, 'Write It From These Answers')
+  await ana.goto(`${at}/policies/member-in-good-standing`)
+  await expect(ana.locator('main').getByText("the member has paid what is due so far of this year's dues").first()).toBeVisible()
+
+  // Once a year, to begin with. What another way brings up comes with it, and goes with it.
+  await ana.goto(`${at}/starters/dues-each-year`)
+  const ways = ana.getByRole('group', { name: 'How can members pay?' })
+  await expect(ways.getByRole('checkbox', { name: 'Once a year' })).toBeChecked()
+  const [month, from, to] = [ana.getByLabel('Once a year: in which month?'), ana.getByRole('combobox', { name: 'From which month are the parts of the season paid?' }), ana.getByRole('combobox', { name: 'And until which month?' })]
+  await expect(month).toHaveValue('March')
+  await expect(from).toHaveCount(0)
+  await ways.getByRole('checkbox', { name: 'In equal parts, over the season' }).click()
+  await expect(from).toContainText('April')
+  await expect(to).toContainText('October')
+  await ways.getByRole('checkbox', { name: 'Once a year' }).click()
+  await expect(month).toHaveCount(0)
+  // There has to be some way to pay: with none, nothing is written, and what was unticked stays so.
+  await ways.getByRole('checkbox', { name: 'In equal parts, over the season' }).click()
+  await press(ana, 'Write It From These Answers')
+  await expect(ana.getByRole('main').getByText('Fill in everything it asks for.')).toBeVisible()
+  await expect(ways.getByRole('checkbox', { checked: true })).toHaveCount(0)
+  await ways.getByRole('checkbox', { name: 'In equal parts, over the season' }).click()
+  await ways.getByRole('checkbox', { name: 'Once a year' }).click()
+  await month.fill('May')
+  await pick(ana, 'And until which month?', 'September')
+  // What a part is, where it is not the year's dues divided, is out of the way.
+  await unfold(ana, '\\d+ more choices?')
+  await expect(ana.getByLabel('What is one part, every month?')).toHaveCount(0)
+  // What the parts come to is said beside it, as it is answered and as somebody types, and nothing under it moves.
+  const [one, foot] = [ana.getByLabel('What is one part, over the season?'), ana.getByRole('button', { name: 'Write It From These Answers', exact: true })]
+  await expect(ana.getByText('6 parts of about $3.33; the year is $20.')).toBeVisible()
+  const standing = () => foot.evaluate((button) => Math.round(button.getBoundingClientRect().top + window.scrollY))
+  const stood = await standing()
+  await one.fill('12')
+  await expect(ana.getByText('6 parts of $12 are $72; the year is $20.')).toBeVisible()
+  await one.fill('a dozen')
+  await expect(ana.getByText(/^\s*\d+ parts of/)).toHaveCount(0)
+  expect(await standing()).toBe(stood)
+  await one.fill('12')
+  await press(ana, 'Write It From These Answers')
+  await expect(ana.getByRole('heading', { name: 'Written down' })).toBeVisible()
+  await ana.goto(`${at}/policies/how-the-dues-are-paid`)
+  await expect(ana.locator('main').getByText('Dues are paid every year in May, all at once, or every month from April to September, in parts of $12.').first()).toBeVisible()
+  // What the dues are says no more when they are paid.
+  await ana.goto(`${at}/policies/dues`)
+  await expect(ana.locator('main').getByText(/Dues are \$20 a year for each member\./).first()).toBeVisible()
+  await expect(ana.locator('main').getByText(/January/)).toHaveCount(0)
+  await ana.goto(`${at}/starters/dues-each-year`)
+  await expect(ana.getByRole('main').getByRole('link', { name: 'How the dues are paid', exact: true })).toHaveAttribute('href', `${at}/policies/how-the-dues-are-paid`)
+  // Asked again, it has what they said; and without JavaScript, what each answer brings up is there to be sent too, and a box that is ticked now is sent as one that was before.
+  const off = await (await browser.newContext({ storageState: await ana.context().storageState(), javaScriptEnabled: false })).newPage()
+  await off.goto(`${at}/starters/dues-each-year`)
+  const way = (value: string) => off.locator(`input[name="answers.ways"][value="${value}"]`)
+  await expect(way('yearly')).toBeChecked()
+  await expect(way('season')).toBeChecked()
+  await expect(way('monthly')).not.toBeChecked()
+  await expect(off.getByLabel('Once a year: in which month?')).toHaveValue('May')
+  await expect(off.locator('[name="answers.season-to"]')).toHaveValue('september')
+  await expect(off.getByLabel('What is one part, over the season?')).toHaveValue('12')
+  await expect(off.getByText('6 parts of $12 are $72; the year is $20.')).toBeVisible()
+  // With nothing ticked it is refused as well.
+  for (const each of ['Once a year', 'In equal parts, over the season']) await off.getByText(each, { exact: true }).click()
+  await off.getByRole('button', { name: 'Write It From These Answers', exact: true }).click()
+  await expect(off.getByText('Fill in everything it asks for.')).toBeVisible()
+  await off.goto(`${at}/starters/dues-each-year`)
+  await off.getByLabel('Once a year: in which month?').fill('June')
+  await off.getByText('In equal parts, every month', { exact: true }).click()
+  await expect(way('monthly')).toBeChecked()
+  await off.getByRole('button', { name: 'Write It From These Answers', exact: true }).click()
+  await off.goto(`${at}/policies/how-the-dues-are-paid`)
+  // All of it is there without JavaScript, and on a phone none of it is wider than the page: not the code either, which nothing folds away.
+  await off.setViewportSize({ width: 390, height: 800 })
+  const fits = await off.getByLabel('The policy, in your words').evaluate((field) => field.getBoundingClientRect().right <= document.documentElement.clientWidth)
+  expect(fits).toBe(true)
+  await expect(off.locator('main').getByText('Dues are paid every year in June, all at once; every month, in equal parts; or every month from April to September, in parts of $12.').first()).toBeVisible()
+
+  // Good standing as documents from before have it, by all of the year's dues, and partly in the group's own words: that is said, and nothing is changed for it. And a way to pay of its own.
+  const inFull = { negative: 'the member has not paid their dues in full', help: 'All of the $20 is in, and nothing less.', reason: 'Pay all of this year’s dues to be in good standing.', half: 'Has paid half of the $20 by June, and the rest is to come' }
+  await putFiles(ana, at, (files) => {
+    const whole = JSON.parse(JSON.stringify(files[STANDING]).replaceAll('dues-up-to-date', 'dues-paid').replaceAll('what is due so far of this year', 'this year')) as Record<'facts' | 'requirements' | 'examples', Record<string, unknown>[]>
+    Object.assign(whole.facts.find(({ id }) => id === 'dues-paid')!, { negative: inFull.negative, help: inFull.help })
+    Object.assign(whole.requirements.find(({ id }) => id === 'dues')!, { reason: inFull.reason })
+    whole.examples.push({ ...whole.examples.find(({ id }) => id === 'forgot-dues')!, id: 'half', title: inFull.half })
+    const paid = files[HOW_PAID] as { text: string; terms: object[] }
+    const quarterly = { ...paid, text: `${paid.text} Or {quarter}, for {quarter-amount} each time.`, terms: [...paid.terms, { id: 'quarter', label: 'Each quarter', type: 'schedule', value: { every: 3, unit: 'month' } }, { id: 'quarter-amount', label: 'A quarter', type: 'money', value: 5 }] }
+    return { [STANDING]: whole, [HOW_PAID]: quarterly }
+  })
+  await press(ana, 'Send It for Review')
+  await sam.goto(at)
+  await part(sam, 'History')
+  await expect(sam.getByText(/whoever pays that way could not vote until the last one is paid/)).toHaveCount(1)
+  await approve(sam)
+  await unfold(sam, 'Write down how the vote went')
+  await sam.getByLabel('The meeting was on').fill(new Date().toLocaleDateString('en-CA'))
+  for (const [label, votes] of [['For', '8'], ['Against', '1'], ['Entitled to vote', '10']]) await sam.getByLabel(label, { exact: true }).fill(votes)
+  await press(sam, 'Save the Vote')
+  await confirm(sam, 'Adopt It')
+  await expect(sam.getByText('This was adopted')).toBeVisible()
+  // In force, whoever can put it right has it on the overview.
+  await ana.goto('/')
+  const paying = ana.locator('section').filter({ has: ana.getByRole('heading', { name: 'Your documents do not agree on the dues' }) })
+  await expect(paying.getByRole('listitem')).toHaveText([/^A member in good standing.*whoever pays in parts could not vote until the last one is paid\. On its page in a draft, “Count What Is Due So Far” has it go by that instead, with your own words for you to look over\./])
+  await expect(paying.getByText('You can change them in a draft.')).toBeVisible()
+
+  // It is no longer as the questions wrote it, so they are not to be answered again: in a draft, a page of its own has that one thing changed, with each text that speaks of the dues.
+  const [next, again] = [await begin(ana, 'Counting what is due so far'), await begin(ana, 'Counting it by the keyboard')]
+  const standingAt = (draft: string) => `${draft}/policies/member-in-good-standing`
+  // The form for the ways to pay says which there are besides those it asks about, and that they stay.
+  for (const page of [ana, off]) {
+    await page.goto(`${next}/starters/dues-each-year`)
+    await expect(page.getByText('You also offer: $5 each quarter. That stays as it is.')).toBeVisible()
+  }
+  const kept = (page: Page) => page.getByText(/whoever pays that way could not vote until the last one is paid/)
+  // Without JavaScript first.
+  await off.goto(standingAt(next))
+  await expect(kept(off)).toHaveCount(1)
+  await expect(off.getByText(/Answer “Good standing and voting” again/)).toHaveCount(0)
+  await off.getByText('Count What Is Due So Far', { exact: true }).click()
+  await expect(off).toHaveURL(new RegExp(`${standingAt(next)}/so-far$`))
+  // What the questions wrote says it anew; the group's own words are there as they are, with why.
+  const { asked, not, help, told, example: half } = soFarBoxes(off)
+  await expect(asked).toHaveValue("the member has paid what is due so far of this year's dues")
+  await expect(off.getByText("It says now: “the member has paid this year's dues”")).toBeVisible()
+  for (const [box, words] of [[not, inFull.negative], [help, inFull.help], [told, inFull.reason], [half, inFull.half]] as const) await expect(box).toHaveValue(words)
+  await expect(off.getByText('This may say something else than what is due so far. Change it if it does.')).toHaveCount(4)
+  // One that has to say something is asked for again, with what was typed in the others; and nothing of it is in the draft.
+  await not.fill('   ')
+  await help.fill('Ask the treasurer.')
+  await off.getByRole('button', { name: 'Save the Rule and These Texts', exact: true }).click()
+  await expect(off.getByText('Fill in everything it asks for.')).toBeVisible()
+  await expect(help).toHaveValue('Ask the treasurer.')
+  await ana.goto(standingAt(next))
+  await expect(kept(ana)).toHaveCount(1)
+  // Then all of it is, at once.
+  await not.fill('the member is behind with their dues')
+  await told.fill('Pay what is due so far to be in good standing.')
+  await half.fill('Has paid nothing by June')
+  await off.getByRole('button', { name: 'Save the Rule and These Texts', exact: true }).click()
+  await expect(off.getByText('It counts what is due so far', { exact: true })).toBeVisible()
+  await off.getByText('Back to the Rule', { exact: true }).click()
+  await expect(off).toHaveURL(new RegExp(`${standingAt(next)}$`))
+  await expect(off.locator('main').getByText("the member has paid what is due so far of this year's dues").first()).toBeVisible()
+  await expect(off.getByText('Count What Is Due So Far', { exact: true })).toHaveCount(0)
+  await expect(kept(off)).toHaveCount(0)
+  await ana.goto(standingAt(next))
+  await expect(ana.locator('main')).not.toContainText(inFull.reason)
+  await expect(ana.locator('main')).not.toContainText(inFull.half)
+  await expect(ana.locator('main').getByText('Has paid nothing by June').first()).toBeAttached()
+  // By the keyboard, whoever saves it is taken to where it says that it is done.
+  await ana.goto(standingAt(again))
+  await ana.locator('main a', { hasText: 'Count What Is Due So Far' }).focus()
+  await ana.keyboard.press('Enter')
+  await expect(ana).toHaveURL(new RegExp(`${standingAt(again)}/so-far$`))
+  await soFarBoxes(ana).help.fill('')
+  await ana.getByRole('button', { name: 'Save the Rule and These Texts', exact: true }).focus()
+  await ana.keyboard.press('Enter')
+  await expect(ana.getByRole('main').getByText('It counts what is due so far', { exact: true })).toBeVisible()
+  await expect(ana.locator('*:focus')).toContainText('It counts what is due so far')
+  // Their own words, left as they were, are as they were.
+  await ana.keyboard.press('Tab')
+  await ana.keyboard.press('Enter')
+  await expect(ana).toHaveURL(new RegExp(`${standingAt(again)}$`))
+  await expect(kept(ana)).toHaveCount(0)
+  // There is nothing more to do there, and nothing of it is anywhere else's.
+  await ana.goto(`${again}/policies/dues/so-far`)
+  await expect(ana.getByText('There is nothing to change here in “Dues”.')).toBeVisible()
+  await expect(ana.getByRole('button', { name: /^Save/ })).toHaveCount(0)
+  await ana.getByRole('main').getByText('Back to the Rule', { exact: true }).click()
+  await expect(ana).toHaveURL(new RegExp(`${again}/policies/dues$`))
+})
+
+test('whoever has a rule count what is due so far after somebody else changed it is told so, and has what they typed', async ({ browser }) => {
+  test.setTimeout(150_000)
+  // From what was adopted just now: a rule in the group's own words, that wants all of the dues, and dues that are paid in parts.
+  const [ana, sam] = [await signIn(browser, ANA), await signIn(browser, SAM)]
+  const off = await (await browser.newContext({ storageState: await sam.context().storageState(), javaScriptEnabled: false })).newPage()
+  const refused = (page: Page) => page.getByRole('main').getByText(/Someone else changed this at the same time/)
+  const isDone = (page: Page) => page.getByRole('main').getByText('It counts what is due so far', { exact: true })
+  const save = (page: Page, name = 'Save the Rule and These Texts') => page.getByRole('button', { name, exact: true })
+  const ruleIn = async (draft: string): Promise<string> => {
+    await ana.goto(`${draft}/policies/member-in-good-standing`)
+    return (await ana.locator('main').innerHTML()).replaceAll('&amp;', '&')
+  }
+
+  // Another changed one of its texts: that is in its box by now, and what this one typed in another still is. Then what they save is both.
+  const [changed, first, over] = [await begin(ana, 'A text of the rule'), await begin(ana, 'The first of two'), await begin(ana, 'No parts any more')]
+  for (const page of [sam, off]) {
+    await page.goto(`${changed}/${SO_FAR}`)
+    const { help, told } = soFarBoxes(page)
+    await expect(help).toHaveValue(page === sam ? 'All of the $20 is in, and nothing less.' : 'As the books of May have it.')
+    const note = `As the books of ${page === sam ? 'May' : 'June'} have it.`
+    await putFiles(ana, changed, (files) => ({ [STANDING]: JSON.parse(JSON.stringify(files[STANDING]).replace(/"help":"[^"]*"/, `"help":"${note}"`)) as object }))
+    await told.fill('Pay what is due by now.')
+    await save(page).click()
+    await expect(refused(page)).toBeVisible()
+    await expect(help).toHaveValue(note)
+    await expect(page.getByText(`It says now: “${note}”`)).toBeVisible()
+    await expect(told).toHaveValue('Pay what is due by now.')
+    await expect(isDone(page)).toHaveCount(0)
+  }
+  await save(off).click()
+  await expect(isDone(off)).toBeVisible()
+  const both = await ruleIn(changed)
+  for (const words of ['As the books of June have it.', 'Pay what is due by now.']) expect(both).toContain(words)
+
+  // Another had it done first: it is said, and never that this one did it. The boxes are there, with what it says by now and what they typed.
+  for (const page of [ana, sam, off]) await page.goto(`${first}/${SO_FAR}`)
+  await soFarBoxes(ana).help.fill('Ask Ana.')
+  await soFarBoxes(ana).told.fill('Ana says: pay up.')
+  await save(ana).click()
+  await expect(isDone(ana)).toBeVisible()
+  await soFarBoxes(sam).told.fill('Sam says: pay up.')
+  await save(sam).focus()
+  await sam.keyboard.press('Enter')
+  await soFarBoxes(off).told.fill('Lee says: pay up.')
+  await save(off).click()
+  for (const [page, words] of [[sam, 'Sam says: pay up.'], [off, 'Lee says: pay up.']] as const) {
+    await expect(refused(page)).toBeVisible()
+    await expect(page.getByText(/^“A member in good standing” counts what is due so far by now\. These are its texts as they are\./)).toBeVisible()
+    await expect(isDone(page)).toHaveCount(0)
+    await expect(soFarBoxes(page).told).toHaveValue(words)
+    await expect(page.getByText('It says now: “Ana says: pay up.”')).toBeVisible()
+    await expect(soFarBoxes(page).help).toHaveValue('Ask Ana.')
+  }
+  // They are where they were, and nothing of theirs is in the draft until they save it.
+  await expect(save(sam, 'Save These Texts')).toBeFocused()
+  expect(await ruleIn(first)).not.toMatch(/(?:Sam|Lee) says/)
+  await sam.keyboard.press('Enter')
+  await expect(isDone(sam)).toBeVisible()
+  await expect(sam.locator('*:focus')).toContainText('It counts what is due so far')
+  const saved = await ruleIn(first)
+  for (const words of ['Ask Ana.', 'Sam says: pay up.']) expect(saved).toContain(words)
+  // And so again for the third of them, over what the second saved.
+  await save(off, 'Save These Texts').click()
+  await expect(refused(off)).toBeVisible()
+  await expect(soFarBoxes(off).told).toHaveValue('Lee says: pay up.')
+  await expect(off.getByText('It says now: “Sam says: pay up.”')).toBeVisible()
+  await save(off, 'Save These Texts').click()
+  await expect(isDone(off)).toBeVisible()
+  expect(await ruleIn(first)).toContain('Lee says: pay up.')
+
+  // Nobody pays in parts any more: there is nothing to do, and what they typed is there to take with them.
+  for (const page of [sam, off]) {
+    await page.goto(`${over}/${SO_FAR}`)
+    await soFarBoxes(page).told.fill('Pay what is due by now.')
+  }
+  await putFiles(ana, over, (files) => ({ [HOW_PAID]: { ...files[HOW_PAID], text: 'Dues are paid {yearly}.', terms: [{ id: 'yearly', label: 'Once a year', type: 'schedule', value: { every: 1, unit: 'year' } }] } }))
+  for (const page of [sam, off]) {
+    await save(page).click()
+    await expect(refused(page)).toBeVisible()
+    await expect(page.getByText(/^Nobody can pay the dues in parts as this draft has it/)).toBeVisible()
+    await expect(page.getByRole('main').getByRole('listitem').getByText('“Pay what is due by now.”')).toBeVisible()
+    await expect(isDone(page)).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^Save/ })).toHaveCount(0)
+    // They come to it anew, and it says no more than that.
+    await page.goto(`${over}/${SO_FAR}`)
+    await expect(page.getByText(/^Nobody can pay the dues in parts as this draft has it/)).toBeVisible()
+    await expect(refused(page)).toHaveCount(0)
+    // Those documents name no month, which the form does not take for words that it cannot read.
+    await page.goto(`${over}/starters/dues-each-year`)
+    await expect(page.getByLabel('Once a year: in which month?')).toHaveValue('')
+    await expect(page.getByText('Your documents don’t say this in a way that can be read here, so please say it.')).toBeVisible()
+  }
 })

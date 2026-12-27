@@ -1,6 +1,7 @@
-/* The form, and how what is in it reads: beside each other where there is room. */
+/* The form, and how what is in it reads: beside each other where there is room, and never as wide as a line of code. */
 .editor {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--size-px-7);
   align-items: start;
 }
@@ -41,6 +42,23 @@
 .note {
   margin: 0;
   color: var(--role-muted);
+}
+
+/* One of a few things said under a field, each on a line of its own. */
+.said {
+  display: block;
+}
+
+/* What the parts of an amount come to: as tall as it gets, whatever it says by now. */
+.comesTo {
+  display: block;
+  min-block-size: 2lh;
+}
+
+@media (width >= 40rem) {
+  .comesTo {
+    min-block-size: 1lh;
+  }
 }
 
 /* A number, and beside it the unit it is in, while there is room for both. */

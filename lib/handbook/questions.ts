@@ -42,7 +42,13 @@ interface Asked {
  */
 export type Question =
   | (Asked & { kind: 'choice'; options: readonly Option[]; value: string; elsewhere?: string })
-  | (Asked & { kind: 'several'; options: readonly Option[]; value: readonly string[] })
+  | (Asked & {
+      kind: 'several'
+      options: readonly Option[]
+      value: readonly string[]
+      /** What this group has of its own besides, which none of these says, and which stays however it is answered: each in a few words. */
+      besides?: readonly string[]
+    })
   | (Asked & {
       kind: 'number'
       unit?: string
@@ -50,6 +56,8 @@ export type Question =
       money?: true
       /** Can be answered with a part of one, as an hour and a half. An amount always can. */
       parts?: true
+      /** It is one part of an amount: of how many there are, or of as many as there are options from one answer to another, round past the last; and of what the `whole` is, where the documents say. What they come to is said beside it. */
+      comesTo?: { parts: number | { from: Id; to: Id }; whole?: number }
       min: number
       max: number
       value: number
@@ -63,6 +71,8 @@ export type Question =
       lines?: number
       optional?: boolean
       needed?: true
+      /** Of this group: its documents answer it in words that cannot be read, so it is empty, and asked for, rather than given the usual answer. */
+      unread?: true
       /** It is the group's own name that is asked for. */
       named?: true
       /** Somebody who does something here: whoever there is already is offered. See `who.ts`. */
@@ -206,11 +216,23 @@ export const isAsked = (questions: readonly Question[], { when, unless }: Pick<Q
   return (!when || answers(when)) && !(unless && answers(unless))
 }
 
-/** The ones there is nothing to write without, and that were asked and left empty. */
+/** The ones there is nothing to write without, or nothing to go by, and that were asked and left empty. */
 export const unanswered = (questions: readonly Question[], answers: Answers): Id[] =>
   questions.flatMap((question) =>
-    question.kind === 'text' && question.needed && !answers.text(question.id) && isAsked(questions, question, (other) => (other.kind === 'choice' || other.kind === 'several' ? answers[other.kind](other.id) : undefined)) ? [question.id] : []
+    question.kind === 'text' && (question.needed || question.unread) && !answers.text(question.id) && isAsked(questions, question, (other) => (other.kind === 'choice' || other.kind === 'several' ? answers[other.kind](other.id) : undefined)) ? [question.id] : []
   )
+
+/** How many parts an amount is one of, for how the questions it hangs on are answered: from April to October is seven, and from November to February four. */
+export const partsOf = (questions: readonly Question[], { parts }: { parts: number | { from: Id; to: Id } }, answered: (id: Id) => string | undefined): number => {
+  if (typeof parts === 'number') return parts
+  const at = (id: Id): number => {
+    const question = questions.find((candidate) => candidate.id === id)
+    return question?.kind === 'choice' ? question.options.findIndex(({ value }) => value === (answered(id) ?? question.value)) : -1
+  }
+  const from = questions.find(({ id }) => id === parts.from)
+  const [first, last, all] = [at(parts.from), at(parts.to), from?.kind === 'choice' ? from.options.length : 0]
+  return first < 0 || last < 0 ? 0 : ((last - first + all) % all) + 1
+}
 
 /** Every question as it is already answered. */
 export const usualAnswers = (questions: readonly Question[]): Answers =>

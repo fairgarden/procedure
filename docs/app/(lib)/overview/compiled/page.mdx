@@ -87,7 +87,7 @@ the policy is:
 ## Policies that go by others
 
 Who may vote turns on who is in good standing, which is a policy too. Asked who
-may vote and told only `{ "dues-paid": false }`, it asks the other first:
+may vote and told only `{ "dues-up-to-date": false }`, it asks the other first:
 
 ```json
 {
@@ -95,7 +95,7 @@ may vote and told only `{ "dues-paid": false }`, it asks the other first:
   "reasons": { "good-standing": "Only members in good standing vote. …" },
   "missing": [],
   "policies": [
-    { "policy": "member-in-good-standing", "allow": false, "reasons": { "dues": "This year's dues are not paid yet." }, "missing": [] }
+    { "policy": "member-in-good-standing", "allow": false, "reasons": { "dues": "What is due so far of this year's dues is not paid yet. …" }, "missing": [] }
   ]
 }
 ```
@@ -388,6 +388,45 @@ somebody to do it:
 
 The checks refuse a routine two policies set, or a procedure that carries out
 one there is not, and advise where nothing says how one is done.
+
+## How the dues are paid
+
+A statement says when the dues are paid, and in which ways, and fills
+`membership.fairgarden.org/policies/dues-payment`. It is there where the dues
+are paid once a year too, so that a service knows the month. It is told nothing.
+Each way to pay is one term of type `schedule`, and what each part of it comes
+to is a `money` term named after it, with `-amount`:
+
+```yaml
+terms:
+  - {id: "yearly", label: "Once a year", type: "schedule", value: {every: 1, unit: "year", months: ["march"]}}
+  - {id: "monthly", label: "In parts, every month", type: "schedule", value: {every: 1, unit: "month"}}
+  - {id: "season", label: "In parts, over the season", type: "schedule", value: {every: 1, unit: "month", months: ["april", "may", "june"]}}
+  - {id: "season-amount", label: "A part, over the season", type: "money", value: 12}
+```
+
+A service reads every schedule there by its shape, and not by its id, so an
+organization can add a way of its own, as each quarter:
+`{every: 3, unit: "month", months: ["january", "april", "july", "october"]}`. A
+part is due by the end of its month. Without an amount, it is the year's dues
+divided by the number of parts. A way that a service cannot read, as every
+second year, is only words to it; and where nothing answers, the year is one
+whole.
+
+These are no routines, since nobody carries them out: `when-routines-are-done`
+leaves them out, and no procedure can say that it carries one out.
+
+Good standing goes by `dues-up-to-date`: the member has paid what is due so far
+of this year's dues. `dues-paid` is so only once all of it is paid. Where
+documents offer parts, and good standing still asks for `dues-paid`, a member
+who pays in parts could not vote until the last one. The checks advise of it,
+and change nothing. Where the questions wrote the rule, answering them again
+has it ask for `dues-up-to-date`. A rule in the group's own words has a page in
+a draft that does so: each of its texts that speaks of the dues is there to look
+over, the titles of its examples too, the group's own as they are, and the rule
+is saved together with them. Where the documents are kept in a repository, the
+overview names the files to change there: the rules, and the tests beside them.
+The words the group adopted, in `page.md`, change once it has agreed to that.
 
 ## The budget
 

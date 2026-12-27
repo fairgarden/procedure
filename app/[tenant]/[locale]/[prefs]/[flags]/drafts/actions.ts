@@ -50,6 +50,7 @@ import { ABOUT, Day, decides, emptyHandbook, Id, idFrom, isRefusal, namespaceOf,
 import { chapterOf, homesOf } from '@fairgarden/procedure/lib/handbook/placement'
 import { alsoTakes, alsoWhen } from '@fairgarden/procedure/lib/handbook/additions'
 import { withAsks, type Asking } from '@fairgarden/procedure/lib/handbook/asks'
+import { countSoFar, countsSoFar, MUST_SAY, textsOnDues, wholeOnlyThough } from '@fairgarden/procedure/lib/handbook/dues-ways'
 import { agree, setTerms, takeOut, turn, unreadIn } from '@fairgarden/procedure/lib/handbook/adjust'
 import { setUnneeded } from '@fairgarden/procedure/lib/handbook/basics'
 import { inconsistencyIn, reopenInconsistency, settleInconsistency as settleIt } from '@fairgarden/procedure/lib/handbook/inconsistencies'
@@ -57,7 +58,7 @@ import { moveToPnp, suggestionsIn } from '@fairgarden/procedure/lib/handbook/sug
 import { tellAgent } from '@fairgarden/procedure/lib/agent/findings'
 import { readReply, ReplyError } from '@fairgarden/procedure/lib/agent/reply'
 import { addBlank, BLANKS } from '@fairgarden/procedure/lib/handbook/blanks'
-import { askedFor, blankCandidates, candidatesIn, copyTheirs, formFor, itemIn, oursIn, settleWith, writeItem } from '@fairgarden/procedure/lib/handbook/checklist'
+import { askedFor, blankCandidates, candidatesIn, copyTheirs, formFor, itemIn, oursIn, readBy, settleWith, writeItem } from '@fairgarden/procedure/lib/handbook/checklist'
 import { firstQuestions, writeFirst } from '@fairgarden/procedure/lib/handbook/first'
 import { readAnswers, unanswered, unreadable, wholeOnly, type Answers, type Question } from '@fairgarden/procedure/lib/handbook/questions'
 import { tryOut } from '@fairgarden/procedure/lib/handbook/trial'
@@ -116,6 +117,8 @@ export interface ActionState {
   tell?: string
   /** The numbers that could not be read, for `numbers`. */
   numbers?: Unread[]
+  /** What was typed in a form that was refused, by field, where that is given back: without JavaScript the page they get has new boxes. */
+  typed?: Readonly<Record<string, string>>
 }
 
 export type EditorAction = (state: ActionState, form: FormData) => Promise<ActionState>
@@ -602,6 +605,50 @@ export async function adjustPolicy(place: Place, draft: string, id: string, _sta
   })
 }
 
+/** The texts of a form that has a box for each, by what each is known by; and what each box `was`, as the page came. */
+const textsIn = (form: FormData, prefix: 'says:' | 'was:' = 'says:'): Record<string, string> =>
+  Object.fromEntries([...form].flatMap(([name, value]) => (name.startsWith(prefix) ? [[name.slice(prefix.length), String(value).slice(0, MOST.said)]] : [])))
+
+/**
+ * Have a rule of the group's own count what is due so far of the year's dues,
+ * in place of all of them, together with each of its texts that speaks of the
+ * dues, as whoever is changing it has it say: in one change to the draft, or
+ * in none. Of one that somebody else has count so by now, the texts alone.
+ * Where it is refused, what they typed comes back, and not what they left as
+ * it was: that is what the rule says by then.
+ */
+export async function countDuesSoFar(place: Place, draft: string, id: string, _state: ActionState, form: FormData): Promise<ActionState> {
+  const typed = textsIn(form)
+  const answer = await act(place, async ({ tenant, sub }) => {
+    await drafts.editDraft(
+      tenant,
+      draft,
+      sub,
+      (handbook) => {
+        const before = own(handbook.policies, id)
+        refuseHeld(handbook, 'policies', id)
+        const whole = wholeOnlyThough(handbook)
+        // Nobody pays in parts any more, or its questions would do it.
+        if (before.kind !== 'permission' || !((whole?.own && whole.standing.id === id) || countsSoFar(handbook, id))) throw new DraftError('changed_meanwhile')
+        const says = Object.fromEntries(
+          textsOnDues(handbook, before).flatMap(({ at, kind }) => {
+            if (!Object.hasOwn(typed, at)) return []
+            const said = text(typed[at])
+            if (MUST_SAY.has(kind)) needed(said)
+            // Each is one line, but for those that have room for more.
+            return [[at, kind === 'purpose' || kind === 'notes' ? said : said.replace(/\s+/g, ' ')]]
+          })
+        )
+        handbook.policies[id] = countSoFar(handbook, before, says)
+      },
+      seenIn(form, pathOf('policies', id))
+    )
+  })
+  if (!answer.error) return answer
+  const was = textsIn(form, 'was:')
+  return { ...answer, typed: Object.fromEntries(Object.entries(typed).filter(([at, words]) => text(words) !== text(was[at]))) }
+}
+
 /**
  * Where the rule for changing the bylaws and the numbers kept with them say
  * different things, make them say the same: `match:bylaws` has the rule say
@@ -806,7 +853,7 @@ const settle = (handbook: Handbook, id: string, form: FormData, asking: readonly
       return void addStarter(handbook, path[0])
   }
   if (!item.form) throw new DraftError('not_found')
-  item.form.build(handbook, answersIn(item.form.questions, form))
+  item.form.build(handbook, answersIn(readBy(handbook, item.form), form))
 }
 
 /**
@@ -1127,8 +1174,7 @@ export async function writeStarter(place: Place, draft: string, id: string, _sta
     const starter = STARTERS.find((candidate) => candidate.id === id)
     const questions = starter && formFor(starter)
     if (!questions) throw new DraftError('not_found')
-    const answers = answersIn(questions.questions, form)
-    await drafts.editDraft(tenant, draft, sub, (handbook) => questions.build(handbook, answers))
+    await drafts.editDraft(tenant, draft, sub, (handbook) => questions.build(handbook, answersIn(readBy(handbook, questions), form)))
   })
 }
 

@@ -85,9 +85,14 @@ interface Placing {
   covers?: Id
 }
 
-/** What it would write now, for what the group answered it, in the group's own words: the policies and procedures that are its to write, and where they go. */
-const writes = (handbook: Handbook, template: Template): { policies: Policy[]; procedures: Procedure[]; placing: Placing } => {
-  const said = template.said === undefined ? undefined : saidNow(handbook, template.said, questionsOf(template))
+/** What it would write now, for what the group answered it, in the group's own words: the policies and procedures that are its to write, and where they go. None where its documents say something of it that only the group can tell. */
+const writes = (handbook: Handbook, template: Template, /** What its questions were answered, whatever the documents say of that by now. */ asAnswered = false): { policies: Policy[]; procedures: Procedure[]; placing: Placing } | undefined => {
+  const answered = template.said === undefined ? undefined : saidNow(handbook, template.said, questionsOf(template))
+  // What the documents say otherwise by now, of what its questions can read, as its form would have it.
+  const read = 'starter' in template && !asAnswered ? template.starter.reads?.(handbook) : undefined
+  // In words that cannot be read: what it would write by what was answered before may not be so any more, and is not offered.
+  if (Object.values(read ?? {}).includes('')) return undefined
+  const said = answered && { ...answered, ...read }
   // As answering it again would leave it: with what the group added.
   const kept = (policy: Policy) => carryOver(Object.hasOwn(handbook.policies, policy.id) ? handbook.policies[policy.id] : undefined, policy)
   const questions = questionsOf(template)
@@ -148,7 +153,14 @@ const offersIn = (handbook: Handbook, kept: ReadonlySet<string>): Offer[] => {
     const notes = Object.values(handbook.written ?? {}).filter((note) => note.by === by)
     // Only an improvement is an update: the release that wrote everything here would write it the same for the same answers and documents.
     const improved = notes.length === 0 || notes.some(({ of }) => of !== release)
-    const written = improved ? writes(handbook, template) : { policies: [], procedures: [], placing: { sections: [], chapter: '' } }
+    // What the group changed by hand is no improvement of the example's: a month that its questions read back, and write into all they wrote.
+    const reads = improved && 'starter' in template && template.starter.reads !== undefined
+    const answered = reads ? writes(handbook, template, true) : undefined
+    const asBefore = (kind: Kind, id: Id, was: string | undefined): boolean => {
+      const thing = answered?.[kind].find((one) => one.id === id)
+      return thing !== undefined && digestOfThing(thing) === was
+    }
+    const written = (improved && writes(handbook, template)) || { policies: [], procedures: [], placing: { sections: [], chapter: '' } }
     const things: Changed[] = []
     for (const [kind, next] of [...written.policies.map((thing) => ['policies', thing] as const), ...written.procedures.map((thing) => ['procedures', thing] as const)]) {
       const path = pathOf(kind, next.id)
@@ -167,7 +179,7 @@ const offersIn = (handbook: Handbook, kept: ReadonlySet<string>): Offer[] => {
       }
       const is = digestOfThing(now)
       // Nothing new: as it is, as it was written, or what they chose not to have.
-      if (would === is || would === was || kept.has(key)) continue
+      if (would === is || would === was || kept.has(key) || (was !== is && asBefore(kind, next.id, was))) continue
       things.push({ key, path, kind, id: next.id, title: next.title, now, next, edited: was === undefined ? 'unknown' : was === is ? 'no' : 'yes' })
     }
     // Nor what an organization like this is not asked: answering again would never have it.

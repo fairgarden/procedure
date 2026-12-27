@@ -132,7 +132,8 @@ interface Procedure {
   from?: Id
   setIn?: SetIn // the words that set it, where a document has them: its steps are how a program reads them
   // A routine it carries out: a schedule term of a policy, which says how often. It has no timing of its own, so
-  // that whoever adopted the policy sets how often, and whoever adopted this, how: leave trigger out.
+  // that whoever adopted the policy sets how often, and whoever adopted this, how: leave trigger out. A way to pay
+  // the dues is no routine: nobody carries it out.
   // assignedBy is who asks somebody to do it each time, where this says: the head of the committee that sees it
   // done does, where it does not.
   carriesOut?: { policy: Id; term: Id; assignedBy?: string }
@@ -281,6 +282,7 @@ type Term =
   | { id: Id; label: string; type: 'list'; value: { id: Id; label: string }[] }
   // A routine: how often something is done, and who sees that it is. {watering} reads "every day from May to October".
   // Its label says what is done: "Watering the beds". A procedure that says how names it in carriesOut.
+  // Or, in "how-the-dues-are-paid" alone, a way to pay the dues, which nobody carries out: "In parts over the season".
   | {
       id: Id
       label: string

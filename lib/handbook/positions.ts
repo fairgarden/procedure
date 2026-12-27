@@ -1,6 +1,6 @@
 import { boardName, bodyExists, executiveName, hasBoard, hasExecutive } from './bodies.ts'
 import { adHocRef, BOARD, committeeRef, EXECUTIVE, MEMBERSHIP, OFFICERS, type GroupRef } from '../groups.ts'
-import { idFrom, titleKey, type BodyRef, type Committee, type Handbook, type Id, type Position } from './model.ts'
+import { fitsAnId, idFrom, titleKey, type BodyRef, type Committee, type Handbook, type Id, type Position } from './model.ts'
 
 /**
  * From the roles another service says somebody has to the bodies they are on
@@ -46,7 +46,19 @@ const namedBy = ({ organization, positions, committees }: Named, roles: readonly
 const goesBy = (names: ReadonlySet<string>, name: string, { loosely }: Reading): boolean => names.has(nameOf(name)) || (loosely === true && names.has(idOf(name)))
 
 /** The Garden Committee is the committee called "Garden", too. */
-const bare = (name: Id): Id => name.replace(/-committee$/, '')
+const bare = (name: string): string => name.replace(/-committee$/, '')
+/** The id that something goes by now, whatever its own is: none for "2. Vorsitzender", which is not `vorsitzender`. */
+const idNow = (kept: Kept): string => bare((fitsAnId(calledNow(kept)) && nameOf(calledNow(kept))) || idOf(calledNow(kept)))
+
+/** Something else that goes by the name this one's id is. */
+const alsoCalled = ({ positions, committees }: Named, kept: Kept): Kept | undefined =>
+  [...Object.values(positions), ...Object.values(committees)].find((other) => other !== kept && idNow(other) === bare(kept.id))
+
+/** What goes by the name that this one had before, which is its id still: a Garden Committee, where the Records Committee was that. */
+export const calledAsItWas = (handbook: Named, kept: Kept): string | undefined => {
+  const other = idNow(kept) === bare(kept.id) ? undefined : alsoCalled(handbook, kept)
+  return other && calledNow(other)
+}
 
 /**
  * Whether one of these roles is this position, or being on this committee: by
@@ -55,9 +67,8 @@ const bare = (name: Id): Id => name.replace(/-committee$/, '')
  * it: a "Garden Committee" that is the Records Committee since is not whoever
  * is on the Garden Committee that came after it.
  */
-const isAmong = ({ positions, committees }: Named, names: ReadonlySet<string>, kept: Kept, reading: Reading): boolean =>
-  goesBy(names, calledNow(kept), reading) ||
-  (names.has(kept.id) && (reading.loosely || ![...Object.values(positions), ...Object.values(committees)].some((other) => other !== kept && bare(idOf(calledNow(other))) === bare(kept.id))))
+const isAmong = (handbook: Named, names: ReadonlySet<string>, kept: Kept, reading: Reading): boolean =>
+  goesBy(names, calledNow(kept), reading) || (names.has(kept.id) && (reading.loosely || !alsoCalled(handbook, kept)))
 
 export const positionsHeld = (handbook: Named, roles: readonly string[], reading: Reading = {}): Position[] => {
   const names = namedBy(handbook, roles, reading)
@@ -99,6 +110,18 @@ export const titledAlike = ({ positions }: Pick<Handbook, 'positions'>): Positio
   }
   return [...byName.values()].filter(({ length }) => length > 1)
 }
+
+/**
+ * What another service says somebody is, for whoever sets people up there:
+ * each by its name. Its id says nothing they need, and can be what something
+ * else is called by now. A group that is in no document goes by its id alone:
+ * `as` is that, where its name makes another.
+ */
+export const rolesThereAre = (handbook: Named, adHoc: readonly { id: Id; name: string }[]): { id: Id; name: string; as?: Id }[] => [
+  ...Object.values(handbook.positions).map(({ id, title }) => ({ id, name: title })),
+  ...Object.values(handbook.committees).map(({ id, name }) => ({ id, name })),
+  ...adHoc.map(({ id, name }) => (nameOf(name) === id ? { id, name } : { id, name, as: id })),
+]
 
 /** The positions on a body, in the order they were written. */
 export const positionsOn = ({ positions }: Pick<Handbook, 'positions'>, body: BodyRef): Position[] =>

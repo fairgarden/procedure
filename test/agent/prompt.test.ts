@@ -64,6 +64,14 @@ describe('the prompt for drafting', () => {
     expect(within(draftingPrompt(handbook, told, { draft, base: 'f00', current: handbook }), 'about')).toContain('the section "Who votes" is only text')
   })
 
+  it('says how the dues are paid is said, and that nobody carries it out', () => {
+    const handbook = written()
+    const prompt = draftingPrompt(handbook, told, { draft, base: 'f00', current: handbook })
+    expect(prompt).toContain('a statement, "how-the-dues-are-paid", with a "schedule" term for each way there is')
+    expect(prompt).toContain('good standing goes by the fact "dues-up-to-date"')
+    expect(prompt).toContain('a way to pay the dues, which nobody carries out')
+  })
+
   it('brings in what a group has on paper, adding nothing to it', () => {
     const prompt = draftingPrompt(emptyHandbook(), { today: '2026-12-17' }, { draft, base: 'f00', current: emptyHandbook(), importing: true })
     expect(prompt).toMatch(/^# Help me bring our bylaws into an app/)

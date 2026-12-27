@@ -56,7 +56,11 @@ describe('every template', () => {
   })
 
   it('changes both at once', () => {
-    const { dues } = handbook.policies
+    // Where nothing else says when they are paid, what the dues are says it.
+    const alone = emptyHandbook()
+    addStarter(alone, 'good-standing')
+    const { dues } = alone.policies
+    expect(policyText(handbook.policies.dues, { currency: 'USD' })).toMatch(/^Dues are \$20 a year for each member\./)
     expect(policyText(dues, { currency: 'USD' })).toMatch(/^Dues are \$20 a year for each member, paid in January\./)
     const changed = setTerms(dues, new Map([['amount', '35'], ['month', 'september'], ['nothing', '1']]))
     expect(policyText(changed, { currency: 'USD' })).toMatch(/^Dues are \$35 a year for each member, paid in September\./)
@@ -80,7 +84,7 @@ describe('a policy that goes by others', () => {
     expect(needsFor(links, 'electing-an-officer')).toEqual({
       policies: ['member-in-good-standing', 'who-may-serve', 'electing-an-officer'],
       needs: [
-        { fact: 'dues-paid', policy: 'member-in-good-standing', required: true },
+        { fact: 'dues-up-to-date', policy: 'member-in-good-standing', required: true },
         { fact: 'dues-waived', policy: 'member-in-good-standing', required: true },
         { fact: 'member-hours', policy: 'member-in-good-standing', required: true },
         { fact: 'served-two-terms', policy: 'who-may-serve', required: true },
@@ -95,16 +99,16 @@ describe('a policy that goes by others', () => {
 
   it('is answered all the way through, with why', async () => {
     const won = { 'candidate-votes': 9, 'votes-cast': 14, 'served-two-terms': false, 'holds-another-office': false, 'member-hours': 20 }
-    const yes = await asking('electing-an-officer', { ...won, 'dues-paid': true, 'dues-waived': false })
+    const yes = await asking('electing-an-officer', { ...won, 'dues-up-to-date': true, 'dues-waived': false })
     expect(yes.answer).toMatchObject({ allow: true, missing: [] })
-    const no = await asking('electing-an-officer', { ...won, 'dues-paid': false, 'dues-waived': false })
+    const no = await asking('electing-an-officer', { ...won, 'dues-up-to-date': false, 'dues-waived': false })
     expect(no.answer).toMatchObject({ allow: false, reasons: { 'may-serve': expect.any(String) } })
     expect(no.behind.map(({ policy, answer }) => [policy, answer.kind === 'permission' && answer.allow])).toEqual([
       ['member-in-good-standing', false],
       ['who-may-serve', false],
     ])
     // What is missing is what would have to be known, not what it decides.
-    expect((await asking('who-may-vote', {})).answer.missing).toContain('dues-paid')
+    expect((await asking('who-may-vote', {})).answer.missing).toContain('dues-up-to-date')
     expect((await asking('who-may-vote', {})).answer.missing).not.toContain('in-good-standing')
     // A service that knows the answer already can give it.
     expect((await asking('who-may-vote', { 'in-good-standing': true, 'time-since-joined': 12 })).answer).toMatchObject({ allow: true })
@@ -128,10 +132,10 @@ describe('a policy that goes by others', () => {
     // One evaluation, no answers passed along: what good standing and who may serve go by is enough.
     const evaluator = await tryWith(handbook, 'electing-an-officer')
     const won = { 'candidate-votes': 9, 'votes-cast': 14, 'served-two-terms': false, 'holds-another-office': false, 'member-hours': 20, 'dues-waived': false }
-    expect(evaluator.evaluate('electing-an-officer', { ...won, 'dues-paid': true })).toMatchObject({ allow: true, missing: [] })
-    expect(evaluator.evaluate('electing-an-officer', { ...won, 'dues-paid': false })).toMatchObject({ allow: false, missing: [] })
+    expect(evaluator.evaluate('electing-an-officer', { ...won, 'dues-up-to-date': true })).toMatchObject({ allow: true, missing: [] })
+    expect(evaluator.evaluate('electing-an-officer', { ...won, 'dues-up-to-date': false })).toMatchObject({ allow: false, missing: [] })
     // Told, it goes by what it was told; and without what the other needs, the fact is missing, as before.
-    expect(evaluator.evaluate('electing-an-officer', { ...won, 'dues-paid': false, 'candidate-may-serve': true })).toMatchObject({ allow: true })
+    expect(evaluator.evaluate('electing-an-officer', { ...won, 'dues-up-to-date': false, 'candidate-may-serve': true })).toMatchObject({ allow: true })
     expect(evaluator.evaluate('electing-an-officer', { 'candidate-votes': 9, 'votes-cast': 14 })).toMatchObject({ allow: false, missing: ['candidate-may-serve'] })
     // A choice says who would decide, and is never imported for a yes.
     expect(policyToRego(handbook.policies['paying-back'], regoOptions(handbook))).not.toContain('import data.handbook["maple-street-garden"].policies["who-approves-spending"]')
@@ -141,9 +145,9 @@ describe('a policy that goes by others', () => {
     const circle = structuredClone(handbook.policies)
     const [vote, standing] = [circle['who-may-vote'], circle['member-in-good-standing']]
     if (!decides(vote) || !decides(standing)) throw new Error('they decide')
-    const fact = standing.facts.find(({ id }) => id === 'dues-paid')!
+    const fact = standing.facts.find(({ id }) => id === 'dues-up-to-date')!
     if (fact.type === 'yes-no') fact.policy = 'who-may-vote'
-    expect(needsFor(linksIn(circle), 'who-may-vote').needs.map((need) => need.fact)).toContain('dues-paid')
+    expect(needsFor(linksIn(circle), 'who-may-vote').needs.map((need) => need.fact)).toContain('dues-up-to-date')
     // Nor do its rules, which import neither of the two, so that they can be compiled.
     const options = regoOptions({ organization: handbook.organization, policies: circle })
     expect(policyToRego(vote, options)).not.toContain('import data.handbook["maple-street-garden"].policies["member-in-good-standing"]')

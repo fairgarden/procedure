@@ -1,5 +1,5 @@
 import { budgetPolicy, budgetsOf, SPENDING_FROM_THE_BUDGET, yearOf } from './budget.ts'
-import { routinesOf, routinesPolicy, WHEN_ROUTINES_ARE_DONE } from './routines.ts'
+import { routinesOf, routinesPolicy, routineTermsOf, WHEN_ROUTINES_ARE_DONE } from './routines.ts'
 import { boardName, executiveName, hasBoard, hasExecutive, leadOf } from './bodies.ts'
 import { calling, MEMBERS, votersOf } from './calling.ts'
 import { capitalize, lowerFirst } from './english.ts'
@@ -197,8 +197,8 @@ const tasksOf = (handbook: Handbook): Task[] => {
       add(policy.id, policy.title, `policy:${policy.id}`, `whoever “${policy.title}” says`, from)
     }
     // Seeing that a routine is done: whoever the policy that sets it says, by the routine's own id.
-    for (const term of policy.terms ?? []) {
-      if (term.type !== 'schedule' || !term.by) continue
+    for (const term of routineTermsOf(policy)) {
+      if (!term.by) continue
       const authority = authorityIn(handbook, term.by)
       if (authority) add(term.id, `Sees that ${lowerFirst(term.label)} is done`, authority, term.by, from)
     }
