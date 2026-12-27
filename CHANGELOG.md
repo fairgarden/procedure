@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.1.0-alpha.10
+
 ## 0.1.0-alpha.9
 
 - The documents can say who may see the list of members (every member, members whose trial is over, or the officers and whoever is named), who keeps the record of dues, and, by a new item on the checklist, who checks somebody's name or address, puts it right and locks it. The other apps go by the answers ([#25](https://github.com/fairgarden/procedure/pull/25))
