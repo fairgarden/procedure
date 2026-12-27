@@ -2,6 +2,13 @@
 
 ## 0.1.0-alpha.9
 
+- The documents can say who may see the list of members (every member, members whose trial is over, or the officers and whoever is named), who keeps the record of dues, and, by a new item on the checklist, who checks somebody's name or address, puts it right and locks it. The other apps go by the answers ([#25](https://github.com/fairgarden/procedure/pull/25))
+- A legal name is a detail of its own, apart from the name somebody goes by. By the usual text, a service of somebody else's never has it ([#25](https://github.com/fairgarden/procedure/pull/25))
+- A policy that says who may do something also says whom the apps let do it. Where it names nobody there is, or two positions have one title, that is pointed out ([#25](https://github.com/fairgarden/procedure/pull/25))
+- Fixed: once a committee took another name, a draft of its own could wait for good for people to approve it. It now says that somebody has to be put on it by that name, and its head can be given the matching title ([#25](https://github.com/fairgarden/procedure/pull/25))
+- Fixed: a rule that names somebody who is no position and no committee no longer stops the documents from compiling ([#25](https://github.com/fairgarden/procedure/pull/25))
+- Fixed: titles in letters other than Latin were all taken for one ([#25](https://github.com/fairgarden/procedure/pull/25))
+
 ## 0.1.0-alpha.8
 
 - A draft's page leads with what it still takes before it can be adopted, and the one next step. Under that it has three tabs: Overview, Changes and History. Its settings are a page of their own ([#22](https://github.com/fairgarden/procedure/pull/22))

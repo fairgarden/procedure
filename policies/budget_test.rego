@@ -185,6 +185,15 @@ test_its_parts_and_its_year if {
 		with data.org.fairgarden.finances.policies["fiscal-year"].decision as from_july
 }
 
+test_a_fiscal_year_in_words_alone_says_nothing_of_the_year if {
+	every terms in [{}, {"starts-in": "may"}, {"starts-on": 1}] {
+		known := told.known with data.handbook as handbook
+			with data.org.fairgarden.finances.policies["fiscal-year"].decision as {"statement": "", "terms": terms}
+		known["has-every-part"]
+		not "covers-the-fiscal-year" in object.keys(known)
+	}
+}
+
 test_what_it_does_not_say_for_itself if {
 	seeds_alone := {"the-budget": {"terms": {
 		"fiscal-year": {"starts": "2025-05-01", "ends": "2026-04-30"},

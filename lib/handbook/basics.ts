@@ -370,10 +370,11 @@ export const buildBasic = (handbook: Handbook, basic: Basic, given: Answers): vo
   remember(handbook, basic.id, basic.questions, answers)
   if (basic.id === DIRECTORS && !handbook.organization.boardRun) rememberSeats(handbook, before)
   // What another answer wrote goes first: it is not the group's own, to be looked over once whoever votes is called something else.
-  drop(
-    handbook,
-    [...basic.policies, ...(basic.more ?? [])].filter((id) => !built.policies.some((policy) => policy.id === id))
-  )
+  const other = [...basic.policies, ...(basic.more ?? [])].filter((id) => !built.policies.some((policy) => policy.id === id))
+  const held = new Set(handbook.pnp.chapters.filter(({ policies }) => policies.some((id) => other.includes(id))).map(({ id }) => id))
+  drop(handbook, other)
+  // Nor a chapter that was there for that alone, and that nobody has said anything of.
+  handbook.pnp.chapters = handbook.pnp.chapters.filter(({ id, title: _title, policies, procedures, ...said }) => !held.has(id) || policies.length + procedures.length > 0 || Object.keys(said).length > 0)
   // Said again as it was asked, it is no other name than the one the organization goes by.
   const named = basic.questions.find((question) => question.kind === 'text' && question.named)?.id
   if (built.organization?.name && built.organization.name !== (named && asked?.[named])) handbook.organization.name = built.organization.name

@@ -40,9 +40,13 @@ export const templateOf = (handbook: Pick<Handbook, 'written'>, chapter: Pick<Ch
 export const keeperOf = ({ organization, committees }: Pick<Handbook, 'organization' | 'committees'>, { owner }: Pick<Chapter, 'owner'>): string | undefined =>
   (owner && Object.hasOwn(committees, owner) ? committees[owner].name : undefined) ?? (hasBoard(organization) ? boardName(organization) : organization.executive)
 
-/** A template's questions, with the committee whose work it most often is, of those the group has, as who runs it. */
-export const suiting = (handbook: Pick<Handbook, 'committees'>, questions: readonly Question[]): Question[] =>
+/** A template's questions, with the committee whose work it most often is, of those the group has, as who runs it; and an officer, where the group has nobody in the position it most often is. */
+export const suiting = (handbook: Pick<Handbook, 'committees' | 'positions'>, questions: readonly Question[]): Question[] =>
   questions.map((question): Question => {
+    if (question.kind === 'text' && question.held) {
+      const titles = Object.values(handbook.positions).map(({ title }) => title.trim().toLowerCase())
+      return titles.length > 0 && !titles.includes(question.held.toLowerCase()) ? { ...question, value: 'an officer' } : question
+    }
     if (question.kind !== 'text' || !question.suits) return question
     const id = question.suits.map((name) => committeeNamed(handbook, name)).find((found) => found !== undefined)
     return id === undefined ? question : { ...question, value: `the ${handbook.committees[id].name.replace(/^the\s+/i, '')}` }

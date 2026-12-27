@@ -7,7 +7,7 @@ import { Tag } from '@fairgarden/design/feedback/tag'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
 import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { isAsked, type Question } from '@fairgarden/procedure/lib/handbook/questions'
-import type { Who } from '@fairgarden/procedure/lib/handbook/who'
+import { onlySome, type Who } from '@fairgarden/procedure/lib/handbook/who'
 import { EditorForm, IntentButton, SaveButton } from '@fairgarden/procedure/lib/ui/EditorForm'
 import { ChecksField, RadioField, SelectField, TextField } from '@fairgarden/procedure/lib/ui/fields'
 import { Folded } from '@fairgarden/procedure/lib/ui/Folds'
@@ -136,7 +136,7 @@ function Answer({ question, currency, who, onPick }: { question: Question; curre
           most={question.most ?? (question.lines ? 4000 : 200)}
           lines={question.lines}
           example={question.example}
-          who={question.who && who}
+          who={question.who && who && question.some ? onlySome(who) : question.who && who}
           defaultValue={question.value}
         />
       )

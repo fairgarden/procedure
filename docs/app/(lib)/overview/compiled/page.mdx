@@ -176,6 +176,39 @@ given from an account is `sharing`; and who looks somebody over who asks to join
 what an applicant has done? The templates *Somebody asks to join* and *Accounts on our
 site* write those a group has not written yet.
 
+Five more are asked with somebody's `roles` and answered by procedure the same way, from
+what the documents say of who does what:
+
+| Standard | Told | Answered from | Where nothing answers |
+| --- | --- | --- | --- |
+| `membership…/member-list` | `roles`, `on-probation` | `list-readers`: `every-member`, `members-in-full`, or whoever it names | Every member sees the list |
+| `membership…/dues-keeping` | `roles` | `dues-keepers`: whoever it names | An officer keeps the record of dues |
+| `accounts…/verifying` | `roles`, `which-detail` | `checkers`: whoever it names | An officer checks a detail |
+| `accounts…/correcting` | `roles`, `which-detail`, `person-asked` | `corrections`: whoever it names, or `themselves` | An officer, once the person has asked |
+| `accounts…/locking` | `roles`, `which-detail` | `locks`: `locked` or not, and `checkers` | Nobody locks one |
+
+`which-detail` is `legal-name`, `preferred-name`, `address`, where they get mail, or
+`residence`, where they live. An officer may do whatever is left to somebody else, but not
+what is left to nobody. `locking` is asked before a lock is put on; whoever may verify a
+detail may lift one, so that none stays for good where a group stops locking. A service
+never lets somebody act on their own record, whatever is answered.
+
+These go by the words. “The secretary or the Credentialing Committee” is each of them,
+which the answer says as `any_of`; “the members of the Credentialing Committee” is that
+committee. Words that say more than who, as “the secretary, once two officers agree”, or
+that have anybody in them who is nobody here, as “the secretary or our greeter”, let in an
+officer and nobody else. An answer known by its id, as `every-member`, counts for as long as
+its words are the template's, in the group's own word for a member: `lib/handbook/left-to.ts`
+reads both. The checks refuse a draft that changed those words, and advise where a name is
+nobody's here. The policy's page, in a draft and in force, says whom the apps let in, from
+the answers its rule is written from. `applicants` and `apps` go by one name alone, as they
+did before, so that nobody may do more than when the documents were adopted.
+
+`sharing` is asked about a `legal-name` apart from the `profile`, which has the name
+somebody goes by. Documents that say which details are given, and were written before it was
+one of them, answer that `which-detail` is missing: it is given to nobody until the
+template's update is taken.
+
 The checks refuse a standard that does not exist, one filled twice, or by the
 wrong kind of policy, and advise where a policy that says it fills one reads a
 fact its service would never tell it.

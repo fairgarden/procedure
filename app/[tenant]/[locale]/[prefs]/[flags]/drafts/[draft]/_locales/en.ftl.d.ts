@@ -1566,6 +1566,16 @@ export interface Messages {
     group: string | number | NumberValue | Date | DateValue
   }>
   /**
+   * The same, where nobody is on it by the name it has now.
+   *
+   * ```ftl
+   * waits-vacant = It waits for somebody to be on { $group }.
+   * ```
+   */
+  WaitsVacant: Message<{
+    group: string | number | NumberValue | Date | DateValue
+  }>
+  /**
    * ```ftl
    * waits-meeting = There is nothing for you to do now. It waits for the meeting, and for an officer to write down how the vote went.
    * ```
@@ -2076,6 +2086,16 @@ export interface Messages {
    * ```
    */
   NeedAlone: Message<Record<never, never>>
+  /**
+   * Where a committee took another name, and nobody has been put on it by that one. { $group } is "the Records Committee".
+   *
+   * ```ftl
+   * need-vacant = Nobody is on { $group } by that name yet. Once somebody is, they can approve this.
+   * ```
+   */
+  NeedVacant: Message<{
+    group: string | number | NumberValue | Date | DateValue
+  }>
   /**
    * ```ftl
    * need-notice = { $days ->
@@ -5428,6 +5448,26 @@ export interface Messages {
    */
   CommitteeHeadNone: Message<Record<never, never>>
   /**
+   * Where a committee has taken another name, and its head's title is from the one before. { $title } is that title: “Garden Committee Head”.
+   *
+   * ```ftl
+   * committee-head-as-was = Its head is still called “{ $title }”, after the name it had.
+   * ```
+   */
+  CommitteeHeadAsWas: Message<{
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * The button beside that. { $title } is made from the name the committee has now.
+   *
+   * ```ftl
+   * committee-head-retitle = Call It “{ $title }”
+   * ```
+   */
+  CommitteeHeadRetitle: Message<{
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
    * ```ftl
    * committee-secretary = Does it have its own secretary?
    * ```
@@ -5671,6 +5711,43 @@ export interface Messages {
    * ```
    */
   ProblemPolicyPlacedTwice: Message<Record<never, never>>
+  /**
+   * { $what } is an answer as it says now, and { $before } what it said when it was written.
+   *
+   * ```ftl
+   * problem-answer-reworded = The words “{ $what }” were “{ $before }”, which is what the apps go by. Put those words back, or answer the questions it was written from again.
+   * ```
+   */
+  ProblemAnswerReworded: Message<{
+    before: string | number | NumberValue | Date | DateValue
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-answer-unknown = The apps cannot go by “{ $what }”. Answer the questions it was written from again.
+   * ```
+   */
+  ProblemAnswerUnknown: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * { $what } is whoever the policy names: “the clerk”.
+   *
+   * ```ftl
+   * problem-who-is-nobody = Nobody here is called “{ $what }”, so in the apps only an officer can do this. Name a position or a committee there is.
+   * ```
+   */
+  ProblemWhoIsNobody: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-who-is-several = The apps go by one name here, and “{ $what }” is more than one, so only an officer can do this. Name one position or committee.
+   * ```
+   */
+  ProblemWhoIsSeveral: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
   /**
    * ```ftl
    * problem-value-missing = It says { $what } where a value was meant to go, and has none called that.
@@ -6222,6 +6299,12 @@ export interface Messages {
    * ```
    */
   ProblemPositionOnNothing: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * problem-position-titled-alike = Another position has this title too. In the apps, a role of that name counts for both. Give one of them another title.
+   * ```
+   */
+  ProblemPositionTitledAlike: Message<Record<never, never>>
   /**
    * ```ftl
    * problem-committee-without-head = Nobody heads it. Its head chairs its meetings and keeps its minutes: name a position on it for that.

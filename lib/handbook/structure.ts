@@ -17,7 +17,9 @@ import { changedInRepository, inRepository, type KeptThing } from './repository.
 import { adviceFor, homesOf, usesOf, votesOutsideMeeting } from './placement.ts'
 import { namesFounders } from './readers.ts'
 import { routinesOf, scheduleOf } from './routines.ts'
-import { agreementNamed, LOOKED_AFTER, standardNamed, STANDARDS, standardsIn, untoldIn } from './standards.ts'
+import { leftToIn, leftToNobody } from './left-to.ts'
+import { titledAlike } from './positions.ts'
+import { agreementNamed, DUES_KEPT, LOOKED_AFTER, standardNamed, STANDARDS, standardsIn, untoldIn } from './standards.ts'
 
 /**
  * What is wrong with the documents before any rule is run: a rule with a
@@ -52,6 +54,10 @@ export const PROBLEMS = {
   'policy-unplaced': 'error',
   'policy-placed-twice': 'error',
   'policy-unused': 'advice',
+  'answer-reworded': 'error',
+  'answer-unknown': 'error',
+  'who-is-nobody': 'advice',
+  'who-is-several': 'advice',
   'value-missing': 'advice',
   'fact-unlabelled': 'error',
   'fact-without-choices': 'error',
@@ -111,6 +117,7 @@ export const PROBLEMS = {
   'position-untitled': 'error',
   'position-unknown-body': 'error',
   'position-on-nothing': 'advice',
+  'position-titled-alike': 'advice',
   'more-appointed-than-directors': 'error',
   'committee-without-head': 'advice',
   'committee-head-unknown': 'error',
@@ -150,6 +157,8 @@ export interface Problem {
   what?: string
   /** For two policies that disagree: who this one has decide, and who the other, by its title, does. See `overlaps.ts`. */
   disagrees?: { says: string; other: string; otherSays: string }
+  /** What an answer said before its words were changed. */
+  before?: string
 }
 
 type Found = Omit<Problem, 'level' | 'about'>
@@ -330,6 +339,11 @@ export const problemsIn = (handbook: Handbook): Problem[] => {
   // Nor does a step say who looks after an app: the app asks.
   const looked = standardsIn(handbook).get(LOOKED_AFTER)
   if (looked) goneBy.add(looked.id)
+  // Nor who keeps the record of dues, where no steps collect them.
+  const keeping = standardsIn(handbook).get(DUES_KEPT)
+  if (keeping) goneBy.add(keeping.id)
+  // Whom something is left to can be the board, and that says nothing of the board.
+  const left = leftToIn(handbook)
   const homes = homesOf(handbook)
   const sections = handbook.bylaws.articles.flatMap(({ sections }) => sections)
   const count = (id: Id) =>
@@ -347,7 +361,7 @@ export const problemsIn = (handbook: Handbook): Problem[] => {
       if (count(policy.id) > 1) add(about, [{ code: 'policy-placed-twice' }])
       if (theirs) continue
       // Which committees there are is for whoever creates them to say, wherever else they are governed; whom a group started with, for its founding agreement; and what somebody who wants to join is asked, for whoever asks them.
-      const advice = isList(policy, 'members') || isList(policy, 'board') || namesFounders(policy) || isForm(policy) ? undefined : adviceFor(policy, home.place)
+      const advice = isList(policy, 'members') || isList(policy, 'board') || namesFounders(policy) || isForm(policy) || left.has(policy.id) ? undefined : adviceFor(policy, home.place)
       if (advice) add(about, [{ code: advice.place === 'bylaws' ? 'belongs-in-bylaws' : 'belongs-in-pnp', what: advice.word }])
       // Only the bylaws can allow it, so there it is a decision, and anywhere else a slip.
       if (home.place === 'pnp' && votesOutsideMeeting(policy)) add(about, [{ code: 'votes-outside-meeting' }])
@@ -369,6 +383,9 @@ export const problemsIn = (handbook: Handbook): Problem[] => {
     if (position.on.length === 0) add(about, [{ code: 'position-on-nothing' }])
     if (position.on.some((body) => !bodyExists(handbook, body))) add(about, [{ code: 'position-unknown-body' }])
   }
+
+  // The first of them is where it is said, once: most often a committee took another name, and its head did not.
+  for (const [position] of titledAlike(handbook)) add({ kind: 'position', id: position.id }, [{ code: 'position-titled-alike' }])
 
   for (const committee of Object.values(handbook.committees)) {
     const about: Subject = { kind: 'committee', id: committee.id }
@@ -470,6 +487,9 @@ export const problemsIn = (handbook: Handbook): Problem[] => {
     if (!numbers) add(about, [{ code: 'bylaws-changes-unread' }])
     else if (!said || !sameChanges(said, handbook.bylaws.changes)) add(about, [{ code: 'bylaws-changes-differ' }])
   }
+
+  // What an app lets somebody do goes by what an answer says: as it was written, and as whoever it names is called here.
+  for (const { policy, ...problem } of leftToNobody(handbook)) add({ kind: 'policy', id: policy }, [problem])
 
   // A standard is filled by one policy of the kind it asks for, which reads what the services tell it.
   for (const policy of Object.values(handbook.policies)) {

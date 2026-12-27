@@ -72,6 +72,13 @@ updates-underway = They are being looked over in the draft “{ $title }”.
 updates-underway-see = See the Draft
 updates-reading-note = An officer, or anyone on a committee or in another group, can look these over.
 updates-none = Nothing your documents were written from has been improved since.
+# Above policies that leave something to somebody who is no position and no committee, or not any more.
+nobody-title = Who does this is nobody here
+nobody-about = A position or a committee took another name, or there never was one. Until each of these names one there is, only an officer can do it in the apps.
+# { $what } is whoever the policy names: “the clerk”.
+nobody-one = It says “{ $what }”.
+alike-title = Two positions with one title
+alike-about = In the apps, a role of that name counts for both. Give one of them another title in a draft.
 inconsistencies-title = Inconsistencies to resolve
 inconsistencies-lede = Places where your documents disagree with themselves, or say too little to be applied the same way twice. Until one is resolved, your policies keep to the reading noted under it. To resolve one, change the words in a draft so that they agree: only a draft your group agrees to changes what is in force.
 inconsistencies-none = Nothing to resolve. Nobody has noted anywhere your documents disagree with themselves.
@@ -493,6 +500,20 @@ not-used = No procedure uses it yet.
 contents = Contents
 # A table of what "a third of the members" comes to, for groups of a few sizes.
 in-numbers = What that comes to in groups of different sizes
+# Under a policy that says who may do something: whom the apps let do it, as they read its words. { $who } is a list: “the Secretary, everybody on the Events Committee, and any officer”.
+in-the-apps = In the apps: { $who }.
+# The same, where it has more than one answer. { $answer } is one of them, in its own words: “nobody but them”.
+in-the-apps-answer = In the apps, for “{ $answer }”: { $who }.
+# The same, for what is locked once it is checked, as an address is.
+in-the-apps-locks = In the apps, it is locked by { $who }.
+in-the-apps-position = the { $title }
+in-the-apps-body = everybody on the { $name }
+in-the-apps-officer = any officer
+# { $one } is what one of the members is called here: “resident”.
+in-the-apps-everybody = every { $one }
+in-the-apps-in-full = every { $one } whose trial is over
+in-the-apps-theirs = nobody but whoever it is about
+in-the-apps-nobody = nobody
 out-of = Out of
 how-bylaws-change = How these bylaws change
 how-pnp-changes = How this document changes

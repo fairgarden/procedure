@@ -266,7 +266,7 @@ export default async function StructurePage({ params }: PageProps) {
         </Section>
       ) : null}
       {known.length > 0 ? (
-        <Section>
+        <Section id="names">
           <Folded title={<Locale.KnownAsTitle />}>
             <Note>
               <Locale.StructureWho />

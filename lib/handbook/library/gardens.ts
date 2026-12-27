@@ -3,6 +3,7 @@ import { LIST_CHAPTER } from '../limits.ts'
 import { idFrom, type ChoicePolicy, type Policy, type StatementPolicy } from '../model.ts'
 import type { Starter } from '../starters.ts'
 import { asked } from './asked.ts'
+import { DUES_KEPT_BY, recordOfDues, WHO_KEEPS_IT } from './dues-kept.ts'
 import { HOUR, IN_SEASON, MEMBERS_PRESENT, MEMBERS_VOTED, MISSED_IN_A_ROW, VOTES_FOR, VOTING_MEMBERS } from './facts.ts'
 import { all, among, answer, answeredBy, atLeast, atMost, choice, count, duration, fails, holds, lessThan, share, yesNo } from './helpers.ts'
 import { days as daysTerm, either, listOf, numberOf, sum, words } from './terms.ts'
@@ -762,16 +763,20 @@ const DUES: Starter = asked({
   id: 'dues-each-year',
   stage: 'running',
   title: 'Collecting the dues',
-  description: 'When dues are collected each year, how long a newcomer has before theirs are due, and what someone joining late in the season pays.',
+  description: 'When dues are collected each year, how long a newcomer has before theirs are due, what someone joining late in the season pays, and who keeps the record of who has paid.',
   topic: 'money',
   chapter: 'Dues',
+  // Where the documents say already whose it is, what they say stays.
+  shares: [DUES_KEPT_BY],
   questions: [
     { id: 'month', kind: 'text', label: 'In which month are dues collected?', value: 'March' },
     { id: 'grace', kind: 'number', label: 'How long after joining are a newcomer’s dues due?', unit: 'days', min: 1, max: 180, value: 30 },
     { id: 'season', kind: 'text', label: 'Joining when does a newcomer pay full dues, rather than half?', value: 'between March and September' },
+    { ...WHO_KEEPS_IT, label: 'Who collects the dues, and keeps the record of who has paid?', note: `${WHO_KEEPS_IT.note} Where your documents say whose the record is already, what they say stays.` },
   ],
   fill(answers) {
     const month = phrase(answers.text('month'))
+    const whoKeepsIt = capitalize(phrase(answers.text(WHO_KEEPS_IT.id)))
     const grace = answers.number('grace')
     const season = phrase(answers.text('season'))
     return {
@@ -783,13 +788,15 @@ const DUES: Starter = asked({
           trigger: `${capitalize(month)}, or someone joins`,
           outcome: 'Every member has paid, or arranged to',
           steps: [
-            { id: 'collect', actor: 'The treasurer', action: `collects every member’s dues in ${month}`, policies: [{ policy: 'collecting-dues', otherwise: 'Agree another time with them.' }] },
-            { id: 'newcomer', actor: 'The treasurer', action: 'collects a newcomer’s dues once they are due', policies: [{ policy: 'when-dues-are-due', otherwise: 'Wait until they are due.' }] },
-            { id: 'how-much', actor: 'The treasurer', action: 'tells the newcomer how much they pay', policies: [{ policy: 'what-a-newcomer-pays' }] },
+            { id: 'collect', actor: whoKeepsIt, action: `collects every member’s dues in ${month}`, policies: [{ policy: 'collecting-dues', otherwise: 'Agree another time with them.' }] },
+            { id: 'newcomer', actor: whoKeepsIt, action: 'collects a newcomer’s dues once they are due', policies: [{ policy: 'when-dues-are-due', otherwise: 'Wait until they are due.' }] },
+            { id: 'how-much', actor: whoKeepsIt, action: 'tells the newcomer how much they pay', policies: [{ policy: 'what-a-newcomer-pays' }] },
+            { id: 'record', actor: whoKeepsIt, action: 'writes down who has paid, and shows it to nobody but the member it is about', policies: [{ policy: DUES_KEPT_BY }] },
           ],
         },
       ],
       policies: [
+        recordOfDues(answers.text(WHO_KEEPS_IT.id)),
         permission(
           { id: 'collecting-dues', title: 'Collecting dues', topic: 'money', purpose: 'Dues come in at the start of the season, when memberships are renewed.', subject: 'A member’s dues', verb: 'are', action: 'collected as they should be' },
           [

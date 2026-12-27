@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { db, type Executor } from './db.ts'
-import type { Roster } from './handbook/approval.ts'
+import type { Roster, Seated } from './handbook/approval.ts'
 import type { Id } from './handbook/model.ts'
 import { handbookAt, inForce, latestAdoption } from './documents.ts'
 import { idFrom, type Position } from './handbook/model.ts'
@@ -135,19 +135,26 @@ export const everyoneAssigned = async (tenant: string): Promise<Person[]> => (aw
 export const rosterOf = async (tenant: string, executor?: Executor): Promise<Roster> => {
   const database = executor ?? (await db())
   const { handbook, adHoc } = await structureOf(tenant, database)
-  const [officers, lead, board] = [new Set<string>(), new Set<string>(), new Set<string>()]
-  const byCommittee = new Map<Id, Set<string>>()
-  for (const person of await database.select().from(people).where(assigned(tenant))) {
-    for (const group of bodiesOf(handbook, adHoc, person)) {
-      if (group === OFFICERS) officers.add(person.sub)
-      if (group === EXECUTIVE || group === BOARD) lead.add(person.sub)
-      if (group === BOARD) board.add(person.sub)
-      const committee = committeeIn(group)
-      if (committee) byCommittee.set(committee, (byCommittee.get(committee) ?? new Set()).add(person.sub))
+  const everyone = await database.select().from(people).where(assigned(tenant))
+  const seated = (reading?: { loosely: true }) => {
+    const [officers, lead, board] = [new Set<string>(), new Set<string>(), new Set<string>()]
+    const byCommittee = new Map<Id, Set<string>>()
+    for (const person of everyone) {
+      for (const group of bodiesOf(handbook, adHoc, person, reading)) {
+        if (group === OFFICERS) officers.add(person.sub)
+        if (group === EXECUTIVE || group === BOARD) lead.add(person.sub)
+        if (group === BOARD) board.add(person.sub)
+        const committee = committeeIn(group)
+        if (committee) byCommittee.set(committee, (byCommittee.get(committee) ?? new Set()).add(person.sub))
+      }
     }
+    return { officers, lead, board, seats: byCommittee }
   }
-  // A board nobody sits on yet: the officers stand in, or nothing could be adopted to seat one.
-  return { lead: lead.size > 0 ? lead : officers, board, seats: byCommittee }
+  const [now, loosely] = [seated(), seated({ loosely: true })]
+  // A board nobody sits on yet: the officers stand in, or nothing could be adopted to seat one. Not where somebody does by a name that is another's since: see `Roster`.
+  const led = loosely.lead.size > 0
+  const standingIn = ({ officers, lead, ...rest }: typeof now): Seated => ({ ...rest, lead: led ? lead : officers })
+  return { ...standingIn(now), loosely: standingIn(loosely) }
 }
 
 /**

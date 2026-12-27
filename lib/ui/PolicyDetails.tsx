@@ -21,6 +21,7 @@ import { Citation } from './Citation'
 import { ruleTrail } from './crumbs'
 import { Fold, Folds } from './Folds'
 import { InNumbers } from './InNumbers'
+import { InTheApps } from './InTheApps'
 import { Item, Items } from './Items'
 import { Note, Page, Section, Stack } from './Page'
 import { PolicyText, Prose } from './PolicyText'
@@ -53,6 +54,7 @@ export async function PolicyDetails({
   simulation,
   id,
   marks,
+  locale,
   from = '',
   theirs,
   action,
@@ -65,6 +67,8 @@ export async function PolicyDetails({
   id: Id
   /** Beside where it is: whose it is, where that is not plain. */
   marks?: ReactNode
+  /** Of the page. */
+  locale?: string
   /** Where the documents it is in are read, before `/policies`. */
   from?: string
   /** Whose they are, where they are another organization's. */
@@ -138,6 +142,8 @@ export async function PolicyDetails({
       ) : (
         <PolicyText policy={policy} currency={currency} />
       )}
+      {/* Another organization's apps are not these. */}
+      {theirs ? null : <InTheApps handbook={handbook} id={id} locale={locale} />}
       <InNumbers policy={policy} />
       {beside.length > 0 ? (
         <Section title={<Locale.AlsoRead />}>

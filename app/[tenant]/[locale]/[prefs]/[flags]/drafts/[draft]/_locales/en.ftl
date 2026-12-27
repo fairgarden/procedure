@@ -321,6 +321,8 @@ next-consent-go = Write It Down
 next-take-back = Nothing is left in it for anybody to agree to. Take it out of review, and go on with it when there is something to change.
 # Where there is nothing for somebody to do: whom it waits for. { $group } is such as “the executive committee”.
 waits-approval = There is nothing for you to do now. It waits for { $group }.
+# The same, where nobody is on it by the name it has now.
+waits-vacant = It waits for somebody to be on { $group }.
 waits-meeting = There is nothing for you to do now. It waits for the meeting, and for an officer to write down how the vote went.
 # The same.
 waits-vote-over = There is nothing for you to do now. It was not voted down, but that vote does not count, for the reason above. It waits to be voted on again, and for an officer to write down how that went.
@@ -424,6 +426,8 @@ need-approvals = { $needed ->
   }
 need-approvals-given = { $given } of { $needed }
 need-alone = There is nobody else to ask yet, so its author's counts.
+# Where a committee took another name, and nobody has been put on it by that one. { $group } is "the Records Committee".
+need-vacant = Nobody is on { $group } by that name yet. Once somebody is, they can approve this.
 need-notice = { $days ->
     [one] { $days } day in front of everyone who votes
    *[other] { $days } days in front of everyone who votes
@@ -1068,6 +1072,10 @@ committee-handles-note = A line for each: booking the hall, keeping the tool she
 committee-head = Who heads it?
 committee-head-note = Chairs its meetings, and keeps its minutes unless it has a secretary of its own. One of the positions that sit on it.
 committee-head-none = Nobody yet
+# Where a committee has taken another name, and its head's title is from the one before. { $title } is that title: “Garden Committee Head”.
+committee-head-as-was = Its head is still called “{ $title }”, after the name it had.
+# The button beside that. { $title } is made from the name the committee has now.
+committee-head-retitle = Call It “{ $title }”
 committee-secretary = Does it have its own secretary?
 committee-secretary-note = A large committee can name one to keep its minutes, so its head only chairs.
 committee-secretary-none = No: its head keeps the minutes
@@ -1114,6 +1122,12 @@ problem-policy-unfinished-sentence = Its sentence is not finished.
 problem-policy-empty = It does not say anything yet.
 problem-policy-unplaced = It is in no chapter, and in no article of the bylaws.
 problem-policy-placed-twice = It is in more than one place.
+# { $what } is an answer as it says now, and { $before } what it said when it was written.
+problem-answer-reworded = The words “{ $what }” were “{ $before }”, which is what the apps go by. Put those words back, or answer the questions it was written from again.
+problem-answer-unknown = The apps cannot go by “{ $what }”. Answer the questions it was written from again.
+# { $what } is whoever the policy names: “the clerk”.
+problem-who-is-nobody = Nobody here is called “{ $what }”, so in the apps only an officer can do this. Name a position or a committee there is.
+problem-who-is-several = The apps go by one name here, and “{ $what }” is more than one, so only an officer can do this. Name one position or committee.
 problem-value-missing = It says { $what } where a value was meant to go, and has none called that.
 problem-policy-unused = No step of a procedure uses it.
 problem-fact-unlabelled = One of its questions has no words yet.
@@ -1201,6 +1215,7 @@ problem-step-no-otherwise = Step { $what } does not say what happens when the an
 problem-position-untitled = It needs a title.
 problem-position-unknown-body = It sits on a board or a committee that is gone.
 problem-position-on-nothing = It sits on nothing, so whoever holds it can do nothing here.
+problem-position-titled-alike = Another position has this title too. In the apps, a role of that name counts for both. Give one of them another title.
 problem-committee-without-head = Nobody heads it. Its head chairs its meetings and keeps its minutes: name a position on it for that.
 problem-more-appointed-than-directors = Another organization appoints as many directors as there can be, or more: there are { $what } at most. Change either number, or say that it appoints all of them.
 problem-committee-head-unknown = Its head or its secretary, { $what }, is no position on it. The two are different positions, each sitting on the committee.

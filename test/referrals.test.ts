@@ -102,4 +102,29 @@ describe('a change that one committee refers to another', () => {
     const other = await drafts.createDraft(TENANT, 'ana', { title: 'The budget' })
     await expect(referrals.refer(TENANT, other.id, 'eli', { from: 'events-committee', to: 'programs-committee' })).rejects.toEqual(refused)
   })
+
+  it('is nobody else’s to refer or approve, once a committee took another name and a new one has its old one', async () => {
+    const { addCommittee } = await import('@fairgarden/procedure/lib/forms/outline')
+    await signIn('eve', ['Events Committee Head'])
+    const renaming = await drafts.createDraft(TENANT, 'ana', { title: 'Another name for it' })
+    await drafts.editDraft(TENANT, renaming.id, 'ana', (handbook) => {
+      handbook.committees['events-committee'].name = 'Concerts Committee'
+      handbook.positions['events-committee-head'].title = 'Concerts Committee Head'
+      addCommittee(handbook, 'Events Committee')
+    })
+    await drafts.promote(TENANT, renaming.id, 'ana')
+    await signIn('cy', ['Concerts Committee'])
+
+    // Whoever is on the Events Committee is on the new one, and heads that.
+    expect(await people.standingOf(TENANT, 'eli')).toMatchObject({ committees: ['events-committee-2'] })
+    expect((await people.standingOf(TENANT, 'eve')).positions.map(({ id }) => id)).toEqual(['events-committee-head-2'])
+    const roster = await people.rosterOf(TENANT)
+    expect([...roster.seats.get('events-committee')!]).toEqual(['cy'])
+    // The other has nobody who heads it now: that does not make it for anybody on it to refer.
+    const { id } = await drafts.createDraft(TENANT, 'cy', { title: 'A choir' })
+    await expect(referrals.refer(TENANT, id, 'cy', { from: 'events-committee', to: 'programs-committee' })).rejects.toEqual(refused)
+    await signIn('cy', ['Concerts Committee Head'])
+    await referrals.refer(TENANT, id, 'cy', { from: 'events-committee', to: 'programs-committee' })
+    expect((await found(id)).referrals).toHaveLength(1)
+  })
 })

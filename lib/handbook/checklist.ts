@@ -24,7 +24,7 @@ import { homesOf, inOrder, type Place } from './placement.ts'
 import { answeredAs, forThem, saidFor, saidNow, type Answers, type Question } from './questions.ts'
 import { readBack } from './readback.ts'
 import { buildStarter, isAdded, readersWritten, saidAs, STARTERS, writtenByStarter, type Starter } from './starters.ts'
-import { STANDARDS } from './standards.ts'
+import { STANDARDS, standardsIn } from './standards.ts'
 import type { Candidate } from './suggest.ts'
 
 /**
@@ -118,12 +118,20 @@ const theirNameIn = (handbook: Handbook): string => {
   return parents.length === 1 ? parents[0].name : ''
 }
 
+/** What a policy that fills a standard says, where it always says the same. */
+const saidIn = (handbook: Handbook, standard: string): string | undefined => {
+  const policy = standardsIn(handbook).get(standard)
+  return policy?.kind === 'choice' && policy.cases.length === 0 ? policy.outcomes.find(({ id }) => id === policy.otherwise)?.label.trim() : undefined
+}
+
 /** With the usual answers of a group like this one: its own name where that is asked for, and nothing about growing for one that says it grows nothing. */
 const fitting = (handbook: Handbook, questions: readonly Question[]): Question[] => {
   const about = aboutOf(handbook)
   const { name } = handbook.organization
   return suiting(handbook, forThem(handbook, questions)).map((question): Question => {
     if (question.kind === 'text' && question.named) return name ? { ...question, value: name } : question
+    const already = question.kind === 'text' && question.saidBy ? saidIn(handbook, question.saidBy) : undefined
+    if (already) return { ...question, value: already } as Question
     if (question.kind === 'text' && question.theirs) return { ...question, value: theirNameIn(handbook) }
     if (!about || about.includes('grows') || !('elsewhere' in question) || question.elsewhere === undefined) return question
     return { ...question, value: question.elsewhere } as Question
@@ -153,6 +161,7 @@ const PROCEDURES: readonly ({ starter: Id; milestone: MilestoneId } & Pick<Item,
   { id: 'holding-a-meeting', milestone: 'sharing', title: 'Holding a meeting', asks: 'What happens, from the notice to the minutes?', starter: 'monthly-meeting', prompts: ['Who sends the notice, and when?', 'How is something put on the agenda?', 'How are votes counted, and who writes them down?', 'Who gets the minutes?'] },
   { id: 'welcoming-a-member', milestone: 'sharing', title: 'Welcoming a new member', asks: 'What happens between somebody asking to join and being a member?', starter: 'who-belongs', prompts: ['Who answers somebody who asks?', 'What do they do first?', 'Who decides, and when?', 'What happens on their first day?'] },
   { id: MEMBERSHIP_APPLICATION, milestone: 'growing', title: 'Your membership application', asks: 'What do you ask somebody who wants to join, and what do they agree to?', why: 'Without one, everybody is asked something else, and nobody is told what is expected of them until they are in.', starter: WRITING_THE_APPLICATION, prompts: ['What do you want to know about them?', 'What do they have to agree to?', 'What about somebody who cannot agree to all of it?'], members: true },
+  { id: 'checking-details', milestone: 'growing', title: 'Checking somebody’s details', asks: 'Who sees to it that a name or an address is right, and how?', why: 'Sooner or later the group has to rely on one: to make out a check to a legal name, to send a letter that has to arrive, or to print a name tag. If nobody has said who checks it, either nobody does, or somebody asks for more than they need.', starter: 'checking-somebodys-details', prompts: ['Who checks them: the secretary, or a committee?', 'How is a legal name checked, and how is an address?', 'What is said to them, and what is never kept?', 'Can whoever checks a detail change it, or lock it?'] },
   { id: 'holding-an-election', milestone: 'growing', title: 'Holding an election', asks: 'How do people stand, and how are the votes counted?', starter: 'officers', prompts: ['How is somebody nominated?', 'Who counts?', 'What happens in a tie?', 'When do they start?'] },
   { id: 'spending', milestone: 'sharing', title: 'Spending money', asks: 'Who says yes to a purchase, and how is it paid?', starter: 'spending-money', prompts: ['Who is asked first?', 'Up to how much can one person say yes?', 'Where does the receipt go?'] },
   { id: 'adopting-a-budget', milestone: 'sharing', title: 'Adopting a budget', asks: 'What does the group expect to take in and spend this year, and who may spend each part?', starter: 'budget', prompts: ['What comes in, and from where?', 'What is spent, on what kinds of thing?', 'Which lines are given to a committee, an officer or a task force to spend?', 'Why each line is there, and why so much'] },
@@ -190,7 +199,7 @@ const PROCEDURES: readonly ({ starter: Id; milestone: MilestoneId } & Pick<Item,
   { id: 'signing-contracts', milestone: 'outside', title: 'Signing a contract', asks: 'Who can sign the group up to something, for how much and how long?', starter: 'signing-a-contract', prompts: ['Who can sign alone, and up to how much?', 'Who reads it first?', 'How may it be sent to the other side?'], known: true },
   { id: 'looking-after-our-apps', milestone: 'lasting', title: 'Who looks after our apps', asks: 'Who can change how people join, sign in, or read these documents?', starter: 'looking-after-our-apps', prompts: ['Who looks after each?', 'Who agrees to a change?'], known: true },
   { id: 'speaking-up', milestone: 'caring', title: 'Reporting something serious', asks: 'Who is told when money is missing, or the law is being broken?', starter: 'something-serious', prompts: ['Who do they tell?', 'And if it is about that person?'], known: true },
-  { id: 'peoples-details', milestone: 'lasting', title: 'What we know about people', asks: 'Who sees it, and what happens if it gets out?', starter: 'what-we-know-about-people', prompts: ['When may it be passed on?', 'Who is told if it gets out?'], known: true },
+  { id: 'peoples-details', milestone: 'lasting', title: 'What we know about people', asks: 'Who may see the list of members, and what happens if something about somebody gets out?', starter: 'what-we-know-about-people', prompts: ['Who may see the list of members?', 'When may it be passed on?', 'Who is told if it gets out?'], known: true },
   { id: 'looking-over-policies', milestone: 'lasting', title: 'Looking over our policies', asks: 'How often is each one read again, and by whom?', starter: 'looking-over-our-policies', prompts: ['How often?', 'Who sees that it happens?'], known: true },
 ]
 

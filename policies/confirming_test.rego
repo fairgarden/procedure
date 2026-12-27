@@ -91,6 +91,19 @@ test_somebody_on_the_committee_by_their_position_may if {
 		with input as maple(["greeter"])
 }
 
+# "Our greeter", who holds no position the documents have, and is no committee.
+test_an_officer_may_where_it_is_left_to_somebody_who_is_no_role_here if {
+	nobody_here := {"decision": {"outcome": "whoever", "label": "our greeter", "missing": []}}
+	confirming.decision.allow with data.handbook as handbook
+		with data.org.fairgarden.membership.policies.applicants as nobody_here
+		with input as maple(["President"])
+	answer := confirming.decision with data.handbook as handbook
+		with data.org.fairgarden.membership.policies.applicants as nobody_here
+		with input as maple(["our greeter"])
+	not answer.allow
+	object.keys(answer.reasons) == {"not-theirs"}
+}
+
 test_another_tenants_officer_and_a_parents_are_none_here if {
 	not confirming.decision.allow with data.handbook as handbook with input as maple(["caretaker"])
 	not confirming.decision.allow with data.handbook as handbook with input as maple(["executive-director"])

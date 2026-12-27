@@ -14,7 +14,8 @@ import './handbook/fixtures.ts'
  */
 
 /** What a group still has to say for itself: which committee looks after each chapter, and its time zone. */
-const ALLOWED_ADVICE = new Set(['chapter-unowned', 'organization-without-time-zone'])
+/** And, for answers at random, that somebody they name is nobody here. */
+const ALLOWED_ADVICE = new Set(['chapter-unowned', 'organization-without-time-zone', 'who-is-nobody'])
 
 type Given = Record<string, unknown>
 

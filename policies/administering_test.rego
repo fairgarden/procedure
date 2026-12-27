@@ -49,6 +49,19 @@ test_whoever_looks_after_it_may if {
 		with input as asking(roles)
 }
 
+# "Our webmaster", who holds no position the documents have, and is no committee.
+test_an_officer_may_where_it_is_left_to_somebody_who_is_no_role_here if {
+	nobody_here := {"decision": {"outcome": "whoever", "label": "our webmaster", "missing": []}}
+	administering.decision.allow with data.handbook as handbook
+		with data.org.fairgarden.procedure.policies.apps as nobody_here
+		with input as asking(["President"])
+	answer := administering.decision with data.handbook as handbook
+		with data.org.fairgarden.procedure.policies.apps as nobody_here
+		with input as asking(["our webmaster"])
+	not answer.allow
+	object.keys(answer.reasons) == {"not-theirs"}
+}
+
 test_somebody_on_the_committee_by_their_position_may if {
 	administering.decision.allow with data.handbook as handbook
 		with data.org.fairgarden.procedure.policies.apps as left_to("committee:membership")

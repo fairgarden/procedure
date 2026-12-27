@@ -3,6 +3,7 @@ import { routinesOf, routinesPolicy, WHEN_ROUTINES_ARE_DONE } from './routines.t
 import { boardName, executiveName, hasBoard, hasExecutive, leadOf } from './bodies.ts'
 import { calling, MEMBERS, votersOf } from './calling.ts'
 import { capitalize, lowerFirst } from './english.ts'
+import { withWhoever } from './left-to.ts'
 import { answer } from './library/helpers.ts'
 import { idFrom, saysWhatIs, type Authority, type ChoiceExample, type ChoicePolicy, type Committee, type Handbook, type Id, type Policy, type Position } from './model.ts'
 
@@ -52,9 +53,12 @@ export const authorityIn = (handbook: Pick<Handbook, 'organization' | 'positions
   if (hasExecutive(organization) && named === key(executiveName(organization))) return 'executive'
   if (/^officers?$/.test(named)) return 'officers'
   if (organization.boardRun && named === 'board') return 'membership'
-  // "The members", whatever they are called here, and where they are to do it.
-  return /^the members(?= |$)(?! (of|who|hearing|running)\b)/i.test(calling(votersOf(organization), MEMBERS)(words.trim())) ? 'membership' : undefined
+  // "The members", whatever they are called here, and where or when they are to do it. "The members with a key" are only some of them.
+  return ALL_OF_THEM.test(calling(votersOf(organization), MEMBERS)(words.trim())) ? 'membership' : undefined
 }
+
+const ALL_OF_THEM =
+  /^the members(?:,? (?:present|voting|together))?(?:,? by (?:an? )?(?:[\w’'-]+ ){0,3}(?:vote|majority|consensus))?(?:,? (?:at|in|during) (?:an?|the|any|their|its|our|each|every|one)(?: [\w’'-]+){0,3} (?:meeting|assembly|session|election)s?)?(?:,? (?:once a|twice a|every|each) (?:week|month|quarter|season|year|spring|summer|fall|autumn|winter))?$/i
 
 const PART = '(?<part>chair|chairperson|chairman|chairwoman|chair person|head|secretary)'
 const OF_COMMITTEE = new RegExp(`^${PART} of (?:the )?(?<committee>.+)$`)
@@ -257,18 +261,22 @@ const stepsOf = (handbook: Handbook) => {
  * task is. Nothing is kept of it: it is worked out from what is.
  */
 export const policiesOf = (handbook: Handbook): Record<Id, Policy> => {
+  // Where an app lets somebody do something by what an answer says, each of whoever that names.
+  const whoever = withWhoever(handbook)
   const policies: Record<Id, Policy> = Object.fromEntries(
     Object.entries(handbook.policies).map(([id, policy]) => [
       id,
-      policy.kind === 'choice'
-        ? {
-            ...policy,
-            outcomes: policy.outcomes.map((outcome) => {
-              const authority = authorityIn(handbook, outcome.label)
-              return authority ? { ...outcome, authority } : outcome
-            }),
-          }
-        : policy,
+      policy.kind === 'choice' && whoever.has(id)
+        ? { ...policy, outcomes: whoever.get(id)! }
+        : policy.kind === 'choice'
+          ? {
+              ...policy,
+              outcomes: policy.outcomes.map((outcome) => {
+                const authority = authorityIn(handbook, outcome.label)
+                return authority ? { ...outcome, authority } : outcome
+              }),
+            }
+          : policy,
     ])
   )
   const tasks = tasksOf(handbook)

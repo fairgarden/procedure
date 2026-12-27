@@ -28,7 +28,8 @@ export const refersFor = async (tenant: string, { committees }: Handbook, standi
   const others = theirs.filter((id) => committees[id].head !== undefined && !heads.has(committees[id].head!))
   if (others.length === 0) return theirs
   const { handbook } = await inForce(tenant)
-  const held = new Set((await everyoneAssigned(tenant)).flatMap(({ roles }) => positionsHeld(handbook, roles).map(({ id }) => id)))
+  // Loosely: somebody whose role is an old name of that position is not its holder, and that does not make it everybody else's to do.
+  const held = new Set((await everyoneAssigned(tenant)).flatMap(({ roles }) => positionsHeld(handbook, roles, { loosely: true }).map(({ id }) => id)))
   return theirs.filter((id) => !others.includes(id) || !held.has(committees[id].head!))
 }
 

@@ -274,6 +274,12 @@ export const STANDARDS: readonly Standard[] = [
   // Asked as somebody applies: who sees to it, and what they are at first. Whether somebody may is worked out from the first, by their role: see policies/applicants.rego.
   standard('membership', 'applicants', 'Who looks over somebody who wants to join', 'choice', {}, { usual: 'who-looks-over-an-applicant' }),
   standard('membership', 'confirming', 'Who may welcome somebody who asks to join', 'permission', { roles: choice }),
+  // The list of members: whom the documents leave it to, as one answer (`every-member`, `members-in-full`, or whoever the answer names), and whether somebody with these roles is one of them, which is worked out from that: see policies/member-list.rego.
+  standard('membership', 'list-readers', 'Whom the list of members is for', 'choice', { 'on-probation': yes }, { usual: 'who-sees-the-list-of-members' }),
+  standard('membership', 'member-list', 'Who may see the list of members', 'permission', { roles: choice, 'on-probation': yes }),
+  // Who has paid their dues: whom the documents leave the record to, and whether somebody with these roles keeps it: see policies/dues-keeping.rego.
+  standard('membership', 'dues-keepers', 'Whose the record of dues is', 'choice', {}, { usual: 'who-keeps-the-record-of-dues' }),
+  standard('membership', 'dues-keeping', 'Who may keep the record of dues', 'permission', { roles: choice }),
   // What Members asks somebody who wants to join, before anybody looks them over: a form, see form.ts.
   standard('membership', 'application', 'What somebody who wants to join is asked', 'statement', {}, { usual: 'membership-application' }),
   standard('membership', 'starting-status', 'What a newcomer is at first', 'choice', {}, { usual: 'what-a-newcomer-is' }),
@@ -575,6 +581,13 @@ export const STANDARDS: readonly Standard[] = [
   standard('accounts', 'retention', 'How long what an account did is kept', 'statement', {}, { terms: ['sharing-days', 'decision-days'], usual: 'how-long-we-keep-what-you-do' }),
   standard('accounts', 'closing', 'Closing an account', 'permission', { 'person-asked': yes, 'days-since-asked': number }, { usual: 'closing-an-account' }),
   standard('accounts', 'leaks', 'Telling people that something got out', 'permission', { 'days-since-found': number, 'told-what-got-out': yes }, { usual: 'telling-people-it-got-out' }),
+  // Details that somebody has checked. What the documents say: who checks them; who puts one right, which is `themselves` where nobody else does; and whether it is `locked` from then on, or `open`. An answer counts by its id for as long as its words are those the id stands for: see left-to.ts. And what id asks about somebody with these roles, worked out from that: see policies/verifying.rego, correcting.rego and locking.rego.
+  standard('accounts', 'checkers', 'Who checks somebody’s details', 'choice', { 'which-detail': choice }, { usual: 'who-checks-somebodys-details' }),
+  standard('accounts', 'corrections', 'Who puts right what is wrong in an account', 'choice', { 'which-detail': choice, 'person-asked': yes }, { usual: 'putting-a-detail-right' }),
+  standard('accounts', 'locks', 'What a detail is once it is checked', 'choice', { 'which-detail': choice }, { usual: 'locking-a-checked-detail' }),
+  standard('accounts', 'verifying', 'Who may say that a detail was checked', 'permission', { roles: choice, 'which-detail': choice }),
+  standard('accounts', 'correcting', 'Who may put a detail right for somebody', 'permission', { roles: choice, 'which-detail': choice, 'person-asked': yes }),
+  standard('accounts', 'locking', 'Who may lock a detail', 'permission', { roles: choice, 'which-detail': choice }),
   standard('documents', 'account-access', 'Getting into the group’s accounts', 'permission', { 'needs-the-account': yes, 'sign-in-of-their-own': yes, 'second-step-on': yes }, { usual: 'having-an-account' }),
   standard('documents', 'disclosure', 'Who may see the group’s papers', 'choice', { 'which-paper': choice }, { usual: 'who-may-see-a-paper' }),
   standard('www', 'name-use', 'Putting our name on something', 'permission', { 'name-use-agreed': yes, 'for-a-candidate': yes, 'money-comes-to-the-group': yes, 'name-on-something-sold': yes }, { usual: 'putting-our-name-on-something' }),
@@ -641,6 +654,8 @@ export const standardFolder = ({ module, id }: Standard): string => `standards/$
 
 /** Whose each app is to look after, which only the apps ask: no step has to. */
 export const LOOKED_AFTER = 'procedure.fairgarden.org/policies/apps'
+/** Whose the record of dues is, which only Members asks. */
+export const DUES_KEPT = 'membership.fairgarden.org/policies/dues-keepers'
 /** What somebody who wants to join is asked. */
 export const APPLICATION = 'membership.fairgarden.org/policies/application'
 

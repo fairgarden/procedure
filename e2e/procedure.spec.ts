@@ -2390,6 +2390,8 @@ test('what somebody is writing stays on its paragraph, or on none, whatever is d
   await expect(notices.getByText('What you wrote was not posted')).toBeVisible()
   await expect(notices.getByText(/^Somebody changed this draft while you were writing\. What you wrote is there when you press the button beside a paragraph\.$/)).toBeVisible()
   await sam.unrouteAll({ behavior: 'wait' })
+  // The notice comes a moment before the page does: pressed in between, the button is beside the paragraph as it was, which is gone by then.
+  await expect(saying(sam, `${STARTS} tomorrow`)).toBeVisible()
   await plus('Starts when:').click()
   await expect(box).toHaveValue('And tomorrow?')
   await post.click()
@@ -2986,4 +2988,147 @@ test('nothing under an answer moves while the same thing is asked again', async 
   await expect(ana.locator('form[aria-busy=true]')).toHaveCount(0)
   await expect(said.locator('> *')).toBeVisible()
   expect(await under()).toBe(before)
+})
+
+test('who checks somebody’s details is answered from the checklist, and written as who does what and in what order', async ({ browser }) => {
+  const page = await signIn(browser, ANA)
+  await page.goto('/checklist')
+  const milestone = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'As more people join', exact: true }) })
+  const more = milestone.getByRole('button', { name: /^\d+ things/ })
+  if (await more.count()) await more.click()
+  await page.getByRole('link', { name: 'Checking somebody’s details', exact: true }).click()
+  await expect(page).toHaveURL(/\/drafts\/new\/checking-details$/)
+
+  // Every question has an answer already: that they have to ask for a change, and that nothing is locked.
+  const who = page.getByRole('combobox', { name: 'Who checks somebody’s details?' })
+  await expect(who).toHaveValue(/^the /)
+  await expect(page.getByRole('radio', { name: /^When the person asked for it/ })).toBeChecked()
+  const locked = page.getByRole('group', { name: 'Which details are locked once they are checked?' }).getByRole('checkbox')
+  await expect(locked).toHaveCount(4)
+  for (const one of await locked.all()) await expect(one).not.toBeChecked()
+
+  await who.fill('the Events Committee')
+  await who.press('Escape')
+  await page.getByRole('radio', { name: /^Also when they have not asked/ }).click()
+  await locked.first().click()
+  await press(page, 'Write It From These Answers')
+  await expect(page).toHaveURL(/\/drafts\/[0-9a-f]+\/checklist\/checking-details$/)
+
+  // What it wrote: who does it, what is never kept, that they are told, and what is locked.
+  const written = page.getByRole('main')
+  await expect(written).toContainText('Somebody’s name or address is checked by the Events Committee')
+  await expect(written).toContainText('What is wrong in somebody’s account is put right by the Events Committee')
+  await expect(written).toContainText('Whoever it is about is told each time what was changed, and by whom.')
+  await expect(written).toContainText('locked, and is changed only once the change is checked')
+  // And whom each comes to in the apps.
+  await expect(written.getByText('In the apps: everybody on the Events Committee and any officer.', { exact: true })).toHaveCount(2)
+  await expect(written.getByText('In the apps, it is locked by everybody on the Events Committee and any officer.', { exact: true })).toBeVisible()
+  // And in what order, on a page of its own.
+  await page.getByRole('link', { name: 'Somebody has a detail checked', exact: true }).click()
+  await expect(written).toContainText('A legal name is checked by a document that they show (such as a driver’s license), a voided check of theirs, or the name on a payment from them.')
+  await expect(written).toContainText('no copy, no picture and no number')
+
+  // Its words changed by hand to something the apps cannot go by, the draft says so, with what they were.
+  const draft = new URL(page.url()).pathname.split('/').slice(0, 3).join('/')
+  await page.goto(`${draft}/policies/locking-a-checked-detail`)
+  await unfold(page, 'Change how the rule works')
+  await page.locator('main [name="outcomes.0.label"]').first().fill('kept as it is')
+  await press(page, 'Save')
+  await expect(written).toContainText('The words “kept as it is” were “locked, and is changed only once the change is checked”, which is what the apps go by.')
+  await expect(written).toContainText('In the apps, it is locked by nobody.')
+  await page.locator('main [name="outcomes.0.label"]').first().fill('locked, and is changed only once the change is checked')
+  await press(page, 'Save')
+  await expect(written).not.toContainText('which is what the apps go by')
+
+  // With somebody in them who is nobody here, they let in an officer alone. That is no error, and can be adopted.
+  await page.goto(`${draft}/policies/who-checks-somebodys-details`)
+  await unfold(page, 'Change how the rule works')
+  await page.locator('main [name="outcomes.0.label"]').first().fill('the Events Committee or our greeter')
+  await press(page, 'Save')
+  await expect(written.getByText('In the apps: any officer.', { exact: true }).first()).toBeVisible()
+  await expect(written).toContainText('Nobody here is called “our greeter”, so in the apps only an officer can do this.')
+  await page.goto(draft)
+  await press(page, 'Send It for Review')
+  const sam = await signIn(browser, SAM)
+  await sam.goto(draft)
+  await approve(sam)
+  await confirm(sam, 'Adopt It')
+  await expect(sam.getByText('This was adopted')).toBeVisible()
+
+  // In force, each policy's own page says the same, and the overview has the one that names nobody.
+  await sam.goto('/policies/putting-a-detail-right')
+  await expect(sam.getByText('In the apps: everybody on the Events Committee and any officer.', { exact: true })).toBeVisible()
+  await sam.goto('/policies/who-checks-somebodys-details')
+  await expect(sam.getByText('In the apps: any officer.', { exact: true })).toBeVisible()
+  await sam.goto('/')
+  const nobody = sam.locator('section').filter({ has: sam.getByRole('heading', { name: 'Who does this is nobody here' }) })
+  await expect(nobody.getByRole('listitem')).toHaveText([/^Who checks somebody’s details.*It says “our greeter”\.$/])
+})
+
+test('a committee that takes another name is offered one for its head, and is waited for by the name it has now', async ({ browser }) => {
+  const [ana, sam] = [await signIn(browser, ANA), await signIn(browser, SAM)]
+  const start = async (about: string) => {
+    await ana.goto('/drafts')
+    await ana.getByLabel('What is it about?').fill(about)
+    await ana.keyboard.press('Tab')
+    await ana.getByRole('button', { name: 'Start It', exact: true }).click()
+    await expect(ana).toHaveURL(/\/drafts\/[0-9a-f]+/)
+    return new URL(ana.url()).pathname
+  }
+  const send = async (draft: string) => {
+    await ana.goto(draft)
+    await press(ana, 'Send It for Review')
+    await sam.goto(draft)
+  }
+  const alike = ana.locator('section').filter({ has: ana.getByRole('heading', { name: 'Two positions with one title' }) })
+
+  const renaming = await start('The concerts have a committee of their own')
+  await ana.goto(`${renaming}/structure`)
+  await unfold(ana, 'Events Committee(?! Head)')
+  const row = ana.locator('[data-row="events-committee"]')
+  await row.getByLabel('Name', { exact: true }).fill('Concerts Committee')
+  await press(ana, 'Save')
+  await expect(row.getByText('Its head is still called “Events Committee Head”, after the name it had.')).toBeVisible()
+  await ana.getByLabel('New committee').fill('Events Committee')
+  await press(ana, 'Add a Committee')
+  // As it is: that is advice, and in nobody's way. A new committee is the members' to vote for.
+  await send(renaming)
+  await part(sam, 'History')
+  await expect(sam.getByText('Another position has this title too. In the apps, a role of that name counts for both. Give one of them another title.')).toBeVisible()
+  await approve(sam)
+  await unfold(sam, 'Write down how the vote went')
+  await sam.getByLabel('The meeting was on').fill(new Date().toLocaleDateString('en-CA'))
+  for (const [label, votes] of [['For', '8'], ['Against', '1'], ['Entitled to vote', '10']]) await sam.getByLabel(label, { exact: true }).fill(votes)
+  await press(sam, 'Save the Vote')
+  await confirm(sam, 'Adopt It')
+  await expect(sam.getByText('This was adopted')).toBeVisible()
+  await ana.goto('/')
+  await expect(alike.getByRole('listitem')).toHaveText(['Events Committee Head'])
+
+  // Taken up, its head has a title of their own, and there is nothing left to say of it.
+  const titling = await start('A title for the head of the concerts')
+  await ana.goto(`${titling}/structure`)
+  await unfold(ana, 'Concerts Committee(?! Head)')
+  await press(ana, 'Call It “Concerts Committee Head”')
+  await expect(ana.getByRole('button', { name: 'Call It “Concerts Committee Head”' })).toHaveCount(0)
+  await expect(ana.locator('[data-row="events-committee-head"]').getByRole('button', { name: /^Concerts Committee Head/ })).toBeVisible()
+  await send(titling)
+  await approve(sam)
+  await confirm(sam, 'Adopt It')
+  await expect(sam.getByText('This was adopted')).toBeVisible()
+  await ana.goto('/')
+  await expect(alike).toHaveCount(0)
+
+  // Nobody has been put on it by that name: the page says that it waits for somebody to be, and an officer has the way to the name to do it by.
+  const concerts = await start('Another name for the concerts')
+  await ana.goto(`${concerts}/programs/live-music`)
+  await unfold(ana, 'Its name, and who runs it')
+  await ana.getByLabel('What is it called?').fill('Music by the Pond')
+  await press(ana, 'Save')
+  await send(concerts)
+  await expect(sam.getByText('Nobody is on the Concerts Committee by that name yet. Once somebody is, they can approve this.')).toBeVisible()
+  await expect(sam.getByText('It waits for somebody to be on the Concerts Committee.')).toBeVisible()
+  await expect(sam.getByText(/There is nothing for you to do/)).toHaveCount(0)
+  await sam.getByRole('link', { name: 'For whoever sets up accounts: the name each goes by' }).click()
+  await expect(sam).toHaveURL(/\/structure#names$/)
 })

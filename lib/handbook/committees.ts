@@ -34,6 +34,7 @@ const OF_THE_BOARD: readonly SuggestedCommittee[] = [
 
 const USUAL: readonly Usual[] = [
   { name: 'Membership Committee', purpose: 'Welcomes people who want to join, and keeps track of the members.', handles: ['Answers everyone who asks to join', 'Shows newcomers how things work', 'Keeps the list of members'], members: true, most: true },
+  { name: 'Credentialing Committee', purpose: 'Sees to it that a name or an address somebody gave is right, where the group relies on it.', handles: ['Checks somebody’s details when they ask', 'Tells them what was done, and what is still needed'] },
   { name: 'Events Committee', purpose: 'Plans events, and tells people about them.', handles: ['Plans events', 'Tells people about them', 'Finds people to help on the day'], most: true },
   { name: 'Operations and Maintenance Committee', purpose: 'Keeps the place running day to day: repairs, tools, cleaning and trash.', handles: ['Plans workdays', 'Fixes what is broken', 'Looks after the tools and supplies'], for: A_PLACE, most: true },
   { name: 'Special Projects Committee', purpose: 'Sees through whatever changes the place, from the proposal to the last workday.', handles: ['Collects ideas for new projects', 'Looks over each proposal', 'Plans the work on what was agreed'], for: A_PLACE },

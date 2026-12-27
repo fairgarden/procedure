@@ -67,6 +67,12 @@ export type Question =
       named?: true
       /** Somebody who does something here: whoever there is already is offered. See `who.ts`. */
       who?: true
+      /** Only some of those who belong: everybody is not offered, since an app cannot leave it to all of them. */
+      some?: true
+      /** The standard of the policy that says it already, where the documents have one: whoever that names is the answer already picked. */
+      saidBy?: string
+      /** The position it most often is, by its title: where the group has positions, and none called that, an officer is the answer already picked. */
+      held?: string
       /** The committees whose work it most often is, by name and likeliest first: the first the group has is the answer already picked. */
       suits?: readonly string[]
       /** It is that of the organization this one is a part of, or supports: said once, it is there for each question that asks for it. */

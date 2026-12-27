@@ -26,12 +26,24 @@ export interface Vote {
 }
 
 /** Who is on what, now. */
-export interface Roster {
+export interface Seated {
   /** Whoever looks after what no committee does: the executive committee, or the board and any executive committee of its own. */
   lead: ReadonlySet<string>
   /** The board alone, where there is one with anybody on it. */
   board?: ReadonlySet<string>
   seats: ReadonlyMap<Id, ReadonlySet<string>>
+}
+
+export interface Roster extends Seated {
+  /**
+   * The same, with whoever is only on something by a name that is another's by
+   * now, or may be by one that is nothing's: see `positions.ts`. Their approval does not count; but where nobody is
+   * on it by the name it has now, nobody stands in for them either, or whoever
+   * that is could approve what they could not before. It waits for somebody to
+   * be. From then on it is as any other: they may be on what has the name for
+   * good.
+   */
+  loosely?: Seated
 }
 
 /** No committee's id: a name there can be none of. */
@@ -55,6 +67,8 @@ export type Need =
       insteadOf?: Id[]
       /** Nobody but its authors could: theirs counts, until there is somebody else. */
       alone: boolean
+      /** Nobody is on it by the name it has now, and too few of those who were by another can approve this: it waits for somebody to be. */
+      vacant: boolean
     }
   | { kind: 'no_objections'; by: string[]; met: boolean }
   | { kind: 'notice'; days: number; from: Date | null; until: Date | null; /** Enough of all the members voted for it that it takes none. */ waived: boolean; met: boolean }
@@ -66,6 +80,10 @@ export type Need =
   | { kind: 'consent'; by: string; on: string | null; met: boolean }
 
 const DAY = 86_400_000
+
+const NOBODY: ReadonlySet<string> = new Set()
+/** Whoever is first of them, where anybody is. */
+const either = (first: ReadonlySet<string>, second: ReadonlySet<string>) => (first.size > 0 ? first : second)
 
 /** Each person's last word: a comment leaves an approval standing. */
 const standing = (reviews: Reviewed[]): Map<string, 'approve' | 'changes'> => {
@@ -126,20 +144,25 @@ export const needsOf = ({
   const needs: Need[] = []
   const said = standing(reviews)
 
+  const sitsOn = ({ lead, board, seats }: Seated, from: Approving) => (from === LEAD_APPROVES ? lead : from === BOARD_APPROVES ? board : seats.get(from)) ?? NOBODY
+  // A committee, or a board, with nobody on it yet: whoever leads stands in.
+  const orLead = (on: (from: Approving) => ReadonlySet<string>, from: Approving) => either(on(from), on(LEAD_APPROVES))
+  /** By the name it has now; or, for as long as nobody is, by any it had. */
+  const seatedOn = (from: Approving) => either(sitsOn(roster, from), sitsOn(roster.loosely ?? roster, from))
   const asked = (from: Approving) => {
-    const seated = from === LEAD_APPROVES ? roster.lead : ((from === BOARD_APPROVES ? roster.board : roster.seats.get(from)) ?? new Set<string>())
-    // A committee, or a board, with nobody on it yet: whoever leads stands in.
-    const eligible = seated.size > 0 ? seated : roster.lead
+    const eligible = orLead(seatedOn, from)
     return { eligible, others: [...eligible].filter((person) => !authors.has(person)) }
   }
   const approvals = (from: Approving, insteadOf: Id[] = []) => {
     const { eligible, others } = asked(from)
     const alone = others.length === 0
-    const counting = alone ? [...eligible] : others
+    const those = alone ? [...eligible] : others
+    const theirs = orLead((body) => sitsOn(roster, body), from)
+    const counting = those.filter((person) => theirs.has(person))
     const given = counting.filter((person) => said.get(person) === 'approve')
     // Never more than there are to ask, or nothing could be adopted.
-    const needed = Math.max(1, Math.min(inForce.pnp.changes.approvals, counting.length))
-    needs.push({ kind: 'approvals', from, needed, given, by: counting, met: given.length >= needed, alone, ...(insteadOf.length > 0 ? { insteadOf } : {}) })
+    const needed = Math.max(1, Math.min(inForce.pnp.changes.approvals, those.length))
+    needs.push({ kind: 'approvals', from, needed, given, by: counting, met: given.length >= needed, alone: alone && counting.length > 0, vacant: counting.length < needed, ...(insteadOf.length > 0 ? { insteadOf } : {}) })
   }
   // Referred to another committee, it is that one's to approve, where the rule in force leaves it to them: and once, however many it answers for.
   // Not where nobody is on that one but whoever wrote it: the first committee is asked then, or a change could be approved by its author for having been referred.

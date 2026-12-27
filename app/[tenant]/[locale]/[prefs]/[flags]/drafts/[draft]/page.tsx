@@ -705,7 +705,7 @@ export default async function DraftPage({ params }: Props) {
         steps[step]()
       ) : next && 'waits' in next ? (
         <>
-          <p>{draft.state === 'open' ? <LocaleDraft.BeingWritten name={nameOf(draft.author)} /> : <Waits waits={next.waits} naming={naming} writer={nameOf(draft.author)} toRepository={toRepository} />}</p>
+          <p>{draft.state === 'open' ? <LocaleDraft.BeingWritten name={nameOf(draft.author)} /> : <Waits waits={next.waits} naming={naming} writer={nameOf(draft.author)} toRepository={toRepository} officer={standing.officer} />}</p>
           {readingAlone}
         </>
       ) : null}

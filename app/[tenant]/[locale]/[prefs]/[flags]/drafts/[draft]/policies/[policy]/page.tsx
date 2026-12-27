@@ -40,6 +40,7 @@ import { BindingEditor } from '@fairgarden/procedure/app/[tenant]/[locale]/[pref
 import { ExampleForm, SuggestedExample } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/ExampleForms'
 import { Fold, Folded, Folds } from '@fairgarden/procedure/lib/ui/Folds'
 import { InNumbers } from '@fairgarden/procedure/lib/ui/InNumbers'
+import { InTheApps } from '@fairgarden/procedure/lib/ui/InTheApps'
 import { RepositoryAlert, RepositoryBadge } from '@fairgarden/procedure/lib/ui/InRepository'
 import { Note, Page, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
 import { ReadBy, ReadByShort } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/ReadBy'
@@ -206,6 +207,7 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
       <Page trail={trailOf(draft)} title={policy.title}>
         <RepositoryAlert handbook={handbook} />
         <PolicyText policy={policy} currency={currency} />
+        <InTheApps handbook={handbook} id={id} locale={place.locale} />
         <InNumbers policy={policy} />
         <Rego open={<Locale.ReadRego />} close={<Locale.HideRego />} label={await Locale.RegoOf.text({ title: policy.title })}>
           {policyToRego(policy, regoOptions(handbook))}
@@ -222,6 +224,7 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
           <LocaleDrafts.HeldNote />
         </Alert>
         <PolicyText policy={policy} currency={currency} />
+        <InTheApps handbook={handbook} id={id} locale={place.locale} />
         <InNumbers policy={policy} />
         <Rego open={<Locale.ReadRego />} close={<Locale.HideRego />} label={await Locale.RegoOf.text({ title: policy.title })}>
           {policyToRego(policy, regoOptions(handbook))}
@@ -371,6 +374,7 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
       {simple ? (
         <>
           <PolicyText policy={policy} currency={currency} />
+          <InTheApps handbook={handbook} id={id} locale={place.locale} />
           <InNumbers policy={policy} />
           {problems.length > 0 ? <Problems problems={problems} handbook={handbook} /> : null}
           {used}
@@ -398,6 +402,7 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
                 <PolicyText policy={policy} currency={currency} />
                 {simple ? null : (
                   <>
+                    <InTheApps handbook={handbook} id={id} locale={place.locale} />
                     <InNumbers policy={policy} />
                     {problems.length > 0 ? <Problems problems={problems} handbook={handbook} /> : null}
                     {used}

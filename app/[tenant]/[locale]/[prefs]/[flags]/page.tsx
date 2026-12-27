@@ -5,6 +5,8 @@ import { checklistNow } from '@fairgarden/procedure/lib/checklist-page'
 import { changesUnderway, progressOf } from '@fairgarden/procedure/lib/drafts'
 import { isOpen } from '@fairgarden/procedure/lib/handbook/checklist'
 import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
+import { leftToNobody } from '@fairgarden/procedure/lib/handbook/left-to'
+import { titledAlike } from '@fairgarden/procedure/lib/handbook/positions'
 import { signInHref, type Place } from '@fairgarden/procedure/lib/href'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { followedBy } from '@fairgarden/procedure/lib/parents'
@@ -13,6 +15,7 @@ import { ClashList } from '@fairgarden/procedure/lib/ui/Clashes'
 import { DisagreementList, InconsistencyList } from '@fairgarden/procedure/lib/ui/Inconsistencies'
 import { KeepAll, SuggestionList } from '@fairgarden/procedure/lib/ui/Suggestions'
 import { Folded } from '@fairgarden/procedure/lib/ui/Folds'
+import { Item, Items } from '@fairgarden/procedure/lib/ui/Items'
 import { ChecklistAbout } from '@fairgarden/procedure/lib/ui/ChecklistOthers'
 import { UpkeepList } from '@fairgarden/procedure/lib/ui/Upkeep'
 import { worthLookingOver } from '@fairgarden/procedure/lib/upkeep'
@@ -180,6 +183,40 @@ export default async function Home({ params, searchParams }: PageProps & { searc
       </Section>
     ) : null
 
+  // Somebody that an app would let do something, who is nobody here, or not any more.
+  const nobody = adoption && standing.drafts ? leftToNobody(handbook) : []
+  const unnamed =
+    nobody.length > 0 ? (
+      <Section title={<Locale.NobodyTitle />}>
+        <p>
+          <Locale.NobodyAbout />
+        </p>
+        <Items>
+          {nobody.map(({ policy, what }) => (
+            <Item key={`${policy}: ${what}`} href={writing ? `/drafts/${writing.id}/policies/${policy}` : `/policies/${policy}`} title={handbook.policies[policy].title}>
+              <Locale.NobodyOne what={what} />
+            </Item>
+          ))}
+        </Items>
+      </Section>
+    ) : null
+
+  // A role is known by its name alone, so whoever has one is each position called that.
+  const alike = adoption && standing.drafts ? titledAlike(handbook) : []
+  const sharing =
+    alike.length > 0 ? (
+      <Section title={<Locale.AlikeTitle />}>
+        <p>
+          <Locale.AlikeAbout />
+        </p>
+        <Items>
+          {alike.map(([{ id, title }]) => (
+            <Item key={id} href={writing ? `/drafts/${writing.id}/structure` : '/structure'} title={title} />
+          ))}
+        </Items>
+      </Section>
+    ) : null
+
   // What would be easier to keep up to date in the P&P: a few at a time, for whoever can move them, and each to keep where it is.
   const SUGGESTED = 3
   const suggesting =
@@ -246,6 +283,8 @@ export default async function Home({ params, searchParams }: PageProps & { searc
         </Section>
       ) : null}
       {disagreeing}
+      {unnamed}
+      {sharing}
       {clashing}
       {suggesting}
       {adoption ? (

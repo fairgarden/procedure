@@ -225,7 +225,7 @@ const answersFrom = (answers: Answers): Record<Id, Said> => {
         : {}),
     },
     // A board gives its time: what else it gives is on the checklist.
-    'good-standing': { dues: alone ? 'no' : answers.choice(sent ? 'organizations-dues' : 'dues'), 'dues-set-by': answers.choice('dues-set-by'), hours: '0', waivable: 'no' },
+    'good-standing': { dues: alone ? 'no' : answers.choice(sent ? 'organizations-dues' : 'dues'), 'dues-set-by': answers.choice('dues-set-by'), hours: '0', waivable: 'no', 'kept-by': answers.several('officers').includes('treasurer') ? 'the treasurer' : 'an officer' },
     officers: {
       offices: Object.entries(OFFICERS).flatMap(([value, office]) => (answers.several('officers').includes(value) ? [{ ...office }] : [])),
       term: String(answers.number('term')),

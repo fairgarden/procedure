@@ -7,7 +7,7 @@ import { Link } from '@fairgarden/procedure/lib/link'
 import styles from '@fairgarden/procedure/lib/ui/editor.module.css'
 
 /** What is wrong, in words. */
-function Said({ problem: { code, what = '', disagrees } }: { problem: Problem }): ReactNode {
+function Said({ problem: { code, what = '', disagrees, before = '' } }: { problem: Problem }): ReactNode {
   switch (code) {
     case 'organization-unnamed':
       return <Words.ProblemOrganizationUnnamed />
@@ -25,6 +25,14 @@ function Said({ problem: { code, what = '', disagrees } }: { problem: Problem })
       return <Words.ProblemPolicyPlacedTwice />
     case 'policy-unused':
       return <Words.ProblemPolicyUnused />
+    case 'answer-reworded':
+      return <Words.ProblemAnswerReworded what={what} before={before} />
+    case 'answer-unknown':
+      return <Words.ProblemAnswerUnknown what={what} />
+    case 'who-is-nobody':
+      return <Words.ProblemWhoIsNobody what={what} />
+    case 'who-is-several':
+      return <Words.ProblemWhoIsSeveral what={what} />
     case 'value-missing':
       return <Words.ProblemValueMissing what={what} />
     case 'fact-unlabelled':
@@ -119,6 +127,8 @@ function Said({ problem: { code, what = '', disagrees } }: { problem: Problem })
       return <Words.ProblemPositionUnknownBody />
     case 'position-on-nothing':
       return <Words.ProblemPositionOnNothing />
+    case 'position-titled-alike':
+      return <Words.ProblemPositionTitledAlike />
     case 'question-unplaced':
       return <Words.ProblemQuestionUnplaced what={what} />
     case 'question-without-options':

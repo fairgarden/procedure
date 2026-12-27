@@ -323,6 +323,42 @@ export interface Messages {
    */
   UpdatesNone: Message<Record<never, never>>
   /**
+   * Above policies that leave something to somebody who is no position and no committee, or not any more.
+   *
+   * ```ftl
+   * nobody-title = Who does this is nobody here
+   * ```
+   */
+  NobodyTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * nobody-about = A position or a committee took another name, or there never was one. Until each of these names one there is, only an officer can do it in the apps.
+   * ```
+   */
+  NobodyAbout: Message<Record<never, never>>
+  /**
+   * { $what } is whoever the policy names: “the clerk”.
+   *
+   * ```ftl
+   * nobody-one = It says “{ $what }”.
+   * ```
+   */
+  NobodyOne: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * alike-title = Two positions with one title
+   * ```
+   */
+  AlikeTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * alike-about = In the apps, a role of that name counts for both. Give one of them another title in a draft.
+   * ```
+   */
+  AlikeAbout: Message<Record<never, never>>
+  /**
    * ```ftl
    * inconsistencies-title = Inconsistencies to resolve
    * ```
@@ -2361,6 +2397,89 @@ export interface Messages {
    * ```
    */
   InNumbers: Message<Record<never, never>>
+  /**
+   * Under a policy that says who may do something: whom the apps let do it, as they read its words. { $who } is a list: “the Secretary, everybody on the Events Committee, and any officer”.
+   *
+   * ```ftl
+   * in-the-apps = In the apps: { $who }.
+   * ```
+   */
+  InTheApps: Message<{
+    who: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * The same, where it has more than one answer. { $answer } is one of them, in its own words: “nobody but them”.
+   *
+   * ```ftl
+   * in-the-apps-answer = In the apps, for “{ $answer }”: { $who }.
+   * ```
+   */
+  InTheAppsAnswer: Message<{
+    answer: string | number | NumberValue | Date | DateValue
+    who: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * The same, for what is locked once it is checked, as an address is.
+   *
+   * ```ftl
+   * in-the-apps-locks = In the apps, it is locked by { $who }.
+   * ```
+   */
+  InTheAppsLocks: Message<{
+    who: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * in-the-apps-position = the { $title }
+   * ```
+   */
+  InTheAppsPosition: Message<{
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * in-the-apps-body = everybody on the { $name }
+   * ```
+   */
+  InTheAppsBody: Message<{
+    name: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * in-the-apps-officer = any officer
+   * ```
+   */
+  InTheAppsOfficer: Message<Record<never, never>>
+  /**
+   * { $one } is what one of the members is called here: “resident”.
+   *
+   * ```ftl
+   * in-the-apps-everybody = every { $one }
+   * ```
+   */
+  InTheAppsEverybody: Message<{
+    one: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * in-the-apps-in-full = every { $one } whose trial is over
+   * ```
+   */
+  InTheAppsInFull: Message<{
+    one: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * in-the-apps-theirs = nobody but whoever it is about
+   * ```
+   */
+  InTheAppsTheirs: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * in-the-apps-nobody = nobody
+   * ```
+   */
+  InTheAppsNobody: Message<Record<never, never>>
   /**
    * ```ftl
    * out-of = Out of

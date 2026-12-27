@@ -100,9 +100,13 @@ unexplained contains policy if {
 
 # When the fiscal year starts, as `MM-DD`, as the furthest documents that say
 # so have it: the standard finances.fairgarden.org/policies/fiscal-year.
-fiscal_year_starts := sprintf("%02d-%02d", [month + 1, fiscal_year.decision.terms["starts-on"]]) if {
+# Not at all, where theirs say it in words alone.
+fiscal_year_starts := sprintf("%02d-%02d", [month + 1, day]) if {
+	starts_in := object.get(fiscal_year.decision, ["terms", "starts-in"], null)
+	day := object.get(fiscal_year.decision, ["terms", "starts-on"], null)
+	is_number(day)
 	some month, name in months
-	name == fiscal_year.decision.terms["starts-in"]
+	name == starts_in
 }
 
 months := [

@@ -1,3 +1,4 @@
+import { DUES_KEPT_BY, recordOfDues, WHO_KEEPS_IT } from '../library/dues-kept.ts'
 import type { Basic, Built } from '../basics.ts'
 import type { PermissionPolicy, Policy, StatementPolicy } from '../model.ts'
 import { aFairHearing, BECOMING_A_MEMBER, ENDING_A_MEMBERSHIP, leaving, MEMBER_IN_GOOD_STANDING, WHO_MAY_VOTE, whoSetsTheDues } from '../library/bylaws.ts'
@@ -409,6 +410,7 @@ export const GOOD_STANDING_BASIC: Basic = {
       options: options({ yes: 'Yes, just by asking', no: 'No' }),
       value: 'yes',
     },
+    { ...WHO_KEEPS_IT, more: true, when: { question: 'dues', is: ['yes'] } },
     {
       id: 'hours',
       kind: 'number',
@@ -574,10 +576,12 @@ export const GOOD_STANDING_BASIC: Basic = {
         { id: 'who-sets-the-dues', title: 'Who sets the dues', policy: 'who-sets-the-dues' },
         { id: 'who-may-vote', title: 'Who may vote', policy: 'who-may-vote' },
       ],
-      policies: [goodStanding, whoSets, mayVote],
+      policies: [goodStanding, whoSets, mayVote, ...(dues ? [recordOfDues(answers.text(WHO_KEEPS_IT.id))] : [])],
+      chapter: 'Dues',
     }
   },
   policies: ['member-in-good-standing', 'who-may-vote', 'who-sets-the-dues'],
+  more: [DUES_KEPT_BY],
   prompts: [
     'Whether members pay dues, and who sets them',
     'What happens when someone cannot afford them',

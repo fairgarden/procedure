@@ -9,7 +9,8 @@ import { canonical, filesOf } from '@fairgarden/procedure/lib/handbook/files'
 import { FIRST_QUESTIONS, writeFirst } from '@fairgarden/procedure/lib/handbook/first'
 import { folderOf, handbookFromFolder } from '@fairgarden/procedure/lib/handbook/folder'
 import { emptyHandbook, type Handbook, type Id } from '@fairgarden/procedure/lib/handbook/model'
-import { madeByOn } from '@fairgarden/procedure/lib/handbook/committee-names'
+import { headAsWas, madeByOn } from '@fairgarden/procedure/lib/handbook/committee-names'
+import { positionsHeld, titledAlike } from '@fairgarden/procedure/lib/handbook/positions'
 import { problemsIn } from '@fairgarden/procedure/lib/handbook/structure'
 import { addCommittee, readStructure } from '@fairgarden/procedure/lib/forms/outline'
 import { answering } from './helpers/answering'
@@ -49,6 +50,69 @@ const structure = (handbook: Handbook, change: (committees: Record<string, unkno
   change(committees)
   readStructure(handbook, { committees, positions: Object.values(handbook.positions) } as never, intent as never)
 }
+
+describe('a committee that takes another name', () => {
+  const alike = (handbook: Handbook) => problemsIn(handbook).filter(({ code }) => code === 'position-titled-alike')
+  const titles = (handbook: Handbook) => Object.values(handbook.positions).flatMap(({ title, on }) => (on.some((body) => body.startsWith('committee:')) ? [title] : []))
+  const renamed = () => {
+    const handbook = emptyHandbook('Maple')
+    addCommittee(handbook, 'Garden Committee')
+    structure(handbook, ([committee]) => (committee.name = 'Records Committee'))
+    return handbook
+  }
+
+  it('has a head whose title is still from the old one, which is only offered to be changed', () => {
+    const handbook = renamed()
+    expect(titles(handbook)).toEqual(['Garden Committee Head'])
+    expect(headAsWas(handbook, handbook.committees['garden-committee'])?.id).toBe('garden-committee-head')
+    structure(handbook, () => undefined, { verb: 'retitle', path: ['committees', '0'] })
+    expect(titles(handbook)).toEqual(['Records Committee Head'])
+    // As it was typed, in the same press; and nothing is left to offer.
+    expect(headAsWas(handbook, handbook.committees['garden-committee'])).toBeUndefined()
+    const typed = renamed()
+    structure(typed, ([committee]) => (committee.name = 'Archives'), { verb: 'retitle', path: ['committees', '0'] })
+    expect(titles(typed)).toEqual(['Archives Head'])
+  })
+
+  it('has nothing to offer for a title somebody gave its head, nor for one that kept its name', () => {
+    const handbook = emptyHandbook('Maple')
+    addCommittee(handbook, 'Garden Committee')
+    expect(headAsWas(handbook, handbook.committees['garden-committee'])).toBeUndefined()
+    handbook.positions['garden-committee-head'].title = 'Head Gardener'
+    structure(handbook, ([committee]) => (committee.name = 'Records Committee'), { verb: 'retitle', path: ['committees', '0'] })
+    expect(titles(handbook)).toEqual(['Head Gardener'])
+    // Its id has a number after it, where another had that name first.
+    const second = renamed()
+    addCommittee(second, 'Garden Committee')
+    second.committees['garden-committee-2'].name = 'Seed Committee'
+    expect(headAsWas(second, second.committees['garden-committee-2'])?.id).toBe('garden-committee-head-2')
+  })
+
+  it('is said to share its head’s title with a new one that has its old name, whose role would be both', () => {
+    const handbook = renamed()
+    expect(alike(handbook)).toEqual([])
+    addCommittee(handbook, 'Garden Committee')
+    expect(titles(handbook)).toEqual(['Garden Committee Head', 'Garden Committee Head'])
+    expect(positionsHeld(handbook, ['Garden Committee Head'])).toHaveLength(2)
+    expect(alike(handbook)).toEqual([{ code: 'position-titled-alike', level: 'advice', about: { kind: 'position', id: 'garden-committee-head' } }])
+    structure(handbook, () => undefined, { verb: 'retitle', path: ['committees', '0'] })
+    expect(titles(handbook)).toEqual(['Records Committee Head', 'Garden Committee Head'])
+    expect(alike(handbook)).toEqual([])
+    expect(positionsHeld(handbook, ['Garden Committee Head']).map(({ id }) => id)).toEqual(['garden-committee-head-2'])
+  })
+
+  it('is told apart however a title is written, in any letters', () => {
+    const called = (...given: string[]) => {
+      const handbook = emptyHandbook('Maple')
+      for (const [index, title] of given.entries()) handbook.positions[`p${index}`] = { id: `p${index}`, title, on: ['officers'] }
+      return titledAlike(handbook).map((each) => each.map(({ id }) => id))
+    }
+    expect(called('Vice Chair', 'The vice chair', 'Chair')).toEqual([['p0', 'p1']])
+    expect(called('Секретарь', 'Казначей')).toEqual([])
+    expect(called('活动 Head', '财务 Head', '活动 head', 'Head')).toEqual([['p0', 'p2']])
+    expect(called('', '')).toEqual([])
+  })
+})
 
 describe('the committees the members create', () => {
   it('are in a policy they adopt, which takes a vote of theirs and nothing else', () => {
