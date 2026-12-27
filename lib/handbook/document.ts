@@ -2,8 +2,9 @@ import { affiliatesIn, affiliationsOf } from './affiliates.ts'
 import { boardName, executiveName, hasBoard } from './bodies.ts'
 import { votersOf } from './calling.ts'
 import { capitalize, notesInEnglish, policyText, shareName } from './english.ts'
-import { policiesIn, type Handbook, type Id, type Part, type Policy } from './model.ts'
+import { policiesIn, type Committee, type Handbook, type Id, type Part, type Policy, type Position } from './model.ts'
 import { homesOf, type Home } from './placement.ts'
+import { calledAsItWas } from './positions.ts'
 import { paragraphs, procedureText } from './text.ts'
 
 /**
@@ -57,14 +58,23 @@ export const proceduresText = (handbook: Handbook): string => {
   const called = (body: string) =>
     body.startsWith('committee:') ? (committees[body.slice('committee:'.length)]?.name ?? body) : `the ${body === 'executive' ? executiveName(organization) : body === 'board' ? boardName(organization) : body}`
   const lead = hasBoard(organization) ? boardName(organization) : executiveName(organization)
+  // What it is known by goes after its name, unless that is what another is called by now: then it is said for what it is.
+  const known = (kept: Position | Committee, name: string, ref: string): [title: string, note: string | false] => {
+    const other = calledAsItWas(handbook, kept)
+    return other ? [name, `Known as [${ref}], from a name it had before. “${other}” is another.`] : [`${name} [${ref}]`, false]
+  }
   return paragraphs(
     Object.keys(positions).length + Object.keys(committees).length > 0 && 'WHO DOES WHAT',
-    ...Object.values(positions).map(({ id, title, duties, on, chosen, signs }) =>
-      [`${title} [position:${id}]`, duties, on.length > 0 && `Sits on: ${on.map(called).join(', ')}.`, chosen && `Comes to it: ${chosen}.`, signs && 'Signs for the organization.'].filter(Boolean).join('\n')
-    ),
-    ...Object.values(committees).map(({ id, name, purpose, handles, of, taskForce, reportsBy }) =>
-      [`${name} [committee:${id}]`, of && `A board ${taskForce ? 'task force' : 'committee'}, which answers to the ${boardName(organization)}.`, taskForce && `For a single job, and done once it has reported on it${reportsBy ? `, by ${reportsBy}` : ''}.`, purpose, ...(handles ?? []).map((line) => `- ${line}`)].filter(Boolean).join('\n')
-    ),
+    ...Object.values(positions).map((position) => {
+      const { id, title, duties, on, chosen, signs } = position
+      const [first, note] = known(position, title, `position:${id}`)
+      return [first, duties, on.length > 0 && `Sits on: ${on.map(called).join(', ')}.`, chosen && `Comes to it: ${chosen}.`, signs && 'Signs for the organization.', note].filter(Boolean).join('\n')
+    }),
+    ...Object.values(committees).map((committee) => {
+      const { id, name, purpose, handles, of, taskForce, reportsBy } = committee
+      const [first, note] = known(committee, name, `committee:${id}`)
+      return [first, of && `A board ${taskForce ? 'task force' : 'committee'}, which answers to the ${boardName(organization)}.`, taskForce && `For a single job, and done once it has reported on it${reportsBy ? `, by ${reportsBy}` : ''}.`, purpose, ...(handles ?? []).map((line) => `- ${line}`), note].filter(Boolean).join('\n')
+    }),
     Object.keys(handbook.affiliates).length > 0 &&
       ['AFFILIATED ORGANIZATIONS', ...affiliatesIn(handbook).map((affiliate) => `- ${[affiliate.name, affiliationsOf(handbook, affiliate).join(', ')].filter(Boolean).join(': ')} [affiliate:${affiliate.id}]`)].join('\n'),
     ...pnp.chapters.map((chapter, c) =>

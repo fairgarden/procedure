@@ -84,6 +84,22 @@ more-choices = { $count ->
    *[other] { $count } more choices, already made for you
   }
 more-choices-note = Each has an answer already. Change any that does not fit your group.
+# The same, for colors of name tags that nobody has yet, and that nobody here most likely would.
+more-colors = { $count ->
+    [one] { $count } more color
+   *[other] { $count } more colors
+  }
+more-colors-note = Nobody has these unless you say so.
+# Under a few to tick, whose name tags are one color: a box for whoever else has it.
+whose-others = { $color ->
+    [orange] Anybody else in orange
+    [purple] Anybody else in purple
+    [red] Anybody else in red
+    [yellow] Anybody else in yellow
+    [blue] Anybody else in blue
+    [green] Anybody else in green
+   *[other] Anybody else
+  }
 # Adds an empty line to a short list.
 add-row = Add Another
 item-build = Write It From These Answers
@@ -106,9 +122,37 @@ item-skip-note = It is marked as not needed, and you can take it up again whenev
 item-skip-why = Why does your group do without it?
 item-skip-why-note = Optional. Whoever asked for it reads this too.
 question-unit = Counted in
+# Over the ways to pay the dues that can be ticked: those the group has besides, in its own words: “$5 each quarter”.
+ways-besides = You also offer: { $ways }. { $count ->
+    [one] That stays as it is.
+   *[other] Those stay as they are.
+}
+# Under an empty box, where the group's documents have the answer in words that no program can read, or don't have it.
+question-unread = Your documents don’t say this in a way that can be read here, so please say it.
+# Beside the amount of one part of the dues: what the parts come to, and what the documents say a year is.
+parts-come-to = { $parts ->
+    [one] One part of { $each } is { $all }.
+   *[other] { $parts } parts of { $each } are { $all }.
+}
+parts-come-to-of = { $parts ->
+    [one] One part of { $each } is { $all }; the year is { $whole }.
+   *[other] { $parts } parts of { $each } are { $all }; the year is { $whole }.
+}
+# The same, where nothing is said of what one part is: the year’s, divided.
+parts-divided = { $parts ->
+    [one] One part of { $each }; the year is { $whole }.
+   *[other] { $parts } parts of { $each }; the year is { $whole }.
+}
+parts-divided-about = { $parts ->
+    [one] One part of about { $each }; the year is { $whole }.
+   *[other] { $parts } parts of about { $each }; the year is { $whole }.
+}
 left-out-status = Something of yours would be left out
 left-out-title = Your rule “{ $title }” goes by more than these questions ask
 left-out-note = Answered as they are, these questions write it again without what it also goes by. Change an answer that brings it back, put it back by hand afterwards, or keep yours as it is:
+# The same, of a policy that decides nothing: a list of its sentences, and of the values in it.
+left-out-title-says = “{ $title }” says more than these questions ask
+left-out-note-says = Answered as they are, these questions write it again without this. Put it back by hand afterwards, or keep yours as it is:
 # { $because } is what the group said, in its own words.
 item-because = Why: { $because }
 item-take-up = Take It Up After All

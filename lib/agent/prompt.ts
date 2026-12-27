@@ -2,12 +2,14 @@ import { isWorkedOut, policiesOf } from '../handbook/authority.ts'
 import { changesBetween } from '../handbook/changes.ts'
 import { checklistOf, isOpen, standingOfItem } from '../handbook/checklist.ts'
 import { bylawsText, proceduresText, referenceOf } from '../handbook/document.ts'
-import { shareName } from '../handbook/english.ts'
+import { listInEnglish, shareName } from '../handbook/english.ts'
 import { linksIn } from '../handbook/links.ts'
 import type { Handbook, Id } from '../handbook/model.ts'
+import { COUNTS } from '../handbook/name-tags.ts'
 import { fixedHere } from '../handbook/repository.ts'
 import { policyPath, policyToRego, regoOptions } from '../handbook/rego.ts'
 import { isComplete, problemsIn } from '../handbook/structure.ts'
+import { TAG_COLORS } from '../handbook/tag-colors.ts'
 import { sidesOf } from '../handbook/text.ts'
 import { findingsIn, onlyTextIn } from './findings.ts'
 import { EXAMPLE, INCONSISTENCIES_TYPE, TYPES } from './format.ts'
@@ -175,6 +177,8 @@ const PLACES = `- Start from what people do. A procedure says who does what, ste
 - Name positions and committees, and never a person.
 - A committee names its head: the position on it that chairs its meetings and keeps its minutes. Only a large one names a secretary too.
 - What is done again and again, as watering or a report each quarter, is a "schedule" term of the policy that says how often and who sees to it. How it is done is a procedure that names it in "carriesOut".
+- How members can pay their dues is a statement, "how-the-dues-are-paid", with a "schedule" term for each way there is: once a year, in equal parts each month, in parts over a season. A part is due by the end of its month, so name the months of anything but every month. Where a part is not the year's dues divided, a "money" term beside it says what it is, by the way's id and "-amount": "season" and "season-amount". Nobody carries these out, so they name nobody in "by", and no procedure has them in "carriesOut". Say when the dues are paid there alone. Where they can be paid in parts, good standing goes by the fact "dues-up-to-date", that the member has paid what is due so far of this year's dues, and not by "dues-paid", which is all of them.
+- What color name tags are, if I ask for it, is a statement, "what-color-name-tags-are", with "readers": "members" and a "text" term for each color in use, whose id is the color: ${listInEnglish([...TAG_COLORS], 'or')}. Its value says who has that color, as positions and committees there are, by name: "the treasurer and the Finance Committee". A "choice" term, "everybody-else", has everybody else's, which is one of those or "white". Where there are two colors or more, a "choice" term, "which-counts", says which of them somebody with two of the roles has: ${Object.entries(COUNTS).map(([id, label]) => `"${id}", "${label}"`).join('; or ')}. Its words have every term, each with the color that it is, as "orange for {orange}": one they leave out counts for nothing. Most often orange is for money, purple for membership, red for grievances and paid work, yellow for projects, blue for events and green for the grounds. No group lacks this: never suggest it as something missing.
 - A budget the members adopt is a policy of its own, "the-budget", with a "fiscal-year" term and a "budget-line" term for each line: what comes in and what goes out, by category, each with its reason, and who may spend it where it says. While it is not yet in effect, the one before it stays, as "the-previous-budget". Only those two are kept.
 - The application somebody fills in to join is a policy too, "membership-application": a statement with a "question" term for each thing it asks. Keep the words of one the group has, and its order.
 - Name everything for what it is or decides ("who-may-vote", "the-annual-meeting"), never by its number or where it is printed. Where the group writes rules for groups under it, as a land trust for its gardens, start their ids with a word for them ("garden-annual-budget"), and give those that bind them "bindsFollowers".

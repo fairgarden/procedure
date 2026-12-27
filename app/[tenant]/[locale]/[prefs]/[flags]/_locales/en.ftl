@@ -37,6 +37,8 @@ account-menu = Account
 site-home = { $name } home
 # The bar at the foot of the window that says something was done, for someone who hears the page.
 notifications = Notifications
+# In the account menu, first: the front page of the members service, which leads into every app.
+home = Home
 # In the account menu: the list of services, which the id service keeps.
 your-services = Your services
 your-account = Your account
@@ -72,6 +74,100 @@ updates-underway = They are being looked over in the draft “{ $title }”.
 updates-underway-see = See the Draft
 updates-reading-note = An officer, or anyone on a committee or in another group, can look these over.
 updates-none = Nothing your documents were written from has been improved since.
+# Above policies that leave something to somebody who is no position and no committee, or not any more.
+nobody-title = Who does this is nobody here
+nobody-about = A position or a committee took another name, or there never was one. Until each of these names one there is, only an officer can do it in the apps.
+# { $what } is whoever the policy names: “the clerk”.
+nobody-one = It says “{ $what }”.
+# Above the policy that says what color name tags are, where somebody who has one is no position and no committee, or not any more.
+tags-title = Somebody with a name tag color is nobody here
+tags-about = A position or a committee took another name, or there never was one. Until each of these names is one there is, whoever it means goes without the color.
+# { $what } is whoever the policy names: “the clerk”.
+tags-one = It is { $color ->
+    [orange] orange
+    [purple] purple
+    [red] red
+    [yellow] yellow
+    [blue] blue
+   *[green] green
+  } for “{ $what }”.
+# Above the same policy, where its words were changed by hand, and say another color than the apps go by.
+tags-otherwise-title = The words say another name tag color than the apps go by
+tags-otherwise-about = Somebody changed the words by hand, and the apps go by the answers. Change the answers instead, in a draft.
+# Why, there and on the policy's own page. { $said } is the color in the words, { $color } the one the apps go by, and { $what } whose it is: “the treasurer”.
+color-otherwise = The words say { $said ->
+    [orange] orange
+    [purple] purple
+    [red] red
+    [yellow] yellow
+    [blue] blue
+    [green] green
+   *[white] white
+  } for { $what }, and the apps go by { $color ->
+    [orange] orange
+    [purple] purple
+    [red] red
+    [yellow] yellow
+    [blue] blue
+    [green] green
+   *[white] white
+  }.
+# The same, for whoever has none of the colors.
+color-otherwise-rest = The words say { $said ->
+    [orange] orange
+    [purple] purple
+    [red] red
+    [yellow] yellow
+    [blue] blue
+    [green] green
+   *[white] white
+  } for everybody else, and the apps go by { $color ->
+    [orange] orange
+    [purple] purple
+    [red] red
+    [yellow] yellow
+    [blue] blue
+    [green] green
+   *[white] white
+  }.
+# The same, for a color that nobody has as the apps read it.
+color-otherwise-nobody = The words say { $said ->
+    [orange] orange
+    [purple] purple
+    [red] red
+    [yellow] yellow
+    [blue] blue
+    [green] green
+   *[white] white
+  }, and as the apps have it that is nobody’s color.
+alike-title = Two positions with one title
+alike-about = In the apps, a role of that name counts for both. Give one of them another title in a draft.
+# Above policies that do not go by how the dues are paid, as another policy has it.
+dues-title = Your documents do not agree on the dues
+dues-about = One policy says how they can be paid, and these do not go by it yet.
+# After it, where any of them can be changed on the site.
+dues-in-draft = You can change them in a draft.
+# { $what } is the policy that says how they are paid.
+dues-otherwise = It says when they are paid, and “{ $what }” says it another way. Say it there alone.
+dues-collected-otherwise = It goes by other ways or months to pay than “{ $what }” has now.
+# After it: the way out where the questions wrote the rule, or where it is in the group's own words.
+dues-collected-again = Answer “Collecting the dues” again, and it goes by those.
+dues-collected-own = Change one of the two in a draft, so that both say the same.
+dues-to-vote = It asks for all of this year’s dues, so whoever pays in parts could not vote until the last one is paid.
+# { $what } is what belongs to a federation: “a club”.
+dues-to-vote-sent = It asks for all of this year’s dues, so nobody sent by { $what } that pays in parts could vote until the last one is paid.
+dues-to-stand = It asks for all of this year’s dues, so whoever pays in parts is not in good standing until the last one is paid.
+dues-to-stand-sent = It asks for all of this year’s dues, so nobody sent by { $what } that pays in parts is in good standing until the last one is paid.
+# After any of the four: the way out where the questions wrote the rule, or where it is the group’s own.
+dues-again = Answer “Good standing and voting” again, and it goes by what is due so far.
+dues-own = On its page in a draft, “Count What Is Due So Far” has it go by that instead, with your own words for you to look over.
+# In place of any of those, where the policy is changed in the repository and not here. { $file } is where it is there: “bylaws/members/good-standing/good-standing.rego”. dues-paid and dues-up-to-date are as the files have them.
+dues-otherwise-there = This one is kept in the repository, and changed there: in “{ $file }”, leave out when they are paid.
+dues-collected-there = This one is kept in the repository, and changed there: in “{ $file }”, name the ways and months that “{ $what }” has.
+dues-whole-there = This one is kept in the repository, and changed there: in “{ $file }”, have it ask for “dues-up-to-date”, what is due so far, everywhere in place of “dues-paid”, and see that its texts say so.
+# After any of those three: { $tests } is “good-standing_test.rego”.
+dues-there-tests = Do the same in its tests, in “{ $tests }” beside it.
+dues-there-words = The words in the “page.md” beside it are as your group adopted them. If those say it another way, change them once your group has agreed to that.
 inconsistencies-title = Inconsistencies to resolve
 inconsistencies-lede = Places where your documents disagree with themselves, or say too little to be applied the same way twice. Until one is resolved, your policies keep to the reading noted under it. To resolve one, change the words in a draft so that they agree: only a draft your group agrees to changes what is in force.
 inconsistencies-none = Nothing to resolve. Nobody has noted anywhere your documents disagree with themselves.
@@ -169,6 +265,11 @@ nav-versions = Past versions
 welcome = How your group does things, written down
 welcome-lede = Your bylaws, and how you do things. Answer a few questions, and it writes them with you. It is for members: sign in to read yours, or to start.
 sign-in = Sign In
+# In place of any page that could not be made: most often since it cannot be
+# looked up whether whoever is looking is still signed in.
+trouble = Something is wrong here
+trouble-lede = This site cannot show you this page just now. It is nothing you did, and you need not sign in again. Load the page again in a few minutes.
+load-again = Load Again
 
 # The page for somebody who signed in, and is not a member as far as this site
 # was told.
@@ -194,6 +295,8 @@ members-only-none = Nothing here says who the members are yet, so nobody can com
 error-title = That didn't work.
 error-access-denied = You cancelled signing in.
 error-expired = Signing in took too long. Try again.
+# They were signed out everywhere, or what they are to the organization changed, just as they signed in.
+error-ended-meanwhile = You were signed out while you were signing in. Sign in again.
 error-sign-in-failed = Signing in did not work. Try again.
 error-unanswered = Their site did not take the signature, so nothing is signed. Try again in a while.
 error-unknown-key = Their site does not know the key that this one signs with now. An officer of each meets, and they confirm each other: see “Confirm Each Other in Person”.
@@ -221,7 +324,9 @@ error-conflicts = Something was changed here and in what is in force. Choose whi
 error-not-in-review = It is not in review.
 error-in-review = It is in review, and this is a part of what people are agreeing to. Take it back first.
 error-needs-not-met = It does not have everything it takes yet.
-error-session-ended = You have been signed out. Sign in again: what you saved is still here.
+error-session-ended = You have been signed out, and this is not saved yet. Sign in again in another tab, then come back and press the button again.
+# A link, after that.
+sign-in-elsewhere = Open another tab to sign in
 error-unreadable = That is not a file of documents this can read. It is the one that Download These Documents gives, whole.
 error-unfit = What your agent gave back does not fit in the draft, and nothing has been changed. Copy what to tell it, and paste what it answers.
 error-held = That is another organization's to change. You can add a rule of your own beside it.
@@ -233,6 +338,10 @@ error-numbers = Nothing has been changed: these need a number it can read.
 error-number-whole = “{ $label }”: a whole number from { $min } to { $max }.
 error-number-amount = “{ $label }”: a number from { $min } to { $max }.
 error-number = “{ $label }”: a number, { $min } or more.
+# Somebody named more people than there is room for. Each question it was, and how much it takes, comes after it.
+error-too-long = Nothing has been changed: there is not that much room.
+error-long = “{ $label }”: whoever you name comes to more than { $most } letters. Name fewer.
+error-long-typed = “{ $label }”: what you type can be up to { $most } letters.
 # Under a field that was left empty, and cannot be.
 field-needed = This one is needed.
 
@@ -392,6 +501,8 @@ checked-off = { $settled } of { $total }{ $drafting ->
 check-in-draft = On its way in “{ $title }”
 # { $because } is why the group does without it, in its own words.
 check-because = Done without: { $because }
+# Under an item of the checklist that nobody lacks, and that has no box to check off.
+check-if-you-like = Only if you like
 # Read out beside an item of the checklist, whose box only shows it.
 check-settled = Settled:
 check-started = Started:
@@ -493,6 +604,39 @@ not-used = No procedure uses it yet.
 contents = Contents
 # A table of what "a third of the members" comes to, for groups of a few sizes.
 in-numbers = What that comes to in groups of different sizes
+# Under a policy that says who may do something: whom the apps let do it, as they read its words. { $who } is a list: “the Secretary, everybody on the Events Committee, and any officer”.
+in-the-apps = In the apps: { $who }.
+# The same, where it has more than one answer. { $answer } is one of them, in its own words: “nobody but them”.
+in-the-apps-answer = In the apps, for “{ $answer }”: { $who }.
+# The same, for what is locked once it is checked, as an address is.
+in-the-apps-locks = In the apps, it is locked by { $who }.
+in-the-apps-position = the { $title }
+in-the-apps-body = everybody on the { $name }
+in-the-apps-officer = any officer
+# { $one } is what one of the members is called here: “resident”.
+in-the-apps-everybody = every { $one }
+in-the-apps-in-full = every { $one } whose trial is over
+in-the-apps-theirs = nobody but whoever it is about
+in-the-apps-nobody = nobody
+# Under the policy that says what color name tags are: whose each one is, as the apps read its words.
+in-the-apps-tags = On a name tag, by what somebody is here:
+# { $who } is a list: “the Treasurer and everybody on the Finance Committee”.
+in-the-apps-tag = { $color ->
+    [orange] Orange
+    [purple] Purple
+    [red] Red
+    [yellow] Yellow
+    [blue] Blue
+    [green] Green
+   *[white] White
+  }: { $who }
+in-the-apps-tag-rest = everybody else
+# { $what } is whoever the policy names, and nobody here: “the clerk”.
+in-the-apps-tag-nobody = nobody, since nobody here is called “{ $what }”
+# The same, where the policy names somebody besides who is here: { $who } is a list of them, and { $what } whoever is not.
+in-the-apps-tag-some = { $who }. Nobody here is called “{ $what }”.
+# Under these, where the policy has no term for it. An order that it says in words of its own is not read.
+in-the-apps-tag-first = Somebody with two of these has the color that comes first here.
 out-of = Out of
 how-bylaws-change = How these bylaws change
 how-pnp-changes = How this document changes
@@ -637,6 +781,8 @@ looks-after = Looks after, in the policies and procedures: { $chapters }
 # Before a list of what a committee does.
 handles = Handles
 known-as-title = For whoever sets up accounts: the name each goes by
+# A group whose own name another group had before it. { $role } is what the other service has to say, such as “seed-swap-2”.
+known-as-role = { $name }, as “{ $role }”
 chosen-elected = Elected
 chosen-appointed = Appointed
 chosen-volunteers = Volunteers

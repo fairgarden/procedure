@@ -8,6 +8,7 @@ import { emptyHandbook, type Handbook, type PermissionPolicy } from '../lib/hand
 import { addChapter } from '../lib/forms/outline.ts'
 import type { Site } from '../lib/site.ts'
 import { useDatabase } from './helpers/database.ts'
+import { justNow } from './helpers/signing-in'
 
 /** A site with documents in its repository, opened after each deployment: against a real Postgres, the real compiler, and storage. */
 
@@ -82,7 +83,7 @@ const start = async () => {
   }
   return {
     ...modules,
-    signIn: (tenant: string) => modules.people.rememberSignIn(tenant, { sub: 'ana', email: 'ana@example.com', emailVerified: true, name: 'Ana', member: true, roles: ['officers'] }),
+    signIn: (tenant: string) => modules.people.rememberSignIn(tenant, { sub: 'ana', email: 'ana@example.com', ...justNow(), name: 'Ana', member: true, roles: ['officers'] }),
   }
 }
 

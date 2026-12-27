@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { pagesIn, pagingOf } from '../lib/paging.ts'
 import { useDatabase } from './helpers/database'
+import { justNow } from './helpers/signing-in'
 
 /** A group that has been here for years: thousands of people, and more versions and drafts than anybody reads at once. */
 
@@ -12,7 +13,7 @@ let on: { drafts: typeof import('@fairgarden/procedure/lib/drafts'); people: typ
 
 beforeAll(async () => {
   for (const name of ['BLOB_READ_WRITE_TOKEN', 'BLOB_STORE_ID', 'FG_PROCEDURE_S3_BUCKET', 'VERCEL']) vi.stubEnv(name, '')
-  vi.stubEnv('FG_PROCEDURE_EMBEDDED_S3_PORT', String(58000 + (process.pid % 1000)))
+  vi.stubEnv('FG_PROCEDURE_EMBEDDED_S3_PORT', String(28000 + (process.pid % 1000)))
   on = {
     drafts: await import('@fairgarden/procedure/lib/drafts'),
     people: await import('@fairgarden/procedure/lib/people'),
@@ -20,7 +21,7 @@ beforeAll(async () => {
   }
   const [{ db }, { people }] = await Promise.all([import('@fairgarden/procedure/lib/db'), import('@fairgarden/procedure/lib/schema')])
   await (await db()).insert(people).values(Array.from({ length: 3000 }, (_, n) => ({ tenant: TENANT, sub: `member-${n}`, member: true, roles: [] })))
-  await on.people.rememberSignIn(TENANT, { sub: 'ana', emailVerified: true, name: 'Ana', member: true, roles: ['officers'] })
+  await on.people.rememberSignIn(TENANT, { sub: 'ana', ...justNow(), name: 'Ana', member: true, roles: ['officers'] })
 })
 
 describe('the pages of a long list', () => {

@@ -3,6 +3,7 @@ import type { BindingPolicy } from '@fairgarden/procedure/lib/handbook/bindings'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import type { Site } from '@fairgarden/procedure/lib/site'
 import { useDatabase } from './helpers/database'
+import { justNow } from './helpers/signing-in'
 
 /** A garden signs its land trust's license on its own site, and what changes in it after that, with keys that follow one another. */
 
@@ -41,7 +42,7 @@ const signature = (request: Request) => {
 
 beforeAll(async () => {
   for (const name of ['BLOB_READ_WRITE_TOKEN', 'BLOB_STORE_ID', 'FG_PROCEDURE_S3_BUCKET', 'VERCEL']) vi.stubEnv(name, '')
-  vi.stubEnv('FG_PROCEDURE_EMBEDDED_S3_PORT', String(32000 + (process.pid % 1000)))
+  vi.stubEnv('FG_PROCEDURE_EMBEDDED_S3_PORT', String(22000 + (process.pid % 1000)))
   vi.stubEnv('FG_PROCEDURE_ID_URL', 'https://{tenant}/id')
   vi.stubEnv('FG_PROCEDURE_PARENT_TRUST_URL', `https://${TRUST}`)
   on = await load()
@@ -49,8 +50,8 @@ beforeAll(async () => {
   const { rememberSignIn } = await import('@fairgarden/procedure/lib/people')
   for (const tenant of [TRUST, GARDEN]) {
     sites[tenant] = resolveSite(`host~${tenant}`, new Headers({ host: tenant }))!
-    await rememberSignIn(tenant, { sub: 'ana', email: 'ana@example.com', emailVerified: true, name: 'Ana', member: true, roles: ['officers'] })
-    await rememberSignIn(tenant, { sub: 'ben', email: 'ben@example.com', emailVerified: true, name: 'Ben', member: true, roles: [] })
+    await rememberSignIn(tenant, { sub: 'ana', email: 'ana@example.com', ...justNow(), name: 'Ana', member: true, roles: ['officers'] })
+    await rememberSignIn(tenant, { sub: 'ben', email: 'ben@example.com', ...justNow(), name: 'Ben', member: true, roles: [] })
   }
   const real = globalThis.fetch
   vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import { Button } from '@fairgarden/design/actions/button'
 import { Alert } from '@fairgarden/design/feedback/alert'
 import { Badge } from '@fairgarden/design/feedback/badge'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
@@ -22,6 +23,7 @@ import { canMakeOwn, holderOf } from '@fairgarden/procedure/lib/handbook/inherit
 import { namesSomebody, readersIn } from '@fairgarden/procedure/lib/handbook/readers'
 import { inRepository, onlyThere } from '@fairgarden/procedure/lib/handbook/repository'
 import { decides, type Condition, type DecidingPolicy, type Example, type Organization } from '@fairgarden/procedure/lib/handbook/model'
+import { wholeOnlyThough } from '@fairgarden/procedure/lib/handbook/dues-ways'
 import { adviceFor, homesOf, usesOf, type Advice } from '@fairgarden/procedure/lib/handbook/placement'
 import { policyToRego, regoOptions } from '@fairgarden/procedure/lib/handbook/rego'
 import { isComplete, problemsIn } from '@fairgarden/procedure/lib/handbook/structure'
@@ -29,6 +31,7 @@ import { tryOut, type Trial } from '@fairgarden/procedure/lib/handbook/trial'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { followedBy } from '@fairgarden/procedure/lib/parents'
 import { AgreesTo } from '@fairgarden/procedure/lib/ui/BindingSections'
+import { withArticle } from '@fairgarden/procedure/lib/handbook/calling'
 import { askedFor } from '@fairgarden/procedure/lib/handbook/checklist'
 import { AskedBefore } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/AskedBefore'
 import { trailOf } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/trail'
@@ -40,6 +43,7 @@ import { BindingEditor } from '@fairgarden/procedure/app/[tenant]/[locale]/[pref
 import { ExampleForm, SuggestedExample } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/ExampleForms'
 import { Fold, Folded, Folds } from '@fairgarden/procedure/lib/ui/Folds'
 import { InNumbers } from '@fairgarden/procedure/lib/ui/InNumbers'
+import { InTheApps } from '@fairgarden/procedure/lib/ui/InTheApps'
 import { RepositoryAlert, RepositoryBadge } from '@fairgarden/procedure/lib/ui/InRepository'
 import { Note, Page, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
 import { ReadBy, ReadByShort } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/ReadBy'
@@ -47,7 +51,7 @@ import { ReadersForm } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]
 import { Placed } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Placed'
 import { PolicyEditor } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/PolicyEditor'
 import { PolicyText } from '@fairgarden/procedure/lib/ui/PolicyText'
-import { Problems } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Problems'
+import { DuesWhole, Problems } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Problems'
 import { Reads } from '@fairgarden/procedure/lib/ui/Reads'
 import { Rego } from '@fairgarden/procedure/lib/ui/Rego'
 
@@ -153,15 +157,18 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
   if (!Object.hasOwn(handbook.policies, id)) notFound()
   const policy = handbook.policies[id]
   const { organization } = handbook
-  const { currency } = organization
+  const { currency, sends } = organization
   const seen = digestOf(policy)
   const holder = holderOf(handbook, { kind: 'policies', id })
   const complete = isComplete(policy)
   const home = homesOf(handbook).get(id)
   const advice = home && adviceFor(policy, home.place)
-  // Where it is has a place of its own on this page.
+  // It takes all of the year's dues, though they can be paid in parts, and it is the group's own: that one thing can be changed, on a page of its own.
+  const whole = wholeOnlyThough(handbook)
+  const counts = whole?.own && whole.standing.id === id ? whole : undefined
+  // Where it is has a place of its own on this page, and so has that.
   const problems = problemsIn(handbook).filter(
-    ({ about, code }) => about.kind === 'policy' && about.id === id && code !== 'belongs-in-bylaws' && code !== 'belongs-in-pnp'
+    ({ about, code }) => about.kind === 'policy' && about.id === id && code !== 'belongs-in-bylaws' && code !== 'belongs-in-pnp' && !(counts && (code === 'dues-whole-to-vote' || code === 'dues-whole-to-stand'))
   )
   const named = home?.place === 'bylaws' ? await LocaleDrafts.FirstChapter.text() : policy.title
   const action = savePolicy.bind(null, place, draft.id, id, named)
@@ -206,6 +213,7 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
       <Page trail={trailOf(draft)} title={policy.title}>
         <RepositoryAlert handbook={handbook} />
         <PolicyText policy={policy} currency={currency} />
+        <InTheApps handbook={handbook} id={id} locale={place.locale} />
         <InNumbers policy={policy} />
         <Rego open={<Locale.ReadRego />} close={<Locale.HideRego />} label={await Locale.RegoOf.text({ title: policy.title })}>
           {policyToRego(policy, regoOptions(handbook))}
@@ -222,6 +230,7 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
           <LocaleDrafts.HeldNote />
         </Alert>
         <PolicyText policy={policy} currency={currency} />
+        <InTheApps handbook={handbook} id={id} locale={place.locale} />
         <InNumbers policy={policy} />
         <Rego open={<Locale.ReadRego />} close={<Locale.HideRego />} label={await Locale.RegoOf.text({ title: policy.title })}>
           {policyToRego(policy, regoOptions(handbook))}
@@ -345,6 +354,21 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
         </Alert>
       ) : null}
 
+      {counts ? (
+        <Alert status="warning" statusLabel={<Locale.StatusWarning />} title={<LocaleDrafts.DueSoFarTitle />}>
+          <Stack tight>
+            <span>
+              <DuesWhole code={counts.votes ? 'dues-whole-to-vote' : 'dues-whole-to-stand'} what={sends && withArticle(sends.one)} /> <LocaleDrafts.DueSoFarNote />
+            </span>
+            <div>
+              <Button size="sm" render={<Link href={`/drafts/${draft.id}/policies/${encodeURIComponent(id)}/so-far`} />} nativeButton={false}>
+                <LocaleDrafts.DueSoFarButton />
+              </Button>
+            </div>
+          </Stack>
+        </Alert>
+      ) : null}
+
       <AskedBefore draft={draft.id} at={asked} />
       {isAgreeing(policy) ? <AgreesTo policy={policy} followed={await followedBy(site)} /> : null}
 
@@ -371,6 +395,7 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
       {simple ? (
         <>
           <PolicyText policy={policy} currency={currency} />
+          <InTheApps handbook={handbook} id={id} locale={place.locale} advised />
           <InNumbers policy={policy} />
           {problems.length > 0 ? <Problems problems={problems} handbook={handbook} /> : null}
           {used}
@@ -398,6 +423,7 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
                 <PolicyText policy={policy} currency={currency} />
                 {simple ? null : (
                   <>
+                    <InTheApps handbook={handbook} id={id} locale={place.locale} advised />
                     <InNumbers policy={policy} />
                     {problems.length > 0 ? <Problems problems={problems} handbook={handbook} /> : null}
                     {used}

@@ -62,7 +62,7 @@ interface Entry {
  * is written there before the first answer, which takes at most as many pages,
  * of 64 KB, as their WebAssembly has, beside those it works in.
  */
-const memoryFor = (wasm: Uint8Array) => {
+export const memoryFor = (wasm: Uint8Array) => {
   const initial = 5 + Math.ceil(wasm.byteLength / 65_536)
   return { initial, maximum: Math.max(1024, 2 * initial) }
 }
@@ -156,7 +156,7 @@ const asPermission = (result: unknown): PermissionAnswer | undefined => {
 }
 
 const asChoice = (result: unknown): ChoiceAnswer | undefined => {
-  if (!isRecord(result) || !exactly(result, ['outcome', 'label', 'missing'], ['authority', 'terms'])) return undefined
+  if (!isRecord(result) || !exactly(result, ['outcome', 'label', 'missing'], ['authority', 'any_of', 'terms'])) return undefined
   const { outcome, label, missing } = result
   const terms = termsIn(result)
   const role = Authority.nullish().safeParse(result.authority)

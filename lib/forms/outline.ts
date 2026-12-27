@@ -26,7 +26,7 @@ import { answerAsLed } from '../handbook/basics/board.ts'
 import { hasBoard, headsSit, isElected, LEADS, officerSeats, seatDirectors, setLeads } from '../handbook/bodies.ts'
 import { committeesNow, createCommittee, makeBy, relist } from '../handbook/committee-list.ts'
 import { headingTitles } from '../handbook/headings.ts'
-import { listOf, LISTS_OF, madeByOn, onList } from '../handbook/committee-names.ts'
+import { headAsWas, headTitle, listOf, LISTS_OF, madeByOn, onList } from '../handbook/committee-names.ts'
 import { BOARD_ADOPTS, LONGEST_NAME, MEMBERS_ADOPT, ON_LIST } from '../handbook/limits.ts'
 import { sessionOf } from '../handbook/library/our-programs.ts'
 import { everywhere } from '../handbook/naming.ts'
@@ -459,7 +459,7 @@ export const adoptedAs = (handbook: Handbook, chapter: Chapter, by: Chapter['ado
 export const addCommittee = (handbook: Handbook, name: string): Committee => {
   const id = idFrom(name, [...Object.keys(handbook.committees), ...Object.keys(handbook.positions)], 'committee')
   handbook.committees[id] = { id, name }
-  const head = addPosition(handbook, `${name} Head`, [`committee:${id}`])
+  const head = addPosition(handbook, headTitle(name), [`committee:${id}`])
   handbook.committees[id].head = head
   return handbook.committees[id]
 }
@@ -588,6 +588,12 @@ export const readStructure = (handbook: Handbook, fields: Fields, { verb, path }
   handbook.positions = { ...fixed('positions', handbook.positions), ...positions }
 
   const index = Number(path[1])
+  // Its head goes by the name it has now, where somebody took that up.
+  if (path[0] === 'committees' && verb === 'retitle') {
+    const id = changeable('committees')[index]
+    const head = id ? headAsWas(handbook, handbook.committees[id]) : undefined
+    if (head && !isFixed(handbook, { kind: 'positions', id: head.id })) head.title = headTitle(handbook.committees[id].name)
+  }
   if (path[0] === 'positions' && verb === 'remove') {
     const gone = changeable('positions')[index]
     if (gone) delete handbook.positions[gone]

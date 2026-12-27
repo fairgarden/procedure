@@ -1,6 +1,7 @@
 import { withLines } from './line-ends.ts'
 import { readNumber } from '../forms/fields.ts'
 import type { Handbook, Id, Said } from './model.ts'
+import type { TagColor, TagGround } from './tag-colors.ts'
 
 /**
  * A few questions in plain words, each with a sensible answer already picked:
@@ -16,6 +17,8 @@ export interface Option {
   note?: string
   /** What Robert's Rules of Order Newly Revised has, or goes by where a group's bylaws do not say: the answer already picked, and marked as that. */
   standard?: true
+  /** The color it is, shown beside what it is called. */
+  tint?: TagGround
 }
 
 interface Asked {
@@ -42,7 +45,13 @@ interface Asked {
  */
 export type Question =
   | (Asked & { kind: 'choice'; options: readonly Option[]; value: string; elsewhere?: string })
-  | (Asked & { kind: 'several'; options: readonly Option[]; value: readonly string[] })
+  | (Asked & {
+      kind: 'several'
+      options: readonly Option[]
+      value: readonly string[]
+      /** What this group has of its own besides, which none of these says, and which stays however it is answered: each in a few words. */
+      besides?: readonly string[]
+    })
   | (Asked & {
       kind: 'number'
       unit?: string
@@ -50,6 +59,8 @@ export type Question =
       money?: true
       /** Can be answered with a part of one, as an hour and a half. An amount always can. */
       parts?: true
+      /** It is one part of an amount: of how many there are, or of as many as there are options from one answer to another, round past the last; and of what the `whole` is, where the documents say. What they come to is said beside it. */
+      comesTo?: { parts: number | { from: Id; to: Id }; whole?: number }
       min: number
       max: number
       value: number
@@ -63,15 +74,27 @@ export type Question =
       lines?: number
       optional?: boolean
       needed?: true
+      /** Of this group: its documents answer it in words that cannot be read, so it is empty, and asked for, rather than given the usual answer. */
+      unread?: true
       /** It is the group's own name that is asked for. */
       named?: true
       /** Somebody who does something here: whoever there is already is offered. See `who.ts`. */
       who?: true
+      /** Only some of those who belong: everybody is not offered, since an app cannot leave it to all of them. */
+      some?: true
+      /** Whoever has this color, which is shown beside the question. */
+      tint?: TagColor
+      /** Those of who there is here to tick, and a box for anybody else: each posted under its name, and the answer is what they come to. None is ticked but what is answered already. */
+      offers?: readonly string[]
+      /** The standard of the policy that says it already, where the documents have one: whoever that names is the answer already picked. */
+      saidBy?: string
+      /** The position it most often is, by its title: where the group has positions, and none called that, an officer is the answer already picked. */
+      held?: string
       /** The committees whose work it most often is, by name and likeliest first: the first the group has is the answer already picked. */
       suits?: readonly string[]
       /** It is that of the organization this one is a part of, or supports: said once, it is there for each question that asks for it. */
       theirs?: true
-      /** How long an answer can be, where it goes in something shorter than most. */
+      /** How long an answer can be, where it goes in something shorter than most. Of one with `offers`, what is typed: whoever is ticked besides is written whole. */
       most?: number
       example?: string
       value: string
@@ -117,6 +140,43 @@ const numberIn = (question: NumberQuestion, sent: unknown): number | undefined =
 /** Whether a number is answered only in whole ones: all but an amount, and one that says it takes parts. */
 export const wholeOnly = ({ money, parts }: Pick<NumberQuestion, 'money' | 'parts'>): boolean => !money && !parts
 
+/** A name where it is all of what the words say, or one of those they list: "the treasurer", of "the treasurer or the secretary". */
+const listed = (name: string) => new RegExp(`(?<=^|,\\s*|\\b(?:and|or)\\s+)${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|\\s*,|\\s+(?:and|or)\\s)`, 'i')
+
+const list = (names: readonly string[]) => new Intl.ListFormat('en', { type: 'conjunction' }).format(names)
+
+/**
+ * Those that were ticked, and whoever else was typed after them, as one
+ * answer. What was typed is left as it is, since "and" can be a part of a
+ * committee's name: where it lists some already, it ends the list.
+ */
+export const together = (sent: readonly unknown[]): string => {
+  const some = sent.flatMap((each) => (typeof each === 'string' && each.trim() ? [each.trim()] : []))
+  const typed = typeof sent.at(-1) === 'string' && String(sent.at(-1)).trim() ? some.pop()! : ''
+  const ticked = [...new Set(some)].filter((name) => !listed(name).test(typed))
+  return ticked.length > 0 && /,|\s(?:and|or)\s/i.test(typed) ? `${ticked.join(', ')}, ${typed}` : list([...ticked, ...(typed ? [typed] : [])])
+}
+
+/** The same the other way round: which of those there are to tick the words name, and whoever else. */
+export const apart = (offers: readonly string[], words: string): { ticked: string[]; others: string } => {
+  let rest = words
+  // The longest first, since "the Committee for Plants" starts "the Committee for Plants and the Pond".
+  const ticked = [...offers]
+    .sort((one, other) => other.length - one.length)
+    .filter((name) => {
+      const without = rest.replace(listed(name), '\n')
+      const there = without !== rest
+      rest = without
+      return there
+    })
+  if (ticked.length === 0) return { ticked, others: words }
+  const others = rest.split('\n').map((each) => each.replace(/^(?:\s*,|\s*\b(?:and|or)\b)+\s*|\s*(?:,\s*|\b(?:and|or)\s*)+$/gi, '').trim())
+  return { ticked, others: list(others.filter(Boolean)) }
+}
+
+/** The most that the words of any answer can have. */
+const MOST_WORDS = 4000
+
 /** What each question was answered, whatever was sent: one that does not fit is the one that was already picked. */
 export const readAnswers = (questions: readonly Question[], given: (id: Id) => unknown): Answers => {
   const of = <K extends Question['kind']>(id: Id, kind: K) => {
@@ -146,8 +206,10 @@ export const readAnswers = (questions: readonly Question[], given: (id: Id) => u
       return Math.min(question.max, Math.max(question.min, numberIn(question, given(id)) ?? question.value))
     },
     text(id) {
-      const { optional, value, lines, most = lines ? 4000 : 200 } = of(id, 'text')
-      return line(given(id), most) || (optional ? '' : value)
+      const { optional, value, lines, offers, most = lines ? MOST_WORDS : 200 } = of(id, 'text')
+      const sent = given(id)
+      // Those that were ticked are never cut short, which would make somebody else of the last. A form that sent more than there is room for is refused first, by `tooLong`.
+      return (offers ? line(Array.isArray(sent) ? together(sent) : sent, MOST_WORDS) : line(sent, most)) || (optional ? '' : value)
     },
     time(id) {
       const { value } = of(id, 'time')
@@ -189,6 +251,24 @@ export const unreadable = (questions: readonly Question[], given: (id: Id) => un
     return number !== undefined && number >= question.min && number <= question.max ? [] : [question]
   })
 
+/** An answer that names more than there is room for: how much there is, for what was `typed` or for all of it. */
+export interface TooLong {
+  label: string
+  most: number
+  typed: boolean
+}
+
+/** Those that whoever was ticked and typed is too long for. */
+export const tooLong = (questions: readonly Question[], given: (id: Id) => unknown): TooLong[] =>
+  questions.flatMap((question): TooLong[] => {
+    if (question.kind !== 'text' || !question.offers) return []
+    const { label, most = MOST_WORDS } = question
+    const sent = [given(question.id)].flat()
+    const typed = sent.at(-1)
+    if (typeof typed === 'string' && typed.trim().length > most) return [{ label, most, typed: true }]
+    return together(sent).length > MOST_WORDS ? [{ label, most: MOST_WORDS, typed: false }] : []
+  })
+
 /** Whether a question is asked, of somebody who has answered the others so: one that hangs on another's answer is only where that one is asked as well. */
 export const isAsked = (questions: readonly Question[], { when, unless }: Pick<Question, 'when' | 'unless'>, answered: (question: Question) => unknown): boolean => {
   const answers = ({ question, is }: NonNullable<Question['when']>): boolean => {
@@ -200,11 +280,23 @@ export const isAsked = (questions: readonly Question[], { when, unless }: Pick<Q
   return (!when || answers(when)) && !(unless && answers(unless))
 }
 
-/** The ones there is nothing to write without, and that were asked and left empty. */
+/** The ones there is nothing to write without, or nothing to go by, and that were asked and left empty. */
 export const unanswered = (questions: readonly Question[], answers: Answers): Id[] =>
   questions.flatMap((question) =>
-    question.kind === 'text' && question.needed && !answers.text(question.id) && isAsked(questions, question, (other) => (other.kind === 'choice' || other.kind === 'several' ? answers[other.kind](other.id) : undefined)) ? [question.id] : []
+    question.kind === 'text' && (question.needed || question.unread) && !answers.text(question.id) && isAsked(questions, question, (other) => (other.kind === 'choice' || other.kind === 'several' ? answers[other.kind](other.id) : undefined)) ? [question.id] : []
   )
+
+/** How many parts an amount is one of, for how the questions it hangs on are answered: from April to October is seven, and from November to February four. */
+export const partsOf = (questions: readonly Question[], { parts }: { parts: number | { from: Id; to: Id } }, answered: (id: Id) => string | undefined): number => {
+  if (typeof parts === 'number') return parts
+  const at = (id: Id): number => {
+    const question = questions.find((candidate) => candidate.id === id)
+    return question?.kind === 'choice' ? question.options.findIndex(({ value }) => value === (answered(id) ?? question.value)) : -1
+  }
+  const from = questions.find(({ id }) => id === parts.from)
+  const [first, last, all] = [at(parts.from), at(parts.to), from?.kind === 'choice' ? from.options.length : 0]
+  return first < 0 || last < 0 ? 0 : ((last - first + all) % all) + 1
+}
 
 /** Every question as it is already answered. */
 export const usualAnswers = (questions: readonly Question[]): Answers =>

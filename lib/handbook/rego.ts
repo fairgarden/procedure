@@ -4,6 +4,9 @@ import { breakWords } from './breaks.ts'
 import { policiesOf, responsibilitiesOf } from './authority.ts'
 import { namesSomebody, shownBy } from './readers.ts'
 import { isForm, partsOfForm, type FormPolicy } from './form.ts'
+import type { Outcome } from './left-to.ts'
+import { saysHowDuesArePaid } from './dues-ways.ts'
+import { colorsOf } from './name-tags.ts'
 import { agreementNamed, agreementsIn, answeredByProcedure, packageOfStandard, standardNamed, standardPackage, standardsIn } from './standards.ts'
 import { itemText, letterFor, policyText, reasonFor, situationInEnglish, type EnglishOptions } from './english.ts'
 import {
@@ -654,7 +657,7 @@ const holds = (set: string, id: string, condition: Condition): string[][] | null
 /** What a policy's package calls its own rules, and Rego its own words: no other policy can be imported under one of these. */
 const TAKEN = new Set([
   ...['decision', 'allow', 'reasons', 'missing', 'facts', 'told', 'met', 'waived', 'terms', 'hundredths', 'told_fact', 'fact_pairs', 'failing', 'reason_words', 'responsibilities'],
-  ...['outcome', 'label', 'authority', 'authorities', 'labels', 'first_fit', 'fits', 'statement', 'told_yes_no'],
+  ...['outcome', 'label', 'authority', 'authorities', 'labels', 'first_fit', 'fits', 'statement', 'told_yes_no', 'any_of', 'each_of'],
   ...['input', 'data', 'rego', 'future', 'import', 'package', 'default', 'else', 'every', 'some', 'contains', 'if', 'in', 'not', 'with', 'as', 'true', 'false', 'null'],
 ])
 
@@ -937,11 +940,13 @@ const permissionRego = (policy: PermissionPolicy, options: RegoOptions): string[
 const choiceRego = (policy: ChoicePolicy, options: RegoOptions): string[][] => {
   // Whose each answer is, where an answer is somebody.
   const roles = policy.outcomes.some(({ authority }) => authority)
+  // Or several, any of whom may: see `left-to.ts`.
+  const several = policy.outcomes.flatMap(({ id, anyOf }: Outcome): [Id, string[]][] => (anyOf ? [[name(id), anyOf]] : []))
   const blocks: string[][] = [
     ...header(policy, options),
     [
       ...metadata({ title: policy.title || policy.id, description: policyText(policy, options), entrypoint: true, custom: custom(policy, options) }),
-      `decision := {"outcome": outcome, "label": label, "missing": missing${roles ? ', "authority": authority' : ''}${withTerms(policy)}}`,
+      `decision := {"outcome": outcome, "label": label, "missing": missing${roles ? ', "authority": authority' : ''}${several.length > 0 ? ', "any_of": any_of' : ''}${withTerms(policy)}}`,
     ],
     ...termBlocks(policy),
     ...factBlocks(policy, options),
@@ -978,7 +983,7 @@ const choiceRego = (policy: ChoicePolicy, options: RegoOptions): string[][] => {
   }
 
   if (chain.length === 0) {
-    blocks.push([...comment('Nothing can fit, so there is never an answer.'), 'outcome := null'], ['label := null'], ...(roles ? [['authority := null']] : []))
+    blocks.push([...comment('Nothing can fit, so there is never an answer.'), 'outcome := null'], ['label := null'], ...(roles ? [['authority := null']] : []), ...(several.length > 0 ? [['any_of := null']] : []))
     return blocks
   }
   const lines = comment(
@@ -1015,6 +1020,9 @@ const choiceRego = (policy: ChoicePolicy, options: RegoOptions): string[][] => {
       ])
     )
   }
+  if (several.length > 0) {
+    blocks.push(['default any_of := null'], ['any_of := each_of[outcome]'], dataRule('each_of', Object.fromEntries(several), ['Each role, for an answer that is not one: whoever has any of them may. None, where its words are nobody the documents know.']))
+  }
   return blocks
 }
 
@@ -1047,14 +1055,18 @@ const formBlocks = (policy: FormPolicy, options: RegoOptions): string[][] => [
 const statementRego = (policy: StatementPolicy, options: RegoOptions): string[][] => {
   const words = policyText(policy, options)
   const asks = isForm(policy)
+  const colors = colorsOf(policy)
   return [
     ...header(policy, options),
     [
       ...metadata({ title: policy.title || policy.id, description: words, entrypoint: true, custom: { kind: 'statement', topic: policy.topic, ...termsOf(policy), ...(options.standards?.has(policy.id) ? { standard: options.standards.get(policy.id) } : {}), ...(options.clauses?.has(policy.id) ? { clause_of: options.clauses.get(policy.id) } : {}), ...(policy.bindsFollowers ? { binds_followers: true } : {}), ...(policy.binds ? { binds: policy.binds.who } : {}) } }),
-      asks ? 'decision := {"statement": statement, "terms": terms, "form": form, "unanswered": unanswered}' : 'decision := {"statement": statement, "terms": terms}',
+      asks ? 'decision := {"statement": statement, "terms": terms, "form": form, "unanswered": unanswered}' : `decision := {"statement": statement, "terms": terms${colors ? ', "colors": colors' : ''}}`,
     ],
     wordsRule('statement', words, ['What it says, in words.']),
     ...(policy.terms?.length ? termBlocks(policy) : [[...comment('It settles nothing a program could read by itself: only its words.'), 'terms := {}']]),
+    // By the month or the year too, and yet no routine: for procedure's own policies, which look through every schedule for one.
+    ...(saysHowDuesArePaid(policy) && policy.terms?.some(({ type }) => type === 'schedule') ? [[...comment('Its schedules are ways to pay, and no routines: nobody carries them out.'), 'ways_to_pay := true']] : []),
+    ...(colors ? [dataRule('colors', colors, ['Each role that has a color, in the order in which they count: somebody with two of them has the first.'])] : []),
     ...(asks ? formBlocks(policy, options) : []),
   ]
 }
@@ -1195,6 +1207,11 @@ const askedElsewhere = (policy: Policy, options: RegoOptions): Array<{ alias: st
   ]
 }
 
+const hasTests = (policy: Policy, options: RegoOptions): boolean => decides(policy) || (askedElsewhere(policy, options).length > 0 && (policy.terms?.length ?? 0) > 0)
+
+/** Whether there are tests beside a policy's rules: see `policyTestRego`. */
+export const isTested = (handbook: Handbook, id: Id): boolean => hasTests(handbook.policies[id], regoOptions(handbook))
+
 /**
  * A `_test` package with a `test_` rule for each of a policy's examples; and,
  * where it answers a standard or is a clause of an agreement, tests that what
@@ -1210,7 +1227,7 @@ export const policyTestRego = (policy: Policy, options: RegoOptions): string | u
   const id = name(policy.id)
   const elsewhere = askedElsewhere(policy, options)
   const deciding = decides(policy) ? policy : undefined
-  if (!deciding && (elsewhere.length === 0 || !policy.terms?.length)) return undefined
+  if (!hasTests(policy, options)) return undefined
   const blocks: string[][] = [
     [
       ...comment(

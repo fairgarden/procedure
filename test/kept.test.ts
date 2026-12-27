@@ -3,6 +3,7 @@ import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import type { Site } from '@fairgarden/procedure/lib/site'
 import { answering } from './helpers/answering'
 import { useDatabase } from './helpers/database'
+import { justNow } from './helpers/signing-in'
 
 /** What is kept for a site, beside its documents: what somebody looked over, and what the group says it does. */
 
@@ -33,7 +34,7 @@ beforeAll(async () => {
     starters: await import('@fairgarden/procedure/lib/handbook/starters'),
     checklist: await import('@fairgarden/procedure/lib/handbook/checklist'),
   }
-  await on.people.rememberSignIn(TENANT, { sub: 'ana', email: 'ana@example.com', emailVerified: true, name: 'Ana', member: true, roles: ['officers'] })
+  await on.people.rememberSignIn(TENANT, { sub: 'ana', email: 'ana@example.com', ...justNow(), name: 'Ana', member: true, roles: ['officers'] })
 })
 
 const answer = (handbook: Handbook, given: Parameters<typeof answering>[1]) => {

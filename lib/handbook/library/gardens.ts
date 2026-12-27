@@ -3,8 +3,11 @@ import { LIST_CHAPTER } from '../limits.ts'
 import { idFrom, type ChoicePolicy, type Policy, type StatementPolicy } from '../model.ts'
 import type { Starter } from '../starters.ts'
 import { asked } from './asked.ts'
+import { COLLECTING } from '../dues-ways.ts'
+import { DUES_KEPT_BY, recordOfDues, WHO_KEEPS_IT } from './dues-kept.ts'
 import { HOUR, IN_SEASON, MEMBERS_PRESENT, MEMBERS_VOTED, MISSED_IN_A_ROW, VOTES_FOR, VOTING_MEMBERS } from './facts.ts'
 import { all, among, answer, answeredBy, atLeast, atMost, choice, count, duration, fails, holds, lessThan, share, yesNo } from './helpers.ts'
+import { HOW_THEY_ARE_PAID, howDuesArePaid, isWritten, kindsOf, onceIn, saidOnce, saysNoWay, takesAsking, waysBesides, waysFrom, WAYS_ASKED, waysSaid } from './paying-dues.ts'
 import { days as daysTerm, either, listOf, numberOf, sum, words } from './terms.ts'
 
 /**
@@ -757,57 +760,79 @@ const COMMITTEE_LIST: Starter = asked({
   },
 })
 
-// Dues: when they are collected, when a newcomer’s are due, and what a newcomer pays.
+// Dues: how they can be paid, when they are collected, when a newcomer’s are due, and what a newcomer pays.
 const DUES: Starter = asked({
-  id: 'dues-each-year',
+  id: COLLECTING,
   stage: 'running',
   title: 'Collecting the dues',
-  description: 'When dues are collected each year, how long a newcomer has before theirs are due, and what someone joining late in the season pays.',
+  description: 'How dues can be paid, once a year or in parts, when they are collected, how long a newcomer has before theirs are due, what someone joining late in the season pays, and who keeps the record of who has paid.',
   topic: 'money',
   chapter: 'Dues',
+  // Where the documents say already whose it is, what they say stays.
+  shares: [DUES_KEPT_BY],
+  // Written since: documents from before have all of the rest, and one where nobody can read the month has none.
+  besides: [HOW_THEY_ARE_PAID],
   questions: [
-    { id: 'month', kind: 'text', label: 'In which month are dues collected?', value: 'March' },
+    ...WAYS_ASKED,
     { id: 'grace', kind: 'number', label: 'How long after joining are a newcomer’s dues due?', unit: 'days', min: 1, max: 180, value: 30 },
-    { id: 'season', kind: 'text', label: 'Joining when does a newcomer pay full dues, rather than half?', value: 'between March and September' },
+    { id: 'season', kind: 'text', label: 'Joining when does a newcomer pay full dues, rather than half?', value: 'between March and September', when: { question: 'ways', is: ['yearly'] } },
+    { ...WHO_KEEPS_IT, label: 'Who collects the dues, and keeps the record of who has paid?', note: `${WHO_KEEPS_IT.note} Where your documents say whose the record is already, what they say stays.` },
   ],
-  fill(answers) {
-    const month = phrase(answers.text('month'))
+  reads: waysSaid,
+  has: (handbook) => ({ ways: waysBesides(handbook) }),
+  lacks: saysNoWay,
+  settles: saidOnce,
+  fill(answers, known) {
+    const ways = waysFrom(answers, known)
+    const { yearly, parts } = kindsOf(ways)
+    const month = onceIn(ways, answers)
+    const whoKeepsIt = capitalize(phrase(answers.text(WHO_KEEPS_IT.id)))
     const grace = answers.number('grace')
     const season = phrase(answers.text('season'))
+    const inParts = parts ? '; or, in parts, each part that is left, from the month they join on' : ''
     return {
       procedures: [
         {
           id: 'collecting-the-dues',
           title: 'Collecting the dues',
           purpose: 'So the dues come in when memberships are renewed, and a newcomer knows what they owe and when.',
-          trigger: `${capitalize(month)}, or someone joins`,
-          outcome: 'Every member has paid, or arranged to',
+          trigger: `${yearly ? `${capitalize(month)}, ${parts ? 'a month with a part to pay, ' : ''}` : 'A month with a part to pay, '}or someone joins`,
+          outcome: parts ? 'Every member has paid what is due, or arranged to' : 'Every member has paid, or arranged to',
           steps: [
-            { id: 'collect', actor: 'The treasurer', action: `collects every member’s dues in ${month}`, policies: [{ policy: 'collecting-dues', otherwise: 'Agree another time with them.' }] },
-            { id: 'newcomer', actor: 'The treasurer', action: 'collects a newcomer’s dues once they are due', policies: [{ policy: 'when-dues-are-due', otherwise: 'Wait until they are due.' }] },
-            { id: 'how-much', actor: 'The treasurer', action: 'tells the newcomer how much they pay', policies: [{ policy: 'what-a-newcomer-pays' }] },
+            ...(takesAsking(ways) ? [{ id: 'ways', actor: whoKeepsIt, action: ways.length > 1 ? 'asks each member how they will pay, and writes it down' : 'tells each member how the dues are paid', policies: [{ policy: HOW_THEY_ARE_PAID }] }] : []),
+            {
+              id: 'collect',
+              actor: whoKeepsIt,
+              action: !parts ? `collects every member’s dues in ${month}` : yearly ? `collects every member’s dues in ${month} or, from whoever pays in parts, each part in its month` : 'collects each part from every member in its month',
+              policies: [{ policy: 'collecting-dues', otherwise: 'Agree another time with them.' }],
+            },
+            { id: 'newcomer', actor: whoKeepsIt, action: 'collects a newcomer’s dues once they are due', policies: [{ policy: 'when-dues-are-due', otherwise: 'Wait until they are due.' }] },
+            { id: 'how-much', actor: whoKeepsIt, action: 'tells the newcomer how much they pay', policies: [{ policy: 'what-a-newcomer-pays' }] },
+            { id: 'record', actor: whoKeepsIt, action: 'writes down who has paid, and shows it to nobody but the member it is about', policies: [{ policy: DUES_KEPT_BY }] },
           ],
         },
       ],
       policies: [
+        recordOfDues(answers.text(WHO_KEEPS_IT.id)),
+        ...(isWritten(ways, known) ? [howDuesArePaid(ways)] : []),
         permission(
-          { id: 'collecting-dues', title: 'Collecting dues', topic: 'money', purpose: 'Dues come in at the start of the season, when memberships are renewed.', subject: 'A member’s dues', verb: 'are', action: 'collected as they should be' },
+          { id: 'collecting-dues', title: 'Collecting dues', topic: 'money', purpose: parts ? 'Dues come in when everybody expects them, and nobody is asked for a part before its month.' : 'Dues come in at the start of the season, when memberships are renewed.', subject: 'A member’s dues', verb: 'are', action: 'collected as they should be' },
           [
             {
-              requirement: { id: 'month', condition: { match: 'any' as const, tests: [holds('in-collection-month'), holds('arranged-otherwise')] }, reason: `Dues are collected in ${month}, unless other arrangements are made.` },
-              facts: [yesNo('in-collection-month', `they are collected in ${month}`, 'they are collected in another month'), yesNo('arranged-otherwise', 'other arrangements were made', 'no other arrangements were made')],
+              requirement: { id: 'month', condition: { match: 'any' as const, tests: [holds('in-collection-month'), holds('arranged-otherwise')] }, reason: `${yearly ? `Dues are collected in ${month}${parts ? ' and, where they are paid in parts, each part in its month' : ''}` : 'Each part is collected in its month'}, unless other arrangements are made.` },
+              facts: [yesNo('in-collection-month', yearly ? `they are collected in ${month}${parts ? ' or, where they are paid in parts, each part in its month' : ''}` : 'each part is collected in its month', 'they are collected in another month'), yesNo('arranged-otherwise', 'other arrangements were made', 'no other arrangements were made')],
               met: { 'in-collection-month': true, 'arranged-otherwise': false },
               yes: [{ id: 'arranged', title: 'Paid later, as agreed', facts: { 'in-collection-month': false, 'arranged-otherwise': true } }],
-              no: [{ id: 'out-of-the-blue', title: 'Asked for out of the blue in June', facts: { 'in-collection-month': false } }],
+              no: [{ id: 'out-of-the-blue', title: parts ? 'Asked for a part before its month' : 'Asked for out of the blue in June', facts: { 'in-collection-month': false } }],
             },
           ],
-          { id: 'on-time', title: `Paid in ${month}` }
+          { id: 'on-time', title: yearly ? `Paid in ${month}` : 'A part, paid in its month' }
         ),
         permission(
           { id: 'when-dues-are-due', title: 'When a newcomer’s dues are due', topic: 'money', purpose: 'A newcomer has time to change their mind before paying.', subject: 'A newcomer’s dues', verb: 'are', action: 'due' },
           [
             {
-              requirement: { id: 'grace', condition: all(atLeast('days-since-joining', grace)), reason: `${capitalize(days(grace))} after joining.` },
+              requirement: { id: 'grace', condition: all(atLeast('days-since-joining', grace)), reason: `${capitalize(days(grace))} after joining${parts ? ', and no part of them before that' : ''}.` },
               facts: [duration('days-since-joining', 'the time since they joined', 'days')],
               met: { 'days-since-joining': grace },
               no: [{ id: 'too-soon', title: 'Joined only just', facts: { 'days-since-joining': grace - 1 } }],
@@ -822,14 +847,19 @@ const DUES: Starter = asked({
           kind: 'choice',
           purpose: 'Someone joining late in the season pays only for the part of the year that is left.',
           lead: 'A newcomer pays',
-          facts: [yesNo('joined-in-season', `they joined ${season}`, 'they joined later in the year')],
-          outcomes: [
-            { id: 'full', label: 'full dues, for the year' },
-            { id: 'half', label: 'half, for the rest of the year' },
-          ],
-          cases: [{ id: 'in-season', condition: all(holds('joined-in-season')), outcome: 'full' }],
-          otherwise: 'half',
-          examples: [answer('may', 'Joined in May', 'full', { 'joined-in-season': true }), answer('november', 'Joined in November', 'half', { 'joined-in-season': false })],
+          // In parts, what is left of the year is the parts that are left of it, whenever they joined.
+          ...(yearly
+            ? {
+                facts: [yesNo('joined-in-season', `they joined ${season}`, 'they joined later in the year')],
+                outcomes: [
+                  { id: 'full', label: `full dues, for the year${inParts}` },
+                  { id: 'half', label: `half, for the rest of the year${inParts}` },
+                ],
+                cases: [{ id: 'in-season', condition: all(holds('joined-in-season')), outcome: 'full' }],
+                otherwise: 'half',
+                examples: [answer('may', 'Joined in May', 'full', { 'joined-in-season': true }), answer('november', 'Joined in November', 'half', { 'joined-in-season': false })],
+              }
+            : { facts: [], outcomes: [{ id: 'parts', label: 'each part from the month they join on' }], cases: [], otherwise: 'parts', examples: [answer('may', 'Joined in May', 'parts', {})] }),
         },
       ],
     }

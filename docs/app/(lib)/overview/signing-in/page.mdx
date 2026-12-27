@@ -28,23 +28,124 @@ anybody who declined it before that once more. A monolith says so by itself.
 
 ## What is kept
 
-The `sub`, the name and verified address as of the last sign-in, whether they
+The `sub`, the name and verified address the id service last told of, whether they
 are a member or an advisor, and the [roles](/overview/groups#positions) they have been given. Names are shown beside what people wrote and approved;
 nobody's address is.
 
-A session is an encrypted cookie for 12 hours, for this site alone. What
-someone may do is looked up each time, never kept in it.
+A session is an encrypted cookie for 12 hours, for this site alone. It has the `sub`, what
+the ID token said of the name and address, and what is needed to end it: a `jti` of its
+own, the token's `sid` and `iat`, and the moment it began. Whether it is over, what
+someone may do and what they are called is looked up each time, in one query, and never
+taken from the cookie alone.
 
-## Signing in again
+There are two more cookies like it: a sign-in on its way, and the page somebody came for who
+was not let in.
+Which of the three one is, is sealed into it as its `typ`. One sent under the name of
+another is taken for nothing.
 
-What somebody is to the organization is known from when they signed in. Where it changes
-sooner than they would again, Members says so: whoever set an organization up was an
-officer while they did, and is a member or an advisor from the moment the first people are
-invited.
+## What ends a session
 
-It sends a security event to `POST /api/v1alpha1/securityevents`: CAEP's
-[`session-revoked`](https://openid.net/specs/openid-caep-1_0-final.html), pushed as
-[RFC 8935](https://www.rfc-editor.org/rfc/rfc8935) has it, and signed with the keys Members
-signs in with. Every session that person has here is over, and they hold nothing until they
-sign in again. The event says nothing of what they are now. That is told as they do, by the
-id service, as it always is. No other service is listened to.
+Nobody can take a cookie back. So whatever is over before its time is on a list,
+`revocations`, and every page, action, download and API call that goes by a session looks
+there first:
+
+| What is over | Who says so | Which sessions |
+| --- | --- | --- |
+| one session, by its `jti` | whoever signs out of it | that one, in every browser with a copy of its cookie |
+| one sign-in, by its `sid` | the id service | those begun by an ID token with that `sid` |
+| everything of somebody's before a moment | the id service | those begun by an ID token whose `iat` is before it |
+| everything of somebody's before now | Members | those begun here before it |
+
+The two moments are by two clocks, and neither is compared with the other. The id service's is
+the one it dates its ID tokens by. The other is this service's database's. It dates a session by
+that too, from before the code is exchanged, so that whatever the ID token says is from after.
+
+An ID token whose `iat` is more than a minute ahead of this service's clock is refused, as an
+event is, since ending everything of somebody's could not reach its session until then. Whoever
+was signing in reads that it did not work, and the log says that the two clocks don't agree.
+
+An entry stays for 13 hours, as long as anything it covers can last and one more. A few that
+no longer matter go with each that comes. Where the list cannot be read, nobody is signed in,
+and nobody is sent to sign in either: every page says that something is wrong, and the API
+answers with a `Status` of 503.
+
+Signing out ends the session here first, and then goes on to the id service to end the one
+there. Where that cannot be reached, they are out of this service alone, and on its front page.
+
+Somebody whose session ends while they are typing keeps the page and what is on it. It is saved
+once they have signed in again in another tab, which the form tells them. Without JavaScript
+it is lost: the browser is sent to sign in instead.
+
+A session of the release before has no `typ`, `jti`, `sid` or `iat`. It is known by its ID
+token, and goes on until it ends, or everything of that person's does.
+
+## Being told
+
+Another service says so with a security event of the
+[OpenID Shared Signals Framework](https://openid.net/specs/openid-sharedsignals-framework-1_0-final.html),
+signed with its own keys and pushed to `POST /api/v1alpha1/securityevents`, as
+[RFC 8935](https://www.rfc-editor.org/rfc/rfc8935) has it. What each may say, and how two of
+them are told apart in time, is in the docs of `@fairgarden/policy`, under Signals.
+
+**Members** says one thing: [`session-revoked`](https://openid.net/specs/openid-caep-1_0-final.html),
+about one person, where what they are to the organization has changed. Whoever set an
+organization up was an officer while they did, and is a member or an advisor from the moment
+the first people are invited. They hold nothing here until they sign in again. The event says
+nothing of what they are now: they are told that as they do, by the id service, as always.
+
+**The id service** says that too, about all of somebody's sessions or one sign-in. What they are
+here stays as it is, so whoever counts on an officer's approval still can. And it says what
+somebody lets this service know now, with `token-claims-change`, which needs no signing in:
+
+- **The name** is another wherever it is shown. Null leaves the last one: what they wrote
+  is still somebody's, to be told from what others did.
+- **The address** is another in the two places it is shown, both to them alone: their account
+  menu, and the page that tells a guest which account they came with. It is taken only where
+  the event says that it is verified, and is gone otherwise.
+- **The membership** can only be null, since an event has no room for more: they share it no
+  more, and are let in no more.
+
+Their language is the browser's, in a cookie that every app on the site reads. No event
+changes it.
+
+An event can be late, or come while somebody is signing in. So each of the three is kept with
+when it was last told, and an older word on one is not taken, be it an event's or an ID token's.
+A sign-in that is over before it begins starts no session, and says so on the front page. The
+page they came for is kept, and signing in again goes on to it.
+
+An event about somebody who was never here is taken as well: what it says is kept for 13 hours,
+for a session of theirs, and is gone after that unless they are let in.
+
+At a sign-in, what an ID token leaves out is taken for null only where the id service lists it
+in `claims_supported`, which is looked up anew every ten minutes. The membership is the
+exception. An ID token without it lets nobody in, whatever was known.
+
+## Whose name is shown
+
+Most names are looked up as a page is made, so they are what people are called today:
+who wrote a comment, a draft or a version, who approved it, who put it into force, who looked
+a rule over, and who advises the group.
+
+A name is looked up by the account, and an account whose address nobody has proven can pass to
+somebody else. What was written with it before then has the new holder's name from then on.
+
+A name that is part of a record stays as it was: who [signed](/overview/binding) an agreement, as they
+typed it, in the documents and in the proof that is signed with it; and whatever was written
+into a [repository](/overview/repository) or a file somebody downloaded. How members voted is kept as numbers, with who
+wrote them down, and no other names.
+
+## What else is signed
+
+The list is for sessions. Everything else that is a token here is over by itself:
+
+| | Good for | What ends it | Why it is on no list |
+| --- | --- | --- | --- |
+| A sign-in on its way, in a cookie | 10 minutes | coming back | Its code works once, and only with it |
+| The page somebody came for who was not let in, in a cookie | an hour | being let in, or signing out | It opens nothing |
+| An ID token | the exchange it comes from | the session it begins | It is only ever taken from the id service itself, for a code. After that it says who signs out |
+| A security event | 5 minutes | | Taken twice, it is the same as once |
+| A delivery, a request for a policy or for the documents, and an app's draft, each from another service | 5 minutes | the key it is signed with being gone | It says one thing to one service, which is as true twice |
+| A signature from another organization's site | 10 minutes to be taken | | It is about one text, and is kept with it from then on |
+| That one key came after another, or was seen in person | always | | It shows whose a signature is, and lets nobody in |
+
+A key that is no longer published is good for nothing within a minute.

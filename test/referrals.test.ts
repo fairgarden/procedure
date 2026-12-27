@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import { answering } from './helpers/answering'
 import { useDatabase } from './helpers/database'
+import { justNow } from './helpers/signing-in'
 
 /** One committee leaves a change to another, as an events committee does a new program to a programs committee: who can, who then writes it, and whose approval it takes. */
 
@@ -15,7 +16,7 @@ let referrals: typeof import('@fairgarden/procedure/lib/referrals')
 let write: (handbook: Handbook, id: string) => void
 
 const refused = expect.objectContaining({ name: 'DraftError', code: 'not_allowed' })
-const signIn = (sub: string, roles: string[]) => people.rememberSignIn(TENANT, { sub, email: `${sub}@example.com`, emailVerified: true, name: sub, member: true, roles })
+const signIn = (sub: string, roles: string[]) => people.rememberSignIn(TENANT, { sub, email: `${sub}@example.com`, ...justNow(), name: sub, member: true, roles })
 const found = async (id: string) => (await drafts.findDraft(TENANT, id))!
 /** Whose approval it takes, and whether it has it. */
 const approvals = async (id: string) =>
@@ -24,7 +25,7 @@ const approve = async (id: string, by: string) => drafts.review(TENANT, id, by, 
 
 beforeAll(async () => {
   for (const name of ['BLOB_READ_WRITE_TOKEN', 'BLOB_STORE_ID', 'FG_PROCEDURE_S3_BUCKET', 'VERCEL']) vi.stubEnv(name, '')
-  vi.stubEnv('FG_PROCEDURE_EMBEDDED_S3_PORT', String(37000 + (process.pid % 1000)))
+  vi.stubEnv('FG_PROCEDURE_EMBEDDED_S3_PORT', String(27000 + (process.pid % 1000)))
   drafts = await import('@fairgarden/procedure/lib/drafts')
   people = await import('@fairgarden/procedure/lib/people')
   referrals = await import('@fairgarden/procedure/lib/referrals')
@@ -101,5 +102,30 @@ describe('a change that one committee refers to another', () => {
     // But nothing they do not work on: it would let others write in it.
     const other = await drafts.createDraft(TENANT, 'ana', { title: 'The budget' })
     await expect(referrals.refer(TENANT, other.id, 'eli', { from: 'events-committee', to: 'programs-committee' })).rejects.toEqual(refused)
+  })
+
+  it('is nobody else’s to refer or approve, once a committee took another name and a new one has its old one', async () => {
+    const { addCommittee } = await import('@fairgarden/procedure/lib/forms/outline')
+    await signIn('eve', ['Events Committee Head'])
+    const renaming = await drafts.createDraft(TENANT, 'ana', { title: 'Another name for it' })
+    await drafts.editDraft(TENANT, renaming.id, 'ana', (handbook) => {
+      handbook.committees['events-committee'].name = 'Concerts Committee'
+      handbook.positions['events-committee-head'].title = 'Concerts Committee Head'
+      addCommittee(handbook, 'Events Committee')
+    })
+    await drafts.promote(TENANT, renaming.id, 'ana')
+    await signIn('cy', ['Concerts Committee'])
+
+    // Whoever is on the Events Committee is on the new one, and heads that.
+    expect(await people.standingOf(TENANT, 'eli')).toMatchObject({ committees: ['events-committee-2'] })
+    expect((await people.standingOf(TENANT, 'eve')).positions.map(({ id }) => id)).toEqual(['events-committee-head-2'])
+    const roster = await people.rosterOf(TENANT)
+    expect([...roster.seats.get('events-committee')!]).toEqual(['cy'])
+    // The other has nobody who heads it now: that does not make it for anybody on it to refer.
+    const { id } = await drafts.createDraft(TENANT, 'cy', { title: 'A choir' })
+    await expect(referrals.refer(TENANT, id, 'cy', { from: 'events-committee', to: 'programs-committee' })).rejects.toEqual(refused)
+    await signIn('cy', ['Concerts Committee Head'])
+    await referrals.refer(TENANT, id, 'cy', { from: 'events-committee', to: 'programs-committee' })
+    expect((await found(id)).referrals).toHaveLength(1)
   })
 })

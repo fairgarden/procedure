@@ -12,6 +12,7 @@ import { Link } from '@fairgarden/procedure/lib/link'
 import { ClashList } from '@fairgarden/procedure/lib/ui/Clashes'
 import { Folded } from '@fairgarden/procedure/lib/ui/Folds'
 import { InNumbers } from '@fairgarden/procedure/lib/ui/InNumbers'
+import { InTheApps } from '@fairgarden/procedure/lib/ui/InTheApps'
 import { Item as Listed, Items } from '@fairgarden/procedure/lib/ui/Items'
 import { Note, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
 import { LeftOut } from './LeftOut'
@@ -23,7 +24,7 @@ import { BasicForm, HaveForm, SkipForm } from './BasicForm'
 import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
 
 /** A rule as it reads. */
-function Rule({ handbook, policy, held }: { handbook: Handbook; policy: Policy; /** A parent's, which it says itself who can read. */ held: boolean }) {
+function Rule({ handbook, policy, locale, held }: { handbook: Handbook; policy: Policy; locale?: string; /** A parent's, which it says itself who can read. */ held: boolean }) {
   return (
     <>
       {held ? null : (
@@ -33,13 +34,14 @@ function Rule({ handbook, policy, held }: { handbook: Handbook; policy: Policy; 
         </>
       )}
       <PolicyText policy={policy} currency={handbook.organization.currency} />
+      <InTheApps handbook={handbook} id={policy.id} locale={locale} />
       <InNumbers policy={policy} />
     </>
   )
 }
 
 /** What settles it now. */
-function Settled({ handbook, item, draft }: { handbook: Handbook; item: Item; draft?: string }) {
+function Settled({ handbook, item, locale, draft }: { handbook: Handbook; item: Item; locale?: string; draft?: string }) {
   const { sections, procedures, policies, committees, programs } = writtenFor(handbook, item)
   // The rules its steps turn on, each once: what most people come back to change.
   const shown = new Set([...sections.flatMap(({ section }) => policiesIn(section)), ...policies.map(({ policy }) => policy.id)])
@@ -55,7 +57,7 @@ function Settled({ handbook, item, draft }: { handbook: Handbook; item: Item; dr
             <h3 className={type.typeSubhead}>{section.title || policy?.title}</h3>
             {from({ holder, fixed })}
             <Words>{section.text}</Words>
-            {policy ? <Rule handbook={handbook} policy={policy} held={holder !== undefined} /> : null}
+            {policy ? <Rule handbook={handbook} policy={policy} locale={locale} held={holder !== undefined} /> : null}
           </Stack>
         )
       })}
@@ -63,7 +65,7 @@ function Settled({ handbook, item, draft }: { handbook: Handbook; item: Item; dr
         <Stack tight key={policy.id}>
           <h3 className={type.typeSubhead}>{draft && !fixed ? <TextLink render={<Link href={`/drafts/${draft}/policies/${policy.id}`} />}>{policy.title}</TextLink> : policy.title}</h3>
           {from({ holder, fixed })}
-          <Rule handbook={handbook} policy={policy} held={holder !== undefined} />
+          <Rule handbook={handbook} policy={policy} locale={locale} held={holder !== undefined} />
         </Stack>
       ))}
       {used.map((id) => {
@@ -73,7 +75,7 @@ function Settled({ handbook, item, draft }: { handbook: Handbook; item: Item; dr
           <Stack tight key={id}>
             <h3 className={type.typeSubhead}>{draft && !fixed ? <TextLink render={<Link href={`/drafts/${draft}/policies/${id}`} />}>{policy.title}</TextLink> : policy.title}</h3>
             {from({ holder, fixed })}
-            <Rule handbook={handbook} policy={policy} held={holder !== undefined} />
+            <Rule handbook={handbook} policy={policy} locale={locale} held={holder !== undefined} />
           </Stack>
         )
       })}
@@ -122,6 +124,7 @@ function Settled({ handbook, item, draft }: { handbook: Handbook; item: Item; dr
 export function ItemBody({
   handbook,
   item,
+  locale,
   draft,
   action,
   next,
@@ -129,6 +132,8 @@ export function ItemBody({
 }: {
   handbook: Handbook
   item: Item
+  /** Of the page. */
+  locale?: string
   draft?: string
   action?: EditorAction
   /** The one to go on to. */
@@ -158,7 +163,7 @@ export function ItemBody({
       {standing === 'settled' ? (
         <>
           <Section title={committees.length > 0 ? <LocaleDrafts.ItemCommittees count={committees.length} /> : programs.length > 0 ? <LocaleDrafts.ItemPrograms count={programs.length} /> : item.place === 'bylaws' ? <LocaleDrafts.ItemReads /> : <LocaleDrafts.ItemWritten />}>
-            <Settled handbook={handbook} item={item} draft={draft} />
+            <Settled handbook={handbook} item={item} locale={locale} draft={draft} />
             {clashes.length > 0 ? (
               <Stack tight>
                 <h3 className={type.typeSubhead}>
@@ -304,13 +309,15 @@ export function ItemBody({
                 ) : null}
               </Stack>
             </Folded>
-            {/* Folded away: a box asking why, right under the questions, read as one more of them. */}
-            <Folded title={<LocaleDrafts.ItemSkipFold />}>
-              <Note>
-                <LocaleDrafts.ItemSkipNote />
-              </Note>
-              <SkipForm action={action} />
-            </Folded>
+            {/* Folded away: a box asking why, right under the questions, read as one more of them. Nobody has to say that they do without what nobody lacks. */}
+            {item.beside ? null : (
+              <Folded title={<LocaleDrafts.ItemSkipFold />}>
+                <Note>
+                  <LocaleDrafts.ItemSkipNote />
+                </Note>
+                <SkipForm action={action} />
+              </Folded>
+            )}
           </Section>
         </>
       ) : null}

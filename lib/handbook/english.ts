@@ -1,3 +1,4 @@
+import { moneyInEnglish } from './amounts.ts'
 import { MONTHS, saysWhatIs, yearEnding } from './model.ts'
 import type {
   ChoicePolicy,
@@ -184,26 +185,7 @@ const numberFormat = new Intl.NumberFormat('en', { maximumFractionDigits: 20 })
 /** Every digit it has, and no more: 1,000, 12.5, 0.07. */
 export const numberInEnglish = (value: number): string => numberFormat.format(value)
 
-const moneyFormats = new Map<string, { whole: Intl.NumberFormat; part: Intl.NumberFormat }>()
-
-/** "$500", "$12.50", "$12.345": whole amounts plainly, and never a digit lost. */
-export const moneyInEnglish = (value: number, currency: string): string => {
-  let formats = moneyFormats.get(currency)
-  if (!formats) {
-    const digits = new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2
-    formats = {
-      whole: new Intl.NumberFormat('en', { style: 'currency', currency, minimumFractionDigits: 0, maximumFractionDigits: 0 }),
-      part: new Intl.NumberFormat('en', {
-        style: 'currency',
-        currency,
-        minimumFractionDigits: digits,
-        maximumFractionDigits: Math.max(digits, 20),
-      }),
-    }
-    moneyFormats.set(currency, formats)
-  }
-  return Number.isInteger(value) ? formats.whole.format(value) : formats.part.format(value)
-}
+export { moneyInEnglish }
 
 const IRREGULAR: Record<string, string> = {
   people: 'person',
@@ -442,9 +424,10 @@ const monthsInEnglish = (months: readonly Month[]): string => {
   return `in ${listInEnglish(at.map((month) => monthName(MONTHS[month])), 'and')}`
 }
 
-/** A schedule in words: "every day", "every 3 days from May to October", "every week in June and July". */
+/** A schedule in words: "every day", "every 3 days from May to October", "every week in June and July". Every month of one month alone is once a year. */
 export const scheduleInEnglish = (schedule: Schedule): string => {
-  const every = schedule.every === 1 ? `every ${schedule.unit}` : `every ${schedule.every} ${schedule.unit}s`
+  const once = schedule.unit === 'month' && schedule.months?.length === 1
+  const every = schedule.every === 1 ? `every ${once ? 'year' : schedule.unit}` : `every ${schedule.every} ${schedule.unit}s`
   return schedule.months && schedule.months.length < 12 ? `${every} ${monthsInEnglish(schedule.months)}` : every
 }
 

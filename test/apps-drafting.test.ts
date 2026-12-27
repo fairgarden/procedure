@@ -3,6 +3,7 @@ import type { JWK } from 'jose'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { DRAFTS_PATH, draftsOf, sendDraft, type FormPart, type PolicyDraft } from '@fairgarden/policy/drafting'
 import { useDatabase } from './helpers/database'
+import { justNow } from './helpers/signing-in'
 
 /** An app writes a draft for somebody who looks after it and lets it: that, and nothing else. */
 
@@ -36,7 +37,7 @@ const adopt = async (change: (handbook: import('@fairgarden/procedure/lib/handbo
 
 beforeAll(async () => {
   for (const name of ['BLOB_READ_WRITE_TOKEN', 'BLOB_STORE_ID', 'FG_PROCEDURE_S3_BUCKET', 'VERCEL']) vi.stubEnv(name, '')
-  vi.stubEnv('FG_PROCEDURE_EMBEDDED_S3_PORT', String(32000 + (process.pid % 1000)))
+  vi.stubEnv('FG_PROCEDURE_EMBEDDED_S3_PORT', String(22000 + (process.pid % 1000)))
   vi.stubEnv('FG_PROCEDURE_ID_URL', 'https://{tenant}/id')
   vi.stubEnv('FG_PROCEDURE_SERVICE_MEMBERS_URL', 'https://members.{tenant}/members')
   apps = await import('@fairgarden/procedure/lib/apps')
@@ -45,7 +46,7 @@ beforeAll(async () => {
   const { resolveSite } = await import('@fairgarden/procedure/lib/site')
   site = resolveSite(`host~${TENANT}`, new Headers({ host: TENANT }))!
   for (const [sub, roles] of Object.entries({ ana: ['officers'], ben: ['officers'], greta: ['greeter'], max: [] })) {
-    await people.rememberSignIn(TENANT, { sub, email: `${sub}@example.com`, emailVerified: true, name: sub, member: true, roles })
+    await people.rememberSignIn(TENANT, { sub, email: `${sub}@example.com`, ...justNow(), name: sub, member: true, roles })
   }
   const real = globalThis.fetch
   vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
@@ -136,7 +137,7 @@ describe('an app that writes drafts for somebody', () => {
     expect((await drafts.findDraft(TENANT, hers.metadata.name!))!.groups).toEqual(['committee:membership'])
 
     // Off the committee, what she let it do is of no use to it.
-    await people.rememberSignIn(TENANT, { sub: 'greta', email: null, emailVerified: false, name: 'greta', member: true, roles: [] })
+    await people.rememberSignIn(TENANT, { sub: 'greta', email: null, ...justNow(), name: 'greta', member: true, roles: [] })
     await expect(send('greta', [asked('What do you eat?')], hers.metadata)).rejects.toMatchObject({ code: 403, reason: 'NotTheirs', message: 'An officer does this, or the membership committee.' })
     await apps.stopWriting(TENANT, 'ana', 'members')
     await expect(send('ana', [asked('Who are you?')])).rejects.toMatchObject({ code: 403, reason: 'NotGranted' })

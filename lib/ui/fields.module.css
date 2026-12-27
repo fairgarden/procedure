@@ -12,6 +12,11 @@
   color: var(--role-muted);
 }
 
+/* Read before what there is to pick from, and as clearly. */
+.over {
+  max-inline-size: 65ch;
+}
+
 .beside > * {
   flex: 0 1 auto;
 }

@@ -136,8 +136,8 @@ export const FIRST_QUESTIONS: readonly Question[] = [
     when: OF_MEMBERS,
   },
   { id: 'joining-organizations', kind: 'choice', label: 'How does another organization join?', options: options({ welcomed: 'The delegates say yes at a meeting', anyone: 'Any that asks can join' }), value: 'welcomed', when: OF_DELEGATES },
-  { id: 'organizations-dues', kind: 'choice', label: 'Does each organization pay dues?', note: 'Not how much: that can change every year, so it goes somewhere easier to change.', options: options({ yes: 'Yes, once a year', no: 'No' }), value: 'yes', when: OF_DELEGATES },
-  { id: 'dues', kind: 'choice', label: 'Do members pay dues?', note: 'Not how much: that can change every year, so it goes somewhere easier to change.', options: options({ yes: 'Yes, once a year', no: 'No' }), value: 'yes', when: OF_MEMBERS },
+  { id: 'organizations-dues', kind: 'choice', label: 'Does each organization pay dues?', note: 'Not how much: that can change every year, so it goes somewhere easier to change.', options: options({ yes: 'Yes', no: 'No' }), value: 'yes', when: OF_DELEGATES },
+  { id: 'dues', kind: 'choice', label: 'Do members pay dues?', note: 'Not how much: that can change every year, so it goes somewhere easier to change.', options: options({ yes: 'Yes', no: 'No' }), value: 'yes', when: OF_MEMBERS },
   { ...questionOf('good-standing', 'dues-set-by'), more: true, when: { question: 'dues', is: ['yes'] } },
   // From here on, asked of a board as much as of members.
   { ...questionOf('meetings', 'often'), label: 'How often do they meet?' },
@@ -225,7 +225,7 @@ const answersFrom = (answers: Answers): Record<Id, Said> => {
         : {}),
     },
     // A board gives its time: what else it gives is on the checklist.
-    'good-standing': { dues: alone ? 'no' : answers.choice(sent ? 'organizations-dues' : 'dues'), 'dues-set-by': answers.choice('dues-set-by'), hours: '0', waivable: 'no' },
+    'good-standing': { dues: alone ? 'no' : answers.choice(sent ? 'organizations-dues' : 'dues'), 'dues-set-by': answers.choice('dues-set-by'), hours: '0', waivable: 'no', 'kept-by': answers.several('officers').includes('treasurer') ? 'the treasurer' : 'an officer' },
     officers: {
       offices: Object.entries(OFFICERS).flatMap(([value, office]) => (answers.several('officers').includes(value) ? [{ ...office }] : [])),
       term: String(answers.number('term')),

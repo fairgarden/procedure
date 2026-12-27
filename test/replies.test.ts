@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { EXAMPLE } from '@fairgarden/procedure/lib/agent/format'
 import type { Reply } from '@fairgarden/procedure/lib/agent/reply'
 import { useDatabase } from './helpers/database'
+import { justNow } from './helpers/signing-in'
 
 /** What an agent gave back, from being pasted to being in a draft, for whoever pasted it and for everybody else. */
 
@@ -24,7 +25,7 @@ beforeAll(async () => {
     replies: await import('@fairgarden/procedure/lib/replies'),
   }
   // Ana and Sam are the first officers, as the members service says.
-  for (const sub of ['ana', 'sam', 'lee']) await on.people.rememberSignIn(TENANT, { sub, email: `${sub}@example.com`, emailVerified: true, name: sub, member: true, roles: sub === 'lee' ? [] : ['officers'] })
+  for (const sub of ['ana', 'sam', 'lee']) await on.people.rememberSignIn(TENANT, { sub, email: `${sub}@example.com`, ...justNow(), name: sub, member: true, roles: sub === 'lee' ? [] : ['officers'] })
 })
 
 /** A draft of ana's, as an agent is about to see it. */

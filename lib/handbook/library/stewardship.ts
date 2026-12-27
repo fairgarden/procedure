@@ -2,10 +2,13 @@ import { capitalize, days, months, options, orAlways, permission, phrase, type P
 import { listInEnglish } from '../english.ts'
 import { idFrom, type ChoicePolicy } from '../model.ts'
 import type { Starter } from '../starters.ts'
+import { CORRECTIONS, LIST_READERS, LOCKS } from '../known-answers.ts'
+import { COUNTS, EVERYBODY_ELSE, tagsSaid, WHICH_COUNTS } from '../name-tags.ts'
+import { TAG_COLORS, TAG_GROUNDS, type TagColor } from '../tag-colors.ts'
 import { asked } from './asked.ts'
 import { all, among, amount, answer, atLeast, atMost, choice, count, duration, holds, yesNo } from './helpers.ts'
 import { enoughOf, must, mustNot, noMoreThan, procedure, step } from './rule.ts'
-import { numberOf, routine, words } from './terms.ts'
+import { numberOf, oneOf, routine, words } from './terms.ts'
 
 /**
  * Looking after what a group is trusted with: money given for something,
@@ -271,16 +274,28 @@ const PRIVACY: Starter = asked({
   id: 'what-we-know-about-people',
   stage: 'running',
   title: 'What we know about people',
-  description: 'Names, addresses, and anything somebody told the group in confidence: who sees it, when it is passed on, and what happens if it gets out.',
+  description: 'Names, addresses, and anything somebody told the group in confidence: who may see the list of members, when something is passed on, and what happens if it gets out.',
   topic: 'records',
   chapter: 'Records',
   questions: [
-    { id: 'within', kind: 'number', label: 'If it gets out, how soon are the people it is about told?', unit: 'days', min: 1, max: 60, value: 3 },
+    {
+      id: 'list',
+      kind: 'choice',
+      label: 'Who may see the list of members?',
+      note: 'Every member is on it, by the name they go by, unless their membership has lapsed or is suspended.',
+      options: options({ members: 'Every member', settled: ['Members whose trial is over', 'Somebody who has just joined sees it once they are a member in full.'], named: 'The officers, and whoever we name' }),
+      value: 'members',
+    },
+    { id: 'named', kind: 'text', who: true, some: true, when: { question: 'list', is: ['named'] }, suits: ['Membership Committee'], label: 'Who sees it, besides the officers?', value: 'the membership committee' },
+    { id: 'within', kind: 'number', label: 'If something about people gets out, how soon are they told?', unit: 'days', min: 1, max: 60, value: 3 },
     { id: 'told', kind: 'text', who: true, label: 'Who is told first?', value: 'the secretary' },
     { id: 'less', kind: 'choice', more: true, label: 'Is it thrown away once nobody needs it?', options: yesOrNo, value: 'yes' },
   ],
   fill(answers) {
     const told = phrase(answers.text('told'))
+    const [list, named] = [answers.choice('list'), phrase(answers.text('named'))]
+    // What it comes to is worked out from these, by their ids: see policies/member-list.rego.
+    const seenBy = list === 'settled' ? { id: 'members-in-full', label: LIST_READERS['members-in-full'][0] } : list === 'named' ? { id: 'whoever', label: named } : { id: 'every-member', label: LIST_READERS['every-member'][0] }
     return {
       procedures: [
         procedure('when-it-gets-out', 'When something about people gets out', 'So people can protect themselves, and it does not happen again.', 'A list, a laptop or a message with people’s details in it is lost, or goes to the wrong person', 'Everyone it is about knows, and it cannot happen that way again', [
@@ -290,9 +305,24 @@ const PRIVACY: Starter = asked({
         ]),
         procedure('somebody-asks-about-somebody', 'Somebody asks about somebody', 'So nobody’s details are passed on because somebody sounded sure of themselves.', 'Somebody asks for something the group knows about a person', 'It was passed on only as it may be', [
           step('check', 'Whoever is asked', 'checks before saying anything, even that the person is known here', ['passing-on-what-we-know', 'Say no, and offer to pass a message on.']),
+          step('list', 'Whoever is asked for the list of members', 'shows it to nobody whom it is not for', ['who-sees-the-list-of-members']),
         ]),
       ],
       policies: [
+        {
+          id: 'who-sees-the-list-of-members',
+          title: 'Who sees the list of members',
+          topic: 'records',
+          kind: 'choice',
+          purpose: 'Everybody knows who can find them there.',
+          notes: `Every member is on it, by the name they go by, unless their membership has lapsed or is suspended${list === 'named' ? '' : ': then they do not see it either'}.${list === 'members' ? '' : ' An officer sees it as well, and so does whoever welcomes new members.'}`,
+          lead: 'The list of members is for',
+          facts: [],
+          outcomes: [seenBy],
+          cases: [],
+          otherwise: seenBy.id,
+          examples: [answer('anybody-who-asks', 'Anybody who asks to see it', seenBy.id, {})],
+        },
         permission(
           { id: 'passing-on-what-we-know', title: 'Passing on what we know about somebody', topic: 'records', purpose: 'People tell the group things they would not tell everybody.', notes: `The group asks for no more than it needs.${answers.choice('less') === 'yes' ? ' What nobody needs any more is thrown away, so that nobody can lose it.' : ''} The law may say more about what is kept, for how long, and who has to be told if it gets out.`, subject: 'Something the group knows about a person', action: 'be passed on' },
           [
@@ -320,8 +350,11 @@ const PRIVACY: Starter = asked({
 })
 
 /** What somebody's account is given away of, whatever they agree to. */
-const SHARED = { any: 'Whatever it asks for', basics: 'A name and an email address, unless the service is our own', ours: 'Nothing, unless the service is our own' } as const
-const DETAILS = { email: 'their email address', profile: 'their name', phone: 'their phone number', address: 'where they get mail', residence: 'where they live', membership: 'their membership' }
+const SHARED = { any: 'Whatever it asks for', basics: ['The name they go by and an email address, unless the service is our own', 'Somebody else’s never has their legal name, nor where they live.'], ours: 'Nothing, unless the service is our own' } satisfies Record<string, string | [string, string]>
+/** The name somebody goes by comes with their profile. Their legal name is a detail of its own. */
+const DETAILS = { email: 'their email address', profile: 'the name they go by', 'legal-name': 'their legal name', phone: 'their phone number', address: 'where they get mail', residence: 'where they live', membership: 'their membership' }
+
+const PERSON_ASKED: [id: string, label: string, negative: string] = ['person-asked', 'whoever it is about asked for it', 'whoever it is about has not asked for it']
 
 const SITE_ACCOUNTS: Starter = asked({
   id: 'accounts-on-our-site',
@@ -381,11 +414,17 @@ const SITE_ACCOUNTS: Starter = asked({
                   shared === 'ours'
                     ? must('is-ours', ['service-is-ours', 'the service is one of our own', 'somebody else runs the service'], 'The service is one of our own.', ['a-game', 'A game that signs people in with us'])
                     : {
-                        requirement: { id: 'no-more-than-it-needs', condition: { match: 'any' as const, tests: [among('which-detail', 'email', 'profile'), holds('service-is-ours')] }, reason: 'Somebody else’s service is given a name and an email address, and nothing more.' },
+                        requirement: { id: 'no-more-than-it-needs', condition: { match: 'any' as const, tests: [among('which-detail', 'email', 'profile'), holds('service-is-ours')] }, reason: 'Somebody else’s service is given the name they go by and an email address, and nothing more.' },
                         facts: [which, yesNo('service-is-ours', 'the service is one of our own', 'somebody else runs the service')],
                         met: { 'which-detail': 'email', 'service-is-ours': false },
-                        yes: [{ id: 'our-own', title: 'An address, for our own events', facts: { 'which-detail': 'address', 'service-is-ours': true } }],
-                        no: [{ id: 'where-they-live', title: 'Where they live, for somebody else’s app', facts: { 'which-detail': 'residence' } }],
+                        yes: [
+                          { id: 'our-own', title: 'An address, for our own events', facts: { 'which-detail': 'address', 'service-is-ours': true } },
+                          { id: 'to-be-paid', title: 'A legal name, for our own bookkeeping', facts: { 'which-detail': 'legal-name', 'service-is-ours': true } },
+                        ],
+                        no: [
+                          { id: 'where-they-live', title: 'Where they live, for somebody else’s app', facts: { 'which-detail': 'residence' } },
+                          { id: 'a-legal-name', title: 'A legal name, for somebody else’s app', facts: { 'which-detail': 'legal-name' } },
+                        ],
                       },
                 ]),
           ],
@@ -403,11 +442,203 @@ const SITE_ACCOUNTS: Starter = asked({
         permission(
           { id: 'closing-an-account', title: 'Closing an account', topic: 'records', purpose: 'Leaving is up to them.', notes: 'What the law says to keep, as a receipt for a gift, is kept for as long as it says, and for nothing else.', subject: 'An account', verb: 'is', action: 'closed as it should be' },
           [
-            must('they-asked', ['person-asked', 'whoever it is asked for it', 'somebody else asked for it'], 'Whoever it is asks for it.', ['an-ex', 'Somebody’s former partner asks']),
+            must('they-asked', PERSON_ASKED, 'Whoever it is asks for it.', ['an-ex', 'Somebody’s former partner asks']),
             noMoreThan('in-time', duration('days-since-asked', 'the time since they asked', 'days'), closed, `It is closed within ${days(closed)} of their asking.`, ['forgotten', 'An email nobody answered']),
           ],
           { id: 'moving-away', title: 'A member who moves away' }
         ),
+      ],
+    }
+  },
+})
+
+/** Each detail that somebody checks, and how a group does it. What id asks about, by these names. */
+const CHECKED = { 'legal-name': 'their legal name', 'preferred-name': 'the name they go by', address: 'where they get mail', residence: 'where they live' } as const
+const WAYS_TO_CHECK = {
+  legal: { shown: 'a document that they show (such as a driver’s license)', check: 'a voided check of theirs', payment: 'the name on a payment from them' },
+  mail: { letter: 'a letter sent there, with a word in it that they tell whoever checks', shown: 'a document that they show with the address on it' },
+  lives: { shown: 'a document that they show (such as a driver’s license)', bill: 'a lease or a bill with their name and the address on it' },
+} as const
+const waysToCheck = (ways: Readonly<Record<string, string>>) => options(Object.fromEntries(Object.entries(ways).map(([way, says]) => [way, capitalize(says)])))
+
+const CHECKING: Starter = asked({
+  id: 'checking-somebodys-details',
+  stage: 'running',
+  title: 'Checking somebody’s details',
+  description: 'Who sees to it that a legal name or an address is right, how they do it, and whether they may change a detail or lock it. For when the group has to rely on one: to make out a check, or to send a letter that has to arrive.',
+  topic: 'records',
+  chapter: 'Records',
+  questions: [
+    { id: 'who', kind: 'text', who: true, some: true, suits: ['Credentialing Committee'], label: 'Who checks somebody’s details?', note: 'The secretary, a credentialing committee, or either: “the secretary or the Credentialing Committee”. If you have no such committee yet, you can start one under “Your committees”. An officer always can as well.', value: 'the secretary' },
+    { id: 'legal', kind: 'several', label: 'How do you check a legal name?', options: waysToCheck(WAYS_TO_CHECK.legal), value: ['shown', 'check', 'payment'] },
+    { id: 'mail', kind: 'several', label: 'How do you check where somebody gets mail?', options: waysToCheck(WAYS_TO_CHECK.mail), value: ['letter'] },
+    { id: 'lives', kind: 'several', label: 'And where they live?', options: waysToCheck(WAYS_TO_CHECK.lives), value: ['shown'] },
+    { id: 'goes-by', kind: 'choice', label: 'And the name they go by?', options: options({ known: 'People here know them by it', two: 'Two members say that they know them by it' }), value: 'known' },
+    {
+      id: 'right',
+      kind: 'choice',
+      label: 'May whoever checks a detail put it right?',
+      options: options({
+        asked: 'When the person asked for it',
+        also: ['Also when they have not asked', 'For people who do not use a computer. They are told each time what was changed, and by whom.'],
+        never: ['No', 'Everybody changes their own.'],
+      }),
+      value: 'asked',
+    },
+    {
+      id: 'locked',
+      kind: 'several',
+      label: 'Which details are locked once they are checked?',
+      note: 'They can still ask for a change to one that is locked. What is there stays until the change has been checked too. With none picked, everybody can change their own at any time.',
+      options: options(Object.fromEntries(Object.entries(CHECKED).map(([detail, says]) => [detail, capitalize(says)]))),
+      value: [],
+    },
+  ],
+  fill(answers) {
+    const who = phrase(answers.text('who'))
+    const Who = capitalize(who)
+    const [right, locked] = [answers.choice('right'), answers.several('locked') as (keyof typeof CHECKED)[]]
+    const by = (question: keyof typeof WAYS_TO_CHECK) => {
+      const ways: Readonly<Record<string, string>> = WAYS_TO_CHECK[question]
+      const picked = answers.several(question).map((way) => ways[way])
+      return picked.length > 0 ? `by ${listInEnglish(picked, 'or')}` : `in whatever way they and ${who} agree on`
+    }
+    const which = choice('which-detail', 'the detail', CHECKED)
+    const [everything, none] = [locked.length === Object.keys(CHECKED).length, locked.length === 0]
+    const open = (Object.keys(CHECKED) as (keyof typeof CHECKED)[]).filter((detail) => !locked.includes(detail))
+    const became = (detail: keyof typeof CHECKED) => answer(`checked-${detail}`, `${capitalize(CHECKED[detail])}, once it is checked`, locked.includes(detail) ? 'locked' : 'open', { 'which-detail': detail })
+    return {
+      procedures: [
+        procedure('somebody-has-a-detail-checked', 'Somebody has a detail checked', 'So that a name or an address can be relied on, and nobody hands over more than it takes.', 'Somebody asks to have their name or address checked, or the group has to rely on it', 'It is marked as checked, or they know what is still needed', [
+          step('ask', 'Whoever it is about', 'asks for it in their account, or in person'),
+          step(
+            'look',
+            Who,
+            'tells them what to bring or to wait for, and sees whether the detail is right',
+            ['who-checks-somebodys-details', 'Send them to whoever does, and look at nothing yourself.'],
+            `A legal name is checked ${by('legal')}. Where they get mail is checked ${by('mail')}. Where they live is checked ${by('lives')}. The name they go by is right if ${answers.choice('goes-by') === 'two' ? 'two members say that they know them by it' : 'people here know them by it'}.`
+          ),
+          step('right', Who, right === 'never' ? 'leaves what is wrong for them to change' : 'puts right what is wrong, if anything is', ['putting-a-detail-right', 'Leave it as it is, and tell them what looks wrong.'], 'The name they go by is theirs to choose. Where people here do not know them by it, they are asked for another.'),
+          step('keep', Who, 'marks it as checked, and gives back whatever they were shown', undefined, 'Nothing is kept of a document but how it was looked at, by whom and when: no copy, no picture and no number.'),
+          step('lock', Who, none ? 'leaves it open for them to change' : 'locks it, if it is one that is locked', ['locking-a-checked-detail']),
+          step('say', Who, 'tells them what was done: that it was checked, what was changed, or what is still needed and why'),
+        ]),
+      ],
+      policies: [
+        {
+          id: 'who-checks-somebodys-details',
+          title: 'Who checks somebody’s details',
+          topic: 'records',
+          kind: 'choice',
+          purpose: 'Everybody knows whom to show a document to, and whom not to.',
+          notes: 'An officer can do it as well, whoever it is left to. Nobody checks their own.',
+          lead: 'Somebody’s name or address is checked by',
+          facts: [],
+          outcomes: [{ id: 'whoever', label: who }],
+          cases: [],
+          otherwise: 'whoever',
+          examples: [answer('any-detail', 'A legal name, before a check is made out to it', 'whoever', {})],
+        },
+        {
+          id: 'putting-a-detail-right',
+          title: 'Putting a detail right',
+          topic: 'records',
+          kind: 'choice',
+          purpose: 'What an account says of somebody is theirs, and is never changed behind their back.',
+          notes: right === 'never' ? 'They change it in their own account.' : `${right === 'asked' ? 'Once they have asked, an officer can do it as well.' : 'An officer can do it as well.'} Whoever it is about is told each time what was changed, and by whom. The name they go by is theirs to choose: whoever checks it can only ask for another.`,
+          lead: 'What is wrong in somebody’s account is put right by',
+          facts: right === 'asked' ? [yesNo(...PERSON_ASKED)] : [],
+          outcomes: [...(right === 'never' ? [] : [{ id: 'whoever', label: who }]), ...(right === 'also' ? [] : [{ id: 'themselves', label: CORRECTIONS.themselves[0] }])],
+          cases: right === 'asked' ? [{ id: 'they-asked', condition: all(holds('person-asked')), outcome: 'whoever' }] : [],
+          otherwise: right === 'also' ? 'whoever' : 'themselves',
+          examples:
+            right === 'asked'
+              ? [answer('a-new-street', 'They moved, and asked for it to be changed', 'whoever', { 'person-asked': true }), answer('from-a-neighbor', 'A neighbor says that they moved', 'themselves', { 'person-asked': false })]
+              : right === 'also'
+                ? [answer('no-computer', 'Somebody with no computer, whose license says another street', 'whoever', {})]
+                : [answer('a-typo', 'A letter wrong in their name', 'themselves', {})],
+        },
+        {
+          id: 'locking-a-checked-detail',
+          title: 'Locking a detail that was checked',
+          topic: 'records',
+          kind: 'choice',
+          purpose: none ? 'People move, and change their names, and their account can say so the same day.' : 'What was checked stays what was checked, until somebody has checked again.',
+          notes: none ? 'What somebody changes has to be checked again before it is relied on.' : 'They can still ask for a change to one that is locked. What is there stays until the change has been checked too.',
+          lead: 'A detail that was checked is',
+          facts: everything || none ? [] : [which],
+          outcomes: [...(none ? [] : [{ id: 'locked', label: LOCKS.locked[0] }]), ...(everything ? [] : [{ id: 'open', label: LOCKS.open[0] }])],
+          cases: everything || none ? [] : [{ id: 'one-that-is-locked', condition: all(among('which-detail', ...locked)), outcome: 'locked' }],
+          otherwise: everything ? 'locked' : 'open',
+          examples: everything ? [answer('any-of-them', 'A new address, for somebody whose old one was checked', 'locked', {})] : none ? [answer('any-of-them', 'A new address, for somebody whose old one was checked', 'open', {})] : [...locked, ...open].map(became),
+        },
+      ],
+    }
+  },
+})
+
+/** What each color is for on everything that FairGarden prints. White is for what informs, and for everybody else. */
+const FOR: Readonly<Record<TagColor, string>> = {
+  orange: 'For money, most often: whoever keeps it, and whoever plans it.',
+  purple: 'For membership: whoever signs people up, and checks who they are.',
+  red: 'For grievances, and for whoever works for pay.',
+  yellow: 'For projects, and for what is being built.',
+  blue: 'For events and programs.',
+  green: 'For the grounds, and the work that keeps the place going.',
+}
+/** Words that say nobody, where a box was not left empty. */
+const NOBODY = /^(?:nobody|no one|none|no|n\/a|-+)$/i
+/** And those that say everybody. They come last, since whoever else has a color is one of them. */
+const ALL_OF_US = /^(?:all|every|each|everybody|everyone|the (?:\p{L}+ )?members|members)\b/iu
+
+const NAME_TAGS: Starter = asked({
+  id: 'name-tag-colors',
+  stage: 'running',
+  title: 'Colors for name tags',
+  description: 'A color for the name tag of whoever looks after the money, signs people up or runs the events, so that somebody new sees at a glance whom to ask. The tag says in words what its color is for as well.',
+  topic: 'records',
+  chapter: 'Records',
+  questions: [
+    ...TAG_COLORS.map((color) => ({ id: color, kind: 'text' as const, who: true as const, optional: true, tint: color, offers: [], most: 400, label: `Whose name tag is ${color}?`, note: FOR[color], value: '' })),
+    {
+      id: EVERYBODY_ELSE,
+      kind: 'choice',
+      label: 'And everybody else’s?',
+      options: TAG_GROUNDS.map((color) => ({ value: color, label: capitalize(color), tint: color })),
+      value: 'white',
+    },
+    {
+      id: WHICH_COUNTS,
+      kind: 'choice',
+      label: 'And if somebody has two of these roles?',
+      note: `The colors come in this order: ${listInEnglish([...TAG_COLORS], 'and')}. The words it writes have them in that order, and you can change the order there.`,
+      options: [
+        { value: 'position-first', label: 'Their position counts before a committee', note: 'The treasurer is the treasurer first. Of two committees, the color that comes first.' },
+        { value: 'first-here', label: 'The color that comes first counts', note: 'Whether it is for a position or a committee.' },
+      ],
+      value: 'position-first',
+    },
+  ],
+  reads: (handbook) => tagsSaid(handbook),
+  fill(answers) {
+    const said = TAG_COLORS.map((color) => ({ color, who: phrase(answers.text(color)) })).filter(({ who }) => who && !NOBODY.test(who))
+    const used = [...said.filter(({ who }) => !ALL_OF_US.test(who)), ...said.filter(({ who }) => ALL_OF_US.test(who))]
+    const everybodyElse = answers.choice(EVERYBODY_ELSE)
+    const two = used.length > 1
+    return {
+      procedures: [],
+      policies: [
+        {
+          id: 'what-color-name-tags-are',
+          title: 'What color name tags are',
+          topic: 'records',
+          kind: 'statement',
+          readers: 'members',
+          purpose: 'So that somebody new sees at a glance whom to ask.',
+          ...(used.length > 0 ? { notes: 'A name tag with a color says in words what it is for, under the name. Nobody has to know the colors, or be able to see them.' } : {}),
+          text: `Name tags are ${used.length > 0 ? `${used.map(({ color }) => `${color} for {${color}}`).join(', ')}, and {${EVERYBODY_ELSE}} for everybody else` : `{${EVERYBODY_ELSE}} for everybody`}.${two ? ` Somebody with two of these roles has {${WHICH_COUNTS}}.` : ''}`,
+          terms: [...used.map(({ color, who }) => words(color, `Whose name tags are ${color}`, who)), oneOf(EVERYBODY_ELSE, used.length > 0 ? 'What color everybody else’s are' : 'What color they are', everybodyElse, Object.fromEntries(TAG_GROUNDS.map((color) => [color, color]))), ...(two ? [oneOf(WHICH_COUNTS, 'What somebody with two of these roles has', answers.choice(WHICH_COUNTS), COUNTS)] : [])],
+        },
       ],
     }
   },
@@ -852,4 +1083,4 @@ const COMING_ROUND: Starter = asked({
   },
 })
 
-export const STEWARDSHIP_STARTERS: readonly Starter[] = [COMING_ROUND, FUNDRAISER, CARD, AI, RESTRICTED, GIVERS, CONTRACTS, BUYING, RESERVE, PRIVACY, SITE_ACCOUNTS, ACCOUNTS, SHOWING, NAME, CALLED_OFF, LOOKING_OVER, BOARD_SERVICE]
+export const STEWARDSHIP_STARTERS: readonly Starter[] = [COMING_ROUND, FUNDRAISER, CARD, AI, RESTRICTED, GIVERS, CONTRACTS, BUYING, RESERVE, PRIVACY, SITE_ACCOUNTS, CHECKING, NAME_TAGS, ACCOUNTS, SHOWING, NAME, CALLED_OFF, LOOKING_OVER, BOARD_SERVICE]

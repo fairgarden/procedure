@@ -14,7 +14,7 @@ import { BLANKS } from '@fairgarden/procedure/lib/handbook/blanks'
 import { formFor, named, questionsIn } from '@fairgarden/procedure/lib/handbook/checklist'
 import { WillBeRead } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/ReadBy'
 import { LeftOut } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/LeftOut'
-import { readersWritten, STARTERS } from '@fairgarden/procedure/lib/handbook/starters'
+import { readersWritten, STARTERS, writtenByStarter } from '@fairgarden/procedure/lib/handbook/starters'
 import { whoThereIs } from '@fairgarden/procedure/lib/handbook/who'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { Folded } from '@fairgarden/procedure/lib/ui/Folds'
@@ -41,7 +41,8 @@ export default async function StarterPage({ params }: Props) {
   const about = blank ?? (form ? starter : undefined)
   if (!about) notFound()
   const written = starter ? starter.procedures.filter((procedure) => Object.hasOwn(handbook.procedures, procedure.id)) : []
-  const rules = starter ? starter.policies.filter((policy) => Object.hasOwn(handbook.policies, policy.id)) : []
+  // With what the answers brought: the usual ones do not write everything that it can.
+  const rules = starter ? [...new Set([...starter.policies.map((policy) => policy.id), ...writtenByStarter(handbook, starter)])].filter((policy) => Object.hasOwn(handbook.policies, policy)) : []
   // Done here only where this draft wrote it: something it is noted to have written is new, or other than the draft found it. One that was in force already is here to be changed, and whatever an answer leaves out is not missing.
   const base = await baseHandbook(draft)
   const done = Object.entries(handbook.written ?? {}).some(([path, note]) => {
@@ -67,7 +68,7 @@ export default async function StarterPage({ params }: Props) {
             <Item key={procedure.id} href={`/drafts/${draft.id}/procedures/${procedure.id}`} title={handbook.procedures[procedure.id].title} />
           ))}
           {rules.map((policy) => (
-            <Item key={policy.id} href={`/drafts/${draft.id}/policies/${policy.id}`} title={handbook.policies[policy.id].title} />
+            <Item key={policy} href={`/drafts/${draft.id}/policies/${policy}`} title={handbook.policies[policy].title} />
           ))}
         </Items>
       </Section>

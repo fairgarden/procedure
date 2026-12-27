@@ -74,6 +74,11 @@
   color: var(--role-muted);
 }
 
+/* Its title starts where the others do, with nothing before it to check off. */
+.box[data-standing='optional'] {
+  border-color: transparent;
+}
+
 .said {
   position: absolute;
   inline-size: 1px;

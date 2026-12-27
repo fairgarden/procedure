@@ -17,7 +17,8 @@ import rego.v1
 # Whoever may: an officer, and whoever the documents leave it to.
 may contains "officers"
 
-may contains applicants.decision.authority
+# Nothing, where that is somebody the documents know no more of: then their answer has no role to read at all.
+may contains object.get(applicants.decision, "authority", null)
 
 missing contains "roles" if not roles.told_roles
 

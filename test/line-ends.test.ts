@@ -6,6 +6,7 @@ import type { Policy } from '@fairgarden/procedure/lib/handbook/model'
 import { readAnswers, type Question } from '@fairgarden/procedure/lib/handbook/questions'
 import { Prose } from '@fairgarden/procedure/lib/ui/PolicyText'
 import { useDatabase } from './helpers/database'
+import { justNow } from './helpers/signing-in'
 
 /** What somebody typed in a box, as a browser sends it: with two characters at the end of each line. */
 const SENT = 'Two things:\r\n- the first thing\r\n- the second thing\r\n\r\nThat is all.'
@@ -37,7 +38,7 @@ describe('a rule that was kept with the ends of lines a browser sends', () => {
   beforeAll(async () => {
     drafts = await import('@fairgarden/procedure/lib/drafts')
     const people = await import('@fairgarden/procedure/lib/people')
-    await people.rememberSignIn(TENANT, { sub: 'ana', email: 'ana@example.com', emailVerified: true, name: 'ana', member: true, roles: ['officers'] })
+    await people.rememberSignIn(TENANT, { sub: 'ana', email: 'ana@example.com', ...justNow(), name: 'ana', member: true, roles: ['officers'] })
   })
 
   it('is as it was when it is saved again as it is, and changed when a word of it is', async () => {

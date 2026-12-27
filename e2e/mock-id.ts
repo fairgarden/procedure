@@ -1,7 +1,8 @@
-import { generateKeyPairSync } from 'node:crypto'
+import { generateKeyPairSync, randomUUID } from 'node:crypto'
 import http from 'node:http'
 import type { JWK } from 'jose'
 import Provider from 'oidc-provider'
+import { sendEvent, type SecurityEvent } from '@fairgarden/policy/signals'
 import { mockMembers } from './mock-members.ts'
 
 /**
@@ -14,6 +15,10 @@ import { mockMembers } from './mock-members.ts'
  * is `guest`, or `ada`, who is an advisor and no member. `pat` is the
  * Secretary, wherever there is such a position.
  * Members is under `/members`: see `mock-members.ts`.
+ *
+ * `POST /test/event` has it say what happened to somebody since, as the id
+ * service does: `{ sub, kind }`, with the `claims` that are others now. A
+ * sign-in that ended is the last of theirs.
  *
  * Run with `node e2e/mock-id.ts`; Playwright starts it.
  */
@@ -30,6 +35,10 @@ const jwk = { ...(privateKey.export({ format: 'jwk' }) as JWK), kid: 'mock-id', 
 
 /** What each has been given, as the members service would say. Ana and Sam are the first officers. */
 const ROLES: Record<string, string[]> = { ana: ['officers'], sam: ['officers'], pat: ['Secretary'], eve: ['Events Committee Head'], pru: ['Programs Committee Head'] }
+
+/** What somebody shares now that is something else than their login says; and the last sign-in of each. */
+const changed = new Map<string, Record<string, string | boolean | null>>()
+const lastSignIn = new Map<string, string>()
 
 const provider = new Provider(ISSUER, {
   // As strict as the id service is: FAPI 2.0, for every client.
@@ -71,13 +80,32 @@ const provider = new Provider(ISSUER, {
           email_verified: true,
           name: name.charAt(0).toUpperCase() + name.slice(1),
           ...(name === 'guest' ? {} : { membership: { status: name === 'ada' ? 'advisor' : 'active', since: '2026-01-01T00:00:00Z', roles: ROLES[name] ?? [] } }),
+          ...changed.get(sub),
         }
       },
     }
   },
 })
 
+// As the id service does, it says in every ID token which sign-in that is from: oidc-provider, only to a client that asks.
+provider.Client.prototype.includeSid = () => true
+provider.on('grant.success', ({ oidc }) => {
+  const { accountId, sid } = oidc.entities.AuthorizationCode ?? {}
+  if (accountId && sid) lastSignIn.set(accountId, sid)
+})
 provider.on('server_error', (_ctx, error) => console.error('[mock-id]', error))
+
+const say = async (req: http.IncomingMessage) => {
+  let body = ''
+  for await (const chunk of req) body += chunk
+  const { sub, kind, claims = {} } = JSON.parse(body) as { sub: string; kind: SecurityEvent['kind']; claims?: Record<string, string | boolean | null> }
+  if (kind === 'claims-changed') changed.set(sub, { ...changed.get(sub), ...claims })
+  const happened = { sub, at: new Date(), jti: randomUUID() }
+  await sendEvent(
+    { issuer: ISSUER, key: jwk, to: SERVERS.procedure },
+    kind === 'claims-changed' ? { ...happened, kind, claims } : kind === 'sign-in-ended' ? { ...happened, kind, sid: lastSignIn.get(sub)! } : { ...happened, kind }
+  )
+}
 
 const callback = provider.callback()
 const members = mockMembers(`${ISSUER}/members`, SERVERS.procedure)
@@ -86,6 +114,16 @@ http
   .createServer((req, res) => {
     if (req.url === '/health') return res.end('ok')
     if (members(req, res)) return
+    if (req.url === '/test/event') {
+      say(req).then(
+        () => res.end('said'),
+        (error: unknown) => {
+          res.statusCode = 500
+          res.end(String(error))
+        }
+      )
+      return
+    }
     // What this service goes by on this site, as the id service keeps it for every app.
     if (Object.keys(SERVERS).some((id) => req.url === `/api/v1alpha1/brands/${id}`)) {
       res.setHeader('content-type', 'application/json')

@@ -16,6 +16,7 @@ import { homesOf, usesOf } from './handbook/placement.ts'
 import { positionsOn } from './handbook/positions.ts'
 import { entrypointFor, policyToRego, regoOptions } from './handbook/rego.ts'
 import { asKept } from './handbook/repository.ts'
+import { withoutValues } from './log.ts'
 import { bringRepository } from './repository.ts'
 import { reaching, servicesOf } from './services.ts'
 import { currentSession } from './session.ts'
@@ -54,7 +55,13 @@ const isAllowed = async (request: Request, site: Site): Promise<boolean> => {
 export const answering = async (request: Request, tenant: unknown, answer: (site: Site, affiliate?: string) => Promise<Response>, orAllowed?: (request: Request, site: Site) => Promise<string | undefined>): Promise<Response> => {
   const site = resolveSite(tenant, request.headers)
   if (!site) return failure(404, 'NotFound', 'There is no such site.')
-  const affiliate = (await isAllowed(request, site)) ? undefined : ((await orAllowed?.(request, site)) ?? null)
+  let affiliate: string | null | undefined
+  try {
+    affiliate = (await isAllowed(request, site)) ? undefined : ((await orAllowed?.(request, site)) ?? null)
+  } catch (error) {
+    console.error('[procedure] who asks could not be looked up', withoutValues(error))
+    return failure(503, 'ServiceUnavailable', 'Who is asking could not be looked up just now. Ask again.')
+  }
   if (affiliate === null) {
     return failure(401, 'Unauthorized', 'Sign in as a member, or send FG_PROCEDURE_API_TOKEN as a bearer token.')
   }

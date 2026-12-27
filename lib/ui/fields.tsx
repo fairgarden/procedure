@@ -3,7 +3,7 @@
 import { useId, useRef, useState, type ReactNode } from 'react'
 import { Autocomplete } from '@fairgarden/design/forms/autocomplete'
 import { Checkbox } from '@fairgarden/design/forms/checkbox'
-import { CheckboxGroup } from '@fairgarden/design/forms/checkbox-group'
+import { checkboxGroup } from '@fairgarden/design/forms/checkbox-group'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@fairgarden/design/forms/field'
 import { Input } from '@fairgarden/design/forms/input'
 import { Radio } from '@fairgarden/design/forms/radio'
@@ -78,6 +78,7 @@ export function TextField({
   most,
   who,
   first = false,
+  onType,
 }: Named & {
   example?: string
   defaultValue?: string | number
@@ -99,6 +100,8 @@ export function TextField({
   first?: boolean
   /** It is somebody who does something: these are offered, and anybody else can be typed. */
   who?: Who
+  /** Of one line: told each time it is something else. */
+  onType?: (value: string) => void
 }) {
   const about = useId()
   // The design system has the note read out with the box once its JavaScript is there; until then, and where there is none, this does.
@@ -125,6 +128,7 @@ export function TextField({
           suffix={suffix}
           inputMode={numeric ? 'decimal' : undefined}
           autoComplete="off"
+          onValueChange={onType && ((value) => onType(String(value)))}
         />
       )}
       {note ? <FieldDescription id={about}>{note}</FieldDescription> : null}
@@ -185,11 +189,12 @@ export function RadioField({
   note,
   items,
   defaultValue,
+  beside,
   onPick,
-}: Named & { items: readonly { value: string; label: ReactNode }[]; defaultValue?: string; onPick?: (value: string) => void }) {
+}: Named & { items: readonly { value: string; label: ReactNode }[]; defaultValue?: string; /** They are a word or two each, whatever is beside it, so as many go in a row as there is room for. */ beside?: boolean; onPick?: (value: string) => void }) {
   const id = useId()
   // Yes and No, and the like: beside each other at any width, as the design has them where there is more room than here.
-  const short = items.length <= 3 && items.every((item) => typeof item.label === 'string' && item.label.length <= SHORT)
+  const short = beside || (items.length <= 3 && items.every((item) => typeof item.label === 'string' && item.label.length <= SHORT))
   return (
     <div className={styles.group}>
       <p id={id} className={type.typeFieldLabel}>
@@ -207,28 +212,52 @@ export function RadioField({
   )
 }
 
-/** Any of a few, each posted under the same name. */
+/**
+ * Any of a few, each posted under the same name. Laid out as the design's
+ * group, and each a box of its own: in the group itself, one that starts
+ * unticked posts nothing to go by until a script has run.
+ */
 export function ChecksField({
   name,
   label,
+  over,
   note,
   items,
   defaultValue = [],
   onPick,
-}: Named & { items: readonly { value: string; label: ReactNode }[]; defaultValue?: readonly string[]; onPick?: (values: string[]) => void }) {
+}: Named & {
+  /** What there is besides, which none of them says: read before they are. */
+  over?: ReactNode
+  items: readonly { value: string; label: ReactNode }[]
+  defaultValue?: readonly string[]
+  onPick?: (values: string[]) => void
+}) {
   const id = useId()
+  const besides = useId()
+  const root = useRef<HTMLDivElement>(null)
   return (
     <div className={styles.group}>
       <p id={id} className={type.typeFieldLabel}>
         {label}
       </p>
-      <CheckboxGroup aria-labelledby={id} defaultValue={[...defaultValue]} onValueChange={onPick}>
+      {over ? (
+        <p id={besides} className={styles.over}>
+          {over}
+        </p>
+      ) : null}
+      <div ref={root} role="group" aria-labelledby={id} aria-describedby={over ? besides : undefined} className={checkboxGroup()}>
         {items.map((item) => (
-          <Checkbox key={item.value} name={name} value={item.value}>
+          <Checkbox
+            key={item.value}
+            name={name}
+            value={item.value}
+            defaultChecked={defaultValue.includes(item.value)}
+            onCheckedChange={onPick && (() => onPick([...root.current!.querySelectorAll<HTMLInputElement>('input:checked')].map(({ value }) => value)))}
+          >
             {item.label}
           </Checkbox>
         ))}
-      </CheckboxGroup>
+      </div>
       {note ? <p className={`${type.typeCaption} ${styles.note}`}>{note}</p> : null}
     </div>
   )

@@ -16,6 +16,8 @@ type ErrorCode = { [Code in keyof typeof PROBLEMS]: (typeof PROBLEMS)[Code] exte
 
 const ERRORS: Record<ErrorCode, (what: string) => string> = {
   'organization-unnamed': () => 'The organization has no "name".',
+  'answer-reworded': (what) => `The words of its answer “${what}” were changed, and the services know it by what it said before. Put the template's words back.`,
+  'answer-unknown': (what) => `The services cannot go by its answer “${what}”: say it in the template's words.`,
   'policy-untitled': () => 'It has no "title".',
   'policy-unfinished-sentence': () => 'Its sentence is not finished: a permission needs "subject" and "action", and a choice needs "lead".',
   'policy-empty': () => 'A statement needs "text".',
@@ -52,7 +54,7 @@ const ERRORS: Record<ErrorCode, (what: string) => string> = {
   'spending-rule-unknown': (what) => `"spendingOf" is ${what}, which is no committee's id.`,
   'spending-rule-twice': (what) => `Another policy has "spendingOf": "${what}" too.`,
   'spending-rule-kind': () => 'A policy with "spendingOf" is a choice, whose outcomes are roles.',
-  'carries-out-unknown': (what) => `"carriesOut" names ${what}, which is no policy here with a schedule term of that id.`,
+  'carries-out-unknown': (what) => `"carriesOut" names ${what}, which is no policy here with a schedule term of that id, or is a way to pay the dues, which nobody carries out.`,
   'inherited-changed': (what) => `"${what}" is the parent organization's, and is not as it came. Leave it out of what you give back.`,
   'repository-changed': (what) => `"${what}" is kept in the repository this site is built from, and is not as it is there. Leave it out of what you give back.`,
   'procedure-untitled': () => 'It has no "title".',

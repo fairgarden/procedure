@@ -1,3 +1,4 @@
+import { DUES_KEPT_BY, recordOfDues, WHO_KEEPS_IT } from '../library/dues-kept.ts'
 import type { Basic, Built } from '../basics.ts'
 import type { PermissionPolicy, Policy, StatementPolicy } from '../model.ts'
 import { aFairHearing, BECOMING_A_MEMBER, ENDING_A_MEMBERSHIP, leaving, MEMBER_IN_GOOD_STANDING, WHO_MAY_VOTE, whoSetsTheDues } from '../library/bylaws.ts'
@@ -391,7 +392,7 @@ export const GOOD_STANDING_BASIC: Basic = {
   asks: 'What does a member keep up, and when may they vote?',
   why: 'Without it, nobody can say who may vote, and a close vote ends in an argument about who should have been counted.',
   questions: [
-    { id: 'dues', kind: 'choice', label: 'Do members pay dues?', note: 'With dues, a member who is behind on them cannot vote. Robert’s Rules lets them, unless the bylaws say otherwise, as these then will.', options: options({ yes: 'Yes, once a year', no: 'No dues' }), value: 'yes' },
+    { id: 'dues', kind: 'choice', label: 'Do members pay dues?', note: 'With dues, a member who is behind on them cannot vote. Nobody is behind before any are due. Robert’s Rules lets whoever is behind vote, unless the bylaws say otherwise, as these then will.', options: options({ yes: 'Yes', no: 'No dues' }), value: 'yes' },
     {
       id: 'dues-set-by',
       more: true,
@@ -409,6 +410,7 @@ export const GOOD_STANDING_BASIC: Basic = {
       options: options({ yes: 'Yes, just by asking', no: 'No' }),
       value: 'yes',
     },
+    { ...WHO_KEEPS_IT, more: true, when: { question: 'dues', is: ['yes'] } },
     {
       id: 'hours',
       kind: 'number',
@@ -463,14 +465,14 @@ export const GOOD_STANDING_BASIC: Basic = {
       standing.push({
         requirement: {
           id: 'dues',
-          condition: all(holds('dues-paid')),
+          condition: all(holds('dues-up-to-date')),
           ...(waivable ? { unless: all(holds(waived.id)) } : {}),
-          reason: waivable ? "This year's dues are not paid yet. If they are hard to pay, ask: they can be waived, and nobody has to say why." : "This year's dues are not paid yet.",
+          reason: waivable ? "What is due so far of this year's dues is not paid yet. If they are hard to pay, ask: they can be waived, and nobody has to say why." : "What is due so far of this year's dues is not paid yet.",
         },
-        facts: [factIn(MEMBER_IN_GOOD_STANDING, 'dues-paid'), ...(waivable ? [waived] : [])],
-        met: { 'dues-paid': true, ...(waivable ? { [waived.id]: false } : {}) },
-        yes: waivable ? [{ id: 'waived-this-year', title: 'Could not afford the dues this year, and had them waived', facts: { 'dues-paid': false, [waived.id]: true } }] : [],
-        no: [{ id: 'forgot-dues', title: 'Forgot to pay this year', facts: { 'dues-paid': false } }],
+        facts: [factIn(MEMBER_IN_GOOD_STANDING, 'dues-up-to-date'), ...(waivable ? [waived] : [])],
+        met: { 'dues-up-to-date': true, ...(waivable ? { [waived.id]: false } : {}) },
+        yes: waivable ? [{ id: 'waived-this-year', title: 'Could not afford the dues this year, and had them waived', facts: { 'dues-up-to-date': false, [waived.id]: true } }] : [],
+        no: [{ id: 'forgot-dues', title: 'Forgot to pay this year', facts: { 'dues-up-to-date': false } }],
       })
     }
     if (hours > 0) {
@@ -574,10 +576,12 @@ export const GOOD_STANDING_BASIC: Basic = {
         { id: 'who-sets-the-dues', title: 'Who sets the dues', policy: 'who-sets-the-dues' },
         { id: 'who-may-vote', title: 'Who may vote', policy: 'who-may-vote' },
       ],
-      policies: [goodStanding, whoSets, mayVote],
+      policies: [goodStanding, whoSets, mayVote, ...(dues ? [recordOfDues(answers.text(WHO_KEEPS_IT.id))] : [])],
+      chapter: 'Dues',
     }
   },
   policies: ['member-in-good-standing', 'who-may-vote', 'who-sets-the-dues'],
+  more: [DUES_KEPT_BY],
   prompts: [
     'Whether members pay dues, and who sets them',
     'What happens when someone cannot afford them',

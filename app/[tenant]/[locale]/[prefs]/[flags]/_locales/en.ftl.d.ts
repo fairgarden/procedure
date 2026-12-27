@@ -142,6 +142,14 @@ export interface Messages {
    */
   Notifications: Message<Record<never, never>>
   /**
+   * In the account menu, first: the front page of the members service, which leads into every app.
+   *
+   * ```ftl
+   * home = Home
+   * ```
+   */
+  Home: Message<Record<never, never>>
+  /**
    * In the account menu: the list of services, which the id service keeps.
    *
    * ```ftl
@@ -322,6 +330,302 @@ export interface Messages {
    * ```
    */
   UpdatesNone: Message<Record<never, never>>
+  /**
+   * Above policies that leave something to somebody who is no position and no committee, or not any more.
+   *
+   * ```ftl
+   * nobody-title = Who does this is nobody here
+   * ```
+   */
+  NobodyTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * nobody-about = A position or a committee took another name, or there never was one. Until each of these names one there is, only an officer can do it in the apps.
+   * ```
+   */
+  NobodyAbout: Message<Record<never, never>>
+  /**
+   * { $what } is whoever the policy names: “the clerk”.
+   *
+   * ```ftl
+   * nobody-one = It says “{ $what }”.
+   * ```
+   */
+  NobodyOne: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * Above the policy that says what color name tags are, where somebody who has one is no position and no committee, or not any more.
+   *
+   * ```ftl
+   * tags-title = Somebody with a name tag color is nobody here
+   * ```
+   */
+  TagsTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * tags-about = A position or a committee took another name, or there never was one. Until each of these names is one there is, whoever it means goes without the color.
+   * ```
+   */
+  TagsAbout: Message<Record<never, never>>
+  /**
+   * { $what } is whoever the policy names: “the clerk”.
+   *
+   * ```ftl
+   * tags-one = It is { $color ->
+   *     [orange] orange
+   *     [purple] purple
+   *     [red] red
+   *     [yellow] yellow
+   *     [blue] blue
+   *    *[green] green
+   *   } for “{ $what }”.
+   * ```
+   */
+  TagsOne: Message<{
+    color: 'orange' | 'purple' | 'red' | 'yellow' | 'blue' | 'green' | (string & {})
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * Above the same policy, where its words were changed by hand, and say another color than the apps go by.
+   *
+   * ```ftl
+   * tags-otherwise-title = The words say another name tag color than the apps go by
+   * ```
+   */
+  TagsOtherwiseTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * tags-otherwise-about = Somebody changed the words by hand, and the apps go by the answers. Change the answers instead, in a draft.
+   * ```
+   */
+  TagsOtherwiseAbout: Message<Record<never, never>>
+  /**
+   * Why, there and on the policy's own page. { $said } is the color in the words, { $color } the one the apps go by, and { $what } whose it is: “the treasurer”.
+   *
+   * ```ftl
+   * color-otherwise = The words say { $said ->
+   *     [orange] orange
+   *     [purple] purple
+   *     [red] red
+   *     [yellow] yellow
+   *     [blue] blue
+   *     [green] green
+   *    *[white] white
+   *   } for { $what }, and the apps go by { $color ->
+   *     [orange] orange
+   *     [purple] purple
+   *     [red] red
+   *     [yellow] yellow
+   *     [blue] blue
+   *     [green] green
+   *    *[white] white
+   *   }.
+   * ```
+   */
+  ColorOtherwise: Message<{
+    color: 'orange' | 'purple' | 'red' | 'yellow' | 'blue' | 'green' | 'white' | (string & {})
+    said: 'orange' | 'purple' | 'red' | 'yellow' | 'blue' | 'green' | 'white' | (string & {})
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * The same, for whoever has none of the colors.
+   *
+   * ```ftl
+   * color-otherwise-rest = The words say { $said ->
+   *     [orange] orange
+   *     [purple] purple
+   *     [red] red
+   *     [yellow] yellow
+   *     [blue] blue
+   *     [green] green
+   *    *[white] white
+   *   } for everybody else, and the apps go by { $color ->
+   *     [orange] orange
+   *     [purple] purple
+   *     [red] red
+   *     [yellow] yellow
+   *     [blue] blue
+   *     [green] green
+   *    *[white] white
+   *   }.
+   * ```
+   */
+  ColorOtherwiseRest: Message<{
+    color: 'orange' | 'purple' | 'red' | 'yellow' | 'blue' | 'green' | 'white' | (string & {})
+    said: 'orange' | 'purple' | 'red' | 'yellow' | 'blue' | 'green' | 'white' | (string & {})
+  }>
+  /**
+   * The same, for a color that nobody has as the apps read it.
+   *
+   * ```ftl
+   * color-otherwise-nobody = The words say { $said ->
+   *     [orange] orange
+   *     [purple] purple
+   *     [red] red
+   *     [yellow] yellow
+   *     [blue] blue
+   *     [green] green
+   *    *[white] white
+   *   }, and as the apps have it that is nobody’s color.
+   * ```
+   */
+  ColorOtherwiseNobody: Message<{
+    said: 'orange' | 'purple' | 'red' | 'yellow' | 'blue' | 'green' | 'white' | (string & {})
+  }>
+  /**
+   * ```ftl
+   * alike-title = Two positions with one title
+   * ```
+   */
+  AlikeTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * alike-about = In the apps, a role of that name counts for both. Give one of them another title in a draft.
+   * ```
+   */
+  AlikeAbout: Message<Record<never, never>>
+  /**
+   * Above policies that do not go by how the dues are paid, as another policy has it.
+   *
+   * ```ftl
+   * dues-title = Your documents do not agree on the dues
+   * ```
+   */
+  DuesTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * dues-about = One policy says how they can be paid, and these do not go by it yet.
+   * ```
+   */
+  DuesAbout: Message<Record<never, never>>
+  /**
+   * After it, where any of them can be changed on the site.
+   *
+   * ```ftl
+   * dues-in-draft = You can change them in a draft.
+   * ```
+   */
+  DuesInDraft: Message<Record<never, never>>
+  /**
+   * { $what } is the policy that says how they are paid.
+   *
+   * ```ftl
+   * dues-otherwise = It says when they are paid, and “{ $what }” says it another way. Say it there alone.
+   * ```
+   */
+  DuesOtherwise: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * dues-collected-otherwise = It goes by other ways or months to pay than “{ $what }” has now.
+   * ```
+   */
+  DuesCollectedOtherwise: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * After it: the way out where the questions wrote the rule, or where it is in the group's own words.
+   *
+   * ```ftl
+   * dues-collected-again = Answer “Collecting the dues” again, and it goes by those.
+   * ```
+   */
+  DuesCollectedAgain: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * dues-collected-own = Change one of the two in a draft, so that both say the same.
+   * ```
+   */
+  DuesCollectedOwn: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * dues-to-vote = It asks for all of this year’s dues, so whoever pays in parts could not vote until the last one is paid.
+   * ```
+   */
+  DuesToVote: Message<Record<never, never>>
+  /**
+   * { $what } is what belongs to a federation: “a club”.
+   *
+   * ```ftl
+   * dues-to-vote-sent = It asks for all of this year’s dues, so nobody sent by { $what } that pays in parts could vote until the last one is paid.
+   * ```
+   */
+  DuesToVoteSent: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * dues-to-stand = It asks for all of this year’s dues, so whoever pays in parts is not in good standing until the last one is paid.
+   * ```
+   */
+  DuesToStand: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * dues-to-stand-sent = It asks for all of this year’s dues, so nobody sent by { $what } that pays in parts is in good standing until the last one is paid.
+   * ```
+   */
+  DuesToStandSent: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * After any of the four: the way out where the questions wrote the rule, or where it is the group’s own.
+   *
+   * ```ftl
+   * dues-again = Answer “Good standing and voting” again, and it goes by what is due so far.
+   * ```
+   */
+  DuesAgain: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * dues-own = On its page in a draft, “Count What Is Due So Far” has it go by that instead, with your own words for you to look over.
+   * ```
+   */
+  DuesOwn: Message<Record<never, never>>
+  /**
+   * In place of any of those, where the policy is changed in the repository and not here. { $file } is where it is there: “bylaws/members/good-standing/good-standing.rego”. dues-paid and dues-up-to-date are as the files have them.
+   *
+   * ```ftl
+   * dues-otherwise-there = This one is kept in the repository, and changed there: in “{ $file }”, leave out when they are paid.
+   * ```
+   */
+  DuesOtherwiseThere: Message<{
+    file: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * dues-collected-there = This one is kept in the repository, and changed there: in “{ $file }”, name the ways and months that “{ $what }” has.
+   * ```
+   */
+  DuesCollectedThere: Message<{
+    file: string | number | NumberValue | Date | DateValue
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * dues-whole-there = This one is kept in the repository, and changed there: in “{ $file }”, have it ask for “dues-up-to-date”, what is due so far, everywhere in place of “dues-paid”, and see that its texts say so.
+   * ```
+   */
+  DuesWholeThere: Message<{
+    file: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * After any of those three: { $tests } is “good-standing_test.rego”.
+   *
+   * ```ftl
+   * dues-there-tests = Do the same in its tests, in “{ $tests }” beside it.
+   * ```
+   */
+  DuesThereTests: Message<{
+    tests: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * dues-there-words = The words in the “page.md” beside it are as your group adopted them. If those say it another way, change them once your group has agreed to that.
+   * ```
+   */
+  DuesThereWords: Message<Record<never, never>>
   /**
    * ```ftl
    * inconsistencies-title = Inconsistencies to resolve
@@ -829,6 +1133,27 @@ export interface Messages {
    */
   SignIn: Message<Record<never, never>>
   /**
+   * In place of any page that could not be made: most often since it cannot be
+   * looked up whether whoever is looking is still signed in.
+   *
+   * ```ftl
+   * trouble = Something is wrong here
+   * ```
+   */
+  Trouble: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * trouble-lede = This site cannot show you this page just now. It is nothing you did, and you need not sign in again. Load the page again in a few minutes.
+   * ```
+   */
+  TroubleLede: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * load-again = Load Again
+   * ```
+   */
+  LoadAgain: Message<Record<never, never>>
+  /**
    * The page for somebody who signed in, and is not a member as far as this site
    * was told.
    *
@@ -929,6 +1254,14 @@ export interface Messages {
    * ```
    */
   ErrorExpired: Message<Record<never, never>>
+  /**
+   * They were signed out everywhere, or what they are to the organization changed, just as they signed in.
+   *
+   * ```ftl
+   * error-ended-meanwhile = You were signed out while you were signing in. Sign in again.
+   * ```
+   */
+  ErrorEndedMeanwhile: Message<Record<never, never>>
   /**
    * ```ftl
    * error-sign-in-failed = Signing in did not work. Try again.
@@ -1067,10 +1400,18 @@ export interface Messages {
   ErrorNeedsNotMet: Message<Record<never, never>>
   /**
    * ```ftl
-   * error-session-ended = You have been signed out. Sign in again: what you saved is still here.
+   * error-session-ended = You have been signed out, and this is not saved yet. Sign in again in another tab, then come back and press the button again.
    * ```
    */
   ErrorSessionEnded: Message<Record<never, never>>
+  /**
+   * A link, after that.
+   *
+   * ```ftl
+   * sign-in-elsewhere = Open another tab to sign in
+   * ```
+   */
+  SignInElsewhere: Message<Record<never, never>>
   /**
    * ```ftl
    * error-unreadable = That is not a file of documents this can read. It is the one that Download These Documents gives, whole.
@@ -1147,6 +1488,32 @@ export interface Messages {
   ErrorNumber: Message<{
     label: string | number | NumberValue | Date | DateValue
     min: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * Somebody named more people than there is room for. Each question it was, and how much it takes, comes after it.
+   *
+   * ```ftl
+   * error-too-long = Nothing has been changed: there is not that much room.
+   * ```
+   */
+  ErrorTooLong: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * error-long = “{ $label }”: whoever you name comes to more than { $most } letters. Name fewer.
+   * ```
+   */
+  ErrorLong: Message<{
+    label: string | number | NumberValue | Date | DateValue
+    most: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * error-long-typed = “{ $label }”: what you type can be up to { $most } letters.
+   * ```
+   */
+  ErrorLongTyped: Message<{
+    label: string | number | NumberValue | Date | DateValue
+    most: string | number | NumberValue | Date | DateValue
   }>
   /**
    * Under a field that was left empty, and cannot be.
@@ -1853,6 +2220,14 @@ export interface Messages {
     because: string | number | NumberValue | Date | DateValue
   }>
   /**
+   * Under an item of the checklist that nobody lacks, and that has no box to check off.
+   *
+   * ```ftl
+   * check-if-you-like = Only if you like
+   * ```
+   */
+  CheckIfYouLike: Message<Record<never, never>>
+  /**
    * Read out beside an item of the checklist, whose box only shows it.
    *
    * ```ftl
@@ -2361,6 +2736,151 @@ export interface Messages {
    * ```
    */
   InNumbers: Message<Record<never, never>>
+  /**
+   * Under a policy that says who may do something: whom the apps let do it, as they read its words. { $who } is a list: “the Secretary, everybody on the Events Committee, and any officer”.
+   *
+   * ```ftl
+   * in-the-apps = In the apps: { $who }.
+   * ```
+   */
+  InTheApps: Message<{
+    who: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * The same, where it has more than one answer. { $answer } is one of them, in its own words: “nobody but them”.
+   *
+   * ```ftl
+   * in-the-apps-answer = In the apps, for “{ $answer }”: { $who }.
+   * ```
+   */
+  InTheAppsAnswer: Message<{
+    answer: string | number | NumberValue | Date | DateValue
+    who: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * The same, for what is locked once it is checked, as an address is.
+   *
+   * ```ftl
+   * in-the-apps-locks = In the apps, it is locked by { $who }.
+   * ```
+   */
+  InTheAppsLocks: Message<{
+    who: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * in-the-apps-position = the { $title }
+   * ```
+   */
+  InTheAppsPosition: Message<{
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * in-the-apps-body = everybody on the { $name }
+   * ```
+   */
+  InTheAppsBody: Message<{
+    name: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * in-the-apps-officer = any officer
+   * ```
+   */
+  InTheAppsOfficer: Message<Record<never, never>>
+  /**
+   * { $one } is what one of the members is called here: “resident”.
+   *
+   * ```ftl
+   * in-the-apps-everybody = every { $one }
+   * ```
+   */
+  InTheAppsEverybody: Message<{
+    one: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * in-the-apps-in-full = every { $one } whose trial is over
+   * ```
+   */
+  InTheAppsInFull: Message<{
+    one: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * in-the-apps-theirs = nobody but whoever it is about
+   * ```
+   */
+  InTheAppsTheirs: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * in-the-apps-nobody = nobody
+   * ```
+   */
+  InTheAppsNobody: Message<Record<never, never>>
+  /**
+   * Under the policy that says what color name tags are: whose each one is, as the apps read its words.
+   *
+   * ```ftl
+   * in-the-apps-tags = On a name tag, by what somebody is here:
+   * ```
+   */
+  InTheAppsTags: Message<Record<never, never>>
+  /**
+   * { $who } is a list: “the Treasurer and everybody on the Finance Committee”.
+   *
+   * ```ftl
+   * in-the-apps-tag = { $color ->
+   *     [orange] Orange
+   *     [purple] Purple
+   *     [red] Red
+   *     [yellow] Yellow
+   *     [blue] Blue
+   *     [green] Green
+   *    *[white] White
+   *   }: { $who }
+   * ```
+   */
+  InTheAppsTag: Message<{
+    color: 'orange' | 'purple' | 'red' | 'yellow' | 'blue' | 'green' | 'white' | (string & {})
+    who: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * in-the-apps-tag-rest = everybody else
+   * ```
+   */
+  InTheAppsTagRest: Message<Record<never, never>>
+  /**
+   * { $what } is whoever the policy names, and nobody here: “the clerk”.
+   *
+   * ```ftl
+   * in-the-apps-tag-nobody = nobody, since nobody here is called “{ $what }”
+   * ```
+   */
+  InTheAppsTagNobody: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * The same, where the policy names somebody besides who is here: { $who } is a list of them, and { $what } whoever is not.
+   *
+   * ```ftl
+   * in-the-apps-tag-some = { $who }. Nobody here is called “{ $what }”.
+   * ```
+   */
+  InTheAppsTagSome: Message<{
+    what: string | number | NumberValue | Date | DateValue
+    who: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * Under these, where the policy has no term for it. An order that it says in words of its own is not read.
+   *
+   * ```ftl
+   * in-the-apps-tag-first = Somebody with two of these has the color that comes first here.
+   * ```
+   */
+  InTheAppsTagFirst: Message<Record<never, never>>
   /**
    * ```ftl
    * out-of = Out of
@@ -3076,6 +3596,17 @@ export interface Messages {
    * ```
    */
   KnownAsTitle: Message<Record<never, never>>
+  /**
+   * A group whose own name another group had before it. { $role } is what the other service has to say, such as “seed-swap-2”.
+   *
+   * ```ftl
+   * known-as-role = { $name }, as “{ $role }”
+   * ```
+   */
+  KnownAsRole: Message<{
+    name: string | number | NumberValue | Date | DateValue
+    role: string | number | NumberValue | Date | DateValue
+  }>
   /**
    * ```ftl
    * chosen-elected = Elected

@@ -8,6 +8,7 @@ import { buildBundle } from '@fairgarden/policy/build'
 import { deliveredPolicies, receivePolicy, type DeliveredPolicy, type DeliveryStore } from '@fairgarden/policy/delivery'
 import type { Handbook, PermissionPolicy } from '@fairgarden/procedure/lib/handbook/model'
 import { useDatabase } from './helpers/database'
+import { justNow } from './helpers/signing-in'
 
 /** Every service that runs the policy has what is in force, and says so itself: the same moment it is adopted, or as soon as it can be reached. */
 
@@ -80,7 +81,7 @@ beforeAll(async () => {
   const { publishedKeys } = await import('@fairgarden/procedure/lib/client-keys')
   const { resolveSite } = await import('@fairgarden/procedure/lib/site')
   site = resolveSite(SEGMENT, new Headers({ host: TENANT }))!
-  await (await import('@fairgarden/procedure/lib/people')).rememberSignIn(TENANT, { sub: 'ana', email: 'ana@example.com', emailVerified: true, name: 'Ana', member: true, roles: ['officers'] })
+  await (await import('@fairgarden/procedure/lib/people')).rememberSignIn(TENANT, { sub: 'ana', email: 'ana@example.com', ...justNow(), name: 'Ana', member: true, roles: ['officers'] })
   deployed = await repositoryWith('true')
 
   // The network there is: this service, and members, which only knows what the two have agreed on.

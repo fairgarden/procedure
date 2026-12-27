@@ -45,6 +45,7 @@ export default async function PolicyPage({ params }: Props) {
       handbook={handbook}
       simulation={simulation}
       id={id}
+      locale={place.locale}
       marks={inRepository(handbook, thing) ? <RepositoryBadge handbook={handbook} /> : null}
       action={askPolicy.bind(null, place, id)}
       bundle={href('/api/v1alpha1/revisions/current/bundle', place)}

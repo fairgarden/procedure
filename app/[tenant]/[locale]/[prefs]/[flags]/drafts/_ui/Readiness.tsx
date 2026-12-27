@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link as TextLink } from '@fairgarden/design/actions/link'
 import type from '@fairgarden/design/utils/type.module.css'
+import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import { BOARD, committeeRef, groupName, type KnownGroups } from '@fairgarden/procedure/lib/groups'
 import { BOARD_APPROVES, LEAD_APPROVES, type Need } from '@fairgarden/procedure/lib/handbook/approval'
@@ -8,6 +9,7 @@ import { leadOf } from '@fairgarden/procedure/lib/handbook/bodies'
 import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import { capitalize, listInEnglish } from '@fairgarden/procedure/lib/handbook/english'
 import type { Organization } from '@fairgarden/procedure/lib/handbook/model'
+import { Link } from '@fairgarden/procedure/lib/link'
 import { Item, Items } from '@fairgarden/procedure/lib/ui/Items'
 import { groupInSentence } from './Groups'
 import { fellShort, type Row, type Waiting } from './readiness'
@@ -44,10 +46,16 @@ const approving = ({ from }: Extract<Need, { kind: 'approvals' }>, { known, orga
 async function NeedRow({ need, naming, places }: { need: Asked; naming: Naming; places: Places }) {
   const { known, names, organization } = naming
   if (need.kind === 'approvals') {
-    const { needed, given, insteadOf, alone, met } = need
+    const { needed, given, insteadOf, alone, vacant, met } = need
     return (
       <Item title={<Leads to={given.length > 0 ? places.words : undefined}><LocaleDrafts.NeedApprovals needed={needed} group={await approving(need, naming)} /></Leads>} {...(met || given.length === 0 ? boxOf(met) : { standing: 'started' as const })}>
-        {given.length > 0 ? given.map((person) => names.get(person) ?? person).join(', ') : <LocaleDrafts.NeedApprovalsGiven given={0} needed={needed} />}
+        {given.length > 0 ? given.map((person) => names.get(person) ?? person).join(', ') : vacant ? null : <LocaleDrafts.NeedApprovalsGiven given={0} needed={needed} />}
+        {vacant ? (
+          <>
+            {' '}
+            <LocaleDrafts.NeedVacant group={await approving(need, naming)} />
+          </>
+        ) : null}
         {insteadOf ? (
           <>
             {' '}
@@ -137,7 +145,7 @@ function RowItem({ row, naming, places, asking }: { row: Row; naming: Naming; pl
 }
 
 /** Whom it waits for, where there is nothing for whoever is looking to do. */
-export async function Waits({ waits, naming, writer, toRepository }: { waits: Waiting; naming: Naming; /** Who started it, by name. */ writer: string; /** What it changes is kept with the files the site is built from. */ toRepository: boolean }) {
+export async function Waits({ waits, naming, writer, toRepository, officer }: { waits: Waiting; naming: Naming; /** Who started it, by name. */ writer: string; /** What it changes is kept with the files the site is built from. */ toRepository: boolean; /** Whoever is looking is one, and can see that somebody is put on what nobody is on. */ officer: boolean }) {
   if (waits.for !== 'need') {
     if (waits.for === 'officer') return toRepository ? <LocaleDrafts.ReviewReadyRepository /> : <LocaleDrafts.ReviewReady />
     if (waits.for === 'vote-over') return <LocaleDrafts.WaitsVoteOver />
@@ -146,7 +154,20 @@ export async function Waits({ waits, naming, writer, toRepository }: { waits: Wa
     return waits.for === 'checks' ? <LocaleDrafts.WaitsChecks /> : <LocaleDrafts.WaitsNothing />
   }
   const { need } = waits
-  if (need.kind === 'approvals') return <LocaleDrafts.WaitsApproval group={await approving(need, naming)} />
+  if (need.kind === 'approvals') {
+    const group = await approving(need, naming)
+    if (!need.vacant) return <LocaleDrafts.WaitsApproval group={group} />
+    return (
+      <>
+        <LocaleDrafts.WaitsVacant group={group} />{' '}
+        {officer ? (
+          <TextLink render={<Link href="/structure#names" />}>
+            <Locale.KnownAsTitle />
+          </TextLink>
+        ) : null}
+      </>
+    )
+  }
   if (need.kind === 'notice') return need.until ? <LocaleDrafts.WaitsNotice date={localTo(naming.organization, need.until)} /> : <LocaleDrafts.WaitsNothing />
   if (need.kind === 'effective') return <LocaleDrafts.WaitsDay date={new Date(`${need.on}T12:00:00Z`)} />
   if (need.kind === 'consent') return <LocaleDrafts.WaitsConsent by={capitalize(need.by)} />

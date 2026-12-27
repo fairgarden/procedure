@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Metadata } from 'next'
+import { unstable_rethrow } from 'next/navigation'
 // Before any component: it says which of their cascade layers comes first.
 import '@fairgarden/design/utils/global.css'
 import '@fairgarden/design/utils/fonts'
@@ -20,9 +21,18 @@ import { followedHere, inForceHere } from '@fairgarden/procedure/lib/reading'
 import { brandOf } from '@fairgarden/procedure/lib/site-brand'
 import { updatesNow } from '@fairgarden/procedure/lib/updates-page'
 import { Frame } from '@fairgarden/procedure/lib/ui/Frame'
-import { viewerOf } from '@fairgarden/procedure/lib/viewer'
+import { Trouble } from '@fairgarden/procedure/lib/ui/Trouble'
+import { viewerOf, type Viewer } from '@fairgarden/procedure/lib/viewer'
 
 import { Locale, LocaleProvider } from './_locales'
+
+/** Who is looking: undefined where that cannot be looked up, which is said in place of every page. */
+const whoLooks = (tenant: string): Promise<Viewer | undefined> =>
+  viewerOf(tenant).catch((error: unknown) => {
+    // A site there is none of is no failure. Anything else is logged as the page fails, which goes by the same.
+    unstable_rethrow(error)
+    return undefined
+  })
 
 export async function generateMetadata({
   params,
@@ -30,8 +40,8 @@ export async function generateMetadata({
   params: Promise<{ tenant: string; locale: string }>
 }): Promise<Metadata> {
   const { tenant, locale } = await params
-  const { site } = await viewerOf(tenant)
-  const brand = await brandOf(site, { tenant, locale })
+  const viewer = await whoLooks(tenant)
+  const brand = viewer && (await brandOf(viewer.site, { tenant, locale }))
   const procedures = await Locale.Procedures.text()
   const title = brand ? `${brand.name} ${procedures}` : procedures
   return {
@@ -71,7 +81,29 @@ const writtenIn = (handbook: Handbook) => [...(handbook.pnp.chapters.length > 0 
  */
 const laidOut = (contents: ReactNode) => indicators.layout(async ({ children, params, locale, prefs }) => {
   const place: Place = { tenant: String(params.tenant), locale }
-  const { site, session, standing, outsider } = await viewerOf(place.tenant)
+  // The ground is on <html> too, for what is outside the body: the gutter
+  // the scrollbar has to itself, and past the end of the page.
+  const whole = (frame: ReactNode) => (
+    <LocaleProvider.Html locale={locale} data-theme={prefs.theme} data-ground={GROUND} data-scroll-behavior="smooth">
+      <head>
+        {/* Text is as large as the device is set to make it, Apple's included. */}
+        <DocumentHead />
+      </head>
+      <Ground preset={GROUND} {...SCALES} render={<body />}>
+        <ClientProvider locale={locale}>{frame}</ClientProvider>
+      </Ground>
+    </LocaleProvider.Html>
+  )
+
+  const viewer = await whoLooks(place.tenant)
+  if (!viewer) {
+    return whole(
+      <Frame brand={undefined} account={null} member={false}>
+        <Trouble />
+      </Frame>
+    )
+  }
+  const { site, session, standing, outsider } = viewer
   // Somebody who is no member has their account in the bar all the same: it says which they came with, and signs them out of it.
   const who = session ?? outsider
   // For whoever can change the documents: what is there to look over of what they were written from.
@@ -88,45 +120,35 @@ const laidOut = (contents: ReactNode) => indicators.layout(async ({ children, pa
   const own = session ? (await inForceHere(site.tenant)).handbook : undefined
   // For what stands in for the page of a draft.
   const underway = standing && (await underwayFor(site.tenant, standing))
-  const apps = session !== undefined && (await appsOf(site)).length > 0
-  return (
-    // The ground is on <html> too, for what is outside the body: the gutter
-    // the scrollbar has to itself, and past the end of the page.
-    <LocaleProvider.Html locale={locale} data-theme={prefs.theme} data-ground={GROUND} data-scroll-behavior="smooth">
-      <head>
-        {/* Text is as large as the device is set to make it, Apple's included. */}
-        <DocumentHead />
-      </head>
-      <Ground preset={GROUND} {...SCALES} render={<body />}>
-        <ClientProvider locale={locale}>
-          <Frame
-            updates={updates}
-            brand={await brandOf(site, place)}
-            parents={parents}
-            apps={apps}
-            underway={underway}
-            inBylaws={own && inBylaws(own)}
-            written={own && writtenIn(own)}
-            named={own?.organization.name}
-            contents={contents}
-            member={session !== undefined}
-            account={
-              who
-                ? {
-                    name: who.name,
-                    email: who.email ?? null,
-                    services: idHref(site.issuer, '', locale),
-                    account: idHref(site.issuer, '/account', locale),
-                    signOut: href('/auth/logout', place),
-                  }
-                : null
+  const apps = session ? await appsOf(site) : []
+  const members = apps.find(({ name }) => name === 'members')
+  return whole(
+    <Frame
+      updates={updates}
+      brand={await brandOf(site, place)}
+      parents={parents}
+      apps={apps.length > 0}
+      underway={underway}
+      inBylaws={own && inBylaws(own)}
+      written={own && writtenIn(own)}
+      named={own?.organization.name}
+      contents={contents}
+      member={session !== undefined}
+      account={
+        who
+          ? {
+              name: who.name ?? null,
+              email: who.email ?? null,
+              home: members && idHref(members.url, '', locale),
+              services: idHref(site.issuer, '', locale),
+              account: idHref(site.issuer, '/account', locale),
+              signOut: href('/auth/logout', place),
             }
-          >
-            {children}
-          </Frame>
-        </ClientProvider>
-      </Ground>
-    </LocaleProvider.Html>
+          : null
+      }
+    >
+      {children}
+    </Frame>
   )
 })
 

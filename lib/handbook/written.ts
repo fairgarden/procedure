@@ -22,6 +22,12 @@ export const digestOfThing = (thing: Policy | Procedure): string => {
 export const thingAt = (handbook: Pick<Handbook, Kind>, kind: Kind, id: Id): Policy | Procedure | undefined =>
   Object.hasOwn(handbook[kind], id) ? handbook[kind][id] : undefined
 
+/** Whether something is there still as `by` wrote it, and as nobody has changed it since. */
+export const isAsWritten = (handbook: Pick<Handbook, Kind | 'written'>, kind: Kind, id: Id, by: Source): boolean => {
+  const [there, note] = [thingAt(handbook, kind, id), handbook.written?.[pathOf(kind, id)]]
+  return there !== undefined && note?.by === by && note.digest === digestOfThing(there)
+}
+
 /**
  * Changes `handbook`: note that release `of` of `by` wrote these, wherever what
  * is there now is what it wrote. Something another wrote the same before is

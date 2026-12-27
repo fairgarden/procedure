@@ -14,6 +14,8 @@ export interface Who {
   positions: string[]
   /** The members, whatever they are called, and each body there is. */
   groups: string[]
+  /** Which of those is everybody who belongs. */
+  everybody?: string
   committees: string[]
   /** Anybody else that something of the group's already names: "Whoever is at the shed". */
   others?: string[]
@@ -34,12 +36,17 @@ const asSaid = (title: string, names: readonly string[]): string => {
 export const whoThereIs = ({ organization, positions, committees }: Named): Who => {
   const bodies = [...(hasBoard(organization) ? [boardName(organization)] : []), ...(hasExecutive(organization) ? [executiveName(organization)] : [])]
   const names = [...Object.values(committees).map(({ name }) => name), ...bodies]
+  const everybody = `the ${votersOf(organization).many}`
   return {
+    everybody,
     positions: [...new Set(Object.values(positions).flatMap(({ title }) => (title ? [the(asSaid(title, names))] : [])))],
-    groups: [...new Set([`the ${votersOf(organization).many}`, ...bodies.map(the), 'the officers'])],
+    groups: [...new Set([everybody, ...bodies.map(the), 'the officers'])],
     committees: [...new Set(Object.values(committees).flatMap(({ name }) => (name ? [the(name)] : [])))],
   }
 }
+
+/** Without everybody who belongs, where it is not for all of them to do. */
+export const onlySome = (who: Who): Who => ({ ...who, groups: who.groups.filter((each) => each !== who.everybody) })
 
 /** The same for a step of a procedure, which starts with who does it; with whatever parts the steps there are have somebody play. */
 export const whoActs = (handbook: Named & Pick<Handbook, 'procedures'>): Who => {

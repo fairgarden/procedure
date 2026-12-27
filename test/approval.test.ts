@@ -155,6 +155,29 @@ describe('what adopting it takes', () => {
     expect(alone.insteadOf).toBeUndefined()
   })
 
+  it('is that of whoever is on a committee by the name it has now; and while nobody is, nobody’s stands in for theirs', () => {
+    const next = after(say('spending', 'Go ahead.'))
+    const seated = (lead: string[], finance: string[]) => ({ lead: new Set(lead), seats: new Map([['finance', new Set(finance)]]) })
+    const finance = (now: string[], once: string[], [lead, led] = [['ana', 'sam'], ['ana', 'sam']]): Roster => ({ ...seated(lead, now), loosely: seated(led, [...now, ...once]) })
+    const approvals = (seats: Roster, authors: string[], by: string[], inForce = handbook()) => find(needs(next, { inForce, roster: seats, authors: new Set(authors), reviews: by.map((person) => approve(person)) }), 'approvals')
+    const two = { ...handbook(), pnp: { ...handbook().pnp, changes: { approvals: 2 } } }
+    // Kim was on it by that name only.
+    expect(approvals(finance(['lee'], ['kim']), ['ana'], ['kim'])).toMatchObject({ met: false, by: ['lee'], vacant: false })
+    expect(approvals(finance(['lee'], ['kim']), ['ana'], ['lee'])).toMatchObject({ met: true })
+    // Whoever is on it is as many as there are, as on any committee.
+    expect(approvals(finance(['lee'], ['kim']), ['lee'], ['lee'])).toMatchObject({ met: true, by: ['lee'], alone: true })
+    expect(approvals(finance(['lee'], ['kim']), ['ana'], ['lee'], two)).toMatchObject({ met: true, needed: 1 })
+    expect(approvals(finance(['lee', 'mo'], ['kim']), ['lee'], ['mo'], two)).toMatchObject({ met: true, needed: 1, by: ['mo'] })
+    // With nobody on it by that name, it waits for somebody to be: whoever leads could not approve it before.
+    expect(approvals(finance([], ['kim']), ['kim'], ['ana', 'sam', 'kim'])).toMatchObject({ met: false, by: [], alone: false, vacant: true })
+    expect(approvals(finance([], ['kim']), ['ana'], ['ana', 'sam', 'kim'])).toMatchObject({ met: false, by: [], vacant: true })
+    // With nobody on it by any, whoever leads stands in, by the names there are now.
+    expect(approvals(finance([], [], [['ana'], ['ana', 'sam']]), ['ana'], ['ana'])).toMatchObject({ met: true, by: ['ana'], vacant: false })
+    expect(approvals(finance([], [], [[], ['sam']]), ['ana'], ['ana', 'sam'])).toMatchObject({ met: false, by: [], vacant: true })
+    // As it is with nobody on anything by such a name.
+    expect(approvals(finance(['lee'], []), ['ana'], ['lee'], two)).toMatchObject({ met: true, needed: 1, vacant: false })
+  })
+
   it('goes by the last thing each person said, and waits for whoever asked for changes', () => {
     const next = after(say('spending', 'Go ahead.'))
     const [before, later] = [new Date('2026-06-10'), new Date('2026-06-11')]

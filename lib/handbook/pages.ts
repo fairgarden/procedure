@@ -8,8 +8,9 @@ import { heading, html, link, list, markdownOf, paragraph, parseMarkdown, rule, 
 import { ownPoliciesIn, partsOf, policiesIn, type Article, type BylawsChanges, type Chapter, type Affiliation, type Committee, type Handbook, type Id, type Part, type Passage, type Position, type Procedure, type Section } from './model.ts'
 import { isItems, marked, markOf, numberOf, piecesOf, unmarked } from './passages.ts'
 import { homesOf } from './placement.ts'
+import { onlyThere } from './repository.ts'
 import { routinesOf, scheduleOf } from './routines.ts'
-import { COMMENTS_FILE, WORDS_FILE, yamlString } from './rego.ts'
+import { COMMENTS_FILE, isTested, WORDS_FILE, yamlString } from './rego.ts'
 
 /**
  * The documents as pages, a folder for each heading they are printed with,
@@ -100,6 +101,12 @@ export const policyFolder = (handbook: Handbook, id: Id): string => {
   // In a document, beside the words of the part it is read from.
   return [chapterFolder(handbook, chapter), ...(home.parts ?? [id]), ...passage].join('/')
 }
+
+/** The file of a policy that is changed in the repository and nowhere else, for whoever looks after it: its rules, with its words in `page.md` beside them. Undefined for one that a draft can change. */
+export const changedInFile = (handbook: Handbook, id: Id): string | undefined => (onlyThere(handbook, { kind: 'policies', id }) ? `${policyFolder(handbook, id)}/${rulesFile(id)}` : undefined)
+
+/** The file with the tests of such a policy, beside its rules: they go by the same facts and terms, so they are changed together. Undefined where it has none. */
+export const testsToChange = (handbook: Handbook, id: Id): string | undefined => (onlyThere(handbook, { kind: 'policies', id }) && isTested(handbook, id) ? testsFile(id) : undefined)
 
 /** The folder of a heading something is set in, as `setIn` names it: see `model.ts`. Undefined for one there is not. */
 export const setInFolder = (handbook: Pick<Handbook, 'organization' | 'committees' | 'pnp'>, where: string | undefined): string | undefined => {

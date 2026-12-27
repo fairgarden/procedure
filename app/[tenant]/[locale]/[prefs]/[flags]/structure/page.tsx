@@ -19,7 +19,7 @@ import { YOUR_COMMITTEES } from '@fairgarden/procedure/lib/handbook/limits'
 import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import type { Committee, Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import { isFixed } from '@fairgarden/procedure/lib/handbook/repository'
-import { positionsOn } from '@fairgarden/procedure/lib/handbook/positions'
+import { positionsOn, rolesThereAre } from '@fairgarden/procedure/lib/handbook/positions'
 import { adHocGroupsOf, advisorsOf, type AdHocGroup } from '@fairgarden/procedure/lib/people'
 import { Affiliates, hasAffiliates } from '@fairgarden/procedure/lib/ui/Affiliates'
 import { Handles } from '@fairgarden/procedure/lib/ui/Handles'
@@ -102,8 +102,7 @@ export default async function StructurePage({ params }: PageProps) {
   const sitsOn = standing.committees.flatMap((id) => (standing.positions.some(({ on }) => on.includes(`committee:${id}`)) ? [] : (committees[id]?.name ?? [])))
   const officer = standing.officer && !standing.positions.some(({ on }) => on.includes('officers'))
 
-  // What another service knows each by: for whoever sets people up there, and nobody else.
-  const known = [...Object.values(handbook.positions).map(({ id, title }) => ({ id, name: title })), ...Object.values(committees).map(({ id, name }) => ({ id, name })), ...[...before, ...working].map(({ id, name }) => ({ id, name }))]
+  const known = rolesThereAre(handbook, [...before, ...working])
   const none = (item: string) => (
     <Note>
       <Locale.NoPositions />{' '}
@@ -266,16 +265,14 @@ export default async function StructurePage({ params }: PageProps) {
         </Section>
       ) : null}
       {known.length > 0 ? (
-        <Section>
+        <Section id="names">
           <Folded title={<Locale.KnownAsTitle />}>
             <Note>
               <Locale.StructureWho />
             </Note>
             <ul className={styles.known}>
-              {known.map(({ id, name }) => (
-                <li key={id}>
-                  {name} <code>{id}</code>
-                </li>
+              {known.map(({ id, name, as }) => (
+                <li key={id}>{as ? <Locale.KnownAsRole name={name} role={as} /> : name}</li>
               ))}
             </ul>
           </Folded>

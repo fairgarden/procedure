@@ -4,10 +4,17 @@ import { LocaleDrafts as Words } from '@fairgarden/procedure/app/[tenant]/[local
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import type { Problem, Subject } from '@fairgarden/procedure/lib/handbook/structure'
 import { Link } from '@fairgarden/procedure/lib/link'
+import { ColorOtherwise } from '@fairgarden/procedure/lib/ui/ColorOtherwise'
 import styles from '@fairgarden/procedure/lib/ui/editor.module.css'
 
+/** What taking all of the year's dues keeps those who pay in parts from. */
+export function DuesWhole({ code, what }: { code: 'dues-whole-to-vote' | 'dues-whole-to-stand'; what?: string }) {
+  if (code === 'dues-whole-to-vote') return what ? <Words.ProblemDuesWholeToVoteSent what={what} /> : <Words.ProblemDuesWholeToVote />
+  return what ? <Words.ProblemDuesWholeToStandSent what={what} /> : <Words.ProblemDuesWholeToStand />
+}
+
 /** What is wrong, in words. */
-function Said({ problem: { code, what = '', disagrees } }: { problem: Problem }): ReactNode {
+function Said({ problem: { code, what = '', disagrees, before = '', own, color = 'green', said }, problem }: { problem: Problem }): ReactNode {
   switch (code) {
     case 'organization-unnamed':
       return <Words.ProblemOrganizationUnnamed />
@@ -25,6 +32,22 @@ function Said({ problem: { code, what = '', disagrees } }: { problem: Problem })
       return <Words.ProblemPolicyPlacedTwice />
     case 'policy-unused':
       return <Words.ProblemPolicyUnused />
+    case 'answer-reworded':
+      return <Words.ProblemAnswerReworded what={what} before={before} />
+    case 'answer-unknown':
+      return <Words.ProblemAnswerUnknown what={what} />
+    case 'who-is-nobody':
+      return <Words.ProblemWhoIsNobody what={what} />
+    case 'color-is-nobodys':
+      return <Words.ProblemColorIsNobodys what={what} color={color} />
+    case 'color-said-otherwise':
+      return (
+        <>
+          <ColorOtherwise said={said} color={problem.color} what={problem.what} /> <Words.ProblemColorSaidOtherwise />
+        </>
+      )
+    case 'who-is-several':
+      return <Words.ProblemWhoIsSeveral what={what} />
     case 'value-missing':
       return <Words.ProblemValueMissing what={what} />
     case 'fact-unlabelled':
@@ -95,6 +118,21 @@ function Said({ problem: { code, what = '', disagrees } }: { problem: Problem })
       return <Words.ProblemRoutineWithoutProcedure what={what} />
     case 'carries-out-unknown':
       return <Words.ProblemCarriesOutUnknown what={what} />
+    case 'dues-paid-otherwise':
+      return <Words.ProblemDuesPaidOtherwise what={what} />
+    case 'dues-collected-otherwise':
+      return (
+        <>
+          <Words.ProblemDuesCollectedOtherwise what={what} /> {own ? <Words.ProblemDuesCollectedOwn /> : <Words.ProblemDuesCollectedAgain />}
+        </>
+      )
+    case 'dues-whole-to-vote':
+    case 'dues-whole-to-stand':
+      return (
+        <>
+          <DuesWhole code={code} what={what} /> {own ? <Words.ProblemDuesWholeOwn /> : <Words.ProblemDuesWholeAgain />}
+        </>
+      )
     case 'bylaws-long':
       return <Words.ProblemBylawsLong count={Number(what)} />
     case 'procedure-untitled':
@@ -119,6 +157,8 @@ function Said({ problem: { code, what = '', disagrees } }: { problem: Problem })
       return <Words.ProblemPositionUnknownBody />
     case 'position-on-nothing':
       return <Words.ProblemPositionOnNothing />
+    case 'position-titled-alike':
+      return <Words.ProblemPositionTitledAlike />
     case 'question-unplaced':
       return <Words.ProblemQuestionUnplaced what={what} />
     case 'question-without-options':

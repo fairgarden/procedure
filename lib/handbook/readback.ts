@@ -1,8 +1,10 @@
 import { addedFacts, carriesOver } from './additions.ts'
 import { conditionsOf } from './conditions.ts'
-import { decides, emptyHandbook, type Handbook, type Id, type Policy } from './model.ts'
+import { askedNow, isAsAnswered } from './dues-ways.ts'
+import { fillIn, termInEnglish } from './english.ts'
+import { decides, emptyHandbook, type Fact, type Handbook, type Id, type Policy, type Term } from './model.ts'
 import { readAnswers, unitKey, wholeOnly, type Answers, type Question } from './questions.ts'
-import { standardsIn } from './standards.ts'
+import { DUES_PAYMENT, STANDARDS, standardsIn } from './standards.ts'
 import { standardOf } from './starters.ts'
 
 /**
@@ -105,7 +107,7 @@ const lacks = (theirs: Policy, template: Policy, held: Held, fact: Id): boolean 
 }
 
 /** Every test a policy's rules make, as text, to tell one the same as another's. */
-const testsOf = (policy: Policy): Set<string> => new Set(rulesOf(policy).flatMap(({ conditions }) => conditions.flatMap(({ tests }) => tests.map((test) => JSON.stringify(test)))))
+const testsOf = (policy: Policy): Set<string> => new Set(rulesOf(policy).flatMap(({ conditions }) => conditions.flatMap(({ tests }) => tests.map((test) => JSON.stringify({ ...test, fact: askedNow(test.fact) })))))
 
 /** The words of a label that say something, each by its first letters: "membership" and "members" both as "member". */
 const stemsOf = (label: string): Set<string> => new Set(label.toLowerCase().split(/[^a-z]+/).filter((word) => word.length >= 4 && !['that', 'this', 'their', 'there', 'they', 'with', 'from', 'have', 'been', 'what'].includes(word)).map((word) => word.slice(0, 6)))
@@ -140,32 +142,99 @@ const theirsIn = (handbook: Handbook) => {
   }
 }
 
-/**
- * What a group's own rules go by that a template, answered as its questions
- * are now, would not: each rule of theirs it would write over, with the
- * words for each fact it would leave out. Shown before anyone answers, so
- * that nothing of theirs is lost without their knowing.
- */
-export const leftOut = (handbook: Handbook, questions: readonly Question[], build: Build): { policy: Id; title: string; facts: string[] }[] => {
-  const given = Object.fromEntries(
-    questions.flatMap((question) => [[question.id, question.kind === 'number' ? String(question.value) : question.value], ...(question.kind === 'number' && question.units ? [[unitKey(question.id), question.units.value]] : [])])
+/** What of a group's own the answers would leave out: the facts that a rule goes by. */
+export interface LeftOut {
+  policy: Id
+  title: string
+  facts: string[]
+  /** It decides nothing: these are what it says, and what it settles besides. */
+  statement?: true
+}
+
+/** In place of an answer that only the group can give: something, so that the rest can be told. */
+const NOT_SAID = '…'
+
+/** What each question is answered as it stands, as a form sends it. */
+const givenIn = (questions: readonly Question[]): Record<Id, unknown> =>
+  Object.fromEntries(
+    questions.flatMap((question) => [[question.id, question.kind === 'number' ? String(question.value) : question.kind === 'text' && question.unread ? question.value || NOT_SAID : question.value], ...(question.kind === 'number' && question.units ? [[unitKey(question.id), question.units.value]] : [])])
   )
-  let written: Record<Id, Policy>
+
+/** The words that go around the ways to pay in a sentence that says them, and nothing besides: written again, it says the same. */
+const AROUND = new Set('a all and are at be both by can dues each either equal every for in is may member members month of once one or our part parts pay payable paid the their they time times way ways year'.split(' '))
+
+const sentencesOf = ({ text, notes }: { text?: string; notes?: string }): string[] => [text, notes].flatMap((words) => (words ?? '').split(/(?<=[.!?])\s+|\n+/)).map((sentence) => sentence.trim()).filter(Boolean)
+
+/**
+ * What the group's own statement on how the dues are paid says, and would say
+ * no more once the questions write it again: its sentences, and what it
+ * settles besides. The ways to pay themselves are kept, whatever they are, so
+ * a sentence that says those alone is none of it.
+ */
+const unsaid = (handbook: Handbook, questions: readonly Question[], build: Build): LeftOut[] => {
+  const theirs = standardsIn(handbook).get(DUES_PAYMENT)
+  if (theirs?.kind !== 'statement' || isAsAnswered(handbook, theirs)) return []
+  const after = structuredClone(handbook)
   try {
-    written = writtenFor(build, questions, given)
+    const given = givenIn(questions)
+    build(after, readAnswers(questions, (id) => given[id]))
   } catch {
     return []
   }
+  const ours = after.policies[theirs.id]
+  if (ours?.kind !== 'statement') return []
+  const says = (term: Term) => termInEnglish(term, handbook.organization)
+  const kept = new Set((theirs.terms ?? []).flatMap((term) => ((ours.terms ?? []).some((other) => other.id === term.id && says(other) === says(term)) ? [term.id] : [])))
+  const said = new Set(sentencesOf(ours).map((sentence) => fillIn(sentence, ours.terms, handbook.organization)))
+  const lost = sentencesOf(theirs).filter((sentence) => {
+    if (said.has(fillIn(sentence, theirs.terms, handbook.organization))) return false
+    const named = [...sentence.matchAll(/\{([a-z0-9-]+)\}/g)].map(([, id]) => id)
+    const around = sentence.replace(/\{[a-z0-9-]+\}/g, ' ').toLowerCase().split(/[^\p{L}\p{N}$€£’']+/u).filter(Boolean)
+    return named.length === 0 || !named.every((id) => kept.has(id)) || around.some((word) => !AROUND.has(word))
+  })
+  const besides = (theirs.terms ?? []).filter(({ id }) => !kept.has(id) && !lost.some((sentence) => sentence.includes(`{${id}}`)))
+  const facts = [...lost.map((sentence) => fillIn(sentence, theirs.terms, handbook.organization)), ...besides.map((term) => `${term.label}: ${says(term)}`)]
+  return facts.length > 0 ? [{ policy: theirs.id, title: theirs.title, facts, statement: true }] : []
+}
+
+/** Whether a template asks the same of another policy as a fact of the group's rule does: of one for the same thing, whatever each is called. */
+const asksAsMuch = (handbook: Handbook, template: Policy, fact: Fact): boolean => {
+  if (fact.type !== 'yes-no' || !fact.policy || !decides(template)) return false
+  const [there, filled] = [Object.hasOwn(handbook.policies, fact.policy) ? handbook.policies[fact.policy] : undefined, standardsIn(handbook)]
+  return template.facts.some((other) => {
+    if (other.type !== 'yes-no' || !other.policy) return false
+    const standard = STANDARDS.find(({ usual }) => usual === other.policy)?.name
+    return other.policy === fact.policy || (there !== undefined && standard !== undefined && filled.get(standard)?.id === there.id)
+  })
+}
+
+/**
+ * What a group's own rules go by that a template, answered as its questions
+ * are now, would not: each rule of theirs it would write over, with the
+ * words for each fact it would leave out, one that another policy answers as
+ * much as any; and what a statement of theirs says besides (see `unsaid`).
+ * Shown before anyone answers, so that nothing of theirs is lost without
+ * their knowing.
+ */
+export const leftOut = (handbook: Handbook, questions: readonly Question[], build: Build): LeftOut[] => {
+  const statements = unsaid(handbook, questions, build)
+  let written: Record<Id, Policy>
+  try {
+    written = writtenFor(build, questions, givenIn(questions))
+  } catch {
+    return statements
+  }
   const theirs = theirsIn(handbook)
-  return Object.values(written).flatMap((template) => {
+  const rules = Object.values(written).flatMap((template): LeftOut[] => {
     const rule = theirs(template)
     if (!rule || !decides(rule) || !decides(template)) return []
     const ours = new Set(template.facts.map(({ id }) => id))
     // What the group added is kept, where it can be: where it cannot, it is said to be left out as the rest is.
     const own = carriesOver(rule, template) ? addedFacts(rule) : new Set<Id>()
-    const missing = rule.facts.filter((fact) => !own.has(fact.id) && !(fact.type === 'yes-no' && fact.policy) && !ours.has(fact.id))
+    const missing = rule.facts.filter((fact) => !own.has(fact.id) && !asksAsMuch(handbook, template, fact) && !ours.has(fact.id) && !ours.has(askedNow(fact.id)))
     return missing.length > 0 ? [{ policy: rule.id, title: rule.title, facts: missing.map(({ label }) => label) }] : []
   })
+  return [...rules, ...statements]
 }
 
 /** What a group's own rules say of a template's questions: each answer read back, by its question. */
@@ -183,7 +252,7 @@ export interface ReadBack {
  */
 export const readBack = (handbook: Handbook, questions: readonly Question[], build: Build): ReadBack => {
   const theirs = theirsIn(handbook)
-  const factsOf = (policy: Policy | undefined): Set<Id> => new Set(policy && decides(policy) ? policy.facts.map(({ id }) => id) : [])
+  const factsOf = (policy: Policy | undefined): Set<Id> => new Set(policy && decides(policy) ? policy.facts.map(({ id }) => askedNow(id)) : [])
   /**
    * How near what it writes is to what the group has: what both read, less
    * what only the template's reads, and a half for each test the very same as
@@ -212,7 +281,7 @@ export const readBack = (handbook: Handbook, questions: readonly Question[], bui
       near.facts.push(`${template.id}: ${[...ours].sort().join(' ')}`)
       if (decides(template) && decides(rule))
         for (const fact of template.facts) {
-          const same = rule.facts.find(({ id }) => id === fact.id)
+          const same = rule.facts.find(({ id }) => askedNow(id) === askedNow(fact.id))
           if (same) near.words += alike(fact.label, same.label)
         }
       const same = testsOf(rule)

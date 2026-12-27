@@ -41,7 +41,15 @@ export const votersOf = ({ member, boardRun }: Called): Voters => {
 const IRREGULAR: Readonly<Record<string, string>> = { people: 'person', children: 'child', alumni: 'alumnus', women: 'woman', men: 'man' }
 
 /** Names for people that start with a capital only because they were typed first in a field: any other keeps it, as "Quakers" do. */
-const COMMON = /^(?:adults|affiliates|alumni|artists|associates|associations|chapters|churches|clubs|congregations|groups|leagues|locals|lodges|organizations|parishes|schools|societies|teams|troops|unions|caregivers|children|citizens|congregants|directors|employees|families|farmers|fellows|friends|gardeners|growers|homeowners|households|landowners|leaseholders|members|men|neighbors|neighbours|owners|parents|parishioners|partners|patrons|people|players|residents|shareholders|staff|students|subscribers|supporters|teachers|tenants|trustees|unit|users|volunteers|voting|women|workers|writers|youth)\b/i
+export const COMMON_NAMES = [
+  'adults', 'affiliates', 'alumni', 'artists', 'associates', 'associations', 'chapters', 'churches', 'clubs', 'congregations', 'groups', 'leagues',
+  'locals', 'lodges', 'organizations', 'parishes', 'schools', 'societies', 'teams', 'troops', 'unions', 'caregivers', 'children', 'citizens',
+  'congregants', 'directors', 'employees', 'families', 'farmers', 'fellows', 'friends', 'gardeners', 'growers', 'homeowners', 'households',
+  'landowners', 'leaseholders', 'members', 'men', 'neighbors', 'neighbours', 'owners', 'parents', 'parishioners', 'partners', 'patrons', 'people',
+  'players', 'residents', 'shareholders', 'staff', 'students', 'subscribers', 'supporters', 'teachers', 'tenants', 'trustees', 'unit', 'users',
+  'volunteers', 'voting', 'women', 'workers', 'writers', 'youth',
+]
+const COMMON = new RegExp(`^(?:${COMMON_NAMES.join('|')})\\b`, 'i')
 /** Where a name for them goes on to say which: "parents of a pupil", "owners at Elm Court". */
 const WHICH = /\s+(?:at|of|in|on|from|for|to|by|with|who|whose|that|living|over|under|aged)\s.*$/i
 const LONGEST = 40

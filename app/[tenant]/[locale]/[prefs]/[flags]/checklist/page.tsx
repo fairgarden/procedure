@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { checklistNow } from '@fairgarden/procedure/lib/checklist-page'
+import { apartFrom, checklistNow } from '@fairgarden/procedure/lib/checklist-page'
 import { Checklist } from '@fairgarden/procedure/lib/ui/Checklist'
 import { ChecklistAbout, ChecklistOthers } from '@fairgarden/procedure/lib/ui/ChecklistOthers'
 import { Page } from '@fairgarden/procedure/lib/ui/Page'
@@ -14,11 +14,12 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ChecklistPage({ params }: PageProps) {
   const { site, place, standing } = await readerOf(params, '/checklist')
   const { listed, others, about, writing } = await checklistNow(site, standing)
+  const { beside, rest } = apartFrom(listed, others)
   return (
     <Page title={<Locale.Checklist />} lede={writing ? <Locale.ChecklistWriting title={writing.title} /> : <Locale.ChecklistLede />}>
       {standing.drafts ? <ChecklistAbout about={about} place={place} /> : null}
-      <Checklist listed={listed} full />
-      <ChecklistOthers others={others} />
+      <Checklist listed={listed} beside={beside} full />
+      <ChecklistOthers others={rest} />
     </Page>
   )
 }

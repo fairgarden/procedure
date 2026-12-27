@@ -57,6 +57,13 @@ export const listedIn = (handbook: Handbook, draft: string, adopted?: Handbook):
 /** What is not on the list, to be found by a group that turns out to need it: opened under `at`. */
 export const othersIn = (handbook: Handbook, at: string): Listed[] => othersOf(handbook).map((item) => ({ item, standing: 'open', href: `${at}/${item.id}` }))
 
+/** Those that go beside something on the list, by its id, for whoever would like them; and the rest of what is not on it. */
+export const apartFrom = (listed: readonly Listed[], others: readonly Listed[]): { beside: Map<string, Listed[]>; rest: Listed[] } => {
+  const on = new Set(listed.map(({ item }) => item.id))
+  const goesBeside = ({ item }: Listed) => item.beside !== undefined && on.has(item.beside)
+  return { beside: Map.groupBy(others.filter(goesBeside), ({ item }) => item.beside!), rest: others.filter((other) => !goesBeside(other)) }
+}
+
 /** How much of a list is checked off: adopted, being drafted, and done without, of everything on it. */
 export const tally = (listed: readonly Pick<Listed, 'standing'>[]) => ({
   settled: listed.filter(({ standing }) => standing === 'settled').length,
@@ -180,8 +187,9 @@ export const checklistNow = async (site: Site, person: Person): Promise<Checklis
   }
   const open = checklistOf(now.handbook).map((item) => ({ item, standing: standingOfItem(now.handbook, item) }))
   const noted = inconsistenciesOf(now.handbook)
+  const others = othersIn(now.handbook, '/drafts/new')
   const underway =
-    open.some(({ standing }) => isOpen(standing)) || noted.length > 0
+    open.some(({ standing }) => isOpen(standing)) || noted.length > 0 || others.some(({ item }) => item.beside)
       ? await Promise.all(
           drafts.slice(0, READ).map(async (draft) => {
             const handbook = await asTheyAre(site, await draftHandbook(draft))
@@ -189,7 +197,9 @@ export const checklistNow = async (site: Site, person: Person): Promise<Checklis
           })
         )
       : []
-  const listed = open.map(({ item, standing }): Listed => {
+  // What is only for whoever would like it is on the list once a draft has it.
+  const taken = others.filter(({ item }) => open.some((one) => one.item.id === item.beside) && underway.some(({ done }) => done.has(item.id)))
+  const listed = open.flatMap((one) => [one, ...taken.filter(({ item }) => item.beside === one.item.id).map(({ item }) => ({ item, standing: 'open' as const }))]).map(({ item, standing }): Listed => {
     const there = isOpen(standing) ? underway.find(({ done }) => done.has(item.id)) : undefined
     if (!there) return { item, standing, href: `/drafts/new/${item.id}`, ...(standing === 'unneeded' ? becauseIn(now.handbook, item.id) : {}) }
     const { id, title } = there.draft
@@ -211,5 +221,5 @@ export const checklistNow = async (site: Site, person: Person): Promise<Checklis
     const { id, title } = there.draft
     return { inconsistency, standing: 'drafting', draft: title, href: worksOn(person, there.draft) ? `/drafts/${id}/inconsistencies` : `/drafts/${id}` }
   })
-  return { ...now, drafts, listed, others: othersIn(now.handbook, '/drafts/new'), about: aboutOf(now.handbook), inconsistencies, disagreements: await disagreementsInForce(tenant, now), clashes: clashesIn(now.handbook), suggestions: suggestionsIn(now.handbook, kept) }
+  return { ...now, drafts, listed, others: others.filter((other) => !taken.includes(other)), about: aboutOf(now.handbook), inconsistencies, disagreements: await disagreementsInForce(tenant, now), clashes: clashesIn(now.handbook), suggestions: suggestionsIn(now.handbook, kept) }
 }

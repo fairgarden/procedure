@@ -41,6 +41,7 @@ export default async function ItemPage({ params }: Props) {
       <ItemBody
         handbook={handbook}
         item={item}
+        locale={place.locale}
         draft={draft.id}
         toChange={toChange}
         action={settleItem.bind(null, place, draft.id, item.id)}

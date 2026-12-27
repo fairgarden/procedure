@@ -16,7 +16,7 @@ import { asInLibrary, hasBoard, inTheirWords, officerSeats, seatOfficers, setLea
 import { readAnswers, remember, saidFor, saidNow, usualAnswers, type Answers, type Question } from './questions.ts'
 import { keepSteps, stepsBefore } from './steps.ts'
 import { knowUsual, knowWriter } from './usual.ts'
-import { idFrom, type BodyRef, type BylawsChanges, type Handbook, type Id, type Inconsistency, type Organization, type Policy, type Position, type Procedure, type Said, type Section } from './model.ts'
+import { idFrom, titleKey, type BylawsChanges, type Handbook, type Id, type Inconsistency, type Organization, type Policy, type Position, type Procedure, type Said, type Section } from './model.ts'
 
 /**
  * What every organization has to settle, sooner or later: who belongs, how
@@ -341,10 +341,53 @@ const withoutDirectors = (handbook: Handbook, before: BoardAs): void => {
   )
 }
 
+/**
+ * The id that each position a basic writes has here, by the one it was written
+ * with. Its own from before, which is found by its title: whoever heads a
+ * committee does still, whatever the order, and whoever is added or taken out.
+ * An id says as much only in the letters it has: "主席" and "会计" are the first
+ * and the second of the officers. One that was not there has an id of its own,
+ * and never one that somebody else had.
+ */
+const idsHere = (positions: Handbook['positions'], { id: basic }: Pick<Basic, 'id'>, written: readonly Position[]): Map<Id, Id> => {
+  const before = Object.values(positions).filter(({ covers }) => covers === basic)
+  const ids = new Map<Id, Id>()
+  const keep = (same: (was: Position, now: Position) => boolean) => {
+    for (const now of written) {
+      const was = ids.has(now.id) ? undefined : before.find((each) => ![...ids.values()].includes(each.id) && same(each, now))
+      if (was) ids.set(now.id, was.id)
+    }
+  }
+  keep((was, now) => titleKey(now.title) !== '' && titleKey(was.title) === titleKey(now.title))
+  // Called something else by hand since, it is what it was again.
+  keep((was, now) => was.id === now.id && titleKey(now.title) === now.id)
+  for (const { id, title } of written) {
+    if (ids.has(id)) continue
+    // Nor one that another item wrote, whatever it is called.
+    const taken = [...Object.keys(positions), ...ids.values()]
+    ids.set(id, taken.includes(id) ? idFrom(title, taken, id.replace(/-\d+$/, '')) : id)
+  }
+  return ids
+}
+
+/** Changes what was `built`: its positions are those there are, and the list that names them has them as they are. */
+const asTheyWere = ({ positions: there }: Pick<Handbook, 'positions'>, basic: Pick<Basic, 'id'>, { positions = [], policies }: Built): void => {
+  const ids = idsHere(there, basic, positions)
+  const others = new Set(Object.values(there).flatMap(({ id, covers }) => (covers === basic.id ? [] : [id])))
+  for (const { terms = [] } of policies) {
+    for (const term of terms) {
+      if (term.type !== 'list' || !term.value.every(({ id }) => ids.has(id))) continue
+      term.value = term.value.map((item) => ({ ...item, id: others.has(item.id) ? item.id : ids.get(item.id)! }))
+    }
+  }
+  for (const position of positions) position.id = ids.get(position.id)!
+}
+
 /** What a basic writes for this group. A board that pays no dues has nothing to say about them. */
-export const builtHere = (handbook: Pick<Handbook, 'organization'>, basic: Basic, given: Answers): Built => {
+export const builtHere = (handbook: Pick<Handbook, 'organization' | 'positions'>, basic: Basic, given: Answers): Built => {
   const sent = saidOfSenders(basic.id, handbook.organization.sends)
   const made = structuredClone(basic.build(answersHere(handbook, basic, given), handbook.organization))
+  asTheyWere(handbook, basic, made)
   const built = sent ? everywhere(made, sent) : made
   if (!handbook.organization.boardRun || basic.id !== 'good-standing' || given.choice('dues') !== 'no') return built
   const DUES = 'who-sets-the-dues'
@@ -370,10 +413,11 @@ export const buildBasic = (handbook: Handbook, basic: Basic, given: Answers): vo
   remember(handbook, basic.id, basic.questions, answers)
   if (basic.id === DIRECTORS && !handbook.organization.boardRun) rememberSeats(handbook, before)
   // What another answer wrote goes first: it is not the group's own, to be looked over once whoever votes is called something else.
-  drop(
-    handbook,
-    [...basic.policies, ...(basic.more ?? [])].filter((id) => !built.policies.some((policy) => policy.id === id))
-  )
+  const other = [...basic.policies, ...(basic.more ?? [])].filter((id) => !built.policies.some((policy) => policy.id === id))
+  const held = new Set(handbook.pnp.chapters.filter(({ policies }) => policies.some((id) => other.includes(id))).map(({ id }) => id))
+  drop(handbook, other)
+  // Nor a chapter that was there for that alone, and that nobody has said anything of.
+  handbook.pnp.chapters = handbook.pnp.chapters.filter(({ id, title: _title, policies, procedures, ...said }) => !held.has(id) || policies.length + procedures.length > 0 || Object.keys(said).length > 0)
   // Said again as it was asked, it is no other name than the one the organization goes by.
   const named = basic.questions.find((question) => question.kind === 'text' && question.named)?.id
   if (built.organization?.name && built.organization.name !== (named && asked?.[named])) handbook.organization.name = built.organization.name
@@ -412,18 +456,17 @@ export const buildBasic = (handbook: Handbook, basic: Basic, given: Answers): vo
   const procedures = taken.procedures.filter(({ id }) => !isFixed(handbook, { kind: 'procedures', id }))
   if (changes) handbook.bylaws.changes = changes
 
-  // Whoever is on a committee is on it still, once their position is written again.
-  const work = new Map<Id, BodyRef[]>()
-  for (const { id, covers, on } of Object.values(handbook.positions)) {
-    if (covers !== basic.id) continue
-    work.set(id, on.filter((body) => body.startsWith('committee:')))
-    delete handbook.positions[id]
-  }
+  // Whoever is on a committee is on it still, once their position is written again, and signs for the organization as they did.
+  const wereThere = new Map(Object.entries(handbook.positions).filter(([, { covers }]) => covers === basic.id))
+  for (const id of wereThere.keys()) delete handbook.positions[id]
   for (const position of positions) {
-    const there = Object.hasOwn(handbook.positions, position.id) ? handbook.positions[position.id].covers : undefined
-    // What another item wrote is another position, whatever it is called.
-    const id = there ? idFrom(position.title, Object.keys(handbook.positions)) : position.id
-    handbook.positions[id] = { ...position, id, covers: basic.id, on: [...(position.on.includes('officers') ? officerSeats(handbook.organization) : position.on), ...(work.get(id) ?? [])] }
+    const was = wereThere.get(position.id)
+    handbook.positions[position.id] = {
+      ...position,
+      covers: basic.id,
+      on: [...(position.on.includes('officers') ? officerSeats(handbook.organization) : position.on), ...(was?.on.filter((body) => body.startsWith('committee:')) ?? [])],
+      ...(was?.signs ? { signs: was.signs } : {}),
+    }
   }
   for (const policy of policies) handbook.policies[policy.id] = policy
   const { articles } = handbook.bylaws

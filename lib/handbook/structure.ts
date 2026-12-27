@@ -6,6 +6,8 @@ import { conditionsOf, factsIn } from './conditions.ts'
 import { authorityIn, committeeRoles } from './authority.ts'
 import { budgetsOf, fiscalYearOf, startsFiscalYear } from './budget.ts'
 import { bodyExists } from './bodies.ts'
+import { withArticle } from './calling.ts'
+import { collectedOtherwise, paidOtherwise, wholeOnlyThough } from './dues-ways.ts'
 import { placedIn } from './english.ts'
 import { isForm, isQuestion, partsOfForm, unplacedIn, type FormPolicy } from './form.ts'
 import { seatsAppointedIn } from './library/directors.ts'
@@ -17,7 +19,11 @@ import { changedInRepository, inRepository, type KeptThing } from './repository.
 import { adviceFor, homesOf, usesOf, votesOutsideMeeting } from './placement.ts'
 import { namesFounders } from './readers.ts'
 import { routinesOf, scheduleOf } from './routines.ts'
-import { agreementNamed, LOOKED_AFTER, standardNamed, STANDARDS, standardsIn, untoldIn } from './standards.ts'
+import { leftToIn, leftToNobody } from './left-to.ts'
+import { colorsOfNobody, nameTagsIn, saidOtherwise } from './name-tags.ts'
+import { titledAlike } from './positions.ts'
+import { agreementNamed, DUES_KEPT, LOOKED_AFTER, standardNamed, STANDARDS, standardsIn, untoldIn } from './standards.ts'
+import type { TagGround } from './tag-colors.ts'
 
 /**
  * What is wrong with the documents before any rule is run: a rule with a
@@ -52,6 +58,12 @@ export const PROBLEMS = {
   'policy-unplaced': 'error',
   'policy-placed-twice': 'error',
   'policy-unused': 'advice',
+  'answer-reworded': 'error',
+  'answer-unknown': 'error',
+  'who-is-nobody': 'advice',
+  'who-is-several': 'advice',
+  'color-is-nobodys': 'advice',
+  'color-said-otherwise': 'advice',
   'value-missing': 'advice',
   'fact-unlabelled': 'error',
   'fact-without-choices': 'error',
@@ -86,6 +98,10 @@ export const PROBLEMS = {
   'routine-twice': 'error',
   'routine-without-procedure': 'advice',
   'carries-out-unknown': 'error',
+  'dues-paid-otherwise': 'advice',
+  'dues-collected-otherwise': 'advice',
+  'dues-whole-to-vote': 'advice',
+  'dues-whole-to-stand': 'advice',
   'budget-spender-unknown': 'advice',
   'budget-without-year': 'error',
   'budget-off-fiscal-year': 'error',
@@ -111,6 +127,7 @@ export const PROBLEMS = {
   'position-untitled': 'error',
   'position-unknown-body': 'error',
   'position-on-nothing': 'advice',
+  'position-titled-alike': 'advice',
   'more-appointed-than-directors': 'error',
   'committee-without-head': 'advice',
   'committee-head-unknown': 'error',
@@ -150,6 +167,14 @@ export interface Problem {
   what?: string
   /** For two policies that disagree: who this one has decide, and who the other, by its title, does. See `overlaps.ts`. */
   disagrees?: { says: string; other: string; otherSays: string }
+  /** What an answer said before its words were changed. */
+  before?: string
+  /** What does not go with the rest is in words of the group's own, which its questions would write over. */
+  own?: true
+  /** The color that is for `what`, who is nobody here; or that the apps go by, where the words say another. */
+  color?: TagGround
+  /** The color that the words say. */
+  said?: TagGround
 }
 
 type Found = Omit<Problem, 'level' | 'about'>
@@ -294,6 +319,36 @@ const procedureProblems = (procedure: Procedure, handbook: Handbook): Found[] =>
   return found
 }
 
+/** One place where the documents do not go together on how the dues are paid, by the policy to change. */
+export interface OnDues {
+  policy: Id
+  code: 'dues-paid-otherwise' | 'dues-collected-otherwise' | 'dues-whole-to-vote' | 'dues-whole-to-stand'
+  what?: string
+  own?: true
+}
+
+/**
+ * Where the documents do not go together on how the dues are paid: what the
+ * dues are says it another way; the rule for collecting them goes by other
+ * ways or months than there are now; or what a member keeps up takes all of
+ * the year's, though they can be paid in parts, with whether nobody who pays
+ * so could vote before the last. Each of the last two is the group's `own`
+ * where its questions did not write it or no longer say all of it. A parent's
+ * is its own to think about; what is kept in the repository, and changed only
+ * there, is among them, for whoever looks after that.
+ */
+export const onDues = (handbook: Handbook): OnDues[] => {
+  const [otherwise, collected, whole] = [paidOtherwise(handbook), collectedOtherwise(handbook), wholeOnlyThough(handbook)]
+  // In a federation it is an organization that pays, and somebody it sends who votes.
+  const { sends } = handbook.organization
+  const found: OnDues[] = [
+    ...(otherwise ? [{ policy: otherwise.dues.id, code: 'dues-paid-otherwise' as const, what: otherwise.paid.title }] : []),
+    ...(collected ? [{ policy: collected.collecting.id, code: 'dues-collected-otherwise' as const, what: collected.paid.title, ...(collected.own ? { own: collected.own } : {}) }] : []),
+    ...(whole ? [{ policy: whole.standing.id, code: whole.votes ? ('dues-whole-to-vote' as const) : ('dues-whole-to-stand' as const), ...(sends ? { what: withArticle(sends.one) } : {}), ...(whole.own ? { own: whole.own } : {}) }] : []),
+  ]
+  return found.filter(({ policy }) => holderOf(handbook, { kind: 'policies', id: policy }) === undefined)
+}
+
 /** Sections past which nobody reads the bylaws, and any change to them is a fight. */
 const LONG_BYLAWS = 50
 
@@ -330,6 +385,14 @@ export const problemsIn = (handbook: Handbook): Problem[] => {
   // Nor does a step say who looks after an app: the app asks.
   const looked = standardsIn(handbook).get(LOOKED_AFTER)
   if (looked) goneBy.add(looked.id)
+  // Nor who keeps the record of dues, where no steps collect them.
+  const keeping = standardsIn(handbook).get(DUES_KEPT)
+  if (keeping) goneBy.add(keeping.id)
+  // Whom something is left to can be the board, and that says nothing of the board.
+  const left = new Set(leftToIn(handbook).keys())
+  // Nor does whose name tags are which color.
+  const tags = nameTagsIn(handbook)
+  if (tags) left.add(tags.policy.id)
   const homes = homesOf(handbook)
   const sections = handbook.bylaws.articles.flatMap(({ sections }) => sections)
   const count = (id: Id) =>
@@ -347,7 +410,7 @@ export const problemsIn = (handbook: Handbook): Problem[] => {
       if (count(policy.id) > 1) add(about, [{ code: 'policy-placed-twice' }])
       if (theirs) continue
       // Which committees there are is for whoever creates them to say, wherever else they are governed; whom a group started with, for its founding agreement; and what somebody who wants to join is asked, for whoever asks them.
-      const advice = isList(policy, 'members') || isList(policy, 'board') || namesFounders(policy) || isForm(policy) ? undefined : adviceFor(policy, home.place)
+      const advice = isList(policy, 'members') || isList(policy, 'board') || namesFounders(policy) || isForm(policy) || left.has(policy.id) ? undefined : adviceFor(policy, home.place)
       if (advice) add(about, [{ code: advice.place === 'bylaws' ? 'belongs-in-bylaws' : 'belongs-in-pnp', what: advice.word }])
       // Only the bylaws can allow it, so there it is a decision, and anywhere else a slip.
       if (home.place === 'pnp' && votesOutsideMeeting(policy)) add(about, [{ code: 'votes-outside-meeting' }])
@@ -369,6 +432,9 @@ export const problemsIn = (handbook: Handbook): Problem[] => {
     if (position.on.length === 0) add(about, [{ code: 'position-on-nothing' }])
     if (position.on.some((body) => !bodyExists(handbook, body))) add(about, [{ code: 'position-unknown-body' }])
   }
+
+  // The first of them is where it is said, once: most often a committee took another name, and its head did not.
+  for (const [position] of titledAlike(handbook)) add({ kind: 'position', id: position.id }, [{ code: 'position-titled-alike' }])
 
   for (const committee of Object.values(handbook.committees)) {
     const about: Subject = { kind: 'committee', id: committee.id }
@@ -471,6 +537,10 @@ export const problemsIn = (handbook: Handbook): Problem[] => {
     else if (!said || !sameChanges(said, handbook.bylaws.changes)) add(about, [{ code: 'bylaws-changes-differ' }])
   }
 
+  // What an app lets somebody do goes by what an answer says: as it was written, and as whoever it names is called here.
+  for (const { policy, ...problem } of leftToNobody(handbook)) add({ kind: 'policy', id: policy }, [problem])
+  for (const { policy, ...problem } of [...colorsOfNobody(handbook), ...saidOtherwise(handbook)]) add({ kind: 'policy', id: policy }, [problem])
+
   // A standard is filled by one policy of the kind it asks for, which reads what the services tell it.
   for (const policy of Object.values(handbook.policies)) {
     if (!policy.standard) continue
@@ -512,6 +582,7 @@ export const problemsIn = (handbook: Handbook): Problem[] => {
     routineAt.set(routine.id, routine.policy)
     if (routine.procedures.length === 0) add(about, [{ code: 'routine-without-procedure', what: routine.label }])
   }
+  for (const { policy, ...problem } of onDues(handbook)) add({ kind: 'policy', id: policy }, [problem])
   // Each budget is for one fiscal year, as the organization's starts, and no other is; two are kept at most. A line given to somebody is given to a role there is.
   const budgets = budgetsOf(handbook)
   const fiscalYear = fiscalYearOf(handbook)

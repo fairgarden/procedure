@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { Handbook, PermissionPolicy } from '@fairgarden/procedure/lib/handbook/model'
 import type { Site } from '@fairgarden/procedure/lib/site'
 import { useDatabase } from './helpers/database'
+import { justNow } from './helpers/signing-in'
 
 /** A garden goes by its land trust's documents as they were at one moment, and by the next ones once somebody has looked them over. */
 
@@ -71,7 +72,7 @@ beforeAll(async () => {
   const { rememberSignIn } = await import('@fairgarden/procedure/lib/people')
   for (const tenant of [TRUST, GARDEN]) {
     sites[tenant] = resolveSite(`host~${tenant}`, new Headers({ host: tenant }))!
-    await rememberSignIn(tenant, { sub: 'ana', email: 'ana@example.com', emailVerified: true, name: 'Ana', member: true, roles: ['officers'] })
+    await rememberSignIn(tenant, { sub: 'ana', email: 'ana@example.com', ...justNow(), name: 'Ana', member: true, roles: ['officers'] })
   }
 
   const real = globalThis.fetch

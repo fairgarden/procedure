@@ -4,6 +4,7 @@ import { check } from '../lib/handbook/checks.ts'
 import { decides, emptyHandbook, Handbook as HandbookSchema, type Handbook } from '../lib/handbook/model.ts'
 import { votesOutsideMeeting } from '../lib/handbook/placement.ts'
 import { addStarter, STARTERS } from '../lib/handbook/starters.ts'
+import { addCommittee } from '../lib/forms/outline.ts'
 import './handbook/fixtures.ts'
 
 /**
@@ -14,7 +15,8 @@ import './handbook/fixtures.ts'
  */
 
 /** What a group still has to say for itself: which committee looks after each chapter, and its time zone. */
-const ALLOWED_ADVICE = new Set(['chapter-unowned', 'organization-without-time-zone'])
+/** And, for answers at random, that somebody they name is nobody here. */
+const ALLOWED_ADVICE = new Set(['chapter-unowned', 'organization-without-time-zone', 'who-is-nobody'])
 
 type Given = Record<string, unknown>
 
@@ -218,6 +220,45 @@ describe('the basics', () => {
     buildBasic(handbook, leading, answersFor(leading, { seated: [] }))
     expect(handbook.positions).toEqual({})
     expect(handbook.organization).not.toHaveProperty('executive')
+  })
+
+  it('write an officer again as the one they were, by their title, whatever the order', () => {
+    const officers = BASICS.find(({ id }) => id === 'officers')!
+    const rows = (titles: string[]) => answersFor(officers, { offices: titles.map((title) => ({ title, duties: '' })) })
+    /** Who heads the committee and signs for the organization, once the officers are answered again. */
+    const again = (first: string[], head: string, then: string[]) => {
+      const handbook = emptyHandbook('Test')
+      addCommittee(handbook, 'Garden Committee')
+      buildBasic(handbook, officers, rows(first))
+      const theirs = Object.values(handbook.positions).find(({ title }) => title === head)!
+      theirs.on.push('committee:garden-committee')
+      theirs.signs = true
+      const committee = handbook.committees['garden-committee']
+      committee.head = theirs.id
+      buildBasic(handbook, officers, rows(then))
+      const now = Object.values(handbook.positions).filter(({ covers }) => covers === 'officers')
+      expect(now.map(({ title }) => title)).toEqual(then)
+      // The rule that lists them has each by the id it is kept under.
+      const list = handbook.policies['the-officers'].terms!.find(({ id }) => id === 'offices')!
+      expect(list.type === 'list' && list.value.map(({ id }) => id)).toEqual(now.map(({ id }) => id))
+      return {
+        heads: Object.hasOwn(handbook.positions, committee.head) ? handbook.positions[committee.head].title : undefined,
+        seated: now.filter(({ on }) => on.includes('committee:garden-committee')).map(({ title }) => title),
+        signs: now.filter(({ signs }) => signs).map(({ title }) => title),
+      }
+    }
+    const still = (title: string) => ({ heads: title, seated: [title], signs: [title] })
+    const nobody = { heads: undefined, seated: [], signs: [] }
+    expect(again(['主席', '会计'], '主席', ['会计', '主席'])).toEqual(still('主席'))
+    expect(again(['主席', '会计', '秘书'], '会计', ['主席', '副主席', '会计', '秘书'])).toEqual(still('会计'))
+    expect(again(['Председатель', 'Казначей'], 'Председатель', ['Почётный председатель', 'ПРЕДСЕДАТЕЛЬ', 'Казначей'])).toEqual(still('ПРЕДСЕДАТЕЛЬ'))
+    expect(again(['1. Vorsitzender', '2. Vorsitzender'], '1. Vorsitzender', ['2. Vorsitzender', '1. Vorsitzender'])).toEqual(still('1. Vorsitzender'))
+    expect(again(['President', 'Treasurer'], 'President', ['Treasurer', 'President'])).toEqual(still('President'))
+    // Whoever was taken out has nobody in their place, and neither has a title that was changed.
+    expect(again(['主席', '副主席', '会计'], '副主席', ['主席', '会计'])).toEqual(nobody)
+    expect(again(['主席', '会计'], '主席', ['会长', '会计'])).toEqual(nobody)
+    expect(again(['1. Vorsitzender', '2. Vorsitzender'], '1. Vorsitzender', ['3. Vorsitzender', '2. Vorsitzender'])).toEqual(nobody)
+    expect(again(['President', 'Treasurer'], 'President', ['Chair', 'Treasurer'])).toEqual(nobody)
   })
 
   it('take away a rule another answer wrote, unless a procedure turns on it', () => {

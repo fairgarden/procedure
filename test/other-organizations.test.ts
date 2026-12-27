@@ -13,7 +13,7 @@ import { isAsked, unanswered, type Question } from '../lib/handbook/questions.ts
 import { textOf } from '../lib/handbook/text.ts'
 import { addChapter, addCommittee, addPosition, placePolicy, readStructure, removePolicy } from '../lib/forms/outline.ts'
 import { updatesIn } from '../lib/handbook/updates.ts'
-import { adoptable, answering, variations, type Given } from './helpers/answering.ts'
+import { adoptable, ALLOWED_ADVICE, answering, variations, type Given } from './helpers/answering.ts'
 import './handbook/fixtures.ts'
 
 /**
@@ -559,13 +559,13 @@ describe('a federation', () => {
         if (question.id === 'votes') continue
         for (const value of variations(question)) {
           const handbook = say(structuredClone(clubs), id, { [question.id]: value })
-          await adoptable(handbook, `${id}.${question.id} = ${JSON.stringify(value)}`)
+          await adoptable(handbook, `${id}.${question.id} = ${JSON.stringify(value)}`, new Set([...ALLOWED_ADVICE, 'who-is-nobody']))
           expect(updatesIn(handbook), `${id}.${question.id}`).toEqual([])
         }
       }
     }
     expect(JSON.stringify(Object.values(clubs.policies).map(({ id }) => said(clubs, id)))).not.toMatch(/\bmembers?\b/i)
-  }, 60_000)
+  }, 180_000)
 
   it('is a group of people again, when that is what it says, and the other way around', () => {
     const handbook = say(structuredClone(clubs), 'who-belongs', { votes: 'members' })

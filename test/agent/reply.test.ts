@@ -7,8 +7,10 @@ import { check } from '../../lib/handbook/checks.ts'
 import { FIRST_QUESTIONS, writeFirst } from '../../lib/handbook/first.ts'
 import { canonical } from '../../lib/handbook/files.ts'
 import { follow } from '../../lib/handbook/inherit.ts'
+import { waysToPay } from '../../lib/handbook/dues-ways.ts'
 import { emptyHandbook, type Handbook, type PermissionPolicy } from '../../lib/handbook/model.ts'
 import { addStarter } from '../../lib/handbook/starters.ts'
+import { problemsIn } from '../../lib/handbook/structure.ts'
 import { answering } from '../helpers/answering.ts'
 
 const written = (): Handbook => {
@@ -68,6 +70,26 @@ describe('putting it in the documents', () => {
     expect(touchedBy(handbook, byBylaws)).toMatchObject({ bylaws: true })
   })
 
+  it('takes the ways there are to pay the dues, and a procedure that says it carries one out is told of it', () => {
+    const handbook = written()
+    const chapter = Object.keys(partsOf(handbook)).find((path) => path.startsWith('pnp/chapters/'))!
+    const { policies, ...rest } = part<{ policies: string[] }>(handbook, chapter)
+    const paid = {
+      title: 'How the dues are paid',
+      topic: 'money',
+      kind: 'statement',
+      text: 'Dues are paid {quarter}, in parts of {quarter-amount}.',
+      terms: [
+        { id: 'quarter', label: 'Each quarter', type: 'schedule', value: { every: 3, unit: 'month', months: ['january', 'april', 'july', 'october'] } },
+        { id: 'quarter-amount', label: 'A quarter', type: 'money', value: 16 },
+      ],
+    }
+    const after = withReply(handbook, reply({ 'policies/how-the-dues-are-paid.json': paid, [chapter]: { ...rest, policies: [...policies, 'how-the-dues-are-paid'] } }))
+    expect(waysToPay(after)?.ways.map(({ id }) => id)).toEqual(['quarter'])
+    after.procedures['paying-a-quarter'] = { id: 'paying-a-quarter', title: 'Paying a quarter', steps: [{ id: 'pay', actor: 'Every member', action: 'pays', policies: [] }], carriesOut: { policy: 'how-the-dues-are-paid', term: 'quarter' } }
+    expect(findingsIn({ problems: problemsIn(after), examples: [], compiler: null }, after).join(' ')).toContain('or is a way to pay the dues, which nobody carries out')
+  })
+
   it('changes what it has, and nothing else', () => {
     const handbook = written()
     const policy = part<PermissionPolicy>(handbook, 'policies/who-may-vote.json')
@@ -122,6 +144,7 @@ describe('putting it in the documents', () => {
             'policies/who-may-vote.json': wrong,
             'policies/another.json': { ...policy, id: 'something-else' },
             'policies/stray.json': { ...policy, id: 'stray', examples: [], exampels: [] },
+            'policies/twice.json': { ...policy, id: 'twice', examples: [policy.examples[0], policy.examples[1], { ...policy.examples[0], title: 'Somebody else' }] },
             'origins/parent.json': {},
             'answers.json': {},
             '../organization.json': {},
@@ -138,6 +161,7 @@ describe('putting it in the documents', () => {
         expect.stringMatching(/^policies\/who-may-vote\.json: requirements\[0\]\.condition\.tests\[0\]\.compare: /),
         expect.stringMatching(/^policies\/another\.json: its id is "something-else"/),
         expect.stringMatching(/^policies\/stray\.json: exampels: there is no such thing/),
+        `policies/twice.json: examples has more than one with the id "${policy.examples[0].id}". Give each an id of its own.`,
         expect.stringMatching(/^put: there is no "origins\/parent\.json"/),
         expect.stringMatching(/^put: there is no "answers\.json"/),
         expect.stringMatching(/^put: there is no "policies\/__proto__\.json"/),

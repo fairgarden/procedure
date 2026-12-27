@@ -56,7 +56,7 @@ export default async function NewForItemPage({ params }: Props) {
           </Note>
         )
       ) : null}
-      <ItemBody handbook={handbook} item={item} action={person.drafts ? settleItem.bind(null, place, null, item.id) : undefined} />
+      <ItemBody handbook={handbook} item={item} locale={place.locale} action={person.drafts ? settleItem.bind(null, place, null, item.id) : undefined} />
       {theirs.length > 0 ? (
         <Section title={<LocaleDrafts.ItemInDraft />}>
           <Items>

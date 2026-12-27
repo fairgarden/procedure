@@ -11,7 +11,10 @@ export function Items({ children }: { children: ReactNode }) {
   return <ul className={styles.items}>{children}</ul>
 }
 
-const SAID: Record<ListedStanding, ReactNode> = {
+/** Or `optional`, for what is on nobody's list until they take it up: with no box, since nobody lacks it, and what it is said under it, for everybody. */
+type Checked = ListedStanding | 'optional'
+
+const SAID: Partial<Record<Checked, ReactNode>> = {
   settled: <Locale.CheckSettled />,
   drafting: <Locale.CheckDrafting />,
   started: <Locale.CheckStarted />,
@@ -20,11 +23,11 @@ const SAID: Record<ListedStanding, ReactNode> = {
 }
 
 /** The box beside an item of a checklist: ticked, half filled while it is being drafted, crossed through, or empty. What it says is written out for someone who hears it. */
-function Box({ standing, said = SAID[standing] }: { standing: ListedStanding; said?: ReactNode }) {
+function Box({ standing, said = SAID[standing] }: { standing: Checked; said?: ReactNode }) {
   return (
     <span className={styles.box} data-standing={standing}>
       {standing === 'settled' ? <Icon name="check" weight="emphasis" /> : standing === 'unneeded' ? <Icon name="remove" /> : null}
-      <span className={styles.said}>{said}</span>
+      {said ? <span className={styles.said}>{said}</span> : null}
     </span>
   )
 }
@@ -41,7 +44,7 @@ export function Item({
   href?: string
   title: ReactNode
   /** On a checklist, whether it is checked off. */
-  standing?: ListedStanding
+  standing?: Checked
   /** What its box says to somebody who hears it, where the title is not of a thing to check off: “Not yet: Some checks do not pass” would say the opposite. */
   said?: ReactNode
   meta?: ReactNode

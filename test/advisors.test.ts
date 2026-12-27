@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { EVENTS_PATH, revokeSessions } from '@fairgarden/policy/signals'
 import { addStarter } from '../lib/handbook/starters.ts'
 import { useDatabase } from './helpers/database'
+import { justNow } from './helpers/signing-in'
 
 /** Somebody from outside the organization who helps it: they read and write drafts, and decide nothing. */
 
@@ -29,7 +30,7 @@ let sessions: typeof import('@fairgarden/procedure/lib/session')
 let site: import('@fairgarden/procedure/lib/site').Site
 
 const signIn = (sub: string, is: { member?: boolean; advisor?: boolean; roles?: string[] }) =>
-  people.rememberSignIn(TENANT, { sub, email: `${sub}@example.com`, emailVerified: true, name: sub, member: false, ...is })
+  people.rememberSignIn(TENANT, { sub, email: `${sub}@example.com`, ...justNow(), name: sub, member: false, ...is })
 const draftBy = async (sub: string, title: string, starter: string) => {
   const draft = await drafts.createDraft(TENANT, sub, { title })
   await drafts.editDraft(TENANT, draft.id, sub, (handbook) => {
@@ -101,13 +102,13 @@ describe('an advisor', () => {
 })
 
 describe('what somebody is to the organization changing', () => {
-  const session = { sub: 'olu', email: 'olu@example.com', emailVerified: true, name: 'olu', idToken: 'token' }
+  const session = { sub: 'olu', email: 'olu@example.com', name: 'olu', idToken: 'token' }
   const tell = (key = keys.key) => revokeSessions({ issuer: MEMBERS, key, to: site.url }, { issuer: site.issuer, sub: 'olu' })
 
   it('ends what they could do at once, until they sign in again as what they are now', async () => {
     // Whoever sets it up is an officer while they do.
     await signIn('olu', { member: true, roles: ['officers'] })
-    await sessions.startSession(site, session)
+    await sessions.startSession(site, { ...session, ...justNow() })
     expect(await sessions.knownSession(site)).toMatchObject({ session: { sub: 'olu' } })
     expect((await people.standingOf(TENANT, 'olu')).officer).toBe(true)
 
@@ -132,7 +133,7 @@ describe('what somebody is to the organization changing', () => {
     await signIn('olu', { advisor: true })
     // From another browser, it is still over in this one.
     expect(await sessions.currentSession(site)).toBeUndefined()
-    await sessions.startSession(site, session)
+    await sessions.startSession(site, { ...session, ...justNow() })
     expect(await sessions.knownSession(site)).toMatchObject({ session: { sub: 'olu' } })
     expect(await people.standingOf(TENANT, 'olu')).toMatchObject({ advisor: true, officer: false, drafts: true })
   })

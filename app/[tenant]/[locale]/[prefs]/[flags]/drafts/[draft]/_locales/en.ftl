@@ -321,6 +321,8 @@ next-consent-go = Write It Down
 next-take-back = Nothing is left in it for anybody to agree to. Take it out of review, and go on with it when there is something to change.
 # Where there is nothing for somebody to do: whom it waits for. { $group } is such as “the executive committee”.
 waits-approval = There is nothing for you to do now. It waits for { $group }.
+# The same, where nobody is on it by the name it has now.
+waits-vacant = It waits for somebody to be on { $group }.
 waits-meeting = There is nothing for you to do now. It waits for the meeting, and for an officer to write down how the vote went.
 # The same.
 waits-vote-over = There is nothing for you to do now. It was not voted down, but that vote does not count, for the reason above. It waits to be voted on again, and for an officer to write down how that went.
@@ -424,6 +426,8 @@ need-approvals = { $needed ->
   }
 need-approvals-given = { $given } of { $needed }
 need-alone = There is nobody else to ask yet, so its author's counts.
+# Where a committee took another name, and nobody has been put on it by that one. { $group } is "the Records Committee".
+need-vacant = Nobody is on { $group } by that name yet. Once somebody is, they can approve this.
 need-notice = { $days ->
     [one] { $days } day in front of everyone who votes
    *[other] { $days } days in front of everyone who votes
@@ -1068,6 +1072,10 @@ committee-handles-note = A line for each: booking the hall, keeping the tool she
 committee-head = Who heads it?
 committee-head-note = Chairs its meetings, and keeps its minutes unless it has a secretary of its own. One of the positions that sit on it.
 committee-head-none = Nobody yet
+# Where a committee has taken another name, and its head's title is from the one before. { $title } is that title: “Garden Committee Head”.
+committee-head-as-was = Its head is still called “{ $title }”, after the name it had.
+# The button beside that. { $title } is made from the name the committee has now.
+committee-head-retitle = Call It “{ $title }”
 committee-secretary = Does it have its own secretary?
 committee-secretary-note = A large committee can name one to keep its minutes, so its head only chairs.
 committee-secretary-none = No: its head keeps the minutes
@@ -1114,6 +1122,23 @@ problem-policy-unfinished-sentence = Its sentence is not finished.
 problem-policy-empty = It does not say anything yet.
 problem-policy-unplaced = It is in no chapter, and in no article of the bylaws.
 problem-policy-placed-twice = It is in more than one place.
+# { $what } is an answer as it says now, and { $before } what it said when it was written.
+problem-answer-reworded = The words “{ $what }” were “{ $before }”, which is what the apps go by. Put those words back, or answer the questions it was written from again.
+problem-answer-unknown = The apps cannot go by “{ $what }”. Answer the questions it was written from again.
+# { $what } is whoever the policy names: “the clerk”.
+problem-who-is-nobody = Nobody here is called “{ $what }”, so in the apps only an officer can do this. Name a position or a committee there is.
+# The same, for whoever has a name tag of one color.
+problem-color-is-nobodys = Nobody here is called “{ $what }”, so by that name nobody’s name tag is { $color ->
+    [orange] orange
+    [purple] purple
+    [red] red
+    [yellow] yellow
+    [blue] blue
+   *[green] green
+  }. Name a position or a committee there is.
+# After what the words say, and what the apps go by, for a color that was changed by hand.
+problem-color-said-otherwise = Change your answers instead.
+problem-who-is-several = The apps go by one name here, and “{ $what }” is more than one, so only an officer can do this. Name one position or committee.
 problem-value-missing = It says { $what } where a value was meant to go, and has none called that.
 problem-policy-unused = No step of a procedure uses it.
 problem-fact-unlabelled = One of its questions has no words yet.
@@ -1157,6 +1182,43 @@ updates-waiting = { $count ->
     [one] One update to look over
    *[other] { $count } updates to look over
 }
+# On a rule of the group's own for good standing, which takes all of the year's dues though they can be paid in parts.
+due-so-far-title = It asks for all of this year’s dues
+due-so-far-note = You can have it count what is due so far instead. First you see each text in it that speaks of the dues, to change as you like. Nothing changes until you save that.
+due-so-far-button = Count What Is Due So Far
+# The page that button goes to: a box for each text of the rule that speaks of the dues.
+due-so-far-page = Count what is due so far
+due-so-far-lede = “{ $title }” asks for all of this year’s dues. This has it ask for what is due so far, and nothing else of the rule changes.
+due-so-far-together = These are the texts in it that speak of the dues. The rule and these texts are saved together, and nothing changes until then.
+# Where the rule is read from words that the group adopted, as those of its bylaws.
+due-so-far-words = The words that this rule is read from are not changed with it. See that they still say what it does.
+due-so-far-asked = What it asks, where that is so
+due-so-far-asked-not = The same, where it is not so
+due-so-far-help = The note beside it
+due-so-far-told = What somebody is told when it is not so
+due-so-far-purpose = Why the rule is there
+due-so-far-notes = What else goes with it
+due-so-far-example = The title of an example where what is due so far is paid
+due-so-far-example-not = The title of an example where what is due so far is not paid
+# Under each box: the text as it is.
+due-so-far-now = It says now: “{ $words }”
+# Where that text is the group's own, which is in the box as it is.
+due-so-far-own = This may say something else than what is due so far. Change it if it does.
+due-so-far-others = Other groups say: “{ $words }”
+due-so-far-save = Save the Rule and These Texts
+# Where somebody else did it while this one was at it, over the same boxes.
+due-so-far-meanwhile = “{ $title }” counts what is due so far by now. These are its texts as they are. What you typed is still in its box, and is not saved: save it if the rule is to say that.
+due-so-far-save-texts = Save These Texts
+# Before what somebody typed in boxes that are gone, since somebody else changed the draft. Each of those texts follows, on a line of its own.
+due-so-far-left = What you typed here was not saved, and there is no box for it any more:
+due-so-far-left-one = “{ $words }”
+# In place of the boxes, where there is nothing to do.
+due-so-far-nobody = Nobody can pay the dues in parts as this draft has it, so there is nothing to change here. “{ $title }” can go on asking for all of this year’s dues.
+due-so-far-nothing = There is nothing to change here in “{ $title }”.
+# The same page once that is done.
+due-so-far-done = It counts what is due so far
+due-so-far-done-note = “{ $title }” no longer asks for all of this year’s dues. It says now:
+due-so-far-back = Back to the Rule
 amending-differs-title = This and the bylaws say different things about changing them
 amending-differs-note = A change to the bylaws is held to what “How the bylaws change” says. Choose which is right, and the other will say the same.
 amending-bylaws-say = How the bylaws change:
@@ -1189,6 +1251,20 @@ problem-budget-spender-unknown = { $what } is no position, committee or task for
 problem-standard-twice = Another policy says it fills “{ $what }” too. Only one can: the services would not know which to ask.
 problem-standard-kind = “{ $what }” asks a different kind of question than this policy answers, so the services could not read its answer.
 problem-standard-untold = It fills a standard policy, and the services that ask it never tell it these: { $what }. Without them its answer is always no.
+problem-dues-paid-otherwise = It says when the dues are paid, and “{ $what }” says it another way. Say it there alone, and leave it out here.
+# When the dues are collected, as the answers to “Collecting the dues” had it, where { $what } has other ways or months to pay by now.
+problem-dues-collected-otherwise = It goes by other ways or months to pay than “{ $what }” has now.
+# After it: the way out where the questions wrote the rule, or where it is in the group's own words.
+problem-dues-collected-again = Answer “Collecting the dues” again, and it goes by those.
+problem-dues-collected-own = Change one of the two, so that both say the same.
+problem-dues-whole-to-vote = It asks for all of this year’s dues, though they can be paid in parts: whoever pays that way could not vote until the last one is paid.
+# { $what } is what belongs to a federation: “a club”.
+problem-dues-whole-to-vote-sent = It asks for all of this year’s dues, though they can be paid in parts: nobody sent by { $what } that pays that way could vote until the last one is paid.
+problem-dues-whole-to-stand = It asks for all of this year’s dues, though they can be paid in parts: whoever pays that way is not in good standing until the last one is paid.
+problem-dues-whole-to-stand-sent = It asks for all of this year’s dues, though they can be paid in parts: nobody sent by { $what } that pays that way is in good standing until the last one is paid.
+# After any of the four: the way out where the questions wrote the rule, or where it is the group’s own.
+problem-dues-whole-again = Answer “Good standing and voting” again, and it goes by what is due so far.
+problem-dues-whole-own = On its page, “Count What Is Due So Far” has it go by that instead.
 problem-bylaws-long = have { $count } sections, which few will read and nobody can easily change. What is only how things are done can go in the policies and procedures.
 problem-procedure-untitled = It needs a title.
 problem-procedure-unplaced = It is in no chapter.
@@ -1201,6 +1277,7 @@ problem-step-no-otherwise = Step { $what } does not say what happens when the an
 problem-position-untitled = It needs a title.
 problem-position-unknown-body = It sits on a board or a committee that is gone.
 problem-position-on-nothing = It sits on nothing, so whoever holds it can do nothing here.
+problem-position-titled-alike = Another position has this title too. In the apps, a role of that name counts for both. Give one of them another title.
 problem-committee-without-head = Nobody heads it. Its head chairs its meetings and keeps its minutes: name a position on it for that.
 problem-more-appointed-than-directors = Another organization appoints as many directors as there can be, or more: there are { $what } at most. Change either number, or say that it appoints all of them.
 problem-committee-head-unknown = Its head or its secretary, { $what }, is no position on it. The two are different positions, each sitting on the committee.

@@ -1,5 +1,6 @@
 import { aboutOf, isFor, starterIsFor } from './about.ts'
 import { inTheirWords } from './bodies.ts'
+import { IncompleteError } from '../forms/fields.ts'
 import { addArticle, addChapter, addProcedure } from '../forms/outline.ts'
 import { BASICS, boardOf, buildBasic, builtHere, notAsked, standingIn, usualAnswers, without, type Basic, type Standing } from './basics.ts'
 import { KIND_OF_ORGANIZATION, kindOf } from './basics/kind.ts'
@@ -7,6 +8,7 @@ import { LEADING_BASIC } from './basics/board.ts'
 import { BOARD_SPECIAL, MEETINGS_BASIC } from './basics/meetings.ts'
 import { BLANKS } from './blanks.ts'
 import { committeesForm, describe, seatedIn } from './committees.ts'
+import { yearsDues } from './dues-ways.ts'
 import { canonical } from './files.ts'
 import { holderOf } from './inherit.ts'
 import { YOUR_COMMITTEES, YOUR_PROGRAMS } from './limits.ts'
@@ -14,17 +16,18 @@ import { askedBy, BYLAWS_MILESTONE, BYLAWS_MILESTONES, isMilestone, type Milesto
 import { programsForm, programsIn, suiting } from './programs.ts'
 import { keepingClear, regularMeetingsOf } from './meeting-days.ts'
 import { isFixed } from './repository.ts'
-import { idFrom, policiesHeld, policiesIn, type About, type Ask, type Chapter, type Committee, type Handbook, type Id, type Origin, type Policy, type Procedure, type Readers, type Section } from './model.ts'
+import { idFrom, policiesHeld, policiesIn, type About, type Ask, type Chapter, type Committee, type Handbook, type Id, type Origin, type Policy, type Procedure, type Readers, type Said, type Section } from './model.ts'
 import { withArticle } from './calling.ts'
 import { saidOfSenders, USUAL_SENDER, type Sender } from './library/delegates.ts'
 import { MEMBERSHIP_APPLICATION, WRITING_THE_APPLICATION } from './library/apps.ts'
 import { FOUNDING_AGREEMENT } from './library/founding.ts'
+import { likelyIn } from './name-tags.ts'
 import { everywhere } from './naming.ts'
 import { homesOf, inOrder, type Place } from './placement.ts'
 import { answeredAs, forThem, saidFor, saidNow, type Answers, type Question } from './questions.ts'
 import { readBack } from './readback.ts'
 import { buildStarter, isAdded, readersWritten, saidAs, STARTERS, writtenByStarter, type Starter } from './starters.ts'
-import { STANDARDS } from './standards.ts'
+import { STANDARDS, standardsIn } from './standards.ts'
 import type { Candidate } from './suggest.ts'
 
 /**
@@ -71,6 +74,8 @@ export interface Item {
   starting?: true
   /** What it makes is a part of how the group is run, and not words: its questions add to what is there. */
   makes?: 'committees' | 'programs'
+  /** Only if they like: it is shown beside this other item, and on nobody's list until it is settled, so that nobody is told that they lack it. */
+  beside?: Id
 }
 
 /** A few questions, and what is done with the answers to them. */
@@ -78,26 +83,47 @@ export interface Form {
   questions: readonly Question[]
   /** What its answers are kept under. */
   saidAs: Id
+  /** What its questions would be answered by what the documents say by now: see `Starter`. */
+  reads?(handbook: Handbook): Said
+  /** What the group has besides what a question can say: see `Starter`. */
+  has?(handbook: Handbook): Readonly<Record<Id, readonly string[]>>
   build(handbook: Handbook, answers: Answers): void
 }
 
 const formOf = (basic: Basic): Form => ({ questions: basic.questions, saidAs: basic.id, build: (handbook, answers) => buildBasic(handbook, basic, answers) })
 
-/** An example's questions, where it has some. */
+/** An example's questions, where it has some. Answers that leave too little to write from are refused, as an empty answer to one that is needed is. */
 export const formFor = (example: Starter): Form | undefined =>
-  example.questions && { questions: example.questions, saidAs: saidAs(example), build: (handbook, answers) => buildStarter(handbook, example, answers) }
+  example.questions && {
+    questions: example.questions,
+    saidAs: saidAs(example),
+    ...(example.reads ? { reads: example.reads } : {}),
+    ...(example.has ? { has: example.has } : {}),
+    build: (handbook, answers) => {
+      if (example.lacks?.(answers, handbook)) throw new IncompleteError()
+      buildStarter(handbook, example, answers)
+    },
+  }
 
 /**
  * Its questions, answered already as the group did the last time; or, where it
  * never has, with each number its own rule for the same thing says (see
- * `readback.ts`), and else the way most do.
+ * `readback.ts`), and else the way most do. What the documents say otherwise
+ * by now, of what the form can read, comes before any of that.
  */
-const asAsked = (handbook: Handbook, { questions: usual, saidAs, build }: Form): Question[] => {
-  const questions = fitting(handbook, usual)
+const asAsked = (handbook: Handbook, { questions: usual, saidAs, build, reads, has }: Form): Question[] => {
+  const read = reads?.(handbook) ?? {}
+  const besides = has?.(handbook) ?? {}
+  const questions = fitting(handbook, usual).map((question): Question => {
+    // One that nobody has to answer is only not answered.
+    if (question.kind === 'text' && !question.optional && read[question.id] === '') return { ...question, value: '', unread: true }
+    return question.kind === 'several' && besides[question.id]?.length ? { ...question, besides: besides[question.id] } : question
+  })
   const said = saidNow(handbook, saidAs, usual)
-  if (said) return answeredAs(questions, said)
+  if (said) return answeredAs(questions, { ...said, ...read })
   const { numbers, units, choices, several } = readBack(handbook, questions, build)
   return questions.map((question): Question => {
+    if (Object.hasOwn(read, question.id)) return answeredAs([question], read)[0]
     if (question.kind === 'choice' && Object.hasOwn(choices, question.id)) return { ...question, value: choices[question.id] }
     if (question.kind === 'several' && Object.hasOwn(several, question.id)) return { ...question, value: several[question.id] }
     if (question.kind !== 'number' || !Object.hasOwn(numbers, question.id)) return question
@@ -118,15 +144,37 @@ const theirNameIn = (handbook: Handbook): string => {
   return parents.length === 1 ? parents[0].name : ''
 }
 
+/** What a policy that fills a standard says, where it always says the same. */
+const saidIn = (handbook: Handbook, standard: string): string | undefined => {
+  const policy = standardsIn(handbook).get(standard)
+  return policy?.kind === 'choice' && policy.cases.length === 0 ? policy.outcomes.find(({ id }) => id === policy.otherwise)?.label.trim() : undefined
+}
+
 /** With the usual answers of a group like this one: its own name where that is asked for, and nothing about growing for one that says it grows nothing. */
 const fitting = (handbook: Handbook, questions: readonly Question[]): Question[] => {
   const about = aboutOf(handbook)
   const { name } = handbook.organization
+  const whole = yearsDues(handbook)
   return suiting(handbook, forThem(handbook, questions)).map((question): Question => {
+    if (question.kind === 'number' && question.comesTo) return { ...question, comesTo: { ...question.comesTo, ...(whole === undefined ? {} : { whole }) } }
     if (question.kind === 'text' && question.named) return name ? { ...question, value: name } : question
+    const already = question.kind === 'text' && question.saidBy ? saidIn(handbook, question.saidBy) : undefined
+    if (already) return { ...question, value: already } as Question
     if (question.kind === 'text' && question.theirs) return { ...question, value: theirNameIn(handbook) }
     if (!about || about.includes('grows') || !('elsewhere' in question) || question.elsewhere === undefined) return question
     return { ...question, value: question.elsewhere } as Question
+  })
+}
+
+/** Each question about a color, with whoever here most often has it to tick. One that is nobody's yet, and most likely stays so, is out of the way, unless they all are. */
+const offering = (handbook: Handbook, questions: readonly Question[]): Question[] => {
+  if (!questions.some((question) => question.kind === 'text' && question.tint)) return [...questions]
+  const likely = likelyIn(handbook)
+  const some = [...likely.values()].some((who) => who.length > 0)
+  return questions.map((question): Question => {
+    if (question.kind !== 'text' || !question.tint) return question
+    const offers = likely.get(question.tint) ?? []
+    return { ...question, offers, ...(some && offers.length === 0 && !question.value ? { more: true } : {}) }
   })
 }
 
@@ -136,7 +184,15 @@ const fitting = (handbook: Handbook, questions: readonly Question[]): Question[]
  * taken, in its parent's words and not in its own.
  */
 export const questionsIn = (handbook: Handbook, form: Form): Question[] => {
-  const asked = inTheirWords(handbook, asAsked(handbook, form))
+  const usual = asAsked(handbook, form)
+  // What they have of their own is said in their words already.
+  const asked = offering(
+    handbook,
+    inTheirWords(handbook, usual).map((question, at): Question => {
+      const { besides } = usual[at] as { besides?: readonly string[] }
+      return question.kind === 'several' && besides ? { ...question, besides } : question
+    })
+  )
   if (form.saidAs !== MEETINGS_BASIC.id && form.saidAs !== LEADING_BASIC.id) return asked
   // What they said already is theirs to say again.
   const answered = saidFor(handbook, form.saidAs)?.day !== undefined
@@ -145,14 +201,22 @@ export const questionsIn = (handbook: Handbook, form: Form): Question[] => {
   return keepingClear(handbook, asked, { besides, answered })
 }
 
+/** Its questions as they are, but for one that this group has to answer, since its documents do so in words that cannot be read: what its answers are read by, once they are sent. */
+export const readBy = (handbook: Handbook, form: Form): Question[] => {
+  const unread = new Map(asAsked(handbook, form).flatMap((question) => (question.kind === 'text' && question.unread ? [[question.id, question]] : [])))
+  return form.questions.map((question) => unread.get(question.id) ?? question)
+}
+
 const starter = (id: Id): Starter[] => STARTERS.filter((candidate) => candidate.id === id)
 
 /** The procedures nearly every group comes to need, in the order it does. */
-const PROCEDURES: readonly ({ starter: Id; milestone: MilestoneId } & Pick<Item, 'id' | 'title' | 'asks' | 'why' | 'prompts' | 'for' | 'known' | 'members' | 'kinds' | 'starting'>)[] = [
+const PROCEDURES: readonly ({ starter: Id; milestone: MilestoneId } & Pick<Item, 'id' | 'title' | 'asks' | 'why' | 'prompts' | 'for' | 'known' | 'members' | 'kinds' | 'starting' | 'beside'>)[] = [
   { id: FOUNDING_AGREEMENT, milestone: 'starting', title: 'Your founding agreement', asks: 'What are you starting, and who are its first members?', why: 'Articles of incorporation name the people who start a corporation. Every new group needs that said, whether or not it ever files any: until it is, nobody can tell who may vote on the bylaws.', starter: FOUNDING_AGREEMENT, prompts: ['What is it called, and what is it for?', 'Who starts it, and which of them takes an office?', 'Is it, or will it be, a corporation?'], starting: true },
   { id: 'holding-a-meeting', milestone: 'sharing', title: 'Holding a meeting', asks: 'What happens, from the notice to the minutes?', starter: 'monthly-meeting', prompts: ['Who sends the notice, and when?', 'How is something put on the agenda?', 'How are votes counted, and who writes them down?', 'Who gets the minutes?'] },
   { id: 'welcoming-a-member', milestone: 'sharing', title: 'Welcoming a new member', asks: 'What happens between somebody asking to join and being a member?', starter: 'who-belongs', prompts: ['Who answers somebody who asks?', 'What do they do first?', 'Who decides, and when?', 'What happens on their first day?'] },
   { id: MEMBERSHIP_APPLICATION, milestone: 'growing', title: 'Your membership application', asks: 'What do you ask somebody who wants to join, and what do they agree to?', why: 'Without one, everybody is asked something else, and nobody is told what is expected of them until they are in.', starter: WRITING_THE_APPLICATION, prompts: ['What do you want to know about them?', 'What do they have to agree to?', 'What about somebody who cannot agree to all of it?'], members: true },
+  { id: 'checking-details', milestone: 'growing', title: 'Checking somebody’s details', asks: 'Who sees to it that a name or an address is right, and how?', why: 'Sooner or later the group has to rely on one: to make out a check to a legal name, to send a letter that has to arrive, or to print a name tag. If nobody has said who checks it, either nobody does, or somebody asks for more than they need.', starter: 'checking-somebodys-details', prompts: ['Who checks them: the secretary, or a committee?', 'How is a legal name checked, and how is an address?', 'What is said to them, and what is never kept?', 'Can whoever checks a detail change it, or lock it?'] },
+  { id: 'name-tag-colors', beside: 'checking-details', milestone: 'growing', title: 'Colors for name tags', asks: 'What color are name tags?', why: 'With a color for whoever looks after the money, signs people up or runs the events, somebody new sees at a glance whom to ask. Each such tag says in words what its color is for as well. Leave out any color you have no use for: with none, every name tag is white.', starter: 'name-tag-colors', prompts: ['Whom do people look for most often?', 'Which positions and committees have a color, and which one?', 'What color is everybody else’s?'] },
   { id: 'holding-an-election', milestone: 'growing', title: 'Holding an election', asks: 'How do people stand, and how are the votes counted?', starter: 'officers', prompts: ['How is somebody nominated?', 'Who counts?', 'What happens in a tie?', 'When do they start?'] },
   { id: 'spending', milestone: 'sharing', title: 'Spending money', asks: 'Who says yes to a purchase, and how is it paid?', starter: 'spending-money', prompts: ['Who is asked first?', 'Up to how much can one person say yes?', 'Where does the receipt go?'] },
   { id: 'adopting-a-budget', milestone: 'sharing', title: 'Adopting a budget', asks: 'What does the group expect to take in and spend this year, and who may spend each part?', starter: 'budget', prompts: ['What comes in, and from where?', 'What is spent, on what kinds of thing?', 'Which lines are given to a committee, an officer or a task force to spend?', 'Why each line is there, and why so much'] },
@@ -190,7 +254,7 @@ const PROCEDURES: readonly ({ starter: Id; milestone: MilestoneId } & Pick<Item,
   { id: 'signing-contracts', milestone: 'outside', title: 'Signing a contract', asks: 'Who can sign the group up to something, for how much and how long?', starter: 'signing-a-contract', prompts: ['Who can sign alone, and up to how much?', 'Who reads it first?', 'How may it be sent to the other side?'], known: true },
   { id: 'looking-after-our-apps', milestone: 'lasting', title: 'Who looks after our apps', asks: 'Who can change how people join, sign in, or read these documents?', starter: 'looking-after-our-apps', prompts: ['Who looks after each?', 'Who agrees to a change?'], known: true },
   { id: 'speaking-up', milestone: 'caring', title: 'Reporting something serious', asks: 'Who is told when money is missing, or the law is being broken?', starter: 'something-serious', prompts: ['Who do they tell?', 'And if it is about that person?'], known: true },
-  { id: 'peoples-details', milestone: 'lasting', title: 'What we know about people', asks: 'Who sees it, and what happens if it gets out?', starter: 'what-we-know-about-people', prompts: ['When may it be passed on?', 'Who is told if it gets out?'], known: true },
+  { id: 'peoples-details', milestone: 'lasting', title: 'What we know about people', asks: 'Who may see the list of members, and what happens if something about somebody gets out?', starter: 'what-we-know-about-people', prompts: ['Who may see the list of members?', 'When may it be passed on?', 'Who is told if it gets out?'], known: true },
   { id: 'looking-over-policies', milestone: 'lasting', title: 'Looking over our policies', asks: 'How often is each one read again, and by whom?', starter: 'looking-over-our-policies', prompts: ['How often?', 'Who sees that it happens?'], known: true },
 ]
 
@@ -353,7 +417,7 @@ const itemsOf = (handbook: Handbook): Item[] => {
       const everybodys = DEFAULT.find((item) => item.id === id)
       if (!everybodys) return startedFrom(own, ask.answers)
       instead.set(id, ask)
-      const { for: _for, known: _known, members: _members, board: _board, kinds: _kinds, starting: _starting, ...item } = asSaid(handbook, everybodys)
+      const { for: _for, known: _known, members: _members, board: _board, kinds: _kinds, starting: _starting, beside: _beside, ...item } = asSaid(handbook, everybodys)
       return startedFrom({ ...item, ...own, place: item.place, asks: asks || item.asks, starters: example ? own.starters : item.starters, prompts: item.prompts }, ask.answers)
     })
   )
@@ -392,10 +456,13 @@ const inWords = ({ organization }: Pick<Handbook, 'organization'>, { form, start
 export const everyItemOf = (handbook: Handbook): Item[] => itemsOf(handbook).map((item) => inWords(handbook, item))
 
 /** An example, in this group's own words: but its questions, which `questionsIn` says as they are asked. Said twice, a "voting member" would be a voting voting member. */
-export const named = (handbook: Pick<Handbook, 'organization'> & Partial<Pick<Handbook, 'answers'>>, { questions, fill, ...example }: Starter): Starter => ({
+export const named = (handbook: Pick<Handbook, 'organization'> & Partial<Pick<Handbook, 'answers'>>, { questions, fill, reads, has, settles, ...example }: Starter): Starter => ({
   ...inTheirWords(handbook, example),
   ...(questions ? { questions } : {}),
   ...(fill ? { fill } : {}),
+  ...(reads ? { reads } : {}),
+  ...(has ? { has } : {}),
+  ...(settles ? { settles } : {}),
 })
 
 /** What a few are called where no children take part. */
@@ -406,7 +473,7 @@ const WITHOUT_CHILDREN: Readonly<Record<Id, Partial<Pick<Item, 'title' | 'asks'>
 
 /** Whether an item is for a group like this one: what its parent asks always is. */
 const isTheirs = (handbook: Handbook, item: Item): boolean =>
-  item.from !== undefined || (isFor(handbook, item) && !(item.starting && Object.keys(handbook.policies).length > 0) && !(item.known && !aboutOf(handbook)) && !(item.members && (handbook.organization.boardRun || handbook.organization.sends)) && !(item.board && !boardOf(handbook.organization)) && !(item.kinds && !item.kinds.includes(kindOf(handbook)?.kind ?? '')))
+  item.from !== undefined || (item.beside === undefined && isFor(handbook, item) && !(item.starting && Object.keys(handbook.policies).length > 0) && !(item.known && !aboutOf(handbook)) && !(item.members && (handbook.organization.boardRun || handbook.organization.sends)) && !(item.board && !boardOf(handbook.organization)) && !(item.kinds && !item.kinds.includes(kindOf(handbook)?.kind ?? '')))
 
 /** What is on an organization's list: what is for a group like it, and anything else it has settled. */
 export const checklistOf = (handbook: Handbook): Item[] => {

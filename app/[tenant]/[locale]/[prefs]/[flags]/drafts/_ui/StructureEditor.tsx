@@ -9,7 +9,7 @@ import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[
 import { boardName, hasBoard, hasExecutive } from '@fairgarden/procedure/lib/handbook/bodies'
 import { capitalize } from '@fairgarden/procedure/lib/handbook/english'
 import { votersOf } from '@fairgarden/procedure/lib/handbook/calling'
-import { listOf, madeByOn } from '@fairgarden/procedure/lib/handbook/committee-names'
+import { headAsWas, headTitle, listOf, madeByOn } from '@fairgarden/procedure/lib/handbook/committee-names'
 import { headingTitles } from '@fairgarden/procedure/lib/handbook/headings'
 import { ON_LIST } from '@fairgarden/procedure/lib/handbook/limits'
 import type { Committee, Handbook, Position } from '@fairgarden/procedure/lib/handbook/model'
@@ -17,6 +17,7 @@ import { isFixed } from '@fairgarden/procedure/lib/handbook/repository'
 import { EditorForm, IntentButton, RowControls, SaveButton, useAnswer } from '@fairgarden/procedure/lib/ui/EditorForm'
 import { ChecksField, RadioField, SelectField, TextField } from '@fairgarden/procedure/lib/ui/fields'
 import { Fold, Folded, Folds } from '@fairgarden/procedure/lib/ui/Folds'
+import { Note, Stack } from '@fairgarden/procedure/lib/ui/Page'
 import styles from '@fairgarden/procedure/lib/ui/editor.module.css'
 import { Part } from './PolicyEditor'
 
@@ -155,6 +156,7 @@ function Structure({ handbook }: { handbook: Handbook }) {
             const made = [...kinds, ...sections].find(({ value }) => value === madeByOn(committee))?.label
             const seated = seatedOn(committee, positions)
             const said = [made, seated.find(({ value }) => value === committee.head)?.label].filter(Boolean)
+            const asWas = headAsWas({ positions: Object.fromEntries(positions.map((position) => [position.id, position])) }, committee)
             return (
               <Fold key={committee.id} value={committee.id} level={2} title={committee.name || words.unnamed} note={said.length > 0 ? said.join(' · ') : (firstLine(committee.purpose) ?? committee.handles?.find(Boolean) ?? words.unsaid)}>
                 <input type="hidden" name={`committees.${index}.id`} value={committee.id} />
@@ -181,6 +183,18 @@ function Structure({ handbook }: { handbook: Handbook }) {
                   defaultValue={committee.handles?.join('\n')}
                 />
                 <SelectField name={`committees.${index}.head`} label={<LocaleDraft.CommitteeHead />} note={<LocaleDraft.CommitteeHeadNote />} items={[{ value: '', label: words.noHead }, ...seated]} defaultValue={committee.head ?? ''} />
+                {asWas ? (
+                  <Stack tight>
+                    <Note>
+                      <LocaleDraft.CommitteeHeadAsWas title={asWas.title} />
+                    </Note>
+                    <Stack row>
+                      <IntentButton intent={`retitle:committees.${index}`}>
+                        <LocaleDraft.CommitteeHeadRetitle title={headTitle(committee.name)} />
+                      </IntentButton>
+                    </Stack>
+                  </Stack>
+                ) : null}
                 <Folded title={<LocaleDraft.RowMore />} open={Boolean(committee.secretary)}>
                   <SelectField
                     name={`committees.${index}.secretary`}

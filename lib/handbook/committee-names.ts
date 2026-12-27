@@ -1,5 +1,5 @@
 import { ON_LIST } from './limits.ts'
-import type { Committee, Handbook, Id, Organization, Policy } from './model.ts'
+import { fitsAnId, idFrom, titleKey, type Committee, type Handbook, type Id, type Organization, type Policy, type Position } from './model.ts'
 
 /** What a committee is called, however somebody typed it, and which policies list them: see `committee-list.ts`. */
 
@@ -12,6 +12,24 @@ export const nameKey = (name: string): string => name.toLowerCase().replace(/^th
 
 /** The committee somebody means by a name, as an answer to a question has it: "the Events Committee". */
 export const committeeNamed = ({ committees }: Pick<Handbook, 'committees'>, name: string): Id | undefined => Object.values(committees).find((committee) => nameKey(committee.name) === nameKey(name))?.id
+
+/** What a committee's head is called, unless somebody says otherwise. */
+export const headTitle = (name: string): string => `${name} Head`
+
+/**
+ * A committee's head, where the committee has taken another name and their
+ * title is still from the one it was made with, which its id has: “Garden
+ * Committee Head”, of the Records Committee. That of a Garden Committee made
+ * since would be the same.
+ */
+export const headAsWas = ({ positions }: Pick<Handbook, 'positions'>, { id, name, head }: Pick<Committee, 'id' | 'name' | 'head'>): Position | undefined => {
+  const position = head !== undefined && Object.hasOwn(positions, head) ? positions[head] : undefined
+  if (!position || !name) return undefined
+  if (titleKey(position.title) === titleKey(headTitle(name)) || !fitsAnId(position.title)) return undefined
+  const title = idFrom(position.title, [], '')
+  // With a number after it, where that id was another's.
+  return [id, id.replace(/-\d+$/, '')].some((made) => title === `${made}-head`) ? position : undefined
+}
 
 /**
  * The kinds of committee there are, by who creates one, which is where it is
