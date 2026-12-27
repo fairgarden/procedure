@@ -33,6 +33,7 @@ import { Locale } from './_locales'
 const ERRORS: Record<string, ReactNode> = {
   access_denied: <Locale.ErrorAccessDenied />,
   expired: <Locale.ErrorExpired />,
+  ended_meanwhile: <Locale.ErrorEndedMeanwhile />,
   sign_in_failed: <Locale.ErrorSignInFailed />,
 }
 
@@ -86,7 +87,7 @@ export default async function Home({ params, searchParams }: PageProps & { searc
 
   if (outsider) {
     return (
-      <MembersOnly site={site} place={place} sub={outsider.sub} who={outsider.email ?? outsider.name}>
+      <MembersOnly site={site} place={place} sub={outsider.sub} who={outsider.email ?? outsider.name ?? null}>
         {failed}
       </MembersOnly>
     )

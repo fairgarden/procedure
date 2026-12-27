@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { PermissionPolicy } from '@fairgarden/procedure/lib/handbook/model'
 import type { Site } from '@fairgarden/procedure/lib/site'
 import { useDatabase } from './helpers/database'
+import { justNow } from './helpers/signing-in'
 
 /** The whole way round, against a real Postgres, the real compiler, and storage: what a group does, from a blank slate. */
 
@@ -22,11 +23,11 @@ let on: Modules
 
 /** Sign in, with whatever the id service says has been assigned to them. */
 const signIn = (sub: string, member = true, roles: string[] = []) =>
-  on.people.rememberSignIn(TENANT, { sub, email: `${sub}@example.com`, emailVerified: true, name: sub, member, roles })
+  on.people.rememberSignIn(TENANT, { sub, email: `${sub}@example.com`, ...justNow(), name: sub, member, roles })
 
 beforeAll(async () => {
   for (const name of ['BLOB_READ_WRITE_TOKEN', 'BLOB_STORE_ID', 'FG_PROCEDURE_S3_BUCKET', 'VERCEL']) vi.stubEnv(name, '')
-  vi.stubEnv('FG_PROCEDURE_EMBEDDED_S3_PORT', String(57000 + (process.pid % 1000)))
+  vi.stubEnv('FG_PROCEDURE_EMBEDDED_S3_PORT', String(27000 + (process.pid % 1000)))
   on = {
     drafts: await import('@fairgarden/procedure/lib/drafts'),
     people: await import('@fairgarden/procedure/lib/people'),

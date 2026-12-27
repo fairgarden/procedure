@@ -2,6 +2,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import { answering } from './helpers/answering'
 import { useDatabase } from './helpers/database'
+import { justNow } from './helpers/signing-in'
 
 /** A committee, a position or a board that took another name, whose old one something else has since: who approves for it, from what each person is signed in as to what the draft waits for. */
 
@@ -16,7 +17,7 @@ let first: typeof import('@fairgarden/procedure/lib/handbook/first')
 let sites = 0
 let tenant: string
 
-const signIn = (sub: string, ...roles: string[]) => people.rememberSignIn(tenant, { sub, email: `${sub}@example.com`, emailVerified: true, name: sub, member: true, roles })
+const signIn = (sub: string, ...roles: string[]) => people.rememberSignIn(tenant, { sub, email: `${sub}@example.com`, ...justNow(), name: sub, member: true, roles })
 const adopted = async (change: (handbook: Handbook) => void) => {
   const { id } = await drafts.createDraft(tenant, 'ana', { title: 'How we run things' })
   await drafts.editDraft(tenant, id, 'ana', change)

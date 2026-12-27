@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import { answering } from './helpers/answering'
 import { useDatabase } from './helpers/database'
+import { justNow } from './helpers/signing-in'
 
 /** One committee leaves a change to another, as an events committee does a new program to a programs committee: who can, who then writes it, and whose approval it takes. */
 
@@ -15,7 +16,7 @@ let referrals: typeof import('@fairgarden/procedure/lib/referrals')
 let write: (handbook: Handbook, id: string) => void
 
 const refused = expect.objectContaining({ name: 'DraftError', code: 'not_allowed' })
-const signIn = (sub: string, roles: string[]) => people.rememberSignIn(TENANT, { sub, email: `${sub}@example.com`, emailVerified: true, name: sub, member: true, roles })
+const signIn = (sub: string, roles: string[]) => people.rememberSignIn(TENANT, { sub, email: `${sub}@example.com`, ...justNow(), name: sub, member: true, roles })
 const found = async (id: string) => (await drafts.findDraft(TENANT, id))!
 /** Whose approval it takes, and whether it has it. */
 const approvals = async (id: string) =>
@@ -24,7 +25,7 @@ const approve = async (id: string, by: string) => drafts.review(TENANT, id, by, 
 
 beforeAll(async () => {
   for (const name of ['BLOB_READ_WRITE_TOKEN', 'BLOB_STORE_ID', 'FG_PROCEDURE_S3_BUCKET', 'VERCEL']) vi.stubEnv(name, '')
-  vi.stubEnv('FG_PROCEDURE_EMBEDDED_S3_PORT', String(37000 + (process.pid % 1000)))
+  vi.stubEnv('FG_PROCEDURE_EMBEDDED_S3_PORT', String(27000 + (process.pid % 1000)))
   drafts = await import('@fairgarden/procedure/lib/drafts')
   people = await import('@fairgarden/procedure/lib/people')
   referrals = await import('@fairgarden/procedure/lib/referrals')

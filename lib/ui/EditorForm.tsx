@@ -11,6 +11,7 @@ import { Link } from '@fairgarden/procedure/lib/link'
 import { CopyButton } from './CopyButton'
 import { orNotSent } from './or-unsent'
 import { useScripted } from './scripted'
+import { SignInElsewhere } from './SignInElsewhere'
 import styles from './editor-form.module.css'
 
 /** Why something was not done, in words. */
@@ -26,7 +27,11 @@ export const REFUSED: Record<NonNullable<ActionState['error']>, ReactNode> = {
   not_in_review: <Locale.ErrorNotInReview />,
   in_review: <Locale.ErrorInReview />,
   needs_not_met: <Locale.ErrorNeedsNotMet />,
-  session_ended: <Locale.ErrorSessionEnded />,
+  session_ended: (
+    <>
+      <Locale.ErrorSessionEnded /> <SignInElsewhere />
+    </>
+  ),
   incomplete: <Locale.ErrorIncomplete />,
   address: <Locale.ErrorAddress />,
   numbers: <Locale.ErrorNumbers />,

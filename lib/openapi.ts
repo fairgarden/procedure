@@ -240,14 +240,15 @@ export const openApiFor = ({ url, issuer }: Pick<Site, 'url' | 'issuer'>) => {
       '/api/v1alpha1/securityevents': {
         post: {
           operationId: 'createSecurityEvent',
-          summary: 'Say that somebody has to sign in again',
+          summary: 'Say what has changed of somebody',
           description:
-            'For the members service, where what somebody is to the organization has changed. A security event token as the OpenID Shared Signals Framework has them, pushed as RFC 8935 says: CAEP’s `session-revoked`, about one person, signed with the keys that service publishes at its `/auth/jwks`. Any session they have from before is over, and they are told anew who they are here as they sign in. An event of another kind is taken, and nothing comes of it.',
+            'For the other services of the site. A security event token as the OpenID Shared Signals Framework has them, pushed as RFC 8935 says. From the members service, signed with the keys it publishes at its `/auth/jwks`: CAEP’s `session-revoked`, about one person, where what they are to the organization has changed. Any session they have from before is over, and they are told anew who they are here as they sign in. From the id service, signed with its own keys: the same, about one person or one sign-in of theirs; and CAEP’s `token-claims-change`, with what they let this service know now. An event of another kind is taken, and nothing comes of it.',
           security: [],
           requestBody: { required: true, content: { 'application/secevent+jwt': { schema: { type: 'string' } } } },
           responses: {
             202: { description: 'Taken' },
             400: { description: 'Not an event of this site’s, as `err` says', content: { 'application/json': { schema: { type: 'object', required: ['err'], properties: { err: { type: 'string' }, description: { type: 'string' } } } } } },
+            503: { description: 'It could not be checked, or kept, just now: send it again' },
           },
         },
       },

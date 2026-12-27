@@ -1,4 +1,4 @@
-import { isOwnPath, saveWanted, signedIn } from '@fairgarden/procedure/lib/session'
+import { isOwnPath, knownSession, saveWanted } from '@fairgarden/procedure/lib/session'
 import { resolveSite } from '@fairgarden/procedure/lib/site'
 
 type Params = { params: Promise<{ tenant: string }> }
@@ -11,7 +11,7 @@ export const GET = async (request: Request, { params }: Params) => {
   const site = resolveSite((await params).tenant, request.headers)
   if (!site) return new Response('Not found', { status: 404 })
   const returnTo = new URL(request.url).searchParams.get('returnTo')
-  const session = await signedIn(site)
-  if (session && isOwnPath(returnTo) && returnTo !== '/') await saveWanted(site, { sub: session.sub, page: returnTo })
+  const { outsider } = await knownSession(site)
+  if (outsider && isOwnPath(returnTo) && returnTo !== '/') await saveWanted(site, { sub: outsider.sub, page: returnTo })
   return Response.redirect(`${site.url}/`, 303)
 }

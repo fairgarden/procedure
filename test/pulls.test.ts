@@ -8,6 +8,7 @@ import { addChapter } from '../lib/forms/outline.ts'
 import type { Site } from '../lib/site.ts'
 import { useDatabase } from './helpers/database.ts'
 import { fakeGitHub, REPOSITORY } from './helpers/github.ts'
+import { justNow } from './helpers/signing-in'
 
 /** What a site's repository has, changed from the site: against a real Postgres, the real compiler, and a git repository that answers as GitHub does. */
 
@@ -96,7 +97,7 @@ beforeAll(async () => {
   exportHandbook(documents(), path.join(hub.root, 'policies'))
   hub.commitAll('The documents')
   await deploy()
-  await on.people.rememberSignIn(TENANT, { sub: 'ana', email: 'ana@example.com', emailVerified: true, name: 'Ana', member: true, roles: ['officers'] })
+  await on.people.rememberSignIn(TENANT, { sub: 'ana', email: 'ana@example.com', ...justNow(), name: 'Ana', member: true, roles: ['officers'] })
 }, 60_000)
 afterAll(() => {
   vi.unstubAllGlobals()
@@ -400,7 +401,7 @@ describe('what does not go there', () => {
     await tend()
     expect([(await draftOf(id)).state, (await pullOf(id)).number, branches()]).toEqual(['approved', null, ''])
 
-    await on.people.rememberSignIn(TENANT, { sub: 'ben', email: 'ben@example.com', emailVerified: true, name: 'Ben', member: true, roles: [] })
+    await on.people.rememberSignIn(TENANT, { sub: 'ben', email: 'ben@example.com', ...justNow(), name: 'Ben', member: true, roles: [] })
     const keys = needs!.map(({ key }) => key)
     await expect(on.drafts.sendAlso(TENANT, id, 'ben', keys)).rejects.toMatchObject({ code: 'not_allowed' })
     // Of those that were shown, and no others.

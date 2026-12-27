@@ -5,7 +5,7 @@ import { holderOf } from '../handbook/inherit.ts'
 import { amongFixed, isFixed } from '../handbook/repository.ts'
 import { enlist, keepListed } from '../handbook/committee-list.ts'
 import { keepInStep, stepOf } from '../handbook/in-step.ts'
-import { Handbook, type Id } from '../handbook/model.ts'
+import { Handbook, type Id, type Policy } from '../handbook/model.ts'
 import { MANY, ONE, partAt, partsOf, thingAt, type Many } from './parts.ts'
 
 /**
@@ -132,6 +132,9 @@ const inOrder = <T extends { id: Id }>(things: readonly T[], order: readonly Id[
   return [...things].sort((a, b) => (at.get(a.id) ?? order.length) - (at.get(b.id) ?? order.length))
 }
 
+/** Ids that more than one of them has: what is changed by its id would be both. */
+const twice = (things: readonly { id: Id }[]): Id[] => [...new Set(things.map(({ id }) => id).filter((id, index, all) => all.indexOf(id) !== index))]
+
 const set = <T extends { id: Id }>(things: T[], thing: T) => {
   const index = things.findIndex(({ id }) => id === thing.id)
   if (index < 0) things.push(thing)
@@ -185,6 +188,10 @@ export const withReply = (handbook: Handbook, { put, remove }: Reply): Handbook 
     findings.push(...strays(whole, read.data).map((finding) => `${path}: ${finding}`))
     // Given back as it was.
     if (Object.hasOwn(now, path) && canonical(now[path]) === canonical(read.data)) continue
+    if (many?.many === 'policies') {
+      const policy = read.data as Policy
+      if ('examples' in policy) findings.push(...twice(policy.examples).map((id) => `${path}: examples has more than one with the id "${id}". Give each an id of its own.`))
+    }
     if (many) {
       const thing = read.data as { id: Id }
       const fixed = fixedBy(handbook, many.many, many.id)

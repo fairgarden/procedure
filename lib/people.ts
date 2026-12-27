@@ -1,12 +1,14 @@
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
-import { db, type Executor } from './db.ts'
+import { newerClaims, type ClaimsChange, type ClaimValue, type LastTold } from '@fairgarden/policy/signals'
+import { db, type Executor, type Transaction } from './db.ts'
 import type { Roster, Seated } from './handbook/approval.ts'
 import type { Id } from './handbook/model.ts'
 import { handbookAt, inForce, latestAdoption } from './documents.ts'
 import { idFrom, type Position } from './handbook/model.ts'
 import { bodiesOf, positionsHeld } from './handbook/positions.ts'
 import { BOARD, committeeIn, committeeRef, EXECUTIVE, MEMBERSHIP, OFFICERS, type AdHocKind, type GroupRef } from './groups.ts'
-import { adHocGroups, people, type Draft } from './schema.ts'
+import { forgetSome, holding, isOver, OUTLASTED, revoke } from './revocations.ts'
+import { adHocGroups, people, type Draft, type KeptClaim } from './schema.ts'
 import type { Session } from './session.ts'
 
 /**
@@ -47,46 +49,135 @@ export interface Standing {
   advisor: boolean
 }
 
+/** What somebody is to the organization, as the id service has it from whichever service says. */
+interface Membership {
+  member: boolean
+  advisor: boolean
+  roles: string[]
+}
+const NOTHING: Membership = { member: false, advisor: false, roles: [] }
+
+/** What somebody lets this service know: null of what they share no more, and nothing of what was not said. */
+interface Told {
+  name?: string | null
+  email?: string | null
+  membership?: Membership | null
+}
+
+/** What is known of somebody, in a transaction that has them to itself: and held, so that nobody takes it for old meanwhile. */
+const personIn = async (tx: Transaction, tenant: string, sub: string): Promise<Person | undefined> =>
+  (await tx.select().from(people).where(and(eq(people.tenant, tenant), eq(people.sub, sub))).for('update'))[0]
+
+/** When this service was last told of a claim. An address is one thing here, with whether it is verified. */
+const lastTold =
+  (person: Person | undefined): LastTold =>
+  (claim) => {
+    const at = person?.told[(claim === 'email_verified' ? 'email' : claim) as KeptClaim]
+    return at === undefined ? undefined : new Date(at)
+  }
+
+/** Write what somebody is told to be, and when that was, in a transaction that has them to itself. */
+const keep = async (tx: Transaction, tenant: string, sub: string, person: Person | undefined, { name, email, membership }: Told, at: Date): Promise<void> => {
+  const told = Object.fromEntries(Object.entries({ name, email, membership }).flatMap(([claim, is]) => (is === undefined ? [] : [[claim, at.getTime()]])))
+  if (Object.keys(told).length === 0) return
+  // Whoever has been in stays, beside what they did here. Of anybody else it is only for a session of theirs to go by.
+  const stays = [person, membership].some((one) => one?.member || one?.advisor) || person?.forgetAt === null
+  const set = {
+    ...(name ? { name } : {}),
+    ...(email === undefined ? {} : { email }),
+    ...(membership === undefined ? {} : (membership ?? NOTHING)),
+    told: { ...person?.told, ...told },
+    forgetAt: stays ? null : OUTLASTED,
+  }
+  await tx
+    .insert(people)
+    .values({ tenant, sub, ...set })
+    .onConflictDoUpdate({ target: [people.tenant, people.sub], set: { ...set, updatedAt: sql`now()` } })
+  if (!stays) await forgetSome(tx, tenant)
+}
+
 /**
- * Keep who signed in, with only an address they have proven is theirs, and what
- * another service says they are. Of somebody who is no member nothing is kept;
- * of one who was, only that they are not any more, beside what they did here.
+ * Take what somebody's sign-in tells: only what nothing as new is known of,
+ * which is the test an event goes through as well, since either can be the
+ * older. Undefined, and nothing is taken, where the session it would begin is
+ * over already. Else whether this is for them: of somebody who is no member and
+ * never was, nothing is kept.
  */
 export const rememberSignIn = async (
   tenant: string,
-  { sub, email, emailVerified, name, member, advisor = false, roles = [] }: Pick<Session, 'sub' | 'email' | 'emailVerified' | 'name'> & { member: boolean; advisor?: boolean; roles?: string[] }
-): Promise<void> => {
-  const database = await db()
-  if (!member && !advisor) {
-    await database
+  { sub, name, email, member, advisor = false, roles = [], ...session }: Pick<Session, 'sub' | 'sid' | 'at' | 'name' | 'email'> & { toldAt: number; member: boolean; advisor?: boolean; roles?: string[] }
+): Promise<{ reads: boolean } | undefined> =>
+  holding(tenant, sub, async (tx) => {
+    const { rows } = await tx.execute<{ over: boolean }>(sql`select ${isOver(tenant, { sub, ...session })} as over`)
+    if (rows[0].over) return undefined
+    const person = await personIn(tx, tenant, sub)
+    if (!person && !member && !advisor) return { reads: false }
+    const at = new Date(session.toldAt)
+    // Always told of, and as nothing where the id service says nothing: what lets somebody in is never what was known before.
+    const told: Told = { name, email, membership: { member, advisor: advisor && !member, roles: member ? roles : [] } }
+    const newer = newerClaims({ name: name ?? null, email: email ?? null, membership: null }, at, lastTold(person))
+    await keep(tx, tenant, sub, person, Object.fromEntries(Object.entries(told).filter(([claim]) => claim in newer)), at)
+    const now = 'membership' in newer ? { member, advisor } : person
+    return { reads: now?.member === true || now?.advisor === true }
+  })
+
+/** What the id service says that somebody lets this service know now, as an event has it. */
+export const changeClaims = async (tenant: string, { sub, at, newerThan }: ClaimsChange): Promise<void> =>
+  holding(tenant, sub, async (tx) => {
+    const person = await personIn(tx, tenant, sub)
+    const { name, email, email_verified: verified, membership } = newerThan(lastTold(person))
+    const text = (value: ClaimValue | undefined) => (typeof value === 'string' && value ? value : null)
+    await keep(
+      tx,
+      tenant,
+      sub,
+      person,
+      {
+        ...(name === undefined ? {} : { name: text(name) }),
+        // Only one it says is proven, as at a sign-in. That one is, and not which, is nothing to go by.
+        ...(email === undefined && verified !== false ? {} : { email: verified === true ? text(email) : null }),
+        // An event has no more of it than that they share it no more: what they are now, they are told as they sign in.
+        ...(membership === null ? { membership } : {}),
+      },
+      at
+    )
+  })
+
+/**
+ * A session as things are now: whether it is over; whether this is for whoever
+ * has it, as it is for a member and an advisor; and what to call them, which is
+ * what the session has only where nobody was told of that since. In one read,
+ * since every page asks.
+ */
+export const asOfNow = async (session: Session): Promise<{ over: boolean; reads: boolean } & Pick<Session, 'name' | 'email'>> => {
+  const { tenant, sub, toldAt = 0 } = session
+  const [{ over, person }] = await (await db())
+    .select({ over: isOver(tenant, session), person: people })
+    .from(sql`(select 1) as one`)
+    .leftJoin(people, and(eq(people.tenant, tenant), eq(people.sub, sub)))
+  const latest = (claim: 'name' | 'email') => (person && (session[claim] === undefined || (person.told[claim] ?? -1) >= toldAt) ? person[claim] : session[claim])
+  return { over, reads: person?.member === true || person?.advisor === true, name: latest('name'), email: latest('email') }
+}
+
+/**
+ * What they are to the organization has changed: they are nothing here until
+ * they sign in again, and are told anew, be it in the second of the last time.
+ */
+export const endSessionsOf = async (tenant: string, sub: string): Promise<void> =>
+  holding(tenant, sub, async (tx) => {
+    await tx
       .update(people)
-      .set({ member, advisor, roles: [], updatedAt: sql`now()` })
+      .set({
+        ...NOTHING,
+        told: sql`${people.told} - 'membership'`,
+        // They were let in, so they stay: see `forgetSome` for how one of them can have this.
+        forgetAt: sql`case when ${people.member} or ${people.advisor} then null else ${people.forgetAt} end`,
+        updatedAt: sql`now()`,
+      })
       .where(and(eq(people.tenant, tenant), eq(people.sub, sub)))
-    return
-  }
-  const known = { email: (emailVerified && email) || null, name, member, advisor: advisor && !member, roles: member ? roles : [] }
-  await database
-    .insert(people)
-    .values({ tenant, sub, ...known })
-    .onConflictDoUpdate({ target: [people.tenant, people.sub], set: { ...known, updatedAt: sql`now()` } })
-}
-
-/** Whether they could read here when they last signed in, in this browser or another, as a member and an advisor can; and since when a session has to be. */
-export const readsHere = async (tenant: string, sub: string): Promise<{ reads: boolean; since?: Date }> => {
-  const [person] = await (await db())
-    .select({ member: people.member, advisor: people.advisor, since: people.sessionsEndedAt })
-    .from(people)
-    .where(and(eq(people.tenant, tenant), eq(people.sub, sub)))
-  return { reads: person?.member === true || person?.advisor === true, ...(person?.since ? { since: person.since } : {}) }
-}
-
-/** What they are to the organization has changed: they are nothing here until they sign in again, and are told anew. */
-export const endSessionsOf = async (tenant: string, sub: string): Promise<void> => {
-  await (await db())
-    .update(people)
-    .set({ sessionsEndedAt: sql`now()`, member: false, advisor: false, roles: [], updatedAt: sql`now()` })
-    .where(and(eq(people.tenant, tenant), eq(people.sub, sub)))
-}
+    // The moment is from once nobody else has them: whoever came in while this waited is out as well.
+    await revoke(tx, tenant, 'begun', sub, sql`clock_timestamp()`)
+  })
 
 /** Whoever advises the group, as far as they have been here. */
 export const advisorsOf = async (tenant: string): Promise<Person[]> =>

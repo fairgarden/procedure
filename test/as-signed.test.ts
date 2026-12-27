@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { BindingPolicy } from '@fairgarden/procedure/lib/handbook/bindings'
 import type { Handbook, PermissionPolicy } from '@fairgarden/procedure/lib/handbook/model'
 import { useDatabase } from './helpers/database'
+import { justNow } from './helpers/signing-in'
 
 /** What an affiliate is asked and answered goes by what both sides last signed, whatever has been adopted since: on the site it is adopted on, and on its own. */
 
@@ -39,7 +40,7 @@ let on: {
 
 beforeAll(async () => {
   for (const name of ['BLOB_READ_WRITE_TOKEN', 'BLOB_STORE_ID', 'FG_PROCEDURE_S3_BUCKET', 'VERCEL']) vi.stubEnv(name, '')
-  vi.stubEnv('FG_PROCEDURE_EMBEDDED_S3_PORT', String(33000 + (process.pid % 1000)))
+  vi.stubEnv('FG_PROCEDURE_EMBEDDED_S3_PORT', String(23000 + (process.pid % 1000)))
   on = {
     decisions: await import('@fairgarden/procedure/lib/decisions'),
     drafts: await import('@fairgarden/procedure/lib/drafts'),
@@ -50,7 +51,7 @@ beforeAll(async () => {
     compile: await import('@fairgarden/procedure/lib/handbook/compile'),
     evaluate: await import('@fairgarden/procedure/lib/handbook/evaluate'),
   }
-  await (await import('@fairgarden/procedure/lib/people')).rememberSignIn(TENANT, { sub: 'ana', email: 'ana@example.com', emailVerified: true, name: 'Ana', member: true, roles: ['officers'] })
+  await (await import('@fairgarden/procedure/lib/people')).rememberSignIn(TENANT, { sub: 'ana', email: 'ana@example.com', ...justNow(), name: 'Ana', member: true, roles: ['officers'] })
 }, 60_000)
 afterAll(() => {
   vi.unstubAllEnvs()

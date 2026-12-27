@@ -8,6 +8,7 @@ import type { Needed } from './handbook/for-repository.ts'
 import type { Handbook } from './handbook/model.ts'
 import type { AdHocKind, GroupRef } from './groups.ts'
 import type { Lines } from './lines.ts'
+import type { RevocationKind } from './revocations.ts'
 
 /**
  * The procedure database. `pnpm db:generate` writes the next migration into
@@ -29,6 +30,9 @@ import type { Lines } from './lines.ts'
 const tenant = () => text('tenant').notNull()
 const created = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 
+/** What this service keeps of what the id service says of somebody. */
+export type KeptClaim = 'name' | 'email' | 'membership'
+
 /**
  * Someone who has signed in here, keyed by the `sub` the id service gives
  * them, which keeps who they are. Their name is kept so a page can say who
@@ -39,8 +43,9 @@ export const people = pgTable(
   {
     tenant: tenant(),
     sub: text('sub').notNull(),
-    /** As of their last sign-in, and only ever one they have verified. */
+    /** Only ever one they have verified. */
     email: text('email'),
+    /** The last they shared: it stays where they share none any more, since what they wrote is still somebody's. */
     name: text('name'),
     /** A member in good standing, as the members service said at their last sign-in: one of the membership. */
     member: boolean('member').notNull().default(false),
@@ -52,12 +57,39 @@ export const people = pgTable(
      * here is the documents' to say: see `positions.ts`.
      */
     roles: jsonb('roles').$type<string[]>().notNull().default([]),
-    /** When the members service said that what they are has changed: a session from before is over, and they sign in again. */
-    sessionsEndedAt: timestamp('sessions_ended_at', { withTimezone: true }),
+    /** When the id service last told of each of these, by its own clock, in milliseconds: an older word on one is not taken. */
+    told: jsonb('told').$type<Partial<Record<KeptClaim, number>>>().notNull().default({}),
+    /** When somebody goes who never came in: they are here only for what an event said of them, for a session of theirs to go by. */
+    forgetAt: timestamp('forget_at', { withTimezone: true }),
     createdAt: created(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [primaryKey({ columns: [table.tenant, table.sub] }), index('procedure_people_email').on(table.tenant, table.email), index('procedure_people_assigned').on(table.tenant).where(sql`${table.roles} <> '[]'::jsonb`)]
+  (table) => [
+    primaryKey({ columns: [table.tenant, table.sub] }),
+    index('procedure_people_email').on(table.tenant, table.email),
+    index('procedure_people_assigned').on(table.tenant).where(sql`${table.roles} <> '[]'::jsonb`),
+    index('procedure_people_forget').on(table.tenant, table.forgetAt).where(sql`${table.forgetAt} is not null`),
+  ]
+)
+
+/**
+ * What is over before its time. A session is a cookie, which nobody can take
+ * back, so what ends one is here for as long as it could still be shown. What
+ * each kind is, and who says so, is in `revocations.ts`.
+ */
+export const revocations = pgTable(
+  'procedure_revocations',
+  {
+    tenant: tenant(),
+    kind: text('kind').$type<RevocationKind>().notNull(),
+    /** Which session, which sign-in, or whose. */
+    id: text('id').notNull(),
+    /** For what is somebody's: only what is from before then. */
+    before: timestamp('before', { withTimezone: true }),
+    /** From then on it covers nothing that could still be shown, and goes. */
+    until: timestamp('until', { withTimezone: true }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.tenant, table.kind, table.id] }), index('procedure_revocations_until').on(table.tenant, table.until)]
 )
 
 /** Groups that are in no document: a task force until it is done, a working group for as long as something needs looking after. Who is in one is another service's to say. */

@@ -37,6 +37,8 @@ account-menu = Account
 site-home = { $name } home
 # The bar at the foot of the window that says something was done, for someone who hears the page.
 notifications = Notifications
+# In the account menu, first: the front page of the members service, which leads into every app.
+home = Home
 # In the account menu: the list of services, which the id service keeps.
 your-services = Your services
 your-account = Your account
@@ -202,6 +204,11 @@ nav-versions = Past versions
 welcome = How your group does things, written down
 welcome-lede = Your bylaws, and how you do things. Answer a few questions, and it writes them with you. It is for members: sign in to read yours, or to start.
 sign-in = Sign In
+# In place of any page that could not be made: most often since it cannot be
+# looked up whether whoever is looking is still signed in.
+trouble = Something is wrong here
+trouble-lede = This site cannot show you this page just now. It is nothing you did, and you need not sign in again. Load the page again in a few minutes.
+load-again = Load Again
 
 # The page for somebody who signed in, and is not a member as far as this site
 # was told.
@@ -227,6 +234,8 @@ members-only-none = Nothing here says who the members are yet, so nobody can com
 error-title = That didn't work.
 error-access-denied = You cancelled signing in.
 error-expired = Signing in took too long. Try again.
+# They were signed out everywhere, or what they are to the organization changed, just as they signed in.
+error-ended-meanwhile = You were signed out while you were signing in. Sign in again.
 error-sign-in-failed = Signing in did not work. Try again.
 error-unanswered = Their site did not take the signature, so nothing is signed. Try again in a while.
 error-unknown-key = Their site does not know the key that this one signs with now. An officer of each meets, and they confirm each other: see “Confirm Each Other in Person”.
@@ -254,7 +263,9 @@ error-conflicts = Something was changed here and in what is in force. Choose whi
 error-not-in-review = It is not in review.
 error-in-review = It is in review, and this is a part of what people are agreeing to. Take it back first.
 error-needs-not-met = It does not have everything it takes yet.
-error-session-ended = You have been signed out. Sign in again: what you saved is still here.
+error-session-ended = You have been signed out, and this is not saved yet. Sign in again in another tab, then come back and press the button again.
+# A link, after that.
+sign-in-elsewhere = Open another tab to sign in
 error-unreadable = That is not a file of documents this can read. It is the one that Download These Documents gives, whole.
 error-unfit = What your agent gave back does not fit in the draft, and nothing has been changed. Copy what to tell it, and paste what it answers.
 error-held = That is another organization's to change. You can add a rule of your own beside it.

@@ -197,7 +197,7 @@ export const askedNow = (fact: Id): Id => (fact === DUES_PAID ? UP_TO_DATE : fac
 export const DUE_SO_FAR = { label: "the member has paid what is due so far of this year's dues", negative: "the member has not paid what is due so far of this year's dues" }
 
 /** Whether a rule takes the whole of the year's dues: in one of the things it takes, and none of what would do instead is that they are up to date. */
-const asksForAll = (policy: PermissionPolicy): boolean => {
+export const asksForAll = (policy: PermissionPolicy): boolean => {
   const asked = (among: readonly { fact: Id }[], fact: Id) => among.some((test) => test.fact === fact)
   return policy.requirements.some(({ condition: { match, tests }, unless }) => asked(tests, DUES_PAID) && !asked([...(match === 'any' ? tests : []), ...(unless?.tests ?? [])], UP_TO_DATE))
 }

@@ -19,6 +19,8 @@ import { ThemeChoice } from './ThemeChoice'
 export interface AccountLinks {
   name: string | null
   email: string | null
+  /** The members service's front page, which leads into every app: for whoever may use this one, where there is one. */
+  home?: string
   services: string
   account: string
   signOut: string
@@ -43,10 +45,15 @@ function LanguageChoice() {
 }
 
 /** Who is signed in, their account, the way out, and how this browser shows the site, from every page. */
-export function AccountMenu({ name, email, services, account, signOut }: AccountLinks) {
+export function AccountMenu({ name, email, home, services, account, signOut }: AccountLinks) {
   return (
     <Menu label={useText(Locale.AccountMenu)} name={name ?? undefined} detail={email ?? undefined}>
       <AccountMenuLinks>
+        {home ? (
+          <AccountMenuLink href={home}>
+            <Locale.Home />
+          </AccountMenuLink>
+        ) : null}
         <AccountMenuLink href={services}>
           <Locale.YourServices />
         </AccountMenuLink>

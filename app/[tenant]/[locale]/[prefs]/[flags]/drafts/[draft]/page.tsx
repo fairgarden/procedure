@@ -63,9 +63,9 @@ import { MilestoneNow } from '@fairgarden/procedure/lib/ui/Checklist'
 import { RepositoryBadge } from '@fairgarden/procedure/lib/ui/InRepository'
 import { Item, Items } from '@fairgarden/procedure/lib/ui/Items'
 import { ForKeepers } from '@fairgarden/procedure/lib/ui/OnItsWay'
-import { siteOf } from '@fairgarden/procedure/lib/site-request'
 import { countOf, updatesIn } from '@fairgarden/procedure/lib/handbook/updates'
 import { asTheyAre, keptIn } from '@fairgarden/procedure/lib/kept'
+import { viewerOf } from '@fairgarden/procedure/lib/viewer'
 import { LocaleDrafts } from '../_locales'
 import { LocaleDrafts as LocaleDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import { answerComment, catchUp, leaveComment, moveDraft, saveReview, saveScope, saveVersion, saveVote, sendAlso, settleComment, writeProcedure } from '../actions'
@@ -74,10 +74,11 @@ import styles from './draft.module.css'
 
 type Props = { params: Promise<DraftParams> }
 
+/** By its own title only for whoever may read it. */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { tenant, draft } = await params
-  const { tenant: site } = await siteOf(tenant)
-  return { title: (await findDraft(site, draft))?.title }
+  const { site, session } = await viewerOf(tenant)
+  return { title: session && (await findDraft(site.tenant, draft))?.title }
 }
 
 /** How a vote went, as whoever wrote it down has it: each count beside the others, and how many there were who could have voted. */

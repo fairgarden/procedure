@@ -142,6 +142,14 @@ export interface Messages {
    */
   Notifications: Message<Record<never, never>>
   /**
+   * In the account menu, first: the front page of the members service, which leads into every app.
+   *
+   * ```ftl
+   * home = Home
+   * ```
+   */
+  Home: Message<Record<never, never>>
+  /**
    * In the account menu: the list of services, which the id service keeps.
    *
    * ```ftl
@@ -1006,6 +1014,27 @@ export interface Messages {
    */
   SignIn: Message<Record<never, never>>
   /**
+   * In place of any page that could not be made: most often since it cannot be
+   * looked up whether whoever is looking is still signed in.
+   *
+   * ```ftl
+   * trouble = Something is wrong here
+   * ```
+   */
+  Trouble: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * trouble-lede = This site cannot show you this page just now. It is nothing you did, and you need not sign in again. Load the page again in a few minutes.
+   * ```
+   */
+  TroubleLede: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * load-again = Load Again
+   * ```
+   */
+  LoadAgain: Message<Record<never, never>>
+  /**
    * The page for somebody who signed in, and is not a member as far as this site
    * was told.
    *
@@ -1106,6 +1135,14 @@ export interface Messages {
    * ```
    */
   ErrorExpired: Message<Record<never, never>>
+  /**
+   * They were signed out everywhere, or what they are to the organization changed, just as they signed in.
+   *
+   * ```ftl
+   * error-ended-meanwhile = You were signed out while you were signing in. Sign in again.
+   * ```
+   */
+  ErrorEndedMeanwhile: Message<Record<never, never>>
   /**
    * ```ftl
    * error-sign-in-failed = Signing in did not work. Try again.
@@ -1244,10 +1281,18 @@ export interface Messages {
   ErrorNeedsNotMet: Message<Record<never, never>>
   /**
    * ```ftl
-   * error-session-ended = You have been signed out. Sign in again: what you saved is still here.
+   * error-session-ended = You have been signed out, and this is not saved yet. Sign in again in another tab, then come back and press the button again.
    * ```
    */
   ErrorSessionEnded: Message<Record<never, never>>
+  /**
+   * A link, after that.
+   *
+   * ```ftl
+   * sign-in-elsewhere = Open another tab to sign in
+   * ```
+   */
+  SignInElsewhere: Message<Record<never, never>>
   /**
    * ```ftl
    * error-unreadable = That is not a file of documents this can read. It is the one that Download These Documents gives, whole.

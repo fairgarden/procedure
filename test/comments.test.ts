@@ -4,6 +4,7 @@ import { namesOfLines, type Part } from '@fairgarden/procedure/lib/lines'
 import { reachesOf } from '@fairgarden/procedure/lib/reaches'
 import type { Standing } from '@fairgarden/procedure/lib/people'
 import { useDatabase } from './helpers/database'
+import { justNow } from './helpers/signing-in'
 
 /** What people say about the lines of a draft, against a real Postgres. */
 
@@ -38,14 +39,14 @@ const comment = async (by: string, body: string, first = 0, more = 0) => {
 
 beforeAll(async () => {
   for (const name of ['BLOB_READ_WRITE_TOKEN', 'BLOB_STORE_ID', 'FG_PROCEDURE_S3_BUCKET', 'VERCEL']) vi.stubEnv(name, '')
-  vi.stubEnv('FG_PROCEDURE_EMBEDDED_S3_PORT', String(57000 + (process.pid % 1000)))
+  vi.stubEnv('FG_PROCEDURE_EMBEDDED_S3_PORT', String(27000 + (process.pid % 1000)))
   on = {
     comments: await import('@fairgarden/procedure/lib/comments'),
     drafts: await import('@fairgarden/procedure/lib/drafts'),
     people: await import('@fairgarden/procedure/lib/people'),
   }
   // Any member may say what they think, and Kim is not one yet.
-  for (const [sub, roles] of [['ana', ['officers']], ['sam', []], ['kim', []]] as const) await on.people.rememberSignIn(TENANT, { sub, email: `${sub}@example.com`, emailVerified: true, name: sub, member: sub !== 'kim', roles: [...roles] })
+  for (const [sub, roles] of [['ana', ['officers']], ['sam', []], ['kim', []]] as const) await on.people.rememberSignIn(TENANT, { sub, email: `${sub}@example.com`, ...justNow(), name: sub, member: sub !== 'kim', roles: [...roles] })
   draft = (await on.drafts.createDraft(TENANT, 'ana', { title: 'Keys' })).id
   await write('Everybody has a key.\n\nThey bring it back.\n\nNobody lends theirs.')
 })

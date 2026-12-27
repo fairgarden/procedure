@@ -1,6 +1,8 @@
 import { eq } from 'drizzle-orm'
+import { decodeProtectedHeader, EncryptJWT, jwtDecrypt } from 'jose'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useDatabase } from './helpers/database'
+import { justNow } from './helpers/signing-in'
 
 // eslint-disable-next-line react-hooks/rules-of-hooks -- no hook of React’s
 const database = useDatabase()
@@ -39,18 +41,18 @@ describe('sessions', () => {
     return { ...session, site }
   }
 
-  const person = { sub: 'person', email: 'p@example.com', emailVerified: true, name: null, idToken: 'token' }
+  const person = { sub: 'person', email: 'p@example.com', name: null, idToken: 'token' }
 
   it("are their site's alone: one made on one site is none on another", async () => {
-    const { site, startSession, signedIn } = await load()
+    const { site, startSession, knownSession } = await load()
     const here = site('path~one.test', 'preview.example')
     const there = site('path~other.test', 'preview.example')
-    await startSession(here, person)
+    await startSession(here, { ...person, ...justNow() })
     // On a preview every tenant shares the origin: the cookie is scoped to the site's path…
     expect(jar.get('fg_procedure_session')?.path).toBe('/one.test')
     // …and, sent anyway, names the site it was made on.
-    expect(await signedIn(there)).toBeUndefined()
-    expect(await signedIn(here)).toMatchObject({ tenant: 'one.test', sub: 'person' })
+    expect(await knownSession(there)).toEqual({})
+    expect(await knownSession(here)).toMatchObject({ outsider: { tenant: 'one.test', sub: 'person' } })
   })
 
   it('keeps the page somebody who is no member came for: theirs alone, on its own site, and only a page of that site', async () => {
@@ -118,27 +120,27 @@ describe('sessions', () => {
   })
 
   it('are of use to members alone, for as long as they are one, and each on their own site', async () => {
-    const { site, startSession, signedIn, currentSession } = await load()
+    const { site, startSession, knownSession, currentSession } = await load()
     const { rememberSignIn } = await import('@fairgarden/procedure/lib/people')
     const [{ db }, { people }] = await Promise.all([import('@fairgarden/procedure/lib/db'), import('@fairgarden/procedure/lib/schema')])
     const everyone = async (tenant: string) => (await db()).select().from(people).where(eq(people.tenant, tenant))
     const here = site('host~one.test', 'one.test')
-    await startSession(here, person)
+    await startSession(here, { ...person, ...justNow() })
 
     // An account is not enough: anyone at all can have one. Nothing of theirs is kept.
-    await rememberSignIn('one.test', { ...person, member: false })
-    expect(await signedIn(here)).toMatchObject({ sub: 'person' })
+    await rememberSignIn('one.test', { ...person, ...justNow(), member: false })
+    expect(await knownSession(here)).toMatchObject({ outsider: { sub: 'person' } })
     expect(await currentSession(here)).toBeUndefined()
     expect(await everyone('one.test')).toEqual([])
-    await rememberSignIn('other.test', { ...person, member: true })
+    await rememberSignIn('other.test', { ...person, ...justNow(), member: true })
     expect(await currentSession(here)).toBeUndefined()
 
-    await rememberSignIn('one.test', { ...person, member: true, roles: ['officers'] })
+    await rememberSignIn('one.test', { ...person, ...justNow(), member: true, roles: ['officers'] })
     expect(await currentSession(here)).toMatchObject({ sub: 'person' })
     expect(await everyone('one.test')).toMatchObject([{ sub: 'person', email: 'p@example.com', roles: ['officers'] }])
 
     // Signing in anywhere once they are not one any more ends it here too, with whatever they held.
-    await rememberSignIn('one.test', { ...person, member: false, roles: ['officers'] })
+    await rememberSignIn('one.test', { ...person, ...justNow(), member: false, roles: ['officers'] })
     expect(await currentSession(here)).toBeUndefined()
     expect(await everyone('one.test')).toMatchObject([{ sub: 'person', member: false, roles: [] }])
   })
@@ -152,14 +154,49 @@ describe('sessions', () => {
     expect(await takeFlow(site('host~one.test', 'one.test'))).toMatchObject({ tenant: 'one.test', state: 's' })
   })
 
-  it('keep an address they have not verified as none, and one they did not share as missing', async () => {
-    const { site, startSession, signedIn } = await load()
+  it('are none that another cookie is sent as: each of the three only what it is, and so those of the release before', async () => {
+    const { site, startSession, knownSession, saveFlow, takeFlow, saveWanted, wantedPage } = await load()
+    const { getConfig } = await import('@fairgarden/procedure/lib/config')
+    const [key] = getConfig().sessionKeys
     const here = site('host~one.test', 'one.test')
-    await startSession(here, { ...person, email: null, emailVerified: false })
-    expect(await signedIn(here)).toMatchObject({ email: null, emailVerified: false })
-    const { email: _declined, ...rest } = person
-    await startSession(here, rest)
-    expect(await signedIn(here)).not.toHaveProperty('email')
+    await startSession(here, { ...person, ...justNow() })
+    await saveFlow(here, { verifier: 'v', state: 's', nonce: 'n', returnTo: '/bylaws' })
+    await saveWanted(here, { sub: 'person', page: '/bylaws' })
+    const now = { session: jar.get('fg_procedure_session')!.value, flow: jar.get('fg_procedure_flow')!.value, wanted: jar.get('fg_procedure_wanted')!.value }
+    expect(Object.values(now).map((sealed) => decodeProtectedHeader(sealed).typ)).toEqual(['fg-procedure-session', 'fg-procedure-flow', 'fg-procedure-wanted'])
+    const as = async (sealed: string, typ?: string) => new EncryptJWT((await jwtDecrypt(sealed, key)).payload).setProtectedHeader({ alg: 'dir', enc: 'A256GCM', ...(typ ? { typ } : {}) }).encrypt(key)
+    const before = { session: await as(now.session), flow: await as(now.flow), wanted: await as(now.wanted) }
+
+    const read = {
+      session: async () => Object.keys(await knownSession(here)).length > 0,
+      flow: async () => (await takeFlow(here)) !== undefined,
+      wanted: async () => (await wantedPage(here, 'person')) !== undefined,
+    }
+    const kinds = ['session', 'flow', 'wanted'] as const
+    for (const cookies of [now, before]) {
+      for (const name of kinds) {
+        const taken = []
+        for (const kind of kinds) {
+          jar.clear()
+          jar.set(`fg_procedure_${name}`, { value: cookies[kind] })
+          if (await read[name]()) taken.push(kind)
+        }
+        expect(taken, name).toEqual([name])
+      }
+    }
+    // Another app's, for a deployment that gave them the same secret.
+    jar.set('fg_procedure_session', { value: await as(now.session, 'fg-members-session') })
+    expect(await read.session()).toBe(false)
+  })
+
+  it('keep an address they have not verified as none, and one the id service has nothing to say of as missing', async () => {
+    const { site, startSession, knownSession } = await load()
+    const here = site('host~one.test', 'one.test')
+    await startSession(here, { ...person, ...justNow(), sub: 'guest', email: null })
+    expect((await knownSession(here)).outsider?.email).toBeNull()
+    const { email: _unsaid, ...rest } = person
+    await startSession(here, { ...rest, ...justNow(), sub: 'guest' })
+    expect((await knownSession(here)).outsider?.email).toBeUndefined()
   })
 })
 

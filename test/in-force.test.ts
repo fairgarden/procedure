@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Handbook, PermissionPolicy } from '@fairgarden/procedure/lib/handbook/model'
 import { useDatabase } from './helpers/database'
+import { justNow } from './helpers/signing-in'
 
 /** What the API answers by is what is in force now: never a version before it, and everything it lists can be asked. */
 
@@ -27,7 +28,7 @@ beforeAll(async () => {
     outline: await import('@fairgarden/procedure/lib/forms/outline'),
   }
   // The first officer, as the members service says.
-  await on.people.rememberSignIn(TENANT, { sub: 'ana', email: 'ana@example.com', emailVerified: true, name: 'Ana', member: true, roles: ['officers'] })
+  await on.people.rememberSignIn(TENANT, { sub: 'ana', email: 'ana@example.com', ...justNow(), name: 'Ana', member: true, roles: ['officers'] })
 })
 
 const borrowing: PermissionPolicy = {
@@ -88,7 +89,7 @@ describe('what is in force', () => {
 
   it('has its updates looked over in the one draft started for that, while it is open', async () => {
     const [{ updatesNow, updatingOf }, { draftsOf }] = await Promise.all([import('@fairgarden/procedure/lib/updates-page'), import('@fairgarden/procedure/lib/drafts')])
-    await on.people.rememberSignIn(TENANT, { sub: 'lee', email: 'lee@example.com', emailVerified: true, name: 'Lee', member: true })
+    await on.people.rememberSignIn(TENANT, { sub: 'lee', email: 'lee@example.com', ...justNow(), name: 'Lee', member: true })
     const other = await on.drafts.createDraft(TENANT, 'ana', { title: 'Something else' })
     const updating = await on.drafts.createDraft(TENANT, 'ana', { title: 'Improvements', kind: 'updates' })
     expect(updatingOf(await draftsOf(TENANT))?.id).toBe(updating.id)

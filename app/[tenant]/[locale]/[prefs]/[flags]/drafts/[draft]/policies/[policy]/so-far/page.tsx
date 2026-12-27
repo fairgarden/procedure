@@ -9,7 +9,7 @@ import { countDuesSoFar } from '@fairgarden/procedure/app/[tenant]/[locale]/[pre
 import { TextsForm, type TextBox } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/TextsForm'
 import { trailOf } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/trail'
 import { editorOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
-import { countsSoFar, MUST_SAY, offersParts, textsOnDues, usualOnDues, wholeOnlyThough, type DuesText } from '@fairgarden/procedure/lib/handbook/dues-ways'
+import { asksForAll, countsSoFar, MUST_SAY, offersParts, textsOnDues, usualOnDues, wholeOnlyThough, type DuesText } from '@fairgarden/procedure/lib/handbook/dues-ways'
 import { digestOf } from '@fairgarden/procedure/lib/handbook/files'
 import { homesOf, wordsAt } from '@fairgarden/procedure/lib/handbook/placement'
 import { isFixed } from '@fairgarden/procedure/lib/handbook/repository'
@@ -147,7 +147,7 @@ export default async function DueSoFarPage({ params }: Props) {
         }
         nothing={
           <>
-            <p>{offersParts(handbook) ? <LocaleDrafts.DueSoFarNothing title={policy.title} /> : <LocaleDrafts.DueSoFarNobody title={policy.title} />}</p>
+            <p>{policy.kind === 'permission' && asksForAll(policy) && !offersParts(handbook) ? <LocaleDrafts.DueSoFarNobody title={policy.title} /> : <LocaleDrafts.DueSoFarNothing title={policy.title} />}</p>
             {back}
           </>
         }

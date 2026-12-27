@@ -9,6 +9,7 @@ import type { BindingPolicy } from '@fairgarden/procedure/lib/handbook/bindings'
 import type { Site } from '@fairgarden/procedure/lib/site'
 import { useDatabase } from './helpers/database'
 import { fakeGitHub, REPOSITORY } from './helpers/github'
+import { justNow } from './helpers/signing-in'
 
 /** Signing what a site's repository has: the signature goes there too, and what is in force can change while it is on its way. */
 
@@ -93,7 +94,7 @@ beforeAll(async () => {
   exportHandbook(documents(), path.join(hub.root, 'policies'))
   hub.commitAll('The documents')
   await deploy()
-  await on.people.rememberSignIn(TENANT, { sub: 'ana', email: 'ana@example.com', emailVerified: true, name: 'Ana', member: true, roles: ['officers'] })
+  await on.people.rememberSignIn(TENANT, { sub: 'ana', email: 'ana@example.com', ...justNow(), name: 'Ana', member: true, roles: ['officers'] })
 }, 60_000)
 afterAll(() => {
   vi.unstubAllGlobals()

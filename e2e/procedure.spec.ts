@@ -3,6 +3,8 @@ import { existsSync, readFileSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, type Browser, type Locator, type Page, type Request } from '@playwright/test'
 import { EXAMPLE } from '../lib/agent/format.ts'
+import { dayOf } from '../lib/handbook/dates.ts'
+import { MOCK_ID, signInOn } from './sign-in.ts'
 
 /**
  * A group writing its documents from nothing, in order: each test goes on
@@ -10,11 +12,12 @@ import { EXAMPLE } from '../lib/agent/format.ts'
  */
 test.describe.configure({ mode: 'serial' })
 
-const MOCK_ID = 'http://localhost:3141'
 const ROOT = path.resolve(import.meta.dirname, '..')
 /** The first officers: the mock id service gives them the `officers` role. */
 const ANA = 'ana-1@example.com'
 const SAM = 'sam-1@example.com'
+/** By the group's own calendar, which can be a day from this computer's. */
+const today = () => dayOf({}, new Date())
 
 /** What a page threw while anybody was on it: a page that React had to draw again because what the server sent was not what it made, say. */
 const thrown: string[] = []
@@ -26,15 +29,7 @@ test.afterEach(() => {
 const signIn = async (browser: Browser, email: string, heading = 'Overview'): Promise<Page> => {
   const page = await (await browser.newContext()).newPage()
   page.on('pageerror', (error) => thrown.push(`${new URL(page.url()).pathname}: ${error.message}`))
-  await page.goto('/')
-  await page.getByRole('link', { name: 'Sign In' }).click()
-  await expect(page).toHaveURL(new RegExp(`^${MOCK_ID}/`))
-  await page.getByPlaceholder('Enter any login').fill(email)
-  await page.getByPlaceholder('and password').fill('anything')
-  await page.getByRole('button', { name: 'Sign-in' }).click()
-  await page.getByRole('button', { name: 'Continue' }).click()
-  await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible()
-  return page
+  return signInOn(page, email, heading)
 }
 
 /** Press a button that changes the page it is on, and wait for what it did. */
@@ -612,8 +607,8 @@ test('it prints, and is written as files', async ({ browser }) => {
     env: {
       ...process.env,
       FG_PROCEDURE_DATA_DIR: 'e2e/.data',
-      FG_PROCEDURE_EMBEDDED_DATABASE_PORT: '54430',
-      FG_PROCEDURE_EMBEDDED_S3_PORT: '54431',
+      FG_PROCEDURE_EMBEDDED_DATABASE_PORT: '30430',
+      FG_PROCEDURE_EMBEDDED_S3_PORT: '30431',
     },
   })
   // Each policy in its chapter's folder: its words, and beside them its Rego and its examples as tests.
@@ -1063,7 +1058,7 @@ test('a committee starts a program of its own, and refers the writing of it to a
   await approve(sam)
   // The members create a committee, so it takes their vote.
   await unfold(sam, 'Write down how the vote went')
-  await sam.getByLabel('The meeting was on').fill(new Date().toLocaleDateString('en-CA'))
+  await sam.getByLabel('The meeting was on').fill(today())
   for (const [label, votes] of [['For', '8'], ['Against', '1'], ['Entitled to vote', '10']]) await sam.getByLabel(label, { exact: true }).fill(votes)
   await press(sam, 'Save the Vote')
   await confirm(sam, 'Adopt It')
@@ -3099,7 +3094,7 @@ test('a committee that takes another name is offered one for its head, and is wa
   await expect(sam.getByText('Another position has this title too. In the apps, a role of that name counts for both. Give one of them another title.')).toBeVisible()
   await approve(sam)
   await unfold(sam, 'Write down how the vote went')
-  await sam.getByLabel('The meeting was on').fill(new Date().toLocaleDateString('en-CA'))
+  await sam.getByLabel('The meeting was on').fill(today())
   for (const [label, votes] of [['For', '8'], ['Against', '1'], ['Entitled to vote', '10']]) await sam.getByLabel(label, { exact: true }).fill(votes)
   await press(sam, 'Save the Vote')
   await confirm(sam, 'Adopt It')
@@ -3286,7 +3281,7 @@ test('members can pay the dues in parts, as the form asks, and a rule that wants
   await expect(sam.getByText(/whoever pays that way could not vote until the last one is paid/)).toHaveCount(1)
   await approve(sam)
   await unfold(sam, 'Write down how the vote went')
-  await sam.getByLabel('The meeting was on').fill(new Date().toLocaleDateString('en-CA'))
+  await sam.getByLabel('The meeting was on').fill(today())
   for (const [label, votes] of [['For', '8'], ['Against', '1'], ['Entitled to vote', '10']]) await sam.getByLabel(label, { exact: true }).fill(votes)
   await press(sam, 'Save the Vote')
   await confirm(sam, 'Adopt It')
@@ -3456,4 +3451,8 @@ test('whoever has a rule count what is due so far after somebody else changed it
     await expect(page.getByLabel('Once a year: in which month?')).toHaveValue('')
     await expect(page.getByText('Your documents don’t say this in a way that can be read here, so please say it.')).toBeVisible()
   }
+  // Of a rule that asks for no dues it does not say that it can go on asking.
+  await sam.goto(`${over}/policies/how-the-dues-are-paid/so-far`)
+  await expect(sam.getByText(/^There is nothing to change here in “/)).toBeVisible()
+  await expect(sam.getByText('can go on asking', { exact: false })).toHaveCount(0)
 })

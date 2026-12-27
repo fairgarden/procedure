@@ -8,9 +8,15 @@
 - Dues can be paid once a year, every month, or in parts over the season, in as many of these ways as a group offers. The checklist asks which, in which months, and what a part comes to, and the documents say so in a statement that other apps read ([#25](https://github.com/fairgarden/procedure/pull/25))
 - By the usual text, good standing asks whether what is due so far is paid, and no longer whether the whole year is. Where a group offers parts and its rule still asks for all of the year, the overview and the draft say so, and a page changes the rule and its texts together. Nothing changes by itself ([#25](https://github.com/fairgarden/procedure/pull/25))
 - The page of positions and committees lists the names to give roles by, for whoever sets up accounts ([#25](https://github.com/fairgarden/procedure/pull/25))
+- Somebody who signs out, changes their name or loses a role in another app of the organization no longer stays as they were here until they sign in again: the account service and Members say so, and it counts from the next page on. Whoever is signed out while typing keeps what they typed, and is told how to go on ([#25](https://github.com/fairgarden/procedure/pull/25))
+- The app keeps a list of the sign-ins that are over, in a new table, and looks there on every request. Signing out ends every copy of that browser's session ([#25](https://github.com/fairgarden/procedure/pull/25))
+- The account menu leads to the front page of Members ([#25](https://github.com/fairgarden/procedure/pull/25))
+- Where a page can't be shown, it says so inside the site's frame, with a button to load it again. The API answers 503 ([#25](https://github.com/fairgarden/procedure/pull/25))
 - Fixed: once a committee took another name, a draft of its own could wait for good for people to approve it. It now says that somebody has to be put on it by that name, and its head can be given the matching title ([#25](https://github.com/fairgarden/procedure/pull/25))
 - Fixed: a rule that names somebody who is no position and no committee no longer stops the documents from compiling ([#25](https://github.com/fairgarden/procedure/pull/25))
 - Fixed: titles in letters other than Latin were all taken for one ([#25](https://github.com/fairgarden/procedure/pull/25))
+- Fixed: whoever had the address of a draft could read its title without being signed in ([#25](https://github.com/fairgarden/procedure/pull/25))
+- Fixed: a cookie that remembers where somebody was going could be used in place of being signed in, and signing out didn't end that ([#25](https://github.com/fairgarden/procedure/pull/25))
 
 ## 0.1.0-alpha.8
 
