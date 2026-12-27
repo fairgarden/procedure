@@ -61,6 +61,13 @@
   }
 }
 
+/* A few to tick, and close under them a box for whoever else. */
+.whose {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-3);
+}
+
 /* A number, and beside it the unit it is in, while there is room for both. */
 .counted {
   display: flex;

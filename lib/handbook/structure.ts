@@ -20,8 +20,10 @@ import { adviceFor, homesOf, usesOf, votesOutsideMeeting } from './placement.ts'
 import { namesFounders } from './readers.ts'
 import { routinesOf, scheduleOf } from './routines.ts'
 import { leftToIn, leftToNobody } from './left-to.ts'
+import { colorsOfNobody, nameTagsIn, saidOtherwise } from './name-tags.ts'
 import { titledAlike } from './positions.ts'
 import { agreementNamed, DUES_KEPT, LOOKED_AFTER, standardNamed, STANDARDS, standardsIn, untoldIn } from './standards.ts'
+import type { TagGround } from './tag-colors.ts'
 
 /**
  * What is wrong with the documents before any rule is run: a rule with a
@@ -60,6 +62,8 @@ export const PROBLEMS = {
   'answer-unknown': 'error',
   'who-is-nobody': 'advice',
   'who-is-several': 'advice',
+  'color-is-nobodys': 'advice',
+  'color-said-otherwise': 'advice',
   'value-missing': 'advice',
   'fact-unlabelled': 'error',
   'fact-without-choices': 'error',
@@ -167,6 +171,10 @@ export interface Problem {
   before?: string
   /** What does not go with the rest is in words of the group's own, which its questions would write over. */
   own?: true
+  /** The color that is for `what`, who is nobody here; or that the apps go by, where the words say another. */
+  color?: TagGround
+  /** The color that the words say. */
+  said?: TagGround
 }
 
 type Found = Omit<Problem, 'level' | 'about'>
@@ -381,7 +389,10 @@ export const problemsIn = (handbook: Handbook): Problem[] => {
   const keeping = standardsIn(handbook).get(DUES_KEPT)
   if (keeping) goneBy.add(keeping.id)
   // Whom something is left to can be the board, and that says nothing of the board.
-  const left = leftToIn(handbook)
+  const left = new Set(leftToIn(handbook).keys())
+  // Nor does whose name tags are which color.
+  const tags = nameTagsIn(handbook)
+  if (tags) left.add(tags.policy.id)
   const homes = homesOf(handbook)
   const sections = handbook.bylaws.articles.flatMap(({ sections }) => sections)
   const count = (id: Id) =>
@@ -528,6 +539,7 @@ export const problemsIn = (handbook: Handbook): Problem[] => {
 
   // What an app lets somebody do goes by what an answer says: as it was written, and as whoever it names is called here.
   for (const { policy, ...problem } of leftToNobody(handbook)) add({ kind: 'policy', id: policy }, [problem])
+  for (const { policy, ...problem } of [...colorsOfNobody(handbook), ...saidOtherwise(handbook)]) add({ kind: 'policy', id: policy }, [problem])
 
   // A standard is filled by one policy of the kind it asks for, which reads what the services tell it.
   for (const policy of Object.values(handbook.policies)) {

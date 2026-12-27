@@ -7,12 +7,13 @@ import { Tag } from '@fairgarden/design/feedback/tag'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
 import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { eachOf, inAll, moneyInEnglish } from '@fairgarden/procedure/lib/handbook/amounts'
-import { isAsked, partsOf, type Question } from '@fairgarden/procedure/lib/handbook/questions'
+import { apart, isAsked, partsOf, type Question } from '@fairgarden/procedure/lib/handbook/questions'
 import { readNumber } from '@fairgarden/procedure/lib/forms/fields'
 import { onlySome, type Who } from '@fairgarden/procedure/lib/handbook/who'
 import { EditorForm, IntentButton, SaveButton } from '@fairgarden/procedure/lib/ui/EditorForm'
-import { ChecksField, RadioField, SelectField, TextField } from '@fairgarden/procedure/lib/ui/fields'
+import { asLabel, ChecksField, RadioField, SelectField, TextField } from '@fairgarden/procedure/lib/ui/fields'
 import { Folded } from '@fairgarden/procedure/lib/ui/Folds'
+import { Swatch } from '@fairgarden/procedure/lib/ui/Swatch'
 import styles from '@fairgarden/procedure/lib/ui/editor.module.css'
 
 /** Blank lines after those that are filled in, to add to. */
@@ -54,6 +55,21 @@ function RowsField({ name, label, who, question: { note, value, columns, most } 
   )
 }
 
+type Words = Extract<Question, { kind: 'text' }>
+
+/** Whoever has one color: those here who most often do, to tick, and anybody else. They are all of one name, and what they come to is the answer. No color has to be anybody's, which is said once for them all. */
+function WhoseField({ name, label, who, question: { tint, offers = [], note, value, most } }: { name: string; label: ReactNode; who?: Who; question: Words }) {
+  const { ticked, others } = apart(offers, value)
+  const box = { name, who, most }
+  if (offers.length === 0) return <TextField {...box} label={label} note={note} defaultValue={value} />
+  return (
+    <div className={styles.whose}>
+      <ChecksField name={name} label={label} over={note} items={offers.map((offer) => ({ value: offer, label: asLabel(offer) }))} defaultValue={ticked} />
+      <TextField {...box} label={<LocaleDrafts.WhoseOthers color={tint ?? ''} />} defaultValue={others} />
+    </div>
+  )
+}
+
 type Amount = Extract<Question, { kind: 'number' }>
 
 /** What the parts of an amount come to, beside the amount of one: as it is answered, and as it is typed. Its line is there whatever it says, so nothing under it moves. */
@@ -88,6 +104,11 @@ function Answer({ question, currency, who, answered, parts, onPick }: { question
         <LocaleDrafts.QuestionNew />
       </Badge>
     </>
+  ) : question.kind === 'text' && question.tint ? (
+    <>
+      <Swatch color={question.tint} />
+      {question.label}
+    </>
   ) : (
     question.label
   )
@@ -97,7 +118,7 @@ function Answer({ question, currency, who, answered, parts, onPick }: { question
       if (question.options.length < 2) return null
       // A long list of plain things, such as the months, is picked from rather than read down.
       // A menu would hide what is said of each.
-      if (question.options.length > 6 && !question.options.some(({ note }) => note)) {
+      if (question.options.length > 6 && !question.options.some(({ note, tint }) => note || tint)) {
         return <SelectField name={name} label={label} note={note} items={question.options.map((option) => ({ value: option.value, label: option.label }))} defaultValue={question.value} onPick={onPick} />
       }
       const items = question.options.map((option) => ({
@@ -113,11 +134,16 @@ function Answer({ question, currency, who, answered, parts, onPick }: { question
               ) : null}{' '}
               {option.note ? <span className={styles.note}>{option.note}</span> : null}
             </>
+          ) : option.tint ? (
+            <>
+              <Swatch color={option.tint} />
+              {option.label}
+            </>
           ) : (
             option.label
           ),
       }))
-      return <RadioField name={name} label={label} note={note} items={items} defaultValue={question.value} onPick={onPick} />
+      return <RadioField name={name} label={label} note={note} items={items} defaultValue={question.value} beside={question.options.every(({ tint }) => tint)} onPick={onPick} />
     }
     case 'several':
       return (
@@ -168,6 +194,7 @@ function Answer({ question, currency, who, answered, parts, onPick }: { question
         />
       )
     case 'text':
+      if (question.offers) return <WhoseField name={name} label={label} who={who} question={question} />
       return (
         <TextField
           name={name}
@@ -238,6 +265,8 @@ export function BasicForm({
   )
   // What is new to them is in view, folded away or not.
   const [first, more] = [asked.filter((question) => !question.more || question.fresh), asked.filter((question) => question.more && !question.fresh)]
+  // Nobody has any of these: they are to be used or not, rather than changed.
+  const colors = more.length > 0 && more.every((question) => question.kind === 'text' && question.tint)
   const book = (
     <p className={styles.note}>
       <LocaleDrafts.RobertsRulesNote />
@@ -249,10 +278,8 @@ export function BasicForm({
       {first.map(show)}
       {standard(first) ? book : null}
       {more.length > 0 ? (
-        <Folded title={<LocaleDrafts.MoreChoices count={more.length} />}>
-          <p className={styles.note}>
-            <LocaleDrafts.MoreChoicesNote />
-          </p>
+        <Folded title={colors ? <LocaleDrafts.MoreColors count={more.length} /> : <LocaleDrafts.MoreChoices count={more.length} />}>
+          <p className={styles.note}>{colors ? <LocaleDrafts.MoreColorsNote /> : <LocaleDrafts.MoreChoicesNote />}</p>
           {more.map(show)}
           {/* Said once, beside the mark that it is about. */}
           {standard(more) && !standard(first) ? book : null}

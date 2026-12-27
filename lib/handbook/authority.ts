@@ -4,6 +4,7 @@ import { boardName, executiveName, hasBoard, hasExecutive, leadOf } from './bodi
 import { calling, MEMBERS, votersOf } from './calling.ts'
 import { capitalize, lowerFirst } from './english.ts'
 import { withWhoever } from './left-to.ts'
+import { withColors } from './name-tags.ts'
 import { answer } from './library/helpers.ts'
 import { idFrom, saysWhatIs, type Authority, type ChoiceExample, type ChoicePolicy, type Committee, type Handbook, type Id, type Policy, type Position } from './model.ts'
 
@@ -263,6 +264,8 @@ const stepsOf = (handbook: Handbook) => {
 export const policiesOf = (handbook: Handbook): Record<Id, Policy> => {
   // Where an app lets somebody do something by what an answer says, each of whoever that names.
   const whoever = withWhoever(handbook)
+  // And whose each color of a name tag is.
+  const colored = withColors(handbook)
   const policies: Record<Id, Policy> = Object.fromEntries(
     Object.entries(handbook.policies).map(([id, policy]) => [
       id,
@@ -276,7 +279,7 @@ export const policiesOf = (handbook: Handbook): Record<Id, Policy> => {
                 return authority ? { ...outcome, authority } : outcome
               }),
             }
-          : policy,
+          : (colored.get(id) ?? policy),
     ])
   )
   const tasks = tasksOf(handbook)

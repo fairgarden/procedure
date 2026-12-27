@@ -375,6 +375,43 @@ export interface Messages {
    */
   MoreChoicesNote: Message<Record<never, never>>
   /**
+   * The same, for colors of name tags that nobody has yet, and that nobody here most likely would.
+   *
+   * ```ftl
+   * more-colors = { $count ->
+   *     [one] { $count } more color
+   *    *[other] { $count } more colors
+   *   }
+   * ```
+   */
+  MoreColors: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * more-colors-note = Nobody has these unless you say so.
+   * ```
+   */
+  MoreColorsNote: Message<Record<never, never>>
+  /**
+   * Under a few to tick, whose name tags are one color: a box for whoever else has it.
+   *
+   * ```ftl
+   * whose-others = { $color ->
+   *     [orange] Anybody else in orange
+   *     [purple] Anybody else in purple
+   *     [red] Anybody else in red
+   *     [yellow] Anybody else in yellow
+   *     [blue] Anybody else in blue
+   *     [green] Anybody else in green
+   *    *[other] Anybody else
+   *   }
+   * ```
+   */
+  WhoseOthers: Message<{
+    color: 'orange' | 'purple' | 'red' | 'yellow' | 'blue' | 'green' | 'other' | (string & {})
+  }>
+  /**
    * Adds an empty line to a short list.
    *
    * ```ftl

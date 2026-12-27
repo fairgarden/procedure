@@ -6,6 +6,7 @@ import { changesUnderway, progressOf } from '@fairgarden/procedure/lib/drafts'
 import { isOpen } from '@fairgarden/procedure/lib/handbook/checklist'
 import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import { leftToNobody } from '@fairgarden/procedure/lib/handbook/left-to'
+import { colorsOfNobody, saidOtherwise } from '@fairgarden/procedure/lib/handbook/name-tags'
 import { changedInFile, testsToChange } from '@fairgarden/procedure/lib/handbook/pages'
 import { titledAlike } from '@fairgarden/procedure/lib/handbook/positions'
 import { onDues, type OnDues } from '@fairgarden/procedure/lib/handbook/structure'
@@ -14,6 +15,7 @@ import { Link } from '@fairgarden/procedure/lib/link'
 import { followedBy } from '@fairgarden/procedure/lib/parents'
 import { Checklist } from '@fairgarden/procedure/lib/ui/Checklist'
 import { ClashList } from '@fairgarden/procedure/lib/ui/Clashes'
+import { ColorOtherwise } from '@fairgarden/procedure/lib/ui/ColorOtherwise'
 import { DisagreementList, InconsistencyList } from '@fairgarden/procedure/lib/ui/Inconsistencies'
 import { KeepAll, SuggestionList } from '@fairgarden/procedure/lib/ui/Suggestions'
 import { Folded } from '@fairgarden/procedure/lib/ui/Folds'
@@ -234,6 +236,42 @@ export default async function Home({ params, searchParams }: PageProps & { searc
       </Section>
     ) : null
 
+  // And somebody who was to have a color.
+  const colorless = adoption && standing.drafts ? colorsOfNobody(handbook) : []
+  const tagless =
+    colorless.length > 0 ? (
+      <Section title={<Locale.TagsTitle />}>
+        <p>
+          <Locale.TagsAbout />
+        </p>
+        <Items>
+          {colorless.map(({ policy, what, color }) => (
+            <Item key={`${color}: ${what}`} href={writing ? `/drafts/${writing.id}/policies/${policy}` : `/policies/${policy}`} title={handbook.policies[policy].title}>
+              <Locale.TagsOne what={what} color={color} />
+            </Item>
+          ))}
+        </Items>
+      </Section>
+    ) : null
+
+  // And a color that the words say, and nobody's tag is printed in.
+  const recolored = adoption && standing.drafts ? saidOtherwise(handbook) : []
+  const miscolored =
+    recolored.length > 0 ? (
+      <Section title={<Locale.TagsOtherwiseTitle />}>
+        <p>
+          <Locale.TagsOtherwiseAbout />
+        </p>
+        <Items>
+          {recolored.map(({ policy, said, color, what }) => (
+            <Item key={`${said} ${color} ${what}`} href={writing ? `/drafts/${writing.id}/policies/${policy}` : `/policies/${policy}`} title={handbook.policies[policy].title}>
+              <ColorOtherwise said={said} color={color} what={what} />
+            </Item>
+          ))}
+        </Items>
+      </Section>
+    ) : null
+
   // A role is known by its name alone, so whoever has one is each position called that.
   const alike = adoption && standing.drafts ? titledAlike(handbook) : []
   const sharing =
@@ -335,6 +373,8 @@ export default async function Home({ params, searchParams }: PageProps & { searc
       ) : null}
       {disagreeing}
       {unnamed}
+      {tagless}
+      {miscolored}
       {sharing}
       {paying}
       {clashing}

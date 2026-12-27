@@ -60,7 +60,7 @@ import { readReply, ReplyError } from '@fairgarden/procedure/lib/agent/reply'
 import { addBlank, BLANKS } from '@fairgarden/procedure/lib/handbook/blanks'
 import { askedFor, blankCandidates, candidatesIn, copyTheirs, formFor, itemIn, oursIn, readBy, settleWith, writeItem } from '@fairgarden/procedure/lib/handbook/checklist'
 import { firstQuestions, writeFirst } from '@fairgarden/procedure/lib/handbook/first'
-import { readAnswers, unanswered, unreadable, wholeOnly, type Answers, type Question } from '@fairgarden/procedure/lib/handbook/questions'
+import { readAnswers, tooLong, unanswered, unreadable, wholeOnly, type Answers, type Question, type TooLong } from '@fairgarden/procedure/lib/handbook/questions'
 import { tryOut } from '@fairgarden/procedure/lib/handbook/trial'
 import { follow, makeOwn, readPasted, readSent, stopFollowing, takeOver, UnreadableError } from '@fairgarden/procedure/lib/handbook/inherit'
 import { namesSomebody, setReaders } from '@fairgarden/procedure/lib/handbook/readers'
@@ -95,7 +95,7 @@ export interface Unread {
 }
 
 export interface ActionState {
-  error?: DraftErrorCode | 'session_ended' | 'incomplete' | 'address' | 'numbers' | 'unreadable' | 'unfit' | 'held' | 'unanswered' | 'unknown'
+  error?: DraftErrorCode | 'session_ended' | 'incomplete' | 'address' | 'numbers' | 'too_long' | 'unreadable' | 'unfit' | 'held' | 'unanswered' | 'unknown'
     /** Said in the browser: it never got here, or its answer never got back; or the page is of the site as it was before an update. */
     | 'not_sent'
     | 'outdated'
@@ -117,6 +117,8 @@ export interface ActionState {
   tell?: string
   /** The numbers that could not be read, for `numbers`. */
   numbers?: Unread[]
+  /** The answers there is no room for, for `too_long`. */
+  long?: TooLong[]
   /** What was typed in a form that was refused, by field, where that is given back: without JavaScript the page they get has new boxes. */
   typed?: Readonly<Record<string, string>>
 }
@@ -153,6 +155,7 @@ const act = async (place: Place, work: (who: Who) => Promise<{ to?: string; adde
     if (error instanceof HeldError) return { error: 'held', at: Date.now() }
     if (error instanceof AddressError) return { error: 'address', at: Date.now() }
     if (error instanceof NumbersError) return { error: 'numbers', at: Date.now(), numbers: error.numbers }
+    if (error instanceof LongError) return { error: 'too_long', at: Date.now(), long: error.long }
     if (error instanceof IncompleteError || isRefusal(error)) return { error: 'incomplete', at: Date.now() }
     console.error('[procedure] an action failed', error)
     return { error: 'unknown', at: Date.now() }
@@ -174,6 +177,16 @@ class NumbersError extends Error {
   constructor(numbers: Unread[]) {
     super('Some numbers could not be read')
     this.numbers = numbers
+  }
+}
+
+/** Somebody named more than there is room for: nothing is changed, rather than the last of them cut short. */
+class LongError extends Error {
+  readonly long: TooLong[]
+
+  constructor(long: TooLong[]) {
+    super('Some answers are too long')
+    this.long = long
   }
 }
 
@@ -244,6 +257,8 @@ const answersIn = (questions: readonly Question[], form: FormData): Answers => {
   const given = row(fieldsOf(form).answers)
   const wrong = unreadable(questions, (question) => given[question])
   if (wrong.length > 0) throw new NumbersError(wrong.map((question) => ({ label: question.label, min: question.min, max: question.max, whole: wholeOnly(question) })))
+  const long = tooLong(questions, (question) => given[question])
+  if (long.length > 0) throw new LongError(long)
   const answers = readAnswers(questions, (question) => given[question])
   if (unanswered(questions, answers).length > 0) throw new IncompleteError()
   return answers

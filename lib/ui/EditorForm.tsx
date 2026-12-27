@@ -35,6 +35,7 @@ export const REFUSED: Record<NonNullable<ActionState['error']>, ReactNode> = {
   incomplete: <Locale.ErrorIncomplete />,
   address: <Locale.ErrorAddress />,
   numbers: <Locale.ErrorNumbers />,
+  too_long: <Locale.ErrorTooLong />,
   unreadable: <Locale.ErrorUnreadable />,
   unfit: <Locale.ErrorUnfit />,
   held: <Locale.ErrorHeld />,
@@ -59,6 +60,9 @@ function Wanted({ label, min, max, whole }: Unread) {
   return whole ? <Locale.ErrorNumberWhole label={label} min={min} max={max} /> : <Locale.ErrorNumberAmount label={label} min={min} max={max} />
 }
 
+/** How much there is room for in an answer that had more. */
+const Room = ({ label, most, typed }: NonNullable<ActionState['long']>[number]) => (typed ? <Locale.ErrorLongTyped label={label} most={most} /> : <Locale.ErrorLong label={label} most={most} />)
+
 /** The notice that something was not done, which stays until somebody closes it: one, for whichever form it was last. */
 const NOT_DONE = 'not-done'
 
@@ -74,13 +78,19 @@ interface Answered extends ActionState {
 }
 
 /** The same as over the form, on one line. What has to be put right first, with the way to each, is only there. */
-const Why = ({ error, numbers = [] }: ActionState) => (
+const Why = ({ error, numbers = [], long = [] }: ActionState) => (
   <>
     {error && REFUSED[error]}
     {numbers.map((wanted, index) => (
       <Fragment key={index}>
         {' '}
         <Wanted {...wanted} />
+      </Fragment>
+    ))}
+    {long.map((one) => (
+      <Fragment key={one.label}>
+        {' '}
+        <Room {...one} />
       </Fragment>
     ))}
   </>
@@ -196,6 +206,15 @@ export function EditorForm({
                   // Two rules can each have a box called the same.
                   <li key={index}>
                     <Wanted {...wanted} />
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {state.long && state.long.length > 0 ? (
+              <ul className={styles.fix}>
+                {state.long.map((one) => (
+                  <li key={one.label}>
+                    <Room {...one} />
                   </li>
                 ))}
               </ul>

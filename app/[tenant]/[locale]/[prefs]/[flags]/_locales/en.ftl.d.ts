@@ -355,6 +355,125 @@ export interface Messages {
     what: string | number | NumberValue | Date | DateValue
   }>
   /**
+   * Above the policy that says what color name tags are, where somebody who has one is no position and no committee, or not any more.
+   *
+   * ```ftl
+   * tags-title = Somebody with a name tag color is nobody here
+   * ```
+   */
+  TagsTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * tags-about = A position or a committee took another name, or there never was one. Until each of these names is one there is, whoever it means goes without the color.
+   * ```
+   */
+  TagsAbout: Message<Record<never, never>>
+  /**
+   * { $what } is whoever the policy names: “the clerk”.
+   *
+   * ```ftl
+   * tags-one = It is { $color ->
+   *     [orange] orange
+   *     [purple] purple
+   *     [red] red
+   *     [yellow] yellow
+   *     [blue] blue
+   *    *[green] green
+   *   } for “{ $what }”.
+   * ```
+   */
+  TagsOne: Message<{
+    color: 'orange' | 'purple' | 'red' | 'yellow' | 'blue' | 'green' | (string & {})
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * Above the same policy, where its words were changed by hand, and say another color than the apps go by.
+   *
+   * ```ftl
+   * tags-otherwise-title = The words say another name tag color than the apps go by
+   * ```
+   */
+  TagsOtherwiseTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * tags-otherwise-about = Somebody changed the words by hand, and the apps go by the answers. Change the answers instead, in a draft.
+   * ```
+   */
+  TagsOtherwiseAbout: Message<Record<never, never>>
+  /**
+   * Why, there and on the policy's own page. { $said } is the color in the words, { $color } the one the apps go by, and { $what } whose it is: “the treasurer”.
+   *
+   * ```ftl
+   * color-otherwise = The words say { $said ->
+   *     [orange] orange
+   *     [purple] purple
+   *     [red] red
+   *     [yellow] yellow
+   *     [blue] blue
+   *     [green] green
+   *    *[white] white
+   *   } for { $what }, and the apps go by { $color ->
+   *     [orange] orange
+   *     [purple] purple
+   *     [red] red
+   *     [yellow] yellow
+   *     [blue] blue
+   *     [green] green
+   *    *[white] white
+   *   }.
+   * ```
+   */
+  ColorOtherwise: Message<{
+    color: 'orange' | 'purple' | 'red' | 'yellow' | 'blue' | 'green' | 'white' | (string & {})
+    said: 'orange' | 'purple' | 'red' | 'yellow' | 'blue' | 'green' | 'white' | (string & {})
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * The same, for whoever has none of the colors.
+   *
+   * ```ftl
+   * color-otherwise-rest = The words say { $said ->
+   *     [orange] orange
+   *     [purple] purple
+   *     [red] red
+   *     [yellow] yellow
+   *     [blue] blue
+   *     [green] green
+   *    *[white] white
+   *   } for everybody else, and the apps go by { $color ->
+   *     [orange] orange
+   *     [purple] purple
+   *     [red] red
+   *     [yellow] yellow
+   *     [blue] blue
+   *     [green] green
+   *    *[white] white
+   *   }.
+   * ```
+   */
+  ColorOtherwiseRest: Message<{
+    color: 'orange' | 'purple' | 'red' | 'yellow' | 'blue' | 'green' | 'white' | (string & {})
+    said: 'orange' | 'purple' | 'red' | 'yellow' | 'blue' | 'green' | 'white' | (string & {})
+  }>
+  /**
+   * The same, for a color that nobody has as the apps read it.
+   *
+   * ```ftl
+   * color-otherwise-nobody = The words say { $said ->
+   *     [orange] orange
+   *     [purple] purple
+   *     [red] red
+   *     [yellow] yellow
+   *     [blue] blue
+   *     [green] green
+   *    *[white] white
+   *   }, and as the apps have it that is nobody’s color.
+   * ```
+   */
+  ColorOtherwiseNobody: Message<{
+    said: 'orange' | 'purple' | 'red' | 'yellow' | 'blue' | 'green' | 'white' | (string & {})
+  }>
+  /**
    * ```ftl
    * alike-title = Two positions with one title
    * ```
@@ -1371,6 +1490,32 @@ export interface Messages {
     min: string | number | NumberValue | Date | DateValue
   }>
   /**
+   * Somebody named more people than there is room for. Each question it was, and how much it takes, comes after it.
+   *
+   * ```ftl
+   * error-too-long = Nothing has been changed: there is not that much room.
+   * ```
+   */
+  ErrorTooLong: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * error-long = “{ $label }”: whoever you name comes to more than { $most } letters. Name fewer.
+   * ```
+   */
+  ErrorLong: Message<{
+    label: string | number | NumberValue | Date | DateValue
+    most: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * error-long-typed = “{ $label }”: what you type can be up to { $most } letters.
+   * ```
+   */
+  ErrorLongTyped: Message<{
+    label: string | number | NumberValue | Date | DateValue
+    most: string | number | NumberValue | Date | DateValue
+  }>
+  /**
    * Under a field that was left empty, and cannot be.
    *
    * ```ftl
@@ -2075,6 +2220,14 @@ export interface Messages {
     because: string | number | NumberValue | Date | DateValue
   }>
   /**
+   * Under an item of the checklist that nobody lacks, and that has no box to check off.
+   *
+   * ```ftl
+   * check-if-you-like = Only if you like
+   * ```
+   */
+  CheckIfYouLike: Message<Record<never, never>>
+  /**
    * Read out beside an item of the checklist, whose box only shows it.
    *
    * ```ftl
@@ -2666,6 +2819,68 @@ export interface Messages {
    * ```
    */
   InTheAppsNobody: Message<Record<never, never>>
+  /**
+   * Under the policy that says what color name tags are: whose each one is, as the apps read its words.
+   *
+   * ```ftl
+   * in-the-apps-tags = On a name tag, by what somebody is here:
+   * ```
+   */
+  InTheAppsTags: Message<Record<never, never>>
+  /**
+   * { $who } is a list: “the Treasurer and everybody on the Finance Committee”.
+   *
+   * ```ftl
+   * in-the-apps-tag = { $color ->
+   *     [orange] Orange
+   *     [purple] Purple
+   *     [red] Red
+   *     [yellow] Yellow
+   *     [blue] Blue
+   *     [green] Green
+   *    *[white] White
+   *   }: { $who }
+   * ```
+   */
+  InTheAppsTag: Message<{
+    color: 'orange' | 'purple' | 'red' | 'yellow' | 'blue' | 'green' | 'white' | (string & {})
+    who: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * in-the-apps-tag-rest = everybody else
+   * ```
+   */
+  InTheAppsTagRest: Message<Record<never, never>>
+  /**
+   * { $what } is whoever the policy names, and nobody here: “the clerk”.
+   *
+   * ```ftl
+   * in-the-apps-tag-nobody = nobody, since nobody here is called “{ $what }”
+   * ```
+   */
+  InTheAppsTagNobody: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * The same, where the policy names somebody besides who is here: { $who } is a list of them, and { $what } whoever is not.
+   *
+   * ```ftl
+   * in-the-apps-tag-some = { $who }. Nobody here is called “{ $what }”.
+   * ```
+   */
+  InTheAppsTagSome: Message<{
+    what: string | number | NumberValue | Date | DateValue
+    who: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * Under these, where the policy has no term for it. An order that it says in words of its own is not read.
+   *
+   * ```ftl
+   * in-the-apps-tag-first = Somebody with two of these has the color that comes first here.
+   * ```
+   */
+  InTheAppsTagFirst: Message<Record<never, never>>
   /**
    * ```ftl
    * out-of = Out of

@@ -84,6 +84,22 @@ more-choices = { $count ->
    *[other] { $count } more choices, already made for you
   }
 more-choices-note = Each has an answer already. Change any that does not fit your group.
+# The same, for colors of name tags that nobody has yet, and that nobody here most likely would.
+more-colors = { $count ->
+    [one] { $count } more color
+   *[other] { $count } more colors
+  }
+more-colors-note = Nobody has these unless you say so.
+# Under a few to tick, whose name tags are one color: a box for whoever else has it.
+whose-others = { $color ->
+    [orange] Anybody else in orange
+    [purple] Anybody else in purple
+    [red] Anybody else in red
+    [yellow] Anybody else in yellow
+    [blue] Anybody else in blue
+    [green] Anybody else in green
+   *[other] Anybody else
+  }
 # Adds an empty line to a short list.
 add-row = Add Another
 item-build = Write It From These Answers

@@ -91,32 +91,52 @@ export interface Whoever {
   unknown: string[]
 }
 
+/** One of the names in some words, and the role it is: none, where it is nobody here. */
+export interface Name {
+  words: string
+  role?: Authority
+}
+
 /**
- * Everybody some words leave a thing to: "a, b or c" is each of them. Where
- * any of those is nobody here, none is: what is said of one can be meant of
- * all of them, as in "the heads of the Garden Committee and the Events
- * Committee", or take the rest back, as in "the clerk, the president
- * permitting".
+ * Each name in some words, in their order: "a, b or c" is three. Words that
+ * say more than who it is, as what has to happen first, are one name, which is
+ * nobody's. `also` is what else is a role to whoever reads them.
  */
-export const whoeverIn = (handbook: Named, words: string, { everybody = false }: { everybody?: boolean } = {}): Whoever => {
+export const namesIn = (handbook: Named, words: string, { everybody = false, also }: { everybody?: boolean; also?: (name: string) => Authority | undefined } = {}): Name[] => {
   const parts = bare(words).replace(/^either\s+/i, '').split(BETWEEN)
-  const roles = new Set<Authority>()
-  const unknown: string[] = []
+  const names: Name[] = []
   // The longest name first: the Operations and Maintenance Committee is one.
   for (let at = 0; at < parts.length; ) {
     let end = parts.length
     let role: Authority | undefined
-    for (; end > at && !(role = roleOf(handbook, parts.slice(at, end).join(''), everybody)); end -= 2);
-    if (role) roles.add(role)
+    for (; end > at; end -= 2) {
+      const name = parts.slice(at, end).join('')
+      role = also?.(name) ?? roleOf(handbook, name, everybody)
+      if (role) break
+    }
+    if (role) names.push({ words: parts.slice(at, end).join('').trim(), role })
     else {
       const name = parts[at].trim()
-      if (!SOMEBODY.test(name) || MORE.test(name)) return { roles: [], unknown: [bare(words)] }
-      unknown.push(name)
+      if (!SOMEBODY.test(name) || MORE.test(name)) return [{ words: bare(words) }]
+      names.push({ words: name })
       end = at + 1
     }
     at = end + 1
   }
-  return { roles: unknown.length > 0 ? [] : [...roles], unknown }
+  return names
+}
+
+/**
+ * Everybody some words leave a thing to: each of those they name. Where any of
+ * them is nobody here, none is: what is said of one can be meant of all of
+ * them, as in "the heads of the Garden Committee and the Events Committee", or
+ * take the rest back, as in "the clerk, the president permitting". It says who
+ * may do something, so nobody is let in by half of what was said.
+ */
+export const whoeverIn = (handbook: Named, words: string, { everybody = false }: { everybody?: boolean } = {}): Whoever => {
+  const names = namesIn(handbook, words, { everybody })
+  const unknown = names.flatMap(({ words, role }) => (role ? [] : [words]))
+  return { roles: unknown.length > 0 ? [] : [...new Set(names.flatMap(({ role }) => role ?? []))], unknown }
 }
 
 /** Whether an answer still says what its id stands for, in the group's own word for whoever belongs: which can be the same for one of them as for many, as "staff" is. */

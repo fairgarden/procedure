@@ -79,6 +79,67 @@ nobody-title = Who does this is nobody here
 nobody-about = A position or a committee took another name, or there never was one. Until each of these names one there is, only an officer can do it in the apps.
 # { $what } is whoever the policy names: “the clerk”.
 nobody-one = It says “{ $what }”.
+# Above the policy that says what color name tags are, where somebody who has one is no position and no committee, or not any more.
+tags-title = Somebody with a name tag color is nobody here
+tags-about = A position or a committee took another name, or there never was one. Until each of these names is one there is, whoever it means goes without the color.
+# { $what } is whoever the policy names: “the clerk”.
+tags-one = It is { $color ->
+    [orange] orange
+    [purple] purple
+    [red] red
+    [yellow] yellow
+    [blue] blue
+   *[green] green
+  } for “{ $what }”.
+# Above the same policy, where its words were changed by hand, and say another color than the apps go by.
+tags-otherwise-title = The words say another name tag color than the apps go by
+tags-otherwise-about = Somebody changed the words by hand, and the apps go by the answers. Change the answers instead, in a draft.
+# Why, there and on the policy's own page. { $said } is the color in the words, { $color } the one the apps go by, and { $what } whose it is: “the treasurer”.
+color-otherwise = The words say { $said ->
+    [orange] orange
+    [purple] purple
+    [red] red
+    [yellow] yellow
+    [blue] blue
+    [green] green
+   *[white] white
+  } for { $what }, and the apps go by { $color ->
+    [orange] orange
+    [purple] purple
+    [red] red
+    [yellow] yellow
+    [blue] blue
+    [green] green
+   *[white] white
+  }.
+# The same, for whoever has none of the colors.
+color-otherwise-rest = The words say { $said ->
+    [orange] orange
+    [purple] purple
+    [red] red
+    [yellow] yellow
+    [blue] blue
+    [green] green
+   *[white] white
+  } for everybody else, and the apps go by { $color ->
+    [orange] orange
+    [purple] purple
+    [red] red
+    [yellow] yellow
+    [blue] blue
+    [green] green
+   *[white] white
+  }.
+# The same, for a color that nobody has as the apps read it.
+color-otherwise-nobody = The words say { $said ->
+    [orange] orange
+    [purple] purple
+    [red] red
+    [yellow] yellow
+    [blue] blue
+    [green] green
+   *[white] white
+  }, and as the apps have it that is nobody’s color.
 alike-title = Two positions with one title
 alike-about = In the apps, a role of that name counts for both. Give one of them another title in a draft.
 # Above policies that do not go by how the dues are paid, as another policy has it.
@@ -277,6 +338,10 @@ error-numbers = Nothing has been changed: these need a number it can read.
 error-number-whole = “{ $label }”: a whole number from { $min } to { $max }.
 error-number-amount = “{ $label }”: a number from { $min } to { $max }.
 error-number = “{ $label }”: a number, { $min } or more.
+# Somebody named more people than there is room for. Each question it was, and how much it takes, comes after it.
+error-too-long = Nothing has been changed: there is not that much room.
+error-long = “{ $label }”: whoever you name comes to more than { $most } letters. Name fewer.
+error-long-typed = “{ $label }”: what you type can be up to { $most } letters.
 # Under a field that was left empty, and cannot be.
 field-needed = This one is needed.
 
@@ -436,6 +501,8 @@ checked-off = { $settled } of { $total }{ $drafting ->
 check-in-draft = On its way in “{ $title }”
 # { $because } is why the group does without it, in its own words.
 check-because = Done without: { $because }
+# Under an item of the checklist that nobody lacks, and that has no box to check off.
+check-if-you-like = Only if you like
 # Read out beside an item of the checklist, whose box only shows it.
 check-settled = Settled:
 check-started = Started:
@@ -551,6 +618,25 @@ in-the-apps-everybody = every { $one }
 in-the-apps-in-full = every { $one } whose trial is over
 in-the-apps-theirs = nobody but whoever it is about
 in-the-apps-nobody = nobody
+# Under the policy that says what color name tags are: whose each one is, as the apps read its words.
+in-the-apps-tags = On a name tag, by what somebody is here:
+# { $who } is a list: “the Treasurer and everybody on the Finance Committee”.
+in-the-apps-tag = { $color ->
+    [orange] Orange
+    [purple] Purple
+    [red] Red
+    [yellow] Yellow
+    [blue] Blue
+    [green] Green
+   *[white] White
+  }: { $who }
+in-the-apps-tag-rest = everybody else
+# { $what } is whoever the policy names, and nobody here: “the clerk”.
+in-the-apps-tag-nobody = nobody, since nobody here is called “{ $what }”
+# The same, where the policy names somebody besides who is here: { $who } is a list of them, and { $what } whoever is not.
+in-the-apps-tag-some = { $who }. Nobody here is called “{ $what }”.
+# Under these, where the policy has no term for it. An order that it says in words of its own is not read.
+in-the-apps-tag-first = Somebody with two of these has the color that comes first here.
 out-of = Out of
 how-bylaws-change = How these bylaws change
 how-pnp-changes = How this document changes

@@ -1,0 +1,63 @@
+/* The shape of a name tag, in the colors it is printed in: step 5 of each scale, two darker than a page's ground, in its light value whatever mode the page is in (`data-theme` on it). Its edge is the ink of the words beside it, which is seen on any ground. */
+.swatch {
+  display: inline-block;
+  box-sizing: border-box;
+  inline-size: 1.5em;
+  block-size: 1em;
+  margin-inline-end: 0.5em;
+  vertical-align: -0.125em;
+  border: var(--border-size-1) solid currentColor;
+  border-radius: var(--radius-1);
+  background-color: #fff;
+  print-color-adjust: exact;
+  /* Whoever has the browser pick the colors still sees which this one is. */
+  forced-color-adjust: none;
+}
+
+.swatch[data-color='orange'] {
+  background-color: var(--orange5);
+}
+
+.swatch[data-color='purple'] {
+  background-color: var(--purple5);
+}
+
+.swatch[data-color='red'] {
+  background-color: var(--red5);
+}
+
+.swatch[data-color='yellow'] {
+  background-color: var(--yellow5);
+}
+
+.swatch[data-color='blue'] {
+  background-color: var(--blue5);
+}
+
+.swatch[data-color='green'] {
+  background-color: var(--green5);
+}
+
+/* Whose each color is, one under the other. */
+.colors {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-1);
+  margin: var(--size-px-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.colors > li {
+  display: flex;
+  align-items: baseline;
+}
+
+.colors .swatch {
+  flex: none;
+}
+
+/* Under them, where the words say another. */
+.otherwise {
+  margin-block-start: var(--size-px-2);
+}

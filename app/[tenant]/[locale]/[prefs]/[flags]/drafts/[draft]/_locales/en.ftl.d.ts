@@ -5741,6 +5741,32 @@ export interface Messages {
     what: string | number | NumberValue | Date | DateValue
   }>
   /**
+   * The same, for whoever has a name tag of one color.
+   *
+   * ```ftl
+   * problem-color-is-nobodys = Nobody here is called “{ $what }”, so by that name nobody’s name tag is { $color ->
+   *     [orange] orange
+   *     [purple] purple
+   *     [red] red
+   *     [yellow] yellow
+   *     [blue] blue
+   *    *[green] green
+   *   }. Name a position or a committee there is.
+   * ```
+   */
+  ProblemColorIsNobodys: Message<{
+    color: 'orange' | 'purple' | 'red' | 'yellow' | 'blue' | 'green' | (string & {})
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * After what the words say, and what the apps go by, for a color that was changed by hand.
+   *
+   * ```ftl
+   * problem-color-said-otherwise = Change your answers instead.
+   * ```
+   */
+  ProblemColorSaidOtherwise: Message<Record<never, never>>
+  /**
    * ```ftl
    * problem-who-is-several = The apps go by one name here, and “{ $what }” is more than one, so only an officer can do this. Name one position or committee.
    * ```

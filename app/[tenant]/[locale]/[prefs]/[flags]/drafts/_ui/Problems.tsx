@@ -4,6 +4,7 @@ import { LocaleDrafts as Words } from '@fairgarden/procedure/app/[tenant]/[local
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import type { Problem, Subject } from '@fairgarden/procedure/lib/handbook/structure'
 import { Link } from '@fairgarden/procedure/lib/link'
+import { ColorOtherwise } from '@fairgarden/procedure/lib/ui/ColorOtherwise'
 import styles from '@fairgarden/procedure/lib/ui/editor.module.css'
 
 /** What taking all of the year's dues keeps those who pay in parts from. */
@@ -13,7 +14,7 @@ export function DuesWhole({ code, what }: { code: 'dues-whole-to-vote' | 'dues-w
 }
 
 /** What is wrong, in words. */
-function Said({ problem: { code, what = '', disagrees, before = '', own } }: { problem: Problem }): ReactNode {
+function Said({ problem: { code, what = '', disagrees, before = '', own, color = 'green', said }, problem }: { problem: Problem }): ReactNode {
   switch (code) {
     case 'organization-unnamed':
       return <Words.ProblemOrganizationUnnamed />
@@ -37,6 +38,14 @@ function Said({ problem: { code, what = '', disagrees, before = '', own } }: { p
       return <Words.ProblemAnswerUnknown what={what} />
     case 'who-is-nobody':
       return <Words.ProblemWhoIsNobody what={what} />
+    case 'color-is-nobodys':
+      return <Words.ProblemColorIsNobodys what={what} color={color} />
+    case 'color-said-otherwise':
+      return (
+        <>
+          <ColorOtherwise said={said} color={problem.color} what={problem.what} /> <Words.ProblemColorSaidOtherwise />
+        </>
+      )
     case 'who-is-several':
       return <Words.ProblemWhoIsSeveral what={what} />
     case 'value-missing':

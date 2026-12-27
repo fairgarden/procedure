@@ -278,6 +278,7 @@ type Term =
   | { id: Id; label: string; type: 'share'; value: { numerator: number; denominator: number; atLeast: boolean } }
   | { id: Id; label: string; type: 'yes-no'; value: boolean; yes: string; no: string } // reads as "yes" or as "no"
   | { id: Id; label: string; type: 'choice'; value: Id; choices: { id: Id; label: string }[] }
+  // In "what-color-name-tags-are", whoever has a color, by its name: "orange". Each has to be a position or a committee there is.
   | { id: Id; label: string; type: 'text'; value: string }
   | { id: Id; label: string; type: 'list'; value: { id: Id; label: string }[] }
   // A routine: how often something is done, and who sees that it is. {watering} reads "every day from May to October".

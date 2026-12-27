@@ -3,10 +3,12 @@ import { listInEnglish } from '../english.ts'
 import { idFrom, type ChoicePolicy } from '../model.ts'
 import type { Starter } from '../starters.ts'
 import { CORRECTIONS, LIST_READERS, LOCKS } from '../known-answers.ts'
+import { COUNTS, EVERYBODY_ELSE, tagsSaid, WHICH_COUNTS } from '../name-tags.ts'
+import { TAG_COLORS, TAG_GROUNDS, type TagColor } from '../tag-colors.ts'
 import { asked } from './asked.ts'
 import { all, among, amount, answer, atLeast, atMost, choice, count, duration, holds, yesNo } from './helpers.ts'
 import { enoughOf, must, mustNot, noMoreThan, procedure, step } from './rule.ts'
-import { numberOf, routine, words } from './terms.ts'
+import { numberOf, oneOf, routine, words } from './terms.ts'
 
 /**
  * Looking after what a group is trusted with: money given for something,
@@ -575,6 +577,73 @@ const CHECKING: Starter = asked({
   },
 })
 
+/** What each color is for on everything that FairGarden prints. White is for what informs, and for everybody else. */
+const FOR: Readonly<Record<TagColor, string>> = {
+  orange: 'For money, most often: whoever keeps it, and whoever plans it.',
+  purple: 'For membership: whoever signs people up, and checks who they are.',
+  red: 'For grievances, and for whoever works for pay.',
+  yellow: 'For projects, and for what is being built.',
+  blue: 'For events and programs.',
+  green: 'For the grounds, and the work that keeps the place going.',
+}
+/** Words that say nobody, where a box was not left empty. */
+const NOBODY = /^(?:nobody|no one|none|no|n\/a|-+)$/i
+/** And those that say everybody. They come last, since whoever else has a color is one of them. */
+const ALL_OF_US = /^(?:all|every|each|everybody|everyone|the (?:\p{L}+ )?members|members)\b/iu
+
+const NAME_TAGS: Starter = asked({
+  id: 'name-tag-colors',
+  stage: 'running',
+  title: 'Colors for name tags',
+  description: 'A color for the name tag of whoever looks after the money, signs people up or runs the events, so that somebody new sees at a glance whom to ask. The tag says in words what its color is for as well.',
+  topic: 'records',
+  chapter: 'Records',
+  questions: [
+    ...TAG_COLORS.map((color) => ({ id: color, kind: 'text' as const, who: true as const, optional: true, tint: color, offers: [], most: 400, label: `Whose name tag is ${color}?`, note: FOR[color], value: '' })),
+    {
+      id: EVERYBODY_ELSE,
+      kind: 'choice',
+      label: 'And everybody else’s?',
+      options: TAG_GROUNDS.map((color) => ({ value: color, label: capitalize(color), tint: color })),
+      value: 'white',
+    },
+    {
+      id: WHICH_COUNTS,
+      kind: 'choice',
+      label: 'And if somebody has two of these roles?',
+      note: `The colors come in this order: ${listInEnglish([...TAG_COLORS], 'and')}. The words it writes have them in that order, and you can change the order there.`,
+      options: [
+        { value: 'position-first', label: 'Their position counts before a committee', note: 'The treasurer is the treasurer first. Of two committees, the color that comes first.' },
+        { value: 'first-here', label: 'The color that comes first counts', note: 'Whether it is for a position or a committee.' },
+      ],
+      value: 'position-first',
+    },
+  ],
+  reads: (handbook) => tagsSaid(handbook),
+  fill(answers) {
+    const said = TAG_COLORS.map((color) => ({ color, who: phrase(answers.text(color)) })).filter(({ who }) => who && !NOBODY.test(who))
+    const used = [...said.filter(({ who }) => !ALL_OF_US.test(who)), ...said.filter(({ who }) => ALL_OF_US.test(who))]
+    const everybodyElse = answers.choice(EVERYBODY_ELSE)
+    const two = used.length > 1
+    return {
+      procedures: [],
+      policies: [
+        {
+          id: 'what-color-name-tags-are',
+          title: 'What color name tags are',
+          topic: 'records',
+          kind: 'statement',
+          readers: 'members',
+          purpose: 'So that somebody new sees at a glance whom to ask.',
+          ...(used.length > 0 ? { notes: 'A name tag with a color says in words what it is for, under the name. Nobody has to know the colors, or be able to see them.' } : {}),
+          text: `Name tags are ${used.length > 0 ? `${used.map(({ color }) => `${color} for {${color}}`).join(', ')}, and {${EVERYBODY_ELSE}} for everybody else` : `{${EVERYBODY_ELSE}} for everybody`}.${two ? ` Somebody with two of these roles has {${WHICH_COUNTS}}.` : ''}`,
+          terms: [...used.map(({ color, who }) => words(color, `Whose name tags are ${color}`, who)), oneOf(EVERYBODY_ELSE, used.length > 0 ? 'What color everybody else’s are' : 'What color they are', everybodyElse, Object.fromEntries(TAG_GROUNDS.map((color) => [color, color]))), ...(two ? [oneOf(WHICH_COUNTS, 'What somebody with two of these roles has', answers.choice(WHICH_COUNTS), COUNTS)] : [])],
+        },
+      ],
+    }
+  },
+})
+
 const ACCOUNTS: Starter = asked({
   id: 'accounts-and-passwords',
   stage: 'running',
@@ -1014,4 +1083,4 @@ const COMING_ROUND: Starter = asked({
   },
 })
 
-export const STEWARDSHIP_STARTERS: readonly Starter[] = [COMING_ROUND, FUNDRAISER, CARD, AI, RESTRICTED, GIVERS, CONTRACTS, BUYING, RESERVE, PRIVACY, SITE_ACCOUNTS, CHECKING, ACCOUNTS, SHOWING, NAME, CALLED_OFF, LOOKING_OVER, BOARD_SERVICE]
+export const STEWARDSHIP_STARTERS: readonly Starter[] = [COMING_ROUND, FUNDRAISER, CARD, AI, RESTRICTED, GIVERS, CONTRACTS, BUYING, RESERVE, PRIVACY, SITE_ACCOUNTS, CHECKING, NAME_TAGS, ACCOUNTS, SHOWING, NAME, CALLED_OFF, LOOKING_OVER, BOARD_SERVICE]

@@ -309,13 +309,15 @@ export function ItemBody({
                 ) : null}
               </Stack>
             </Folded>
-            {/* Folded away: a box asking why, right under the questions, read as one more of them. */}
-            <Folded title={<LocaleDrafts.ItemSkipFold />}>
-              <Note>
-                <LocaleDrafts.ItemSkipNote />
-              </Note>
-              <SkipForm action={action} />
-            </Folded>
+            {/* Folded away: a box asking why, right under the questions, read as one more of them. Nobody has to say that they do without what nobody lacks. */}
+            {item.beside ? null : (
+              <Folded title={<LocaleDrafts.ItemSkipFold />}>
+                <Note>
+                  <LocaleDrafts.ItemSkipNote />
+                </Note>
+                <SkipForm action={action} />
+              </Folded>
+            )}
           </Section>
         </>
       ) : null}

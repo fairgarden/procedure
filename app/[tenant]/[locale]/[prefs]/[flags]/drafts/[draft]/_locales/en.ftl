@@ -1127,6 +1127,17 @@ problem-answer-reworded = The words “{ $what }” were “{ $before }”, whic
 problem-answer-unknown = The apps cannot go by “{ $what }”. Answer the questions it was written from again.
 # { $what } is whoever the policy names: “the clerk”.
 problem-who-is-nobody = Nobody here is called “{ $what }”, so in the apps only an officer can do this. Name a position or a committee there is.
+# The same, for whoever has a name tag of one color.
+problem-color-is-nobodys = Nobody here is called “{ $what }”, so by that name nobody’s name tag is { $color ->
+    [orange] orange
+    [purple] purple
+    [red] red
+    [yellow] yellow
+    [blue] blue
+   *[green] green
+  }. Name a position or a committee there is.
+# After what the words say, and what the apps go by, for a color that was changed by hand.
+problem-color-said-otherwise = Change your answers instead.
 problem-who-is-several = The apps go by one name here, and “{ $what }” is more than one, so only an officer can do this. Name one position or committee.
 problem-value-missing = It says { $what } where a value was meant to go, and has none called that.
 problem-policy-unused = No step of a procedure uses it.

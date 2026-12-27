@@ -590,6 +590,9 @@ export const STANDARDS: readonly Standard[] = [
   standard('accounts', 'verifying', 'Who may say that a detail was checked', 'permission', { roles: choice, 'which-detail': choice }),
   standard('accounts', 'correcting', 'Who may put a detail right for somebody', 'permission', { roles: choice, 'which-detail': choice, 'person-asked': yes }),
   standard('accounts', 'locking', 'Who may lock a detail', 'permission', { roles: choice, 'which-detail': choice }),
+  // Name tags. What the documents say: whose each color is, by a term for each, and `everybody-else`'s; and `which-counts` of two; see `name-tags.ts`. And what id asks, with somebody's roles: the `color` of their tag, and the `role` it is for, to say in words on it. A color it does not know is white to it, and so is every tag where nothing is said.
+  standard('accounts', 'name-tag-colors', 'What color name tags are', 'statement', {}, { terms: ['orange', 'purple', 'red', 'yellow', 'blue', 'green', 'everybody-else', 'which-counts'], usual: 'what-color-name-tags-are' }),
+  standard('accounts', 'name-tag', 'What color somebody’s name tag is', 'statement', { roles: choice }, { terms: ['color', 'role'] }),
   standard('documents', 'account-access', 'Getting into the group’s accounts', 'permission', { 'needs-the-account': yes, 'sign-in-of-their-own': yes, 'second-step-on': yes }, { usual: 'having-an-account' }),
   standard('documents', 'disclosure', 'Who may see the group’s papers', 'choice', { 'which-paper': choice }, { usual: 'who-may-see-a-paper' }),
   standard('www', 'name-use', 'Putting our name on something', 'permission', { 'name-use-agreed': yes, 'for-a-candidate': yes, 'money-comes-to-the-group': yes, 'name-on-something-sold': yes }, { usual: 'putting-our-name-on-something' }),
@@ -658,6 +661,8 @@ export const standardFolder = ({ module, id }: Standard): string => `standards/$
 export const LOOKED_AFTER = 'procedure.fairgarden.org/policies/apps'
 /** Whose the record of dues is, which only Members asks. */
 export const DUES_KEPT = 'membership.fairgarden.org/policies/dues-keepers'
+/** What color name tags are, which procedure's own policy answers id from. */
+export const NAME_TAG_COLORS = 'accounts.fairgarden.org/policies/name-tag-colors'
 /** What the dues are, and the ways there are to pay them. */
 export const WHAT_DUES_ARE = 'membership.fairgarden.org/policies/dues'
 export const DUES_PAYMENT = 'membership.fairgarden.org/policies/dues-payment'

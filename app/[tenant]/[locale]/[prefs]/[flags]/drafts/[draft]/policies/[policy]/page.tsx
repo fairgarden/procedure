@@ -395,7 +395,7 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
       {simple ? (
         <>
           <PolicyText policy={policy} currency={currency} />
-          <InTheApps handbook={handbook} id={id} locale={place.locale} />
+          <InTheApps handbook={handbook} id={id} locale={place.locale} advised />
           <InNumbers policy={policy} />
           {problems.length > 0 ? <Problems problems={problems} handbook={handbook} /> : null}
           {used}
@@ -423,7 +423,7 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
                 <PolicyText policy={policy} currency={currency} />
                 {simple ? null : (
                   <>
-                    <InTheApps handbook={handbook} id={id} locale={place.locale} />
+                    <InTheApps handbook={handbook} id={id} locale={place.locale} advised />
                     <InNumbers policy={policy} />
                     {problems.length > 0 ? <Problems problems={problems} handbook={handbook} /> : null}
                     {used}

@@ -6,6 +6,7 @@ import { namesSomebody, shownBy } from './readers.ts'
 import { isForm, partsOfForm, type FormPolicy } from './form.ts'
 import type { Outcome } from './left-to.ts'
 import { saysHowDuesArePaid } from './dues-ways.ts'
+import { colorsOf } from './name-tags.ts'
 import { agreementNamed, agreementsIn, answeredByProcedure, packageOfStandard, standardNamed, standardPackage, standardsIn } from './standards.ts'
 import { itemText, letterFor, policyText, reasonFor, situationInEnglish, type EnglishOptions } from './english.ts'
 import {
@@ -1054,16 +1055,18 @@ const formBlocks = (policy: FormPolicy, options: RegoOptions): string[][] => [
 const statementRego = (policy: StatementPolicy, options: RegoOptions): string[][] => {
   const words = policyText(policy, options)
   const asks = isForm(policy)
+  const colors = colorsOf(policy)
   return [
     ...header(policy, options),
     [
       ...metadata({ title: policy.title || policy.id, description: words, entrypoint: true, custom: { kind: 'statement', topic: policy.topic, ...termsOf(policy), ...(options.standards?.has(policy.id) ? { standard: options.standards.get(policy.id) } : {}), ...(options.clauses?.has(policy.id) ? { clause_of: options.clauses.get(policy.id) } : {}), ...(policy.bindsFollowers ? { binds_followers: true } : {}), ...(policy.binds ? { binds: policy.binds.who } : {}) } }),
-      asks ? 'decision := {"statement": statement, "terms": terms, "form": form, "unanswered": unanswered}' : 'decision := {"statement": statement, "terms": terms}',
+      asks ? 'decision := {"statement": statement, "terms": terms, "form": form, "unanswered": unanswered}' : `decision := {"statement": statement, "terms": terms${colors ? ', "colors": colors' : ''}}`,
     ],
     wordsRule('statement', words, ['What it says, in words.']),
     ...(policy.terms?.length ? termBlocks(policy) : [[...comment('It settles nothing a program could read by itself: only its words.'), 'terms := {}']]),
     // By the month or the year too, and yet no routine: for procedure's own policies, which look through every schedule for one.
     ...(saysHowDuesArePaid(policy) && policy.terms?.some(({ type }) => type === 'schedule') ? [[...comment('Its schedules are ways to pay, and no routines: nobody carries them out.'), 'ways_to_pay := true']] : []),
+    ...(colors ? [dataRule('colors', colors, ['Each role that has a color, in the order in which they count: somebody with two of them has the first.'])] : []),
     ...(asks ? formBlocks(policy, options) : []),
   ]
 }

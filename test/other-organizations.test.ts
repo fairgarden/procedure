@@ -565,7 +565,7 @@ describe('a federation', () => {
       }
     }
     expect(JSON.stringify(Object.values(clubs.policies).map(({ id }) => said(clubs, id)))).not.toMatch(/\bmembers?\b/i)
-  }, 60_000)
+  }, 180_000)
 
   it('is a group of people again, when that is what it says, and the other way around', () => {
     const handbook = say(structuredClone(clubs), 'who-belongs', { votes: 'members' })

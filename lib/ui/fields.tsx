@@ -189,11 +189,12 @@ export function RadioField({
   note,
   items,
   defaultValue,
+  beside,
   onPick,
-}: Named & { items: readonly { value: string; label: ReactNode }[]; defaultValue?: string; onPick?: (value: string) => void }) {
+}: Named & { items: readonly { value: string; label: ReactNode }[]; defaultValue?: string; /** They are a word or two each, whatever is beside it, so as many go in a row as there is room for. */ beside?: boolean; onPick?: (value: string) => void }) {
   const id = useId()
   // Yes and No, and the like: beside each other at any width, as the design has them where there is more room than here.
-  const short = items.length <= 3 && items.every((item) => typeof item.label === 'string' && item.label.length <= SHORT)
+  const short = beside || (items.length <= 3 && items.every((item) => typeof item.label === 'string' && item.label.length <= SHORT))
   return (
     <div className={styles.group}>
       <p id={id} className={type.typeFieldLabel}>
