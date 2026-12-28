@@ -7,6 +7,7 @@ import path from 'node:path'
  * where the worst bugs hide) and served on its own port, with a fresh embedded
  * database and storage every run. `E2E_DEV=1` serves `next dev` instead, which
  * starts faster while writing tests, and `E2E_SKIP_BUILD=1` the build there is.
+ * `E2E_ONLY_BUILD=1` stops at the build: see `build.ts`.
  */
 
 const ROOT = path.resolve(import.meta.dirname, '..')
@@ -21,6 +22,7 @@ if (!dev && process.env.E2E_SKIP_BUILD !== '1') {
   const { status } = spawnSync(next, ['build'], { cwd: ROOT, stdio: 'inherit' })
   if (status !== 0) process.exit(status ?? 1)
 }
+if (process.env.E2E_ONLY_BUILD === '1') process.exit(0)
 
 const server = spawn(next, [dev ? 'dev' : 'start', '-p', PORT], { cwd: ROOT, stdio: 'inherit' })
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
