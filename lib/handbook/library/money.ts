@@ -319,12 +319,12 @@ const GIFTS: Starter = asked({
 /** The lines a budget usually starts with, to change: what most small gardens take in and spend. */
 const INCOME = [
   { label: 'Dues', amount: '600', reason: 'What the members pay each year.' },
-  { label: 'Plant sale', amount: '300', reason: 'The spring plant sale.' },
+  { label: 'Spring fair', amount: '300', reason: 'What it brings in.' },
 ]
 const EXPENSES = [
   { label: 'Seeds and soil', amount: '400', category: 'Growing', 'spent-by': '', reason: 'For the shared beds.' },
   { label: 'Tools and repairs', amount: '250', category: 'Upkeep', 'spent-by': '', reason: 'Replacing what breaks.' },
-  { label: 'Events', amount: '250', category: 'Events', 'spent-by': '', reason: 'The spring fair and the harvest party.' },
+  { label: 'Events', amount: '250', category: 'Events', 'spent-by': '', reason: 'The spring fair and the harvest potluck.' },
 ]
 /** And for a group that grows nothing. */
 const INCOME_ELSEWHERE = [

@@ -34,7 +34,7 @@ const facts: Fact[] = [
     label: 'the kind of event',
     choices: [
       { id: 'public', label: 'a public event' },
-      { id: 'private', label: 'a private party' },
+      { id: 'private', label: 'a private gathering' },
       { id: 'workshop', label: 'a workshop' },
     ],
   },
@@ -124,14 +124,14 @@ describe('tests in English', () => {
 
   it('lists choices with an Oxford comma, and negates them without ambiguity', () => {
     expect(say({ fact: 'event', among: ['public'] })).toBe('the kind of event is a public event')
-    expect(say({ fact: 'event', among: ['public', 'private'] })).toBe('the kind of event is a public event or a private party')
+    expect(say({ fact: 'event', among: ['public', 'private'] })).toBe('the kind of event is a public event or a private gathering')
     expect(say({ fact: 'event', among: ['public', 'private', 'workshop'] })).toBe(
-      'the kind of event is a public event, a private party, or a workshop'
+      'the kind of event is a public event, a private gathering, or a workshop'
     )
     expect(say({ fact: 'event', among: ['public'], not: true })).toBe('the kind of event is not a public event')
-    expect(say({ fact: 'event', among: ['public', 'private'], not: true })).toBe('the kind of event is neither a public event nor a private party')
+    expect(say({ fact: 'event', among: ['public', 'private'], not: true })).toBe('the kind of event is neither a public event nor a private gathering')
     expect(say({ fact: 'event', among: ['public', 'private', 'workshop'], not: true })).toBe(
-      'the kind of event is neither a public event, a private party, nor a workshop'
+      'the kind of event is neither a public event, a private gathering, nor a workshop'
     )
     expect(listInEnglish(['a', 'b', 'c'], 'and')).toBe('a, b, and c')
   })
@@ -147,7 +147,7 @@ describe('conditions in English', () => {
       ],
     }
     expect(conditionInEnglish(any, policy, USD)).toBe(
-      'at least one of these is true: (i) the kind of event is a public event or a private party; (ii) the cost of the purchase is more than $500'
+      'at least one of these is true: (i) the kind of event is a public event or a private gathering; (ii) the cost of the purchase is more than $500'
     )
     expect(conditionInEnglish({ ...any, match: 'all' }, policy, USD)).toMatch(/^all of these are true: \(i\) .*; \(ii\) /)
     expect(conditionInEnglish({ match: 'any', tests: [any.tests[1]] }, policy, USD)).toBe('the cost of the purchase is more than $500')

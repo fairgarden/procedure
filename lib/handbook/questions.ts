@@ -41,7 +41,7 @@ interface Asked {
 /**
  * A question, with the answer most groups would give as its `value`: or, for a
  * group that has said what it does and grows nothing, its `elsewhere`. A
- * garden shares out plots, and a club its lockers.
+ * garden shares out plots, and a workshop its lockers.
  */
 export type Question =
   | (Asked & { kind: 'choice'; options: readonly Option[]; value: string; elsewhere?: string })

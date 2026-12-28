@@ -231,7 +231,7 @@ const WRITING: Starter = asked({
                 : [
                     {
                       requirement: { id: 'by-email-or-ours', condition: { match: 'any', tests: [among('how-it-goes', 'email'), holds(OURS.id)] }, reason: 'It goes by email, or the service is one of our own.' },
-                      facts: [choice('how-it-goes', 'how it is sent', WAYS), OURS],
+                      facts: [choice('how-it-goes', 'the way it is sent', WAYS), OURS],
                       met: { 'how-it-goes': 'email', [OURS.id]: false },
                       yes: [{ id: 'our-own-letter', title: 'A letter, from a service of our own', facts: { 'how-it-goes': 'mail', [OURS.id]: true } }],
                       no: [{ id: 'their-letter', title: 'A letter, from somebody else’s service', facts: { 'how-it-goes': 'mail' } }],

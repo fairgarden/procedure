@@ -29,7 +29,7 @@ const LINES = {
   expenses: [
     { label: 'The spring fair', amount: '400', category: 'Events', 'spent-by': 'the Events Committee', reason: 'Stalls and posters.' },
     { label: 'Tools', amount: '$250', category: 'Upkeep', 'spent-by': 'the Treasurer', reason: 'Replacing what breaks.' },
-    { label: 'The plant sale', amount: '100', category: 'Events', 'spent-by': 'the Plant Sale Task Force', reason: 'Pots.' },
+    { label: 'The seed swap', amount: '100', category: 'Events', 'spent-by': 'the Seed Swap Task Force', reason: 'Pots.' },
   ],
 }
 
@@ -65,7 +65,7 @@ describe('the budget', () => {
       ['dues', 'income', 600],
       ['the-spring-fair', 'expense', 400],
       ['tools', 'expense', 250],
-      ['the-plant-sale', 'expense', 100],
+      ['the-seed-swap', 'expense', 100],
     ])
     expect(balanceOf(budgetLinesOf(handbook))).toBe(-150)
     expect(handbook.pnp.chapters[0]).toMatchObject({ title: 'The budget', adoptedBy: 'membership', policies: ['the-budget', 'the-fiscal-year'], procedures: ['drafting-the-budget'] })
@@ -90,7 +90,7 @@ describe('the budget', () => {
   it('is checked: a whole fiscal year, one budget for each, and lines given to a role there is or a task force', () => {
     const handbook = garden()
     const codes = (of: Handbook) => problemsIn(of).filter(({ code }) => code.startsWith('budget')).map(({ code, what }) => (what ? `${code}: ${what}` : code))
-    expect(codes(handbook)).toEqual(['budget-spender-unknown: The plant sale: the Plant Sale Task Force'])
+    expect(codes(handbook)).toEqual(['budget-spender-unknown: The seed swap: the Seed Swap Task Force'])
     // Held to when the fiscal year starts.
     const fiscal = handbook.policies['the-fiscal-year'] as StatementPolicy
     handbook.policies['the-fiscal-year'] = { ...fiscal, terms: fiscal.terms!.map((term) => (term.id === 'starts-in' && term.type === 'choice' ? { ...term, value: 'july' } : term)) }
@@ -173,14 +173,14 @@ describe('the budget', () => {
     })
     expect(swapped).toMatchObject({ members: 'change', lead: true, chapters: ['the-budget'] })
     // Whoever takes a name that a line has.
-    expect(having((after) => void addCommittee(after, 'Plant Sale Task Force')).members).toBe('change')
+    expect(having((after) => void addCommittee(after, 'Seed Swap Task Force')).members).toBe('change')
     // And what all of it is worth.
     expect(having(({ organization }) => void (organization.currency = 'KWD')).members).toBe('change')
     // One that only has another name now spends nothing until the budget says so, and that is all.
-    expect(having(({ committees }) => void (committees['events-committee'].name = 'Parties Committee'))).toMatchObject({ lead: true })
-    expect(having(({ committees }) => void (committees['events-committee'].name = 'Parties Committee')).members).toBeUndefined()
+    expect(having(({ committees }) => void (committees['events-committee'].name = 'Gatherings Committee'))).toMatchObject({ lead: true })
+    expect(having(({ committees }) => void (committees['events-committee'].name = 'Gatherings Committee')).members).toBeUndefined()
     // Another committee is the members' to create, and goes back on none of it.
-    expect(having((after) => void addCommittee(after, 'Parties Committee')).members).toBe('adopt')
+    expect(having((after) => void addCommittee(after, 'Gatherings Committee')).members).toBe('adopt')
   })
 
   it('is its parent’s members’ who adopted it there, and not for those who follow them to vote on', () => {
@@ -325,8 +325,8 @@ describe.skipIf(!hasOpa)('the budget, in the policy every service runs', () => {
       // Past what is left of a line, or off the budget, as the members' own rule says.
       expect(ask(fromBudget, { 'budget-line': 'tools', 'expense-cost': 300, 'spent-on-line': 0 })).toMatchObject({ outcome: 'over', approves: { outcome: 'members' } })
       expect(ask(fromBudget, { 'budget-line': 'none', 'expense-cost': 20 })).toMatchObject({ outcome: 'not-in-budget', approves: { outcome: 'members' } })
-      expect(ask(fromBudget, { 'budget-line': 'the-plant-sale', 'expense-cost': 10, 'spent-on-line': 0 })).toMatchObject({ approves: { label: 'the Plant Sale Task Force' } })
-      expect(ask(fromBudget, { 'budget-line': 'the-plant-sale', 'expense-cost': 10, 'spent-on-line': 0, 'spender-done': true })).toMatchObject({ approves: { outcome: 'treasurer' } })
+      expect(ask(fromBudget, { 'budget-line': 'the-seed-swap', 'expense-cost': 10, 'spent-on-line': 0 })).toMatchObject({ approves: { label: 'the Seed Swap Task Force' } })
+      expect(ask(fromBudget, { 'budget-line': 'the-seed-swap', 'expense-cost': 10, 'spent-on-line': 0, 'spender-done': true })).toMatchObject({ approves: { outcome: 'treasurer' } })
       expect(ask('data.org.fairgarden.finances.budgets.totals[\"the-budget\"].balance')).toBe(-150)
       expect(ask('data.org.fairgarden.finances.facts.budget.known')).toEqual({ 'has-every-part': true, 'covers-the-fiscal-year': true })
 

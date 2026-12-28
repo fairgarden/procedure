@@ -8,7 +8,7 @@ import { enoughOf, must, noMoreThan, procedure, step } from './rule.ts'
 /**
  * What people who share a building, a street or a co-op come to need written
  * down: what happens when somebody pays late, changing one's own home,
- * renting it out, and where the cars go.
+ * leasing it out, and where the cars go.
  */
 
 const yesOrNo = options({ yes: 'Yes', no: 'No' })
@@ -119,17 +119,17 @@ const CHANGING_A_HOME: Starter = asked({
   },
 })
 
-const RENTING_OUT: Starter = asked({
+const LEASING_OUT: Starter = asked({
   id: 'renting-out-a-home',
   stage: 'running',
-  title: 'Renting out a home',
-  description: 'Whether somebody can rent their home to somebody else, for how long at least, and what the others are told.',
+  title: 'Leasing out a home',
+  description: 'Whether somebody can lease their home to somebody else, for how long at least, and what the others are told.',
   topic: 'spaces',
   chapter: 'Homes',
   questions: [
-    { id: 'least', kind: 'number', label: 'What is the shortest it can be rented for?', unit: 'months', note: 'This is what keeps out rentals by the night.', min: 1, max: 24, value: 6 },
+    { id: 'least', kind: 'number', label: 'What is the shortest it can be leased for?', unit: 'months', note: 'This is what keeps out stays by the night.', min: 1, max: 24, value: 6 },
     { id: 'lived', kind: 'number', label: 'How long do they have to have lived there first?', unit: 'months', note: 'With 0, not at all.', min: 0, max: 60, value: 12 },
-    { id: 'most', kind: 'number', more: true, label: 'At most how many homes can be rented out at once?', unit: 'homes', note: 'With 0, any number.', min: 0, max: 1000, value: 0 },
+    { id: 'most', kind: 'number', more: true, label: 'At most how many homes can be leased out at once?', unit: 'homes', note: 'With 0, any number.', min: 0, max: 1000, value: 0 },
     { id: 'told', kind: 'text', who: true, more: true, label: 'Who is told who is moving in?', value: 'the secretary' },
   ],
   fill(answers) {
@@ -137,22 +137,22 @@ const RENTING_OUT: Starter = asked({
     const told = phrase(answers.text('told'))
     return {
       procedures: [
-        procedure('renting-it-out', 'Renting out a home', 'So whoever moves in knows the rules, and everyone knows who to call.', 'Somebody would like to rent out their home', 'Somebody new lives there, and has read the rules', [
+        procedure('renting-it-out', 'Leasing out a home', 'So whoever moves in knows the rules, and everyone knows who to call.', 'Somebody would like to lease out their home', 'Somebody new lives there, and has read the rules', [
           step('tell', 'Whoever owns it', `tells ${told} for how long, and who is moving in`),
-          step('check', capitalize(told), 'sees whether it can be rented out', ['renting-it-out-is-fine', 'Say what would have to change.']),
+          step('check', capitalize(told), 'sees whether it can be leased out', ['renting-it-out-is-fine', 'Say what would have to change.']),
           step('welcome', capitalize(told), 'welcomes whoever moves in, and gives them the rules everyone goes by'),
         ]),
       ],
       policies: [
         permission(
-          { id: 'renting-it-out-is-fine', title: 'Renting out a home', topic: 'spaces', purpose: 'Homes are for living in, and the people next door are people one can come to know.', notes: 'Whoever owns the home still answers for it. Nobody is turned away for who they are: the law on fair housing goes for everyone who rents.', subject: 'A home', action: 'be rented out' },
+          { id: 'renting-it-out-is-fine', title: 'Leasing out a home', topic: 'spaces', purpose: 'Homes are for living in, and the people next door are people one can come to know.', notes: 'Whoever owns the home still answers for it. Nobody is turned away for who they are: the law on fair housing goes for every lease.', subject: 'A home', action: 'be leased out' },
           [
-            enoughOf('long-enough', duration('months-rented-for', 'the time it is rented for', 'months'), least, `It is rented for at least ${months(least)}.`, ['for-a-weekend', 'A month too short']),
-            ...(lived > 0 ? [enoughOf('lived-there', duration('months-lived-there', 'the time they have lived there', 'months'), lived, `Whoever owns it lives there for ${months(lived)} first.`, ['just-bought', 'Bought to rent out'])] : []),
-            ...(most > 0 ? [noMoreThan('not-too-many', count('homes-rented-out', 'the number of homes that will be rented out'), most, `No more than ${most} homes are rented out at once.`, ['one-too-many', 'One more than that'])] : []),
+            enoughOf('long-enough', duration('months-rented-for', 'the time it is leased for', 'months'), least, `It is leased for at least ${months(least)}.`, ['for-a-weekend', 'A month too short']),
+            ...(lived > 0 ? [enoughOf('lived-there', duration('months-lived-there', 'the time they have lived there', 'months'), lived, `Whoever owns it lives there for ${months(lived)} first.`, ['just-bought', 'Bought to lease out'])] : []),
+            ...(most > 0 ? [noMoreThan('not-too-many', count('homes-rented-out', 'the number of homes that will be leased out'), most, `No more than ${most} homes are leased out at once.`, ['one-too-many', 'One more than that'])] : []),
             must('told', ['told-who-moves-in', `${told} was told who is moving in`, 'nobody was told who is moving in'], `They tell ${told} who is moving in.`, ['a-stranger-with-keys', 'Nobody knows who has the keys']),
           ],
-          { id: 'a-year-abroad', title: 'Away for a year, and renting to a friend' }
+          { id: 'a-year-abroad', title: 'Away for a year, and a friend moves in' }
         ),
       ],
     }
@@ -197,4 +197,4 @@ const PARKING: Starter = asked({
   },
 })
 
-export const HOME_STARTERS: readonly Starter[] = [PAYING_LATE, CHANGING_A_HOME, RENTING_OUT, PARKING]
+export const HOME_STARTERS: readonly Starter[] = [PAYING_LATE, CHANGING_A_HOME, LEASING_OUT, PARKING]

@@ -116,10 +116,10 @@ describe('what somebody is to the organization changing', () => {
     expect((await people.standingOf(TENANT, 'olu')).officer).toBe(true)
 
     // Nor for an organization that follows this one, whatever that is called here: who is a member there is nothing to it.
-    const following = await drafts.createDraft(TENANT, 'ana', { title: 'The Kite Club' })
+    const following = await drafts.createDraft(TENANT, 'ana', { title: 'The Kite Library' })
     await drafts.editDraft(TENANT, following.id, 'ana', (handbook) => {
       addStarter(handbook, 'what-applicants-are-asked')
-      handbook.affiliates.members = { id: 'members', name: 'The Kite Club', affiliations: [], url: 'https://kites.example/members' }
+      handbook.affiliates.members = { id: 'members', name: 'The Kite Library', affiliations: [], url: 'https://kites.example/members' }
     })
     await drafts.promote(TENANT, following.id, 'ana')
     await expect(revokeSessions({ issuer: 'https://kites.example/members', key: keys.key, to: site.url }, { issuer: site.issuer, sub: 'olu' })).rejects.toThrow()

@@ -154,7 +154,7 @@ dues-collected-otherwise = It goes by other ways or months to pay than “{ $wha
 dues-collected-again = Answer “Collecting the dues” again, and it goes by those.
 dues-collected-own = Change one of the two in a draft, so that both say the same.
 dues-to-vote = It asks for all of this year’s dues, so whoever pays in parts could not vote until the last one is paid.
-# { $what } is what belongs to a federation: “a club”.
+# { $what } is what belongs to a federation: “a garden”.
 dues-to-vote-sent = It asks for all of this year’s dues, so nobody sent by { $what } that pays in parts could vote until the last one is paid.
 dues-to-stand = It asks for all of this year’s dues, so whoever pays in parts is not in good standing until the last one is paid.
 dues-to-stand-sent = It asks for all of this year’s dues, so nobody sent by { $what } that pays in parts is in good standing until the last one is paid.

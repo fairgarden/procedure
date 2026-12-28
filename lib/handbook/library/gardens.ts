@@ -276,7 +276,7 @@ const PARENT: Starter = asked({
               no: [{ id: 'unlawful', title: 'A fire on the paving', facts: { lawful: false } }],
             },
           ],
-          { id: 'plant-sale', title: 'A plant sale, as the parent and the city allow' }
+          { id: 'a-seed-swap', title: 'A seed swap, as the parent and the city allow' }
         ),
         statement('taking-part-in-the-parents-work', 'Taking part in the parent’s work', 'other', `The group is one of ${parent}’s, and shares its work.`, 'The group takes part in the efforts of {parent} to keep, promote and gain open green spaces for the public.', { terms: [words('parent', 'The parent organization', parent)] }),
       ],
@@ -1653,10 +1653,10 @@ const BOOKS: Starter = asked({
               requirement: { id: 'leave', condition: all(holds('approved'), holds('results-reported')), reason: `With leave from ${leave}, reporting the results to them.` },
               facts: [yesNo('approved', `${leave} gave leave`, `${leave} gave no leave`), yesNo('results-reported', 'they report the results', 'they do not report the results')],
               met: { approved: true, 'results-reported': true },
-              no: [{ id: 'unasked', title: 'A bake sale nobody knew of', facts: { approved: false } }],
+              no: [{ id: 'unasked', title: 'A raffle nobody knew of', facts: { approved: false } }],
             },
           ],
-          { id: 'plant-sale', title: 'A plant sale, approved and reported' }
+          { id: 'a-car-wash', title: 'A car wash, approved and reported' }
         ),
       ],
     }

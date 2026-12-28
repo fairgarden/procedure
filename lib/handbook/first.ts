@@ -84,7 +84,7 @@ export const FIRST_QUESTIONS: readonly Question[] = [
     options: [
       ...options({
         members: ['Directed by its members', VOTES.options[0].note!],
-        elect: ['Directed by its members, who elect a board', 'As an owners’ association, a league or a large club: the board looks after things between their meetings.'],
+        elect: ['Directed by its members, who elect a board', 'As an owners’ association, a league or a large society: the board looks after things between their meetings.'],
         board: ['Directed by its board', VOTES.options[1].note!],
         supporting: ['A supporting organization', 'There to support one other organization, which often chooses some of its directors, as with a hospital’s foundation. If members of its own vote, it is directed by them.'],
         delegates: ['A federation of organizations', VOTES.options[2].note!],

@@ -13,7 +13,7 @@ import { numberOf } from './terms.ts'
  * organization does itself, such as joining, paying and leaving, is said of it.
  */
 
-/** What the organizations that belong to it are called: "club", "clubs". */
+/** What the organizations that belong to it are called: "garden", "gardens". */
 export interface Sender {
   one: string
   many: string
@@ -21,7 +21,7 @@ export interface Sender {
 
 export const USUAL_SENDER: Sender = { one: 'organization', many: 'organizations' }
 
-/** From what was typed: "Our member clubs" are clubs, since a member here is somebody a club sent. */
+/** From what was typed: "Our member gardens" are gardens, since a member here is somebody a garden sent. */
 export const senderNamed = (typed: string): Sender => {
   const many = namedTogether(typed.replace(/^\s*(?:the|our|all|every)?\s*members?\s+/i, ''))
   return many && !/^members?$/i.test(many) ? { one: oneOfThem(many), many } : USUAL_SENDER

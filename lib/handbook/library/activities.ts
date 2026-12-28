@@ -26,7 +26,7 @@ const PROPOSALS: Starter = asked({
   chapter: 'Activities',
   questions: [
     { id: 'approves', kind: 'text', who: true, label: 'Who approves an activity?', value: 'the executive' },
-    { id: 'private', kind: 'choice', label: 'May a member propose private use of the space, as a birthday party?', options: yesOrNo, value: 'yes' },
+    { id: 'private', kind: 'choice', label: 'May a member propose private use of the space, as for a birthday?', options: yesOrNo, value: 'yes' },
     { id: 'changes', kind: 'choice', more: true, label: 'What does a change to an approved activity take?', options: options({ told: 'Telling whoever approved it', approved: 'Their approval again' }), value: 'told' },
     {
       id: 'kinds',
@@ -100,7 +100,7 @@ const PROPOSALS: Starter = asked({
               requirement: { id: 'money', condition: all(holds('says-what-is-sold')), reason: 'It says whether anything is served, sold or collected, and what members get free.' },
               facts: [yesNo('says-what-is-sold', 'it says what is served, sold or collected', 'it does not')],
               met: { 'says-what-is-sold': true },
-              no: [{ id: 'bake-sale', title: 'A bake sale it does not mention', facts: { 'says-what-is-sold': false } }],
+              no: [{ id: 'lemonade', title: 'A lemonade stand it does not mention', facts: { 'says-what-is-sold': false } }],
             },
             {
               requirement: { id: 'approvals', condition: all(holds('lists-approvals')), reason: 'It names every permit, insurance or other approval it needs from outside the group.' },
@@ -121,7 +121,7 @@ const PROPOSALS: Starter = asked({
               no: [{ id: 'early', title: 'A flyer before the vote', facts: { 'activity-approved': false } }],
             },
           ],
-          { id: 'approved', title: 'The harvest party, approved last week' }
+          { id: 'approved', title: 'The harvest potluck, approved last week' }
         ),
         permission(
           { id: 'changing-an-approved-proposal', title: 'Changing an approved proposal', topic: 'events', purpose: 'What was approved is what happens.', subject: 'A change to an approved activity', action: 'go ahead' },
@@ -156,13 +156,13 @@ const PROPOSALS: Starter = asked({
         ...(privately
           ? [
               permission(
-                { id: 'private-use', title: 'Private use', topic: 'events', purpose: 'The space can host a member’s own gathering, without passing it off as the group’s.', subject: 'A private gathering, as a birthday party', action: 'take place in the space' },
+                { id: 'private-use', title: 'Private use', topic: 'events', purpose: 'The space can host a member’s own gathering, without passing it off as the group’s.', subject: 'A private gathering, as for a birthday', action: 'take place in the space' },
                 [
                   {
                     requirement: { id: 'proposed', condition: all(holds('proposal-submitted')), reason: 'It is proposed like any activity, and plainly as private use.' },
                     facts: [yesNo('proposal-submitted', 'it was proposed, as private use', 'nobody proposed it')],
                     met: { 'proposal-submitted': true },
-                    no: [{ id: 'unasked', title: 'A party that just turned up', facts: { 'proposal-submitted': false } }],
+                    no: [{ id: 'unasked', title: 'A gathering that just turned up', facts: { 'proposal-submitted': false } }],
                   },
                   {
                     requirement: { id: 'approved', condition: all(holds('executive-approved')), reason: `It has the approval of ${approves}.` },
@@ -174,10 +174,10 @@ const PROPOSALS: Starter = asked({
                     requirement: { id: 'not-official', condition: all(fails('promoted-as-official')), reason: 'It is never promoted as the group’s own.' },
                     facts: [yesNo('promoted-as-official', 'it is promoted as the group’s', 'it is plainly private')],
                     met: { 'promoted-as-official': false },
-                    no: [{ id: 'flyer', title: 'A flyer calling it the group’s party', facts: { 'promoted-as-official': true } }],
+                    no: [{ id: 'flyer', title: 'A flyer calling it the group’s event', facts: { 'promoted-as-official': true } }],
                   },
                 ],
-                { id: 'birthday', title: 'A child’s birthday party, approved' }
+                { id: 'birthday', title: 'A child’s birthday, approved' }
               ),
             ]
           : []),

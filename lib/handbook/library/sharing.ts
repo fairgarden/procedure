@@ -870,7 +870,7 @@ const DISCIPLINE: Starter = asked({
             requirement: { id: 'no-events', condition: all(fails('at-an-event')), reason: 'While suspended, they attend none of the group’s events.' },
             facts: [choice('suspension', 'what they are suspended from', { events: 'the group’s events', visiting: 'the space itself' }), yesNo('at-an-event', 'they are at one of the group’s events', 'they are at none of its events')],
             met: { suspension: 'events', 'at-an-event': false },
-            no: [{ id: 'at-the-party', title: 'At the summer party, while suspended', facts: { 'at-an-event': true } }],
+            no: [{ id: 'at-the-potluck', title: 'At the summer potluck, while suspended', facts: { 'at-an-event': true } }],
           },
           {
             requirement: { id: 'away', condition: all(fails('on-the-property'), fails('has-key')), unless: all(among('suspension', 'events')), reason: 'Suspended from the space, they give up their key and stay away from it for the whole of the suspension.' },

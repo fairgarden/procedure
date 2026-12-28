@@ -916,11 +916,11 @@ describe('good standing, where dues are paid in parts', () => {
 
   it('is said of the organizations that send delegates, in a federation', () => {
     const handbook = emptyHandbook('Maple Federation')
-    handbook.organization.sends = { one: 'club', many: 'clubs' }
+    handbook.organization.sends = { one: 'garden', many: 'gardens' }
     buildBasic(handbook, STANDING, answering(STANDING.questions))
-    expect(JSON.stringify(handbook.policies['member-in-good-standing'])).toContain("the club that sent the member has paid what is due so far of this year's dues")
+    expect(JSON.stringify(handbook.policies['member-in-good-standing'])).toContain("the garden that sent the member has paid what is due so far of this year's dues")
     const standing = JSON.parse(JSON.stringify(handbook.policies['member-in-good-standing']).replaceAll('dues-up-to-date', 'dues-paid')) as PermissionPolicy
     handbook.policies['member-in-good-standing'] = standing
-    expect(onDues(offering(handbook)).find(({ code }) => code === 'dues-whole-to-vote')).toMatchObject({ what: 'a club' })
+    expect(onDues(offering(handbook)).find(({ code }) => code === 'dues-whole-to-vote')).toMatchObject({ what: 'a garden' })
   })
 })

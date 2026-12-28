@@ -116,9 +116,9 @@ export const WHO_BELONGS_BASIC: Basic = {
       kind: 'choice',
       label: 'Who runs it, in the end?',
       options: options({
-        members: ['Its members', 'Everyone who belongs to it has a vote in the big decisions, as in an association, a club, a co-op or a congregation.'],
+        members: ['Its members', 'Everyone who belongs to it has a vote in the big decisions, as in an association, a co-op or a congregation.'],
         board: ['Its board', 'The directors vote and nobody else does, as in most charities: people give, volunteer or are helped, and a board answers for it.'],
-        delegates: ['The organizations that belong to it', 'Each sends people to vote for it, as in a federation of clubs, a coalition or a council of churches.'],
+        delegates: ['The organizations that belong to it', 'Each sends people to vote for it, as in a federation of gardens, a coalition or a council of churches.'],
       }),
       value: 'members',
     },
@@ -141,7 +141,7 @@ export const WHO_BELONGS_BASIC: Basic = {
       when: SENT,
       label: 'What are the organizations that belong to it called, together?',
       note: 'Left empty, they are called “organizations”.',
-      example: 'clubs',
+      example: 'gardens',
       value: '',
     },
     {
