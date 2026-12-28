@@ -1,7 +1,8 @@
 name: Test
 
 # Everything here runs from this repository alone: the browser tests bring
-# their own mock services and an embedded database.
+# their own mock services and an embedded database. Each kind of test is a job
+# of its own, so that they run at the same time and say by name what failed.
 
 on:
   push:
@@ -16,8 +17,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
-    name: Unit and browser tests
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -27,34 +28,111 @@ jobs:
         with:
           persist-credentials: false
 
-      # Pin these to a commit sha once Renovate is watching the repository.
-      - uses: pnpm/action-setup@v4
+      - uses: ./.github/actions/install
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      # The module commits a lockfile of its own.
-      - name: Install
-        run: pnpm install --frozen-lockfile
+      - name: Lint
+        run: pnpm lint
 
       # The generated files are committed, and every message has its words.
       - name: Messages
         run: pnpm locales:check
 
+  unit:
+    name: Unit tests, part ${{ matrix.part }} of 3
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/install
+
       - name: Unit tests
-        run: pnpm test
+        run: pnpm test --shard=${{ matrix.part }}/3
+
+  # The site is built once, and every part of the browser tests serves that build.
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/install
+
+      - name: Build
+        run: pnpm test:e2e:build
+
+      - name: Pack it
+        run: tar --exclude=.next/cache -czf built.tar.gz .next public/brand .opa
+
+      - name: Share it
+        uses: actions/upload-artifact@v4
+        with:
+          name: built
+          path: built.tar.gz
+          compression-level: 0
+          retention-days: 1
+
+  part:
+    name: Browser tests, part ${{ matrix.part }} of 2
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/install
+
+      - name: Take the build
+        uses: actions/download-artifact@v4
+        with:
+          name: built
+
+      - name: Unpack it
+        run: tar -xzf built.tar.gz
 
       - name: Install the browser
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Browser tests
-        run: pnpm test:e2e
+        env:
+          E2E_SKIP_BUILD: '1'
+        run: pnpm test:e2e --shard=${{ matrix.part }}/2
 
       - name: Keep the report
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.part }}
           path: playwright-report
           retention-days: 7
+
+  # One name for all of the parts, to require on main.
+  browser:
+    name: Browser tests
+    needs: [build, part]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every part passed
+        run: test "${{ needs.part.result }}" = success

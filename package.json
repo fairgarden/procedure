@@ -39,6 +39,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:e2e:build": "node e2e/build.ts",
     "keys": "node lib/cli.ts keys",
     "changelog": "fg-dist changelog",
     "dist": "fg-dist",

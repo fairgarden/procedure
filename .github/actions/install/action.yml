@@ -1,0 +1,17 @@
+name: Install
+description: Node, pnpm, and what the lockfile says. Every job of test.yml starts with it, after the checkout.
+
+runs:
+  using: composite
+  steps:
+    # Pin these to a commit sha once Renovate is watching the repository.
+    - uses: pnpm/action-setup@v4
+
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+
+    # The module commits a lockfile of its own.
+    - name: Install
+      shell: bash
+      run: pnpm install --frozen-lockfile
