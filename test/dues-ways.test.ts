@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { IncompleteError } from '@fairgarden/procedure/lib/forms/fields'
 import { eachOf, inAll } from '@fairgarden/procedure/lib/handbook/amounts'
 import { formFor, named, questionsIn, readBy } from '@fairgarden/procedure/lib/handbook/checklist'
-import { countSoFar, countsSoFar, DUE_SO_FAR, offersParts, paidOtherwise, partsIn, textsOnDues, waysToPay, wholeOnlyThough } from '@fairgarden/procedure/lib/handbook/dues-ways'
+import { countSoFar, countsSoFar, DUE_SO_FAR, offersParts, paidOtherwise, partsIn, textsOnDues, waysToPay, wholeOnlyThough, yearsDues } from '@fairgarden/procedure/lib/handbook/dues-ways'
 import { policyText, scheduleInEnglish } from '@fairgarden/procedure/lib/handbook/english'
 import { emptyHandbook, MONTHS, termValue, type Handbook, type PermissionPolicy, type Schedule, type StatementPolicy } from '@fairgarden/procedure/lib/handbook/model'
 import { folderOf } from '@fairgarden/procedure/lib/handbook/folder'
@@ -319,6 +319,39 @@ describe('a payment plan of the group’s own', () => {
   })
 })
 
+describe('what the dues are for a year', () => {
+  const YEAR = { 'a-year': '30' }
+  const year = (handbook: Handbook) => shown(handbook)['a-year']
+
+  it('is asked with how they are paid, written in the template’s words, and shown when it is asked again', () => {
+    const handbook = collecting({ ...YEAR, ways: ['yearly', 'season'] })
+    expect(said(handbook, 'dues')).toBe('Dues are $30 a year for each member. A member who finds the dues hard to pay can ask the members to waive them.')
+    expect([yearsDues(handbook), year(handbook), dues(handbook), updatesIn(handbook)]).toEqual([30, 30, [], []])
+    expect(handbook.pnp.chapters.find(({ policies }) => policies.includes('dues'))?.title).toBe('Dues')
+    // Answered again, the amount alone changes; and with none, nothing says one.
+    expect(said(sent(handbook, { 'a-year': '35' }), 'dues')).toContain('Dues are $35 a year')
+    expect(sent(handbook, { 'a-year': '0' }).policies).not.toHaveProperty('dues')
+    expect([yearsDues(handbook), year(handbook)]).toEqual([undefined, 0])
+    expect(collecting({}).policies).not.toHaveProperty('dues')
+  })
+
+  it('is what the group’s own words say, with the amount changed in them and nothing else', () => {
+    const own = emptyHandbook('Maple')
+    addStarter(own, 'good-standing')
+    own.policies.dues = { ...(own.policies.dues as StatementPolicy), text: 'Each of us gives {amount} by the first frost.', terms: [{ id: 'amount', label: 'What we give', type: 'money', value: 20 }] }
+    expect(year(own)).toBe(20)
+    const by = own.written!['policies/dues.json'].by
+    // Left as it is, it is still whoever's wrote it.
+    expect(said(sent(own), 'dues')).toBe('Each of us gives $20 by the first frost.')
+    expect(own.written!['policies/dues.json'].by).toBe(by)
+    expect(said(sent(own, YEAR), 'dues')).toBe('Each of us gives $30 by the first frost.')
+    // And where they name no amount, there is none to change.
+    const none = emptyHandbook('Maple')
+    none.policies.dues = { id: 'dues', title: 'Dues', topic: 'money', kind: 'statement', text: 'Each of us gives what they can.' } as StatementPolicy
+    expect(said(sent(none, YEAR), 'dues')).toBe('Each of us gives what they can.')
+  })
+})
+
 describe('the ways to pay, changed since they were asked', () => {
   const season = (handbook: Handbook): Handbook => {
     const statement = handbook.policies[HOW] as StatementPolicy
@@ -480,7 +513,7 @@ describe('what the documents say by now, wherever the ways to pay are written fr
     const ways = structuredClone(handbook.policies[HOW].terms)
     // As the form has it: one in its boxes, and the other named as one that stays.
     if (asked) expect(shown(handbook)[asked]).toBe(both[0][2])
-    expect(questionsIn(handbook, form)[0]).toMatchObject({ besides: [besides] })
+    expect(questionsIn(handbook, form).find(({ id }) => id === 'ways')).toMatchObject({ besides: [besides] })
     expect(sent(handbook).policies[HOW].terms).toEqual(ways)
     expect(sent(handbook).policies[HOW].terms).toEqual(ways)
   })
@@ -625,12 +658,12 @@ describe('the form for the ways to pay', () => {
     const handbook = collecting({ ways: ['season'] })
     const asked = (id: string): Extract<Question, { kind: 'number' }> => questionsIn(handbook, form).find((question): question is Extract<Question, { kind: 'number' }> => question.id === id && question.kind === 'number')!
     // Nothing says what the dues are yet, and nothing is said of a year.
-    expect(asked('season-amount').comesTo).toEqual({ parts: { from: 'season-from', to: 'season-to' } })
+    expect(asked('season-amount').comesTo).toEqual({ parts: { from: 'season-from', to: 'season-to' }, year: 'a-year' })
     addStarter(handbook, 'good-standing')
     const questions = questionsIn(handbook, form)
     const { comesTo } = asked('season-amount')
     expect(comesTo).toMatchObject({ whole: 20 })
-    expect(asked('monthly-amount').comesTo).toEqual({ parts: 12, whole: 20 })
+    expect(asked('monthly-amount').comesTo).toEqual({ parts: 12, whole: 20, year: 'a-year' })
     expect(partsOf(questions, comesTo!, () => undefined)).toBe(7)
     expect(partsOf(questions, comesTo!, (id) => ({ 'season-from': 'november', 'season-to': 'february' })[id])).toBe(4)
     expect(partsOf(questions, comesTo!, (id) => ({ 'season-to': 'april' })[id])).toBe(1)

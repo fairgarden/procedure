@@ -7,7 +7,7 @@ import { COLLECTING } from '../dues-ways.ts'
 import { DUES_KEPT_BY, recordOfDues, WHO_KEEPS_IT } from './dues-kept.ts'
 import { HOUR, IN_SEASON, MEMBERS_PRESENT, MEMBERS_VOTED, MISSED_IN_A_ROW, VOTES_FOR, VOTING_MEMBERS } from './facts.ts'
 import { all, among, answer, answeredBy, atLeast, atMost, choice, count, duration, fails, holds, lessThan, share, yesNo } from './helpers.ts'
-import { HOW_THEY_ARE_PAID, howDuesArePaid, isWritten, kindsOf, onceIn, saidOnce, saysNoWay, takesAsking, waysBesides, waysFrom, WAYS_ASKED, waysSaid } from './paying-dues.ts'
+import { duesSaid, HOW_THEY_ARE_PAID, howDuesArePaid, isWritten, kindsOf, onceIn, saidOnce, saysNoWay, takesAsking, waysBesides, waysFrom, WAYS_ASKED, whatDuesAre, YEAR_ASKED } from './paying-dues.ts'
 import { days as daysTerm, either, listOf, numberOf, sum, words } from './terms.ts'
 
 /**
@@ -760,12 +760,12 @@ const COMMITTEE_LIST: Starter = asked({
   },
 })
 
-// Dues: how they can be paid, when they are collected, when a newcomer’s are due, and what a newcomer pays.
+// Dues: what they are, how they can be paid, when they are collected, when a newcomer’s are due, and what a newcomer pays.
 const DUES: Starter = asked({
   id: COLLECTING,
   stage: 'running',
   title: 'Collecting the dues',
-  description: 'How dues can be paid, once a year or in parts, when they are collected, how long a newcomer has before theirs are due, what someone joining late in the season pays, and who keeps the record of who has paid.',
+  description: 'What the dues are, how they can be paid, once a year or in parts, when they are collected, how long a newcomer has before theirs are due, what someone joining late in the season pays, and who keeps the record of who has paid.',
   topic: 'money',
   chapter: 'Dues',
   // Where the documents say already whose it is, what they say stays.
@@ -773,12 +773,13 @@ const DUES: Starter = asked({
   // Written since: documents from before have all of the rest, and one where nobody can read the month has none.
   besides: [HOW_THEY_ARE_PAID],
   questions: [
+    YEAR_ASKED,
     ...WAYS_ASKED,
     { id: 'grace', kind: 'number', label: 'How long after joining are a newcomer’s dues due?', unit: 'days', min: 1, max: 180, value: 30 },
     { id: 'season', kind: 'text', label: 'Joining when does a newcomer pay full dues, rather than half?', value: 'between March and September', when: { question: 'ways', is: ['yearly'] } },
     { ...WHO_KEEPS_IT, label: 'Who collects the dues, and keeps the record of who has paid?', note: `${WHO_KEEPS_IT.note} Where your documents say whose the record is already, what they say stays.` },
   ],
-  reads: waysSaid,
+  reads: duesSaid,
   has: (handbook) => ({ ways: waysBesides(handbook) }),
   lacks: saysNoWay,
   settles: saidOnce,
@@ -814,6 +815,7 @@ const DUES: Starter = asked({
       ],
       policies: [
         recordOfDues(answers.text(WHO_KEEPS_IT.id)),
+        ...whatDuesAre(answers, known),
         ...(isWritten(ways, known) ? [howDuesArePaid(ways)] : []),
         permission(
           { id: 'collecting-dues', title: 'Collecting dues', topic: 'money', purpose: parts ? 'Dues come in when everybody expects them, and nobody is asked for a part before its month.' : 'Dues come in at the start of the season, when memberships are renewed.', subject: 'A member’s dues', verb: 'are', action: 'collected as they should be' },

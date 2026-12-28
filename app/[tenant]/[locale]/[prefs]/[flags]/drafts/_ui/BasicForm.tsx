@@ -73,7 +73,7 @@ function WhoseField({ name, label, who, question: { tint, offers = [], note, val
 type Amount = Extract<Question, { kind: 'number' }>
 
 /** What the parts of an amount come to, beside the amount of one: as it is answered, and as it is typed. Its line is there whatever it says, so nothing under it moves. */
-function ComesTo({ of: { whole }, parts, typed, currency }: { of: NonNullable<Amount['comesTo']>; parts: number; typed: string | number; currency: string }) {
+function ComesTo({ whole, parts, typed, currency }: { whole?: number; parts: number; typed: string | number; currency: string }) {
   const money = (value: number) => moneyInEnglish(value, currency)
   const one = typeof typed === 'number' ? typed : readNumber(typed)
   const said = () => {
@@ -93,7 +93,7 @@ function ComesTo({ of: { whole }, parts, typed, currency }: { of: NonNullable<Am
   )
 }
 
-function Answer({ question, currency, who, answered, parts, onPick }: { question: Question; currency: string; who?: Who; /** What it is answered now, where somebody has since the page came. */ answered?: string | string[]; /** How many parts it is one of, where it is one. */ parts?: number; onPick: (value: string | string[]) => void }) {
+function Answer({ question, currency, who, answered, parts, whole, isYear, onPick }: { question: Question; currency: string; who?: Who; /** What it is answered now, where somebody has since the page came. */ answered?: string | string[]; /** How many parts it is one of, where it is one. */ parts?: number; /** What they are parts of, where that is known. */ whole?: number; /** Whether another is a part of what it says. */ isYear?: boolean; onPick: (value: string | string[]) => void }) {
   const name = `answers.${question.id}`
   const { note } = question
   // One asked since the group last answered says so.
@@ -180,7 +180,7 @@ function Answer({ question, currency, who, answered, parts, onPick }: { question
           note={
             question.comesTo && parts !== undefined ? (
               <>
-                {note} <ComesTo of={question.comesTo} parts={parts} typed={typeof answered === 'string' ? answered : question.value} currency={currency} />
+                {note} <ComesTo whole={whole} parts={parts} typed={typeof answered === 'string' ? answered : question.value} currency={currency} />
               </>
             ) : (
               note
@@ -190,7 +190,7 @@ function Answer({ question, currency, who, answered, parts, onPick }: { question
           chars={question.money ? 9 : 6}
           suffix={question.money ? currency : question.unit}
           defaultValue={question.value}
-          onType={question.comesTo && onPick}
+          onType={question.comesTo || isYear ? onPick : undefined}
         />
       )
     case 'text':
@@ -252,6 +252,11 @@ export function BasicForm({
   const asked = questions.filter((question) => isAsked(questions, question, ({ id, kind, value }) => picked[id] ?? (kind === 'choice' || kind === 'several' ? value : undefined)))
   const standard = (some: readonly Question[]) => some.some((question) => question.kind === 'choice' && question.options.some((option) => option.standard))
   const now = (id: string) => (typeof picked[id] === 'string' ? picked[id] : undefined)
+  // Of what the year is said to be on this page, once somebody types it.
+  const wholeOf = ({ whole, year }: NonNullable<Amount['comesTo']>) => {
+    const typed = year === undefined ? undefined : now(year)
+    return typed === undefined ? whole : readNumber(typed) || undefined
+  }
   const show = (question: Question) => (
     <Answer
       key={question.id}
@@ -260,6 +265,8 @@ export function BasicForm({
       who={who}
       answered={picked[question.id]}
       parts={question.kind === 'number' && question.comesTo ? partsOf(questions, question.comesTo, now) : undefined}
+      whole={question.kind === 'number' && question.comesTo ? wholeOf(question.comesTo) : undefined}
+      isYear={questions.some((other) => other.kind === 'number' && other.comesTo?.year === question.id)}
       onPick={(value) => setPicked((before) => ({ ...before, [question.id]: value }))}
     />
   )

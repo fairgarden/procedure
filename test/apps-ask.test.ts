@@ -36,6 +36,7 @@ const ASKED: Record<'id' | 'members' | 'delivery', Record<string, Id | [item: Id
     'membership/contribution': 'each-members-share',
     'membership/monthly-contribution': 'each-members-share',
     'membership/member-list': 'peoples-details',
+    'membership/dues': ['collecting-the-dues', { 'a-year': '20' }],
     'membership/dues-keeping': 'collecting-the-dues',
     'membership/dues-payment': 'collecting-the-dues',
     'membership/dues-collection': 'collecting-the-dues',
@@ -60,7 +61,6 @@ const WORKED_OUT: Record<string, string> = {
 
 /** What an app reads where there is some, with no item of its own: each with why. */
 const UNASKED: Record<string, string> = {
-  'membership/dues': 'What a year’s dues come to: so far only in the longer example of good standing in the library, to change there.',
   'membership/dues-relief': 'Whether somebody can pay less is asked with good standing, and is a policy of its own only in the longer example in the library.',
   'membership/renewal': 'When an agreement with a member is renewed: only for one written to end, as a garden’s with its land trust is.',
   'documents/membership-list': 'Shown with the privacy policy where an organization wrote one.',

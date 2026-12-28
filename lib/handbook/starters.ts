@@ -45,7 +45,7 @@ export interface Written {
 }
 
 /** What a group has said already, for what is written to agree with. */
-export type Known = Pick<Handbook, 'policies' | 'answers'> & Partial<Pick<Handbook, 'bylaws' | 'procedures'>>
+export type Known = Pick<Handbook, 'policies' | 'answers'> & Partial<Pick<Handbook, 'bylaws' | 'procedures' | 'written'>>
 
 /**
  * What other groups have written, to start from: a procedure and the policies
