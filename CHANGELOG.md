@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.1.0-alpha.11
+
 ## 0.1.0-alpha.10
 
 - *Writing to people* is a new item on the checklist: which services may have an email or a letter sent to somebody, what goes by certified mail, and who reads what people write back. The id service asks `accounts.fairgarden.org/policies/writing` each time something is to be sent ([#27](https://github.com/fairgarden/procedure/pull/27))
