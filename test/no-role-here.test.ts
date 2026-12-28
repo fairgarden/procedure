@@ -34,7 +34,7 @@ describe('an organization that leaves something to somebody who is no position a
   it('has a policy that is built, and an officer still welcomes whoever asks to join, and changes what an app goes by', async () => {
     const handbook = whole()
     answer(handbook, 'looking-over-applicants', { who: 'our greeter' })
-    answer(handbook, 'looking-after-our-apps', { members: 'our webmaster', id: 'our webmaster', procedure: 'our webmaster', another: 'our webmaster' })
+    answer(handbook, 'looking-after-our-apps', { members: 'our webmaster', id: 'our webmaster', procedure: 'our webmaster', delivery: 'our webmaster', another: 'our webmaster' })
     // Neither is a role of theirs.
     const policies = policiesOf(handbook)
     for (const id of ['who-looks-over-an-applicant', 'who-looks-after-each-app']) expect((policies[id] as ChoicePolicy).outcomes.map(({ authority }) => authority)).toEqual([undefined])

@@ -147,7 +147,7 @@ export const Fact = z.discriminatedUnion('type', [
     type: z.literal('choice'),
     /** "the kind of event". */
     label: line(),
-    /** "a public event", "a private party". */
+    /** "a public event", "a private gathering". */
     choices: z.array(z.object({ id: Id, label: line() })).max(30),
     help: line(400).optional(),
   }),

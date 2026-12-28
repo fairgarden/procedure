@@ -39,7 +39,7 @@ const ALSO: Record<string, string> = {
   donor: 'gift', donation: 'gift', restricted: 'given', endowment: 'given', reserve: 'aside', savings: 'aside', procurement: 'buying', bid: 'buying', quote: 'buying', lease: 'contract', agreement: 'contract',
   logo: 'name', brand: 'name', weather: 'calling', snow: 'calling', cancel: 'calling', accessibility: 'part', disability: 'part', accommodation: 'part', interpreter: 'part', ban: 'away', banned: 'away', mileage: 'traveling', travel: 'traveling', car: 'driving', review: 'looking',
   fundraiser: 'raising', fundraising: 'raising', raffle: 'raising', auction: 'raising', credit: 'card', debit: 'card', chatgpt: 'ai', artificial: 'ai', claude: 'ai', chatbot: 'ai',
-  assessment: 'late', arrears: 'late', overdue: 'late', delinquent: 'late', renovation: 'changing', remodel: 'changing', alteration: 'changing', sublet: 'renting', tenant: 'renting', airbnb: 'renting', tow: 'parking', towing: 'parking', adoption: 'animal', foster: 'animal', pet: 'animal', dog: 'animal', cat: 'animal', euthanasia: 'suffering',
+  assessment: 'late', arrears: 'late', overdue: 'late', delinquent: 'late', renovation: 'changing', remodel: 'changing', alteration: 'changing', sublet: 'leasing', tenant: 'leasing', airbnb: 'leasing', rent: 'leasing', rental: 'leasing', tow: 'parking', towing: 'parking', adoption: 'animal', foster: 'animal', pet: 'animal', dog: 'animal', cat: 'animal', euthanasia: 'suffering',
 }
 
 /** Enough of a word to know it by in another form: "elected", "election" and "electing" are all "elect". */

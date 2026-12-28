@@ -49,7 +49,7 @@ const RESTRICTED: Starter = asked({
               facts: [yesNo('spent-on-what-it-is-for', 'it is for what it was given for', 'it is for something else'), yesNo('giver-agreed-in-writing', 'whoever gave it agreed in writing to something else', 'whoever gave it has not agreed to anything else')],
               met: { 'spent-on-what-it-is-for': true, 'giver-agreed-in-writing': false },
               yes: [{ id: 'they-agreed', title: 'The roof was fixed already, and they agreed to new windows', facts: { 'spent-on-what-it-is-for': false, 'giver-agreed-in-writing': true } }],
-              no: [{ id: 'the-rent', title: 'The roof money, for a late rent', facts: { 'spent-on-what-it-is-for': false } }],
+              no: [{ id: 'another-bill', title: 'The roof money, for a late electric bill', facts: { 'spent-on-what-it-is-for': false } }],
             },
           ],
           { id: 'the-roof', title: 'Money for the roof, spent on the roof' }
@@ -259,7 +259,7 @@ const RESERVE: Starter = asked({
         permission(
           { id: 'using-the-reserve', title: 'Using what is set aside', topic: 'money', purpose: 'It is for what nobody could see coming, not for what nobody budgeted for.', notes: 'The group sets aside {reserve-months} of what it costs to run it.', terms: [words('reserve-months', 'How much is set aside', months(kept))], subject: 'Money that is set aside', action: 'be used' },
           [
-            must('unforeseen', ['could-not-be-seen-coming', 'it is for something nobody could see coming, or that cannot be put off', 'it could have been in the budget'], 'It is for something nobody could see coming, or that cannot be put off.', ['a-party', 'A bigger party than last year']),
+            must('unforeseen', ['could-not-be-seen-coming', 'it is for something nobody could see coming, or that cannot be put off', 'it could have been in the budget'], 'It is for something nobody could see coming, or that cannot be put off.', ['a-bigger-fair', 'A bigger fair than last year']),
             must('agreed', ['reserve-use-agreed', `${agrees} agreed to it`.replace(',  ', ', '), 'nobody has agreed to it'], `${capitalize(agrees)} agree to it first.`.replace('committee agree', 'committee agrees'), ['by-the-treasurer', 'Moved by the treasurer, and mentioned after']),
             noMoreThan('put-back', duration('months-to-put-back', 'the time until it is put back', 'months'), back, `There is a plan to put it back within ${months(back)}.`, ['too-slow', 'A month later than that']),
           ],
@@ -350,9 +350,9 @@ const PRIVACY: Starter = asked({
 })
 
 /** What somebody's account is given away of, whatever they agree to. */
-const SHARED = { any: 'Whatever it asks for', basics: ['The name they go by and an email address, unless the service is our own', 'Somebody else’s never has their legal name, nor where they live.'], ours: 'Nothing, unless the service is our own' } satisfies Record<string, string | [string, string]>
+const SHARED = { any: 'Whatever it asks for', 'but-home': 'Whatever it asks for, but where they live only to our own', basics: ['The name they go by and an email address, unless the service is our own', 'Somebody else’s never has their legal name, nor where they live.'], ours: 'Nothing, unless the service is our own' } satisfies Record<string, string | [string, string]>
 /** The name somebody goes by comes with their profile. Their legal name is a detail of its own. */
-const DETAILS = { email: 'their email address', profile: 'the name they go by', 'legal-name': 'their legal name', phone: 'their phone number', address: 'where they get mail', residence: 'where they live', membership: 'their membership' }
+const DETAILS = { email: 'their email address', profile: 'the name they go by', 'legal-name': 'their legal name', phone: 'their phone number', address: 'where they get mail', residence: 'where they live', membership: 'their membership', another: 'something else' }
 
 const PERSON_ASKED: [id: string, label: string, negative: string] = ['person-asked', 'whoever it is about asked for it', 'whoever it is about has not asked for it']
 
@@ -411,7 +411,15 @@ const SITE_ACCOUNTS: Starter = asked({
             ...(shared === 'any'
               ? []
               : [
-                  shared === 'ours'
+                  shared === 'but-home'
+                    ? {
+                        requirement: { id: 'where-they-live', condition: { match: 'any' as const, tests: [{ fact: 'which-detail', among: ['residence'], not: true }, holds('service-is-ours')] }, reason: 'Only a service of our own is told where somebody lives.' },
+                        facts: [which, yesNo('service-is-ours', 'the service is one of our own', 'somebody else runs the service')],
+                        met: { 'which-detail': 'email', 'service-is-ours': false },
+                        yes: [{ id: 'our-own', title: 'Where they live, for our own events', facts: { 'which-detail': 'residence', 'service-is-ours': true } }],
+                        no: [{ id: 'where-they-live', title: 'Where they live, for somebody else’s app', facts: { 'which-detail': 'residence' } }],
+                      }
+                    : shared === 'ours'
                     ? must('is-ours', ['service-is-ours', 'the service is one of our own', 'somebody else runs the service'], 'The service is one of our own.', ['a-game', 'A game that signs people in with us'])
                     : {
                         requirement: { id: 'no-more-than-it-needs', condition: { match: 'any' as const, tests: [among('which-detail', 'email', 'profile'), holds('service-is-ours')] }, reason: 'Somebody else’s service is given the name they go by and an email address, and nothing more.' },
@@ -753,7 +761,7 @@ const NAME: Starter = asked({
           [
             must('agreed', ['name-use-agreed', `${approves} said yes to it`, 'nobody has said yes to it'], `It takes a yes from ${approves}.`, ['found-out-after', 'Found out about after it was printed']),
             mustNot('no-side', ['for-a-candidate', 'it is for or against somebody running for office', 'it takes no side in an election'], 'It is never for or against somebody running for office.', ['a-campaign', 'A candidate’s flyer']),
-            answers.choice('sold') === 'no' ? mustNot('not-sold', ['name-on-something-sold', 'it is on something that is sold', 'it is on nothing that is sold'], 'It does not go on anything that is sold.', ['a-mug', 'Mugs, for sale']) : must('comes-to-us', ['money-comes-to-the-group', 'any money it makes comes to the group', 'somebody else keeps what it makes'], 'Any money it makes comes to the group.', ['their-own-shop', 'T-shirts somebody sells for themselves']),
+            answers.choice('sold') === 'no' ? mustNot('not-sold', ['name-on-something-sold', 'it is on something that is sold', 'it is on nothing that is sold'], 'It does not go on anything that is sold.', ['a-mug', 'Mugs that are sold']) : must('comes-to-us', ['money-comes-to-the-group', 'any money it makes comes to the group', 'somebody else keeps what it makes'], 'Any money it makes comes to the group.', ['their-own-shop', 'T-shirts somebody sells for themselves']),
           ],
           { id: 'a-joint-poster', title: 'A poster with the library, for an event of both' }
         ),
@@ -901,7 +909,7 @@ const FUNDRAISER: Starter = asked({
   id: 'a-fundraiser',
   stage: 'running',
   title: 'Raising money',
-  description: 'Bake sales, auctions, raffles and appeals: who agrees to one, how the cash is counted, and what people are told it is for.',
+  description: 'Car washes, auctions, raffles and appeals: who agrees to one, how the cash is counted, and what people are told it is for.',
   topic: 'money',
   chapter: 'Money',
   questions: [
@@ -932,7 +940,7 @@ const FUNDRAISER: Starter = asked({
             ...(takes.includes('license') ? [must('licensed', ['fundraiser-licensed', 'it has whatever license it needs, or needs none', 'it needs a license it does not have'], 'It has whatever license it needs. A raffle often needs one.', ['a-raffle', 'A raffle with no license'])] : []),
             ...(takes.includes('keeps') ? [mustNot('all-of-it', ['fundraiser-has-a-share', 'somebody is paid a share of what is raised', 'nobody is paid a share of what is raised'], 'Nobody is paid a share of what is raised.', ['ten-percent', 'Somebody who asks for a tenth of it'])] : []),
           ],
-          { id: 'a-bake-sale', title: 'A bake sale that was agreed to' }
+          { id: 'a-car-wash', title: 'A car wash that was agreed to' }
         ),
       ],
     }

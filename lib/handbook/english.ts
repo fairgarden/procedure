@@ -318,7 +318,7 @@ const quantityTo = (to: Quantity, fact: Fact | undefined, policy: Policy, option
   return `${share} ${wholeOf(share, subjectOf(policy, to.share.of))}`
 }
 
-/** What a test asks, with the verb: "is at least 18 years", "is a public event or a private party". */
+/** What a test asks, with the verb: "is at least 18 years", "is a public event or a private gathering". */
 const predicate = (test: Test, policy: Policy, options: EnglishOptions, verb: 'is' | 'must be'): string => {
   const fact = findFact(policy, test.fact)
   if ('among' in test) {

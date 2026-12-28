@@ -1258,7 +1258,7 @@ problem-dues-collected-otherwise = It goes by other ways or months to pay than �
 problem-dues-collected-again = Answer “Collecting the dues” again, and it goes by those.
 problem-dues-collected-own = Change one of the two, so that both say the same.
 problem-dues-whole-to-vote = It asks for all of this year’s dues, though they can be paid in parts: whoever pays that way could not vote until the last one is paid.
-# { $what } is what belongs to a federation: “a club”.
+# { $what } is what belongs to a federation: “a garden”.
 problem-dues-whole-to-vote-sent = It asks for all of this year’s dues, though they can be paid in parts: nobody sent by { $what } that pays that way could vote until the last one is paid.
 problem-dues-whole-to-stand = It asks for all of this year’s dues, though they can be paid in parts: whoever pays that way is not in good standing until the last one is paid.
 problem-dues-whole-to-stand-sent = It asks for all of this year’s dues, though they can be paid in parts: nobody sent by { $what } that pays that way is in good standing until the last one is paid.

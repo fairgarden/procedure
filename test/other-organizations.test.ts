@@ -17,7 +17,7 @@ import { adoptable, ALLOWED_ADVICE, answering, variations, type Given } from './
 import './handbook/fixtures.ts'
 
 /**
- * A non-profit is not always a club of people. One supports another, which
+ * A non-profit is not always an association of people. One supports another, which
  * appoints its board; one is a federation of others; and one has nobody but
  * its directors. What each is asked, and what comes of it.
  */
@@ -51,7 +51,7 @@ it('is kept as files, and read back as it was', () => {
 describe('who has a vote', () => {
   it('is the bylaws’ to say, however it is changed', () => {
     const handbook = say(first({ votes: 'members' }), 'changing-the-bylaws', { agrees: 'yes', 'agrees-who': TRUST })
-    for (const change of [{ board: 'Gardener' }, { executive: 'Gardener' }, { boardRun: true }, { sends: { one: 'club', many: 'clubs' } }, { member: { one: 'owner', many: 'owners' } }, { officersApart: true }] as Partial<Handbook['organization']>[]) {
+    for (const change of [{ board: 'Gardener' }, { executive: 'Gardener' }, { boardRun: true }, { sends: { one: 'garden', many: 'gardens' } }, { member: { one: 'owner', many: 'owners' } }, { officersApart: true }] as Partial<Handbook['organization']>[]) {
       const after = structuredClone(handbook)
       Object.assign(after.organization, change)
       const touched = touchedBy(handbook, after)
@@ -163,11 +163,11 @@ describe('what the group changed by hand', () => {
     const about = handbook.policies['name-and-purpose']
     if (about.kind !== 'statement') throw new Error('It is words')
     about.text += '\n\nIt was founded in 1987.'
-    say(handbook, 'who-belongs', { votes: 'delegates', organizations: 'clubs' })
+    say(handbook, 'who-belongs', { votes: 'delegates', organizations: 'gardens' })
     expect(said(handbook, 'name-and-purpose')).toContain('It was founded in 1987.')
-    // What nobody touched is said of the clubs; and it is the other that is listed, and no more.
-    expect(said(handbook, 'leaving')).toContain('club')
-    expect(handbook.inconsistencies?.find(({ id }) => id === 'what-an-organization-does-itself')).toMatchObject({ title: 'What a club does itself', says: 'The group changed it itself, so it was not written again: “Name and purpose”.' })
+    // What nobody touched is said of the gardens; and it is the other that is listed, and no more.
+    expect(said(handbook, 'leaving')).toContain('garden')
+    expect(handbook.inconsistencies?.find(({ id }) => id === 'what-an-organization-does-itself')).toMatchObject({ title: 'What a garden does itself', says: 'The group changed it itself, so it was not written again: “Name and purpose”.' })
     // Another name for them is no reason to write over it either.
     say(handbook, 'who-belongs', { votes: 'delegates', organizations: 'chapters' })
     expect(said(handbook, 'name-and-purpose')).toContain('It was founded in 1987.')
@@ -185,7 +185,7 @@ describe('what the group changed by hand', () => {
     // For short: what the bylaws have it called is as it was.
     handbook.organization.name = 'Oak Fund'
     expect(asked()).toMatchObject({ value: 'Harbor Fund' })
-    say(handbook, 'who-belongs', { votes: 'delegates', organizations: 'clubs' })
+    say(handbook, 'who-belongs', { votes: 'delegates', organizations: 'gardens' })
     for (const id of gone) expect(handbook.policies).not.toHaveProperty(id)
     expect(handbook.organization.name).toBe('Oak Fund')
     expect(said(handbook, 'name-and-purpose')).toContain('is called Harbor Fund')
@@ -230,7 +230,7 @@ describe('what the group changed by hand', () => {
     const handbook = say(first({ votes: 'members' }), 'good-standing', {})
     handbook.policies['member-in-good-standing'].notes = 'Ours.'
     const was = said(handbook, 'member-in-good-standing')
-    say(say(handbook, 'who-belongs', { votes: 'delegates', organizations: 'clubs' }), 'who-belongs', { votes: 'members' })
+    say(say(handbook, 'who-belongs', { votes: 'delegates', organizations: 'gardens' }), 'who-belongs', { votes: 'members' })
     expect(said(handbook, 'member-in-good-standing')).toBe(was)
   })
 
@@ -251,11 +251,11 @@ describe('what the group changed by hand', () => {
   it('stays in the policies and procedures, once it was moved there', () => {
     const handbook = say(first({ votes: 'members' }), 'membership-ends', {})
     placePolicy(handbook, 'leaving', { place: 'pnp', chapter: addChapter(handbook, 'How we part').id })
-    for (const change of [() => say(handbook, 'who-belongs', { votes: 'delegates', organizations: 'clubs' }), () => say(handbook, 'membership-ends', {})]) {
+    for (const change of [() => say(handbook, 'who-belongs', { votes: 'delegates', organizations: 'gardens' }), () => say(handbook, 'membership-ends', {})]) {
       change()
       expect(problemsIn(handbook).filter(({ level }) => level === 'error')).toEqual([])
       expect(handbook.pnp.chapters.find(({ title }) => title === 'How we part')?.policies).toEqual(['leaving'])
-      expect(said(handbook, 'leaving')).toContain('club')
+      expect(said(handbook, 'leaving')).toContain('garden')
     }
     // It is written down, wherever that is.
     removePolicy(handbook, 'ending-a-membership')
@@ -523,52 +523,52 @@ describe('an organization that comes to an end', () => {
 })
 
 describe('a federation', () => {
-  const clubs = first({ votes: 'delegates', organizations: 'Our Member Clubs', be: 'it is a club in the county' })
+  const gardens = first({ votes: 'delegates', organizations: 'Our Member Gardens', be: 'it is a garden in the county' })
 
   it('is of organizations, each of which sends delegates', async () => {
-    expect(clubs.organization).toMatchObject({ sends: { one: 'club', many: 'clubs' }, member: { one: 'delegate', many: 'delegates' } })
-    expect(HandbookSchema.safeParse(clubs).success).toBe(true)
-    expect(said(clubs, 'joining-as-an-organization')).toContain('A club may join only if all of these are true')
-    expect(said(clubs, 'sending-delegates')).toContain('Each club sends 2 delegates.')
-    expect(said(clubs, 'becoming-a-member')).toContain('a club that belongs here has named them to the secretary in writing')
+    expect(gardens.organization).toMatchObject({ sends: { one: 'garden', many: 'gardens' }, member: { one: 'delegate', many: 'delegates' } })
+    expect(HandbookSchema.safeParse(gardens).success).toBe(true)
+    expect(said(gardens, 'joining-as-an-organization')).toContain('A garden may join only if all of these are true')
+    expect(said(gardens, 'sending-delegates')).toContain('Each garden sends 2 delegates.')
+    expect(said(gardens, 'becoming-a-member')).toContain('a garden that belongs here has named them to the secretary in writing')
     // A delegate pays nothing: whoever sent them does.
-    expect(said(clubs, 'member-in-good-standing')).toContain('the club that sent the delegate has paid')
-    await adoptable(clubs, 'clubs')
+    expect(said(gardens, 'member-in-good-standing')).toContain('the garden that sent the delegate has paid')
+    await adoptable(gardens, 'gardens')
     const plain = first({ votes: 'delegates', sends: 'size', per: '100', 'most-delegates': '4', 'joining-organizations': 'anyone' })
     expect(said(plain, 'sending-delegates')).toContain('Each organization sends one delegate for every 100 people who belong to it, and at least one, but no more than 4 delegates')
     expect(said(plain, 'joining-as-an-organization')).toContain('Any organization that asks may join')
     await adoptable(plain, 'organizations')
   })
 
-  it('has clubs that leave, rather than delegates', async () => {
-    const handbook = structuredClone(clubs)
+  it('has gardens that leave, rather than delegates', async () => {
+    const handbook = structuredClone(gardens)
     const item = itemIn(handbook, 'membership-ends')!
-    expect(item.title).toBe('When a club leaves')
-    expect(questionsIn(handbook, item.form!).map(({ label }) => label)).toContain('Is the club offered a hearing first?')
+    expect(item.title).toBe('When a garden leaves')
+    expect(questionsIn(handbook, item.form!).map(({ label }) => label)).toContain('Is the garden offered a hearing first?')
     say(handbook, 'membership-ends', {})
-    expect(said(handbook, 'ending-a-membership')).toContain('The delegates may end a club’s membership')
-    expect(said(handbook, 'leaving')).toContain('A club is still part of the group only if')
-    await adoptable(handbook, 'a club leaving')
+    expect(said(handbook, 'ending-a-membership')).toContain('The delegates may end a garden’s membership')
+    expect(said(handbook, 'leaving')).toContain('A garden is still part of the group only if')
+    await adoptable(handbook, 'a garden leaving')
   })
 
   it('holds whatever is answered, and says nothing the way another group would', async () => {
     for (const id of ['who-belongs', 'good-standing', 'membership-ends']) {
-      const { questions } = itemIn(clubs, id)!.form!
+      const { questions } = itemIn(gardens, id)!.form!
       for (const question of questions) {
         // Who votes is what makes it a federation.
         if (question.id === 'votes') continue
         for (const value of variations(question)) {
-          const handbook = say(structuredClone(clubs), id, { [question.id]: value })
+          const handbook = say(structuredClone(gardens), id, { [question.id]: value })
           await adoptable(handbook, `${id}.${question.id} = ${JSON.stringify(value)}`, new Set([...ALLOWED_ADVICE, 'who-is-nobody']))
           expect(updatesIn(handbook), `${id}.${question.id}`).toEqual([])
         }
       }
     }
-    expect(JSON.stringify(Object.values(clubs.policies).map(({ id }) => said(clubs, id)))).not.toMatch(/\bmembers?\b/i)
+    expect(JSON.stringify(Object.values(gardens.policies).map(({ id }) => said(gardens, id)))).not.toMatch(/\bmembers?\b/i)
   }, 180_000)
 
   it('is a group of people again, when that is what it says, and the other way around', () => {
-    const handbook = say(structuredClone(clubs), 'who-belongs', { votes: 'members' })
+    const handbook = say(structuredClone(gardens), 'who-belongs', { votes: 'members' })
     expect(handbook.organization).not.toHaveProperty('sends')
     expect(handbook.policies).not.toHaveProperty('sending-delegates')
     expect(said(handbook, 'member-in-good-standing')).toContain('the member has paid')

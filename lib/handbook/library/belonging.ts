@@ -146,7 +146,7 @@ const ORGANIZATIONS: Starter = asked({
   id: 'organizations-as-members',
   stage: 'bylaws',
   title: 'Organizations as members',
-  description: 'How a school, a club or another group joins as a member through its representatives, and how one can be sponsored instead, and what that gives it.',
+  description: 'How a school, a congregation or another group joins as a member through its representatives, and how one can be sponsored instead, and what that gives it.',
   topic: 'membership',
   chapter: 'Membership',
   questions: [
@@ -165,7 +165,7 @@ const ORGANIZATIONS: Starter = asked({
       procedures: [],
       policies: [
         permission(
-          { id: 'an-organization-joining', title: 'An organization joining', topic: 'membership', purpose: 'A school or a club can belong, with people who answer for it.', subject: 'An organization', action: 'join as a member for the season' },
+          { id: 'an-organization-joining', title: 'An organization joining', topic: 'membership', purpose: 'A school or a congregation can belong, with people who answer for it.', subject: 'An organization', action: 'join as a member for the season' },
           [
             {
               requirement: {
@@ -260,7 +260,7 @@ const ORGANIZATIONS: Starter = asked({
                     no: [{ id: 'nothing-given', title: 'Nothing given this year', facts: { 'contribution-accepted': false } }],
                   },
                 ],
-                { id: 'club', title: 'A youth club, in touch all season' }
+                { id: 'youth-group', title: 'A youth group, in touch all season' }
               ),
               statement(
                 'what-sponsorship-gives',

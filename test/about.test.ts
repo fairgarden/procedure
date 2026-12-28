@@ -82,7 +82,7 @@ describe('what a group does', () => {
     // One nobody asked what it does has what everybody had.
     expect(about(emptyHandbook(), 'sharing-a-resource', 'what')).toBe('a plot')
 
-    const GROWING = /\b(garden(s|ing|ers?)?|plots?|(shared|raised|every|the) beds?|compost|weeding|harvest|plant sale|seeds?)\b/i
+    const GROWING = /\b(garden(s|ing|ers?)?|plots?|(shared|raised|every|the) beds?|compost|weeding|harvest|seed swap|seeds?)\b/i
     const said = (value: unknown): string[] => (typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.entries(value).flatMap(([key, inside]) => (key === 'examples' || key === 'id' ? [] : said(inside))) : [])
     const left: Record<string, string[]> = {}
     for (const starter of STARTERS.filter(({ id, questions, replaces }) => questions && !replaces && starterIsFor(other, id))) {

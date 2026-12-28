@@ -49,7 +49,7 @@ const dir = mkdtempSync(path.join(tmpdir(), 'fg-deliveries-'))
 const repositoryWith = async (rule: string) => {
   const root = path.join(dir, String(Math.random()).slice(2))
   mkdirSync(path.join(root, 'policies'), { recursive: true })
-  writeFileSync(path.join(root, 'policies', 'own.rego'), `package club.own\n\nimport rego.v1\n\n# METADATA\n# entrypoint: true\ndecision := {"allow": ${rule}}\n`)
+  writeFileSync(path.join(root, 'policies', 'own.rego'), `package garden.own\n\nimport rego.v1\n\n# METADATA\n# entrypoint: true\ndecision := {"allow": ${rule}}\n`)
   const out = path.join(root, 'policies.tar.gz')
   await buildBundle({ layers: [{ role: 'organization', path: 'policies', dir: path.join(root, 'policies') }], out })
   return new Uint8Array(readFileSync(out))
@@ -93,7 +93,7 @@ beforeAll(async () => {
     asked.push(request.url)
     if (request.url === `${MEMBERS}/api/v1alpha1/policydeliveries`) {
       if (down) throw new Error('nobody answers')
-      return receivePolicy(request, { tenant: TENANT, audience: MEMBERS, issuer: site.url, only: ['club/own'], store, deployed: () => deployed })
+      return receivePolicy(request, { tenant: TENANT, audience: MEMBERS, issuer: site.url, only: ['garden/own'], store, deployed: () => deployed })
     }
     if (request.url === `${site.url}/api/v1alpha1/policybundles`) return on.deliveries.serveBundle(at(request, TENANT), SEGMENT)
     if (request.url === `${site.url}/auth/jwks`) return Response.json({ keys: await publishedKeys(TENANT) })
@@ -143,7 +143,7 @@ describe('telling the services what is in force', () => {
     // Its own rules, and the organization's documents among them, answered by itself.
     const offline = (async () => Promise.reject(new Error('offline'))) as typeof fetch
     const source = await deliveredPolicies({ store, deployed: () => deployed, fetch: offline }).sourceFor({ tenant: TENANT, issuer: site.url, audience: MEMBERS })
-    const own = createPolicy<{ decision: { input: unknown; result: { allow: boolean } } }>({ package: 'club/own', source, builtIn: { decision: () => ({ allow: false }) } })
+    const own = createPolicy<{ decision: { input: unknown; result: { allow: boolean } } }>({ package: 'garden/own', source, builtIn: { decision: () => ({ allow: false }) } })
     expect(await own.decide('decision', {})).toMatchObject({ allow: true })
     expect(await says()).toContain('package handbook["oak-street-garden"].policies["borrowing-tools"]')
   }, 60_000)
@@ -244,7 +244,7 @@ describe('telling the services what is in force', () => {
   it('builds the policy for nobody but a service it has told', async () => {
     const form = new FormData()
     form.set('deployed', new Blob([deployed as Uint8Array<ArrayBuffer>]))
-    form.append('only', 'club/own')
+    form.append('only', 'garden/own')
     const asking = (headers: Record<string, string>) => new Request(`${site.url}/api/v1alpha1/policybundles`, { method: 'POST', body: form, headers })
     for (const headers of [{}, { authorization: 'Bearer nothing' }]) expect((await on.deliveries.serveBundle(at(asking(headers as Record<string, string>), TENANT), SEGMENT)).status).toBe(401)
   })

@@ -14,6 +14,21 @@ examples hold, reviewed, adopted, and asked. Policies are checked three ways
 against each other: the compiled WebAssembly, `opa test` on the Rego, and a
 small reading of the model kept only in the tests.
 
+The other services ask the documents things, so each one's standards need an
+item on the checklist whose texts answer them: `test/apps-ask.test.ts` has the
+list, and why each that has none has none. Where the services are beside this
+one, as in the distribution, it reads what they ask in their own code too.
+
+Two of them test with an organization's documents, `examples/privacy` in id and
+`examples/admission` in members. Both are written from the checklist, by
+`test/helpers/examples.ts`, and `test/examples.test.ts` compares them with what
+is written today. After a text or the compiler has changed, this writes them
+again, to commit there:
+
+```bash
+UPDATE_EXAMPLES=1 pnpm exec vitest run test/examples.test.ts
+```
+
 The browser tests run a production build, sign in with `e2e/mock-id.ts`, an
 oidc-provider standing in for the id service, and write a group's documents
 from nothing.

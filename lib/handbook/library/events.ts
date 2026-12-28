@@ -88,7 +88,7 @@ const EVENTS: Starter = asked({
                     requirement: { id: 'joint', condition: all(holds('joint-effort')), reason: 'It is a joint effort of the members, and nobody’s own.' },
                     facts: [yesNo('joint-effort', 'it is a joint effort of the members', 'it is one member’s own')],
                     met: { 'joint-effort': true },
-                    no: [{ id: 'one-members-party', title: 'One member’s birthday party', facts: { 'joint-effort': false } }],
+                    no: [{ id: 'one-members-birthday', title: 'One member’s birthday', facts: { 'joint-effort': false } }],
                   },
                 ]
               : []),
@@ -115,7 +115,7 @@ const EVENTS: Starter = asked({
                     facts: [duration('days-until-event', 'the time until the event', 'days')],
                     met: { 'days-until-event': ahead + 16 },
                     yes: [{ id: 'just-in-time', title: 'A seed swap, with just enough time to tell people', facts: { 'days-until-event': ahead } }],
-                    no: [{ id: 'too-soon', title: 'A plant sale, a day too soon', facts: { 'days-until-event': ahead - 1 } }],
+                    no: [{ id: 'too-soon', title: 'A seed swap, a day too soon', facts: { 'days-until-event': ahead - 1 } }],
                   },
                 ]
               : []),
@@ -209,7 +209,7 @@ const USING_THE_SPACE: Starter = asked({
                     requirement: { id: 'member-there', condition: all(holds('member-present')), reason: 'A member has to be there. Ask one to come, or ask the group to find one.' },
                     facts: [yesNo('member-present', 'a member will be there the whole time', 'no member will be there the whole time')],
                     met: { 'member-present': true },
-                    no: [{ id: 'on-their-own', title: 'A club nobody here knows, on their own', facts: { 'member-present': false } }],
+                    no: [{ id: 'on-their-own', title: 'A group nobody here knows, on their own', facts: { 'member-present': false } }],
                   },
                 ]
               : []),
@@ -228,7 +228,7 @@ const USING_THE_SPACE: Starter = asked({
               requirement: { id: 'cleaning', condition: all(holds('will-clean-up')), reason: 'Whoever books it agrees to clean up afterwards.' },
               facts: [yesNo('will-clean-up', 'they have agreed to clean up afterwards', 'they have not agreed to clean up afterwards')],
               met: { 'will-clean-up': true },
-              no: [{ id: 'no-cleaning', title: 'A party, and nobody will clean up', facts: { 'will-clean-up': false } }],
+              no: [{ id: 'no-cleaning', title: 'A birthday, and nobody will clean up', facts: { 'will-clean-up': false } }],
             },
           ],
           { id: 'birthday', title: 'A birthday lunch, two weeks away' }

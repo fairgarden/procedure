@@ -1,18 +1,20 @@
-import { options, phrase } from '../basics/write.ts'
+import { capitalize, days, options, orAlways, permission, phrase } from '../basics/write.ts'
 import { formFrom, type GivenPart, type GivenQuestion } from '../form.ts'
 import { idFrom, type ChoicePolicy, type Fact, type StatementPolicy } from '../model.ts'
 import type { Starter } from '../starters.ts'
 import { asked } from './asked.ts'
+import { all, among, answer, choice, holds, yesNo } from './helpers.ts'
+import { must, procedure, step } from './rule.ts'
 
 /**
- * What the services a group uses go by: who looks after each of them, and what
- * Members asks somebody who wants to join. Each service shows its own part and
+ * What the services a group uses go by: who looks after each of them, what
+ * Members asks somebody who wants to join, and who may write to people. Each service shows its own part and
  * can put a change to it together; what is written, and who agrees to it, is
  * settled here like anything else.
  */
 
 /** Each service there is to look after, by what a program calls it. */
-const APPS = { members: 'Members, where people join', id: 'the accounts, where people sign in', procedure: 'these documents' } as const
+const APPS = { members: 'Members, where people join', id: 'the accounts, where people sign in', procedure: 'these documents', delivery: 'Delivery, where email and mail go out' } as const
 const WHICH_APP: Fact = { id: 'which-app', type: 'choice', label: 'the app', choices: [...Object.entries(APPS).map(([id, label]) => ({ id, label })), { id: 'another', label: 'something else' }] }
 
 const LOOKED_AFTER: Starter = asked({
@@ -26,6 +28,7 @@ const LOOKED_AFTER: Starter = asked({
     { id: 'members', kind: 'text', who: true, label: 'Who looks after Members, where people join?', note: 'A membership committee, where there is one. An officer always can as well.', value: 'the secretary' },
     { id: 'id', kind: 'text', who: true, label: 'Who looks after the accounts, where people sign in?', value: 'the secretary' },
     { id: 'procedure', kind: 'text', who: true, label: 'Who looks after these documents?', value: 'the secretary' },
+    { id: 'delivery', kind: 'text', who: true, label: 'Who looks after Delivery, where email and mail go out?', note: 'They print what goes by mail, and read what people write back. A delivery committee, where there is one.', value: 'the secretary' },
     { id: 'another', kind: 'text', who: true, more: true, label: 'Who looks after any other app?', value: 'the secretary' },
   ],
   fill(answers) {
@@ -150,4 +153,97 @@ const APPLICATION: Starter = asked({
   },
 })
 
-export const APP_RUNNING_STARTERS: readonly Starter[] = [APPLICATION, LOOKED_AFTER]
+/* Writing to people. */
+
+/** Who may have something sent to somebody. */
+const WRITERS = {
+  mail: ['Any service we use by email, and only our own by mail', 'Paper costs money, and shows somebody where a person lives.'],
+  ours: 'Only our own services',
+  any: 'Any service we use',
+} satisfies Record<string, string | [string, string]>
+/** How something reaches somebody: what id says when it asks. */
+const WAYS = { email: 'email', mail: 'mail', 'certified-mail': 'certified mail', 'in-person': 'hand' }
+const OURS = yesNo('service-is-ours', 'the service is one of our own', 'somebody else runs the service')
+
+const WRITING: Starter = asked({
+  id: 'writing-to-people',
+  stage: 'running',
+  title: 'Writing to people',
+  description: 'Which services may have an email or a letter sent to somebody, what goes by certified mail, and who reads what people write back. No service is ever told where somebody is.',
+  topic: 'records',
+  chapter: 'Records',
+  questions: [
+    { id: 'writes', kind: 'choice', label: 'Which services may have something sent to people?', note: 'Nobody is asked first, so it is said here.', options: options(WRITERS), value: 'mail' },
+    { id: 'certified', kind: 'choice', label: 'What goes by certified mail?', note: 'It shows that something arrived, and on which day, and costs more.', options: options({ deadline: 'What starts a deadline, or can cost somebody their place', law: 'Only what the law or the bylaws say' }), value: 'deadline' },
+    { id: 'reads', kind: 'text', who: true, label: 'Who reads what people write back?', note: 'Every email can be answered.', value: 'the secretary' },
+    { id: 'within', kind: 'number', label: 'How soon do they answer?', unit: 'days', min: 1, max: 30, value: 5 },
+  ],
+  fill(answers) {
+    const [writes, certified, reads] = [answers.choice('writes'), answers.choice('certified'), capitalize(phrase(answers.text('reads')))]
+    const what = choice('what-is-sent', 'what is sent', {
+      news: 'news, or a reminder',
+      notice: 'something they have to know, such as a notice of a meeting',
+      deadline: 'something that starts a deadline, or can cost somebody their place',
+      'by-law': 'something that the law or the bylaws say goes by certified mail',
+    })
+    const ways: ChoicePolicy = {
+      id: 'how-something-is-sent',
+      title: 'How something is sent',
+      topic: 'records',
+      kind: 'choice',
+      purpose: 'What somebody has to know should reach them, and the rest should come as they like it.',
+      lead: 'What we send somebody goes by',
+      facts: [what],
+      outcomes: [
+        { id: 'as-they-chose', label: 'email or mail, as they chose' },
+        { id: 'until-it-arrives', label: 'email, and by mail where that does not arrive' },
+        { id: 'certified', label: 'certified mail' },
+      ],
+      cases: [
+        { id: 'news', condition: all(among(what.id, 'news')), outcome: 'as-they-chose' },
+        { id: 'to-be-sure', condition: all(among(what.id, ...(certified === 'deadline' ? ['deadline', 'by-law'] : ['by-law']))), outcome: 'certified' },
+      ],
+      otherwise: 'until-it-arrives',
+      examples: [
+        answer('a-newsletter', 'A newsletter', 'as-they-chose', { [what.id]: 'news' }),
+        answer('a-meeting', 'A notice of a meeting', 'until-it-arrives', { [what.id]: 'notice' }),
+        answer('a-warning', 'A warning that says until when something has to be put right', certified === 'deadline' ? 'certified' : 'until-it-arrives', { [what.id]: 'deadline' }),
+        answer('as-the-law-says', 'A notice that the law says to send by certified mail', 'certified', { [what.id]: 'by-law' }),
+      ],
+    }
+    return {
+      procedures: [
+        procedure('writing-to-somebody', 'Writing to somebody', 'So what people have to know reaches them, and what they answer reaches us.', 'Somebody has something to tell people', 'It arrived, and whoever wrote back has an answer', [
+          step('write', 'Whoever has something to say', 'writes it in one of the services we use, and says who it is for', ['having-something-sent', 'Write it in one of our own.']),
+          step('send', 'Whoever has something to say', 'has it sent', ['how-something-is-sent']),
+          step('answer', reads, `reads what people write back, and answers within ${days(answers.number('within'))} or passes it on to whoever can`),
+          step('look', reads, 'looks at what did not arrive, sends it another way, and asks for the right address'),
+        ]),
+      ],
+      policies: [
+        orAlways(
+          permission(
+            { id: 'having-something-sent', title: 'Having something sent to somebody', topic: 'records', purpose: 'Where somebody can be reached is theirs, and nobody asked them first.', notes: 'The service is not told where they are. Whoever delivers it asks for that each time, and does not keep it.', subject: 'A service', action: 'have something sent to somebody' },
+            writes === 'any'
+              ? []
+              : writes === 'ours'
+                ? [must('is-ours', [OURS.id, 'the service is one of our own', 'somebody else runs the service'], 'The service is one of our own.', ['a-game', 'A game that people sign in to with us'])]
+                : [
+                    {
+                      requirement: { id: 'by-email-or-ours', condition: { match: 'any', tests: [among('how-it-goes', 'email'), holds(OURS.id)] }, reason: 'It goes by email, or the service is one of our own.' },
+                      facts: [choice('how-it-goes', 'the way it is sent', WAYS), OURS],
+                      met: { 'how-it-goes': 'email', [OURS.id]: false },
+                      yes: [{ id: 'our-own-letter', title: 'A letter, from a service of our own', facts: { 'how-it-goes': 'mail', [OURS.id]: true } }],
+                      no: [{ id: 'their-letter', title: 'A letter, from somebody else’s service', facts: { 'how-it-goes': 'mail' } }],
+                    },
+                  ],
+            { id: 'an-email', title: 'An email about something they signed up for' }
+          )
+        ),
+        ways,
+      ],
+    }
+  },
+})
+
+export const APP_RUNNING_STARTERS: readonly Starter[] = [APPLICATION, LOOKED_AFTER, WRITING]

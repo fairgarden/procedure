@@ -1,12 +1,14 @@
 import { listInEnglish, MONTH_NAMES, options, phrase } from '../basics/write.ts'
-import { collectedSince, duesAlone, isAsAnswered, isInParts, type ScheduleTerm, waysToPay } from '../dues-ways.ts'
+import { COLLECTING, collectedSince, duesAlone, isAsAnswered, isInParts, JOINING_LATER, type ScheduleTerm, waysToPay, WHEN_THEY_ARE_PAID, yearsDues } from '../dues-ways.ts'
 import { moneyInEnglish, scheduleInEnglish } from '../english.ts'
 import { pathOf } from '../files.ts'
 import { idFrom, MONTHS, type Handbook, type Id, type Month, type Said, type Schedule, type StatementPolicy, type Term } from '../model.ts'
 import type { Answers, Question } from '../questions.ts'
 import { isFixed } from '../repository.ts'
+import type { Known } from '../starters.ts'
 import { DUES_PAYMENT, standardNamed, standardsIn, WHAT_DUES_ARE } from '../standards.ts'
 import { digestOfThing } from '../written.ts'
+import { DUES } from './bylaws.ts'
 import { routine } from './terms.ts'
 
 /**
@@ -34,6 +36,19 @@ const MONTHLY = { question: 'ways', is: ['monthly'] } as const
 const SEASON = { question: 'ways', is: ['season'] } as const
 const PART = { kind: 'number', money: true, more: true, min: 0, max: 100_000, value: 0 } as const
 
+/** What the dues come to for a year. */
+const A_YEAR: Id = 'a-year'
+export const YEAR_ASKED: Question = {
+  id: A_YEAR,
+  kind: 'number',
+  money: true,
+  label: 'What does each member pay for a year?',
+  note: 'With 0, your documents name no amount. Where they say what the dues are in other words already, what they say stays.',
+  min: 0,
+  max: 100_000,
+  value: 0,
+}
+
 /** Asked first, with what each answer brings up. */
 export const WAYS_ASKED: readonly Question[] = [
   {
@@ -47,8 +62,8 @@ export const WAYS_ASKED: readonly Question[] = [
   { id: 'month', kind: 'text', label: 'Once a year: in which month?', value: 'March', when: YEARLY },
   { id: 'season-from', kind: 'choice', label: 'From which month are the parts of the season paid?', options: options(MONTH_NAMES), value: 'april', when: SEASON },
   { id: 'season-to', kind: 'choice', label: 'And until which month?', options: options(MONTH_NAMES), value: 'october', when: SEASON },
-  { ...PART, id: 'monthly-amount', label: 'What is one part, every month?', note: 'With 0, it is the year’s dues divided by twelve.', when: MONTHLY, comesTo: { parts: MONTHS.length } },
-  { ...PART, id: 'season-amount', label: 'What is one part, over the season?', note: 'With 0, it is the year’s dues divided by the months of the season.', when: SEASON, comesTo: { parts: { from: 'season-from', to: 'season-to' } } },
+  { ...PART, id: 'monthly-amount', label: 'What is one part, every month?', note: 'With 0, it is the year’s dues divided by twelve.', when: MONTHLY, comesTo: { parts: MONTHS.length, year: A_YEAR } },
+  { ...PART, id: 'season-amount', label: 'What is one part, over the season?', note: 'With 0, it is the year’s dues divided by the months of the season.', when: SEASON, comesTo: { parts: { from: 'season-from', to: 'season-to' }, year: A_YEAR } },
 ]
 
 const ASKED = ['yearly', 'monthly', 'season'] as const
@@ -215,6 +230,32 @@ export const howDuesArePaid = (ways: readonly Way[]): StatementPolicy => {
     terms: ways.flatMap(({ term, amount }): Term[] => [term, ...(amount ? [amount] : [])]),
   }
 }
+
+const isAmount = (term: Term): term is Amount => term.id === 'amount' && term.type === 'money'
+
+/**
+ * What the dues are, as it was answered: the group's own statement with the
+ * amount changed in it, or the template's, without what the rest of this one
+ * says. Nothing where they answered none, where theirs names no amount to
+ * change, and where theirs says it already: that is whoever's wrote it.
+ */
+export const whatDuesAre = (answers: Answers, known: Known): StatementPolicy[] => {
+  const value = answers.number(A_YEAR)
+  if (value <= 0) return []
+  const theirs = standardsIn(known).get(WHAT_DUES_ARE)
+  if (!theirs) {
+    // A rule of theirs under that name, on something else.
+    if (Object.hasOwn(known.policies, DUES.id)) return []
+    const text = DUES.text.replace(WHEN_THEY_ARE_PAID, '').replace(JOINING_LATER, '')
+    return [{ ...DUES, purpose: 'So every member knows what they pay for a year.', text, terms: DUES.terms!.filter(isAmount).map((term) => ({ ...term, value })) }]
+  }
+  const asked = known.written?.[pathOf('policies', theirs.id)]?.by === `starter:${COLLECTING}`
+  if (theirs.kind !== 'statement' || yearsDues(known) === undefined || (yearsDues(known) === value && !asked)) return []
+  return [{ ...theirs, terms: theirs.terms!.map((term) => (isAmount(term) ? { ...term, value } : term)) }]
+}
+
+/** What each question would be answered by what there is on the dues: the amount, and how they are paid. */
+export const duesSaid = (handbook: Handbook): Said => ({ [A_YEAR]: String(yearsDues(handbook) ?? 0), ...waysSaid(handbook) })
 
 /** When they are paid once a year, as a statement of ours says it in the group's words: "every year, in the first week of spring, all at once". */
 const saidOf = ({ text }: Pick<StatementPolicy, 'text'>, id: Id): string => new RegExp(`\\{${id}\\}, in ([^,.;]+), all at once`).exec(text)?.[1] ?? ''

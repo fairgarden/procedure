@@ -373,7 +373,7 @@ interface Organization {
   officersApart?: true
   executive?: string
   member?: { one: string; many: string } // what whoever votes is called, if not "member": "resident", "residents". Every text then says so
-  sends?: { one: string; many: string } // a federation: what the organizations that belong to it are called, "club", "clubs". Each sends delegates, and every text says "delegate" where another's says "member"
+  sends?: { one: string; many: string } // a federation: what the organizations that belong to it are called, "garden", "gardens". Each sends delegates, and every text says "delegate" where another's says "member"
   boardRun?: true // its board alone votes: every text says "director" and "board meeting" where another's says "member" and "members’ meeting"
   timeZone?: string // "America/New_York". Ask where they are, if there is none yet.
 }

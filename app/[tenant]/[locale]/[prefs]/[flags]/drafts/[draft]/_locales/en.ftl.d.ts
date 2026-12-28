@@ -6484,7 +6484,7 @@ export interface Messages {
    */
   ProblemDuesWholeToVote: Message<Record<never, never>>
   /**
-   * { $what } is what belongs to a federation: “a club”.
+   * { $what } is what belongs to a federation: “a garden”.
    *
    * ```ftl
    * problem-dues-whole-to-vote-sent = It asks for all of this year’s dues, though they can be paid in parts: nobody sent by { $what } that pays that way could vote until the last one is paid.

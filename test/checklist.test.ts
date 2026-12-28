@@ -289,8 +289,8 @@ describe('what a parent asks', () => {
     const stands = (id: string) => standing(withAsks(handbook, [{ id: 'trust', name: 'Land Trust', asks, handbook: theirs }]), id)
     expect([stands('holding-an-event'), stands('garden-money')]).toEqual(['open', 'open'])
 
-    says('our-parties', 'events', 'events.fairgarden.org/policies/event-approval')
-    handbook.pnp.chapters.push({ id: 'parties', title: 'Parties', policies: ['our-parties'], procedures: [] })
+    says('our-gatherings', 'events', 'events.fairgarden.org/policies/event-approval')
+    handbook.pnp.chapters.push({ id: 'gatherings', title: 'Gatherings', policies: ['our-gatherings'], procedures: [] })
     says('two-to-sign', 'money', 'finances.fairgarden.org/policies/account-signatures')
     handbook.bylaws.articles.push({ id: 'money', title: 'Money', sections: [{ id: 'checks', title: 'Checks', policy: 'two-to-sign' }] })
     expect([stands('holding-an-event'), stands('garden-money')]).toEqual(['settled', 'settled'])

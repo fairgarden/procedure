@@ -41,7 +41,7 @@ interface Asked {
 /**
  * A question, with the answer most groups would give as its `value`: or, for a
  * group that has said what it does and grows nothing, its `elsewhere`. A
- * garden shares out plots, and a club its lockers.
+ * garden shares out plots, and a workshop its lockers.
  */
 export type Question =
   | (Asked & { kind: 'choice'; options: readonly Option[]; value: string; elsewhere?: string })
@@ -59,8 +59,8 @@ export type Question =
       money?: true
       /** Can be answered with a part of one, as an hour and a half. An amount always can. */
       parts?: true
-      /** It is one part of an amount: of how many there are, or of as many as there are options from one answer to another, round past the last; and of what the `whole` is, where the documents say. What they come to is said beside it. */
-      comesTo?: { parts: number | { from: Id; to: Id }; whole?: number }
+      /** It is one part of an amount: of how many there are, or of as many as there are options from one answer to another, round past the last; and of what the `whole` is, where the documents say, or the answer to `year` beside it does. What they come to is said beside it. */
+      comesTo?: { parts: number | { from: Id; to: Id }; whole?: number; year?: Id }
       min: number
       max: number
       value: number

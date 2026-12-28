@@ -229,7 +229,7 @@ const NOTICES: Starter = asked({
   fill(answers) {
     const [big, official] = [answers.choice('big'), answers.choice('official')]
     const shown: ChoiceExample[] = [
-      answer('bake-sale', 'A plain flyer for a bake sale', 'any-member', { 'notice-kind': 'plain' }),
+      answer('a-potluck', 'A plain flyer for a potluck', 'any-member', { 'notice-kind': 'plain' }),
       answer('work-day', 'A bright yellow sheet about the work day', big, { 'notice-kind': 'colored' }),
       answer('harvest-fair', 'A big poster for the harvest fair', big, { 'notice-kind': 'large' }),
       answer('watering-times', 'A laminated sign about watering times', official, { 'notice-kind': 'laminated' }),

@@ -241,7 +241,7 @@ const PURPOSES_AND_POLITICS: Starter = asked({
               requirement: { id: 'within', condition: all(among('purpose', ...purposes.map(([id]) => id))), reason: `It is for ${purposes.map(([, label]) => label).join(', ')}.` },
               facts: [choice('purpose', 'what it is for', { ...Object.fromEntries(purposes), 'something-else': 'something else' })],
               met: { purpose: purposes[0][0] },
-              no: [{ id: 'a-yard-sale', title: 'A yard sale for one member’s things', facts: { purpose: 'something-else' } }],
+              no: [{ id: 'one-members-things', title: 'A table where one member sells their own things', facts: { purpose: 'something-else' } }],
             },
           ],
           { id: 'a-workshop', title: 'A workshop, for what the group is for' }

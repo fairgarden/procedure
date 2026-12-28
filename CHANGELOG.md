@@ -2,6 +2,12 @@
 
 ## 0.1.0-alpha.10
 
+- *Writing to people* is a new item on the checklist: which services may have an email or a letter sent to somebody, what goes by certified mail, and who reads what people write back. The id service asks `accounts.fairgarden.org/policies/writing` each time something is to be sent ([#27](https://github.com/fairgarden/procedure/pull/27))
+- *Who looks after our apps* asks who looks after Delivery, where email and mail go out ([#27](https://github.com/fairgarden/procedure/pull/27))
+- Three more items on the checklist, whose texts could only be found in the library before: *Somebody asks to join* (who looks over them, and what they are at first), *Collecting the dues* (what each member pays for a year, which is a new question, how and when it is paid, and what somebody pays who joins during the year), and *Accounts on our site*. With them, there is an item for nearly everything that the id, members and delivery services ask of the documents ([#27](https://github.com/fairgarden/procedure/pull/27))
+- What a service of somebody else's may be given has a new answer: whatever it asks for, but where people live only to our own. And something the documents have no name for can be allowed or refused as *something else* ([#27](https://github.com/fairgarden/procedure/pull/27))
+- The ready-made texts have other examples, and no longer speak of clubs, except where a group says that it is one ([#27](https://github.com/fairgarden/procedure/pull/27))
+
 ## 0.1.0-alpha.9
 
 - The documents can say who may see the list of members (every member, members whose trial is over, or the officers and whoever is named), who keeps the record of dues, and, by a new item on the checklist, who checks somebody's name or address, puts it right and locks it. The other apps go by the answers ([#25](https://github.com/fairgarden/procedure/pull/25))

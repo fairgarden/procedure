@@ -44,7 +44,7 @@ const IRREGULAR: Readonly<Record<string, string>> = { people: 'person', children
 export const COMMON_NAMES = [
   'adults', 'affiliates', 'alumni', 'artists', 'associates', 'associations', 'chapters', 'churches', 'clubs', 'congregations', 'groups', 'leagues',
   'locals', 'lodges', 'organizations', 'parishes', 'schools', 'societies', 'teams', 'troops', 'unions', 'caregivers', 'children', 'citizens',
-  'congregants', 'directors', 'employees', 'families', 'farmers', 'fellows', 'friends', 'gardeners', 'growers', 'homeowners', 'households',
+  'congregants', 'directors', 'employees', 'families', 'farmers', 'fellows', 'friends', 'gardeners', 'gardens', 'growers', 'homeowners', 'households',
   'landowners', 'leaseholders', 'members', 'men', 'neighbors', 'neighbours', 'owners', 'parents', 'parishioners', 'partners', 'patrons', 'people',
   'players', 'residents', 'shareholders', 'staff', 'students', 'subscribers', 'supporters', 'teachers', 'tenants', 'trustees', 'unit', 'users',
   'volunteers', 'voting', 'women', 'workers', 'writers', 'youth',
@@ -74,7 +74,7 @@ export const oneOfThem = (many: string): string => {
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[’']/g, '[’\']')
 const starting = (like: string, word: string) => (/^\p{Lu}/u.test(like) ? word.replace(/^./, (first) => first.toUpperCase()) : word)
 const article = (word: string) => (/^[aeiou]/i.test(word) && !/^(u[ns]i|eu|one\b)/i.test(word) ? 'an' : 'a')
-/** "a club", "an organization". */
+/** "a garden", "an organization". */
 export const withArticle = (word: string): string => `${article(word)} ${word}`
 
 /** Somebody on a committee is its member, whatever the group calls its own. */

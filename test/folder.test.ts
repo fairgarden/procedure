@@ -136,9 +136,9 @@ describe('the documents as a folder', () => {
     expect([...files.keys()].filter((file) => file.endsWith('.procedure.rego')).length).toBeGreaterThan(0)
     // Its packages are under its own namespace, which the folder's manifest names beside any of the distribution's roots; never the one every organization once shared.
     expect(JSON.parse(files.get('.manifest')!)).toMatchObject({ roots: ['handbook/maple-street-garden'] })
-    expect(JSON.parse(folderOf(handbook, { manifest: '{"roots":["fairgarden","handbook","org"],"metadata":{"organization":"Our club"}}' }).get('.manifest')!)).toEqual({
+    expect(JSON.parse(folderOf(handbook, { manifest: '{"roots":["fairgarden","handbook","org"],"metadata":{"organization":"Our garden"}}' }).get('.manifest')!)).toEqual({
       roots: ['fairgarden', 'org', 'handbook/maple-street-garden'],
-      metadata: { organization: 'Our club' },
+      metadata: { organization: 'Our garden' },
     })
     // A namespace of its own, given, is kept with the organization, and read back.
     handbook.organization.namespace = 'maple'
@@ -302,7 +302,7 @@ describe('the documents as a folder', () => {
           parts: [{ id: 'handling', title: '§ 2.2 Donation Handling', parts: [{ id: 'checks', title: '§ 2.2.1 Checks', text: 'All donation checks must be made payable to the sponsor.\n\n---', policy: 'checks-payable' }] }],
         },
       ],
-      closing: 'By signing below, the parties affirm their agreement.',
+      closing: 'By signing below, both sides affirm their agreement.',
       procedures: [],
       policies: [],
     })
@@ -315,7 +315,7 @@ describe('the documents as a folder', () => {
     expect(folder.get('executive/agreement/page.md')).toContain('1. [Article I: Introduction](./article-i/page.md)')
     // Its parts where they come in its words: after its opening ones, and before its closing ones.
     expect(folder.get('executive/agreement/page.md')).toMatch(
-      /\[Date\]\.\n\n## Parts\n\n<!-- parts -->\n\n1\. \[Article I: Introduction\]\(\.\/article-i\/page\.md\)\n2\. [^\n]+\n\nBy signing below, the parties affirm their agreement\.\n/
+      /\[Date\]\.\n\n## Parts\n\n<!-- parts -->\n\n1\. \[Article I: Introduction\]\(\.\/article-i\/page\.md\)\n2\. [^\n]+\n\nBy signing below, both sides affirm their agreement\.\n/
     )
     // And a part's own parts after its words.
     expect(folder.get('executive/agreement/article-i/page.md')).toMatch(/## Parts\n\n<!-- parts -->\n\n1\. \[§ 1\.1 Purpose\]\(\.\/purpose\/page\.md\)/)
@@ -323,7 +323,7 @@ describe('the documents as a folder', () => {
     const read = handbookFromFolder(folder)
     expect(canonical(filesOf(read))).toBe(canonical(filesOf(handbook)))
     expect(documentMarkdown(read, 'agreement')).toMatch(
-      /^# Chapter \d+: Fiscal Sponsorship Agreement\n\nThis Agreement is entered into on \[Date\]\.\n\n## Article I: Introduction\n\n### § 1\.1 Purpose\n\nIt sets forth the terms\.\n\n## Article II: Donations\n\n### § 2\.2 Donation Handling\n\n#### § 2\.2\.1 Checks\n\nAll donation checks must be made payable to the sponsor\.\n\n\\---\n\nBy signing below, the parties affirm their agreement\.\n$/
+      /^# Chapter \d+: Fiscal Sponsorship Agreement\n\nThis Agreement is entered into on \[Date\]\.\n\n## Article I: Introduction\n\n### § 1\.1 Purpose\n\nIt sets forth the terms\.\n\n## Article II: Donations\n\n### § 2\.2 Donation Handling\n\n#### § 2\.2\.1 Checks\n\nAll donation checks must be made payable to the sponsor\.\n\n\\---\n\nBy signing below, both sides affirm their agreement\.\n$/
     )
     // Elsewhere, it is referred to by the document and the heading its words are under.
     expect(referenceTo(handbook)('checks-payable')).toBe('Fiscal Sponsorship Agreement, § 2.2.1 Checks')
