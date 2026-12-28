@@ -66,6 +66,25 @@ const UNASKED: Record<string, string> = {
   'documents/membership-list': 'Shown with the privacy policy where an organization wrote one.',
 }
 
+/**
+ * What a rule may go by that the app which asks has no way to know, and what it
+ * does about that. Anything else it has to say: a rule that waits for what it
+ * is never told decides nothing. `all` is where each it lacks is asked of somebody.
+ */
+const NOT_KNOWN: Record<string, { facts: readonly Id[] | 'all'; why: string }> = {
+  'membership/joining': { facts: 'all', why: 'Whoever confirms the applicant is asked each that members does not know.' },
+  'membership/good-standing': {
+    facts: ['follows-rules', 'agreement-kept', 'takes-part', 'meetings-attended', 'meetings-missed-in-a-row'],
+    why: 'Shown in the documents’ words, as what members cannot tell.',
+  },
+  'membership/contribution': { facts: ['meetings-attended', 'meetings-held', 'on-a-committee', 'workdays-attended', 'led-an-event'], why: 'It says that it cannot be told from the hours.' },
+  'membership/monthly-contribution': { facts: ['in-season'], why: 'It says that it cannot be told from the hours.' },
+  'membership/dues-collection': { facts: ['in-collection-month', 'arranged-otherwise'], why: 'Shown in the documents’ words, which each reads for themselves.' },
+  'membership/renewal': { facts: ['days-before-expiry'], why: 'Shown in the documents’ words: members knows of no day a membership ends.' },
+  'documents/personal-information': { facts: ['person-said-yes', 'needs-it-to-help-them', 'law-requires-it'], why: 'Shown with the privacy policy: people go by it, and no app.' },
+  'documents/membership-list': { facts: ['for-notices', 'group-approved', 'board-approved'], why: 'Shown with the privacy policy: people go by it, and no app.' },
+}
+
 const full = (standard: string) => standard.replace('/', '.fairgarden.org/policies/')
 
 describe('what the other apps ask', () => {
@@ -105,6 +124,21 @@ describe('what the other apps ask', () => {
         .map((name) => name.replace('.fairgarden.org/policies/', '/'))
       expect([...new Set(said)].filter((standard) => !asked[standard] && !UNASKED[standard])).toEqual([])
       expect(Object.keys(asked).filter((standard) => !said.includes(standard))).toEqual([])
+    })
+
+    it.skipIf(!existsSync(lib))(`goes by nothing that ${app} never says`, () => {
+      const source = readdirSync(lib, { recursive: true, encoding: 'utf8' })
+        .filter((file) => file.endsWith('.ts'))
+        .map((file) => readFileSync(path.join(lib, file), 'utf8'))
+        .join('\n')
+      const isSaid = (fact: Id) => new RegExp(`(?<![\\w-])'?${fact}'?\\s*[:,}]`).test(source)
+      const never = Object.fromEntries(
+        [...Object.keys(asked), ...Object.keys(UNASKED)]
+          .filter((standard) => source.includes(full(standard)) && NOT_KNOWN[standard]?.facts !== 'all')
+          .map((standard) => [standard, Object.keys(standardNamed(full(standard))!.facts).filter((fact) => !isSaid(fact))])
+          .filter(([, facts]) => facts.length > 0)
+      )
+      expect(never).toEqual(Object.fromEntries(Object.keys(never).map((standard) => [standard, NOT_KNOWN[standard]?.facts ?? []])))
     })
   }
 })
