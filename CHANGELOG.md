@@ -2,6 +2,9 @@
 
 ## 0.1.0-alpha.10
 
+- *Writing to people* is a new item on the checklist: which services may have an email or a letter sent to somebody, what goes by certified mail, and who reads what people write back. The id service asks `accounts.fairgarden.org/policies/writing` each time something is to be sent ([#27](https://github.com/fairgarden/procedure/pull/27))
+- *Who looks after our apps* asks who looks after Delivery, where email and mail go out ([#27](https://github.com/fairgarden/procedure/pull/27))
+
 ## 0.1.0-alpha.9
 
 - The documents can say who may see the list of members (every member, members whose trial is over, or the officers and whoever is named), who keeps the record of dues, and, by a new item on the checklist, who checks somebody's name or address, puts it right and locks it. The other apps go by the answers ([#25](https://github.com/fairgarden/procedure/pull/25))

@@ -571,7 +571,8 @@ export const STANDARDS: readonly Standard[] = [
   standard('donations', 'restricted-gifts', 'Spending a gift meant for one thing', 'permission', { 'spent-on-what-it-is-for': yes, 'giver-agreed-in-writing': yes }, { usual: 'spending-a-gift-for-something' }),
   standard('donations', 'receipts', 'What somebody who gives is sent', 'choice', { 'gift-size': money }, { usual: 'what-a-giver-is-sent' }),
   standard('donations', 'naming-givers', 'Naming somebody who gave', 'permission', { 'agreed-to-be-named': yes }, { usual: 'naming-somebody-who-gave' }),
-  // Sending: which ways are right for what the group sends. Nothing asks it yet, and procedure sends nothing itself.
+  // Sending: which ways are right for what the group sends. Nothing asks either yet, and procedure sends nothing itself. Who may have something sent to somebody is asked by id: see `accounts/writing`.
+  standard('delivery', 'ways', 'How something is sent', 'choice', { 'what-is-sent': choice }, { usual: 'how-something-is-sent' }),
   standard('delivery', 'agreements', 'Sending an agreement to be signed', 'permission', { 'how-it-is-sent': choice }, { usual: 'sending-an-agreement' }),
   standard('finances', 'contracts', 'Who signs a contract', 'choice', { 'contract-cost': money, 'contract-months': number }, { usual: 'who-signs-a-contract' }),
   standard('finances', 'large-purchases', 'Choosing who to buy from', 'permission', { 'prices-asked-for': number, 'only-one-sells-it': yes, 'purchase-cannot-wait': yes, 'decider-gains-from-it': yes }, { usual: 'choosing-a-seller' }),
@@ -580,6 +581,8 @@ export const STANDARDS: readonly Standard[] = [
   // Accounts: what the id service asks of an account somebody has on the organization's own sites, and what it says of their privacy.
   standard('accounts', 'eligibility', 'Who may have an account', 'permission', { 'persons-age': number, 'guardian-agreed': yes }, { usual: 'having-an-account-here' }),
   standard('accounts', 'sharing', 'What a service is given from an account', 'permission', { 'which-detail': choice, 'person-agreed': yes, 'service-is-ours': yes }, { usual: 'giving-a-service-what-it-asks' }),
+  // Asked each time something is to be sent, before whoever delivers it is told where somebody is.
+  standard('accounts', 'writing', 'Who may have something sent to somebody', 'permission', { 'which-service': choice, 'how-it-goes': choice, 'service-is-ours': yes }, { usual: 'having-something-sent' }),
   standard('accounts', 'retention', 'How long what an account did is kept', 'statement', {}, { terms: ['sharing-days', 'decision-days'], usual: 'how-long-we-keep-what-you-do' }),
   standard('accounts', 'closing', 'Closing an account', 'permission', { 'person-asked': yes, 'days-since-asked': number }, { usual: 'closing-an-account' }),
   standard('accounts', 'leaks', 'Telling people that something got out', 'permission', { 'days-since-found': number, 'told-what-got-out': yes }, { usual: 'telling-people-it-got-out' }),
