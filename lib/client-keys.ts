@@ -13,9 +13,9 @@ import { seal, secretId, unseal } from './sealing.ts'
  *
  * Each site has keys of its own, made the first time someone signs in there.
  * A new one is made every thirty days, published for a day before it signs
- * anything, so id has it by then, and the one before it kept in case. Each is
- * encrypted in the database with the `FG_PROCEDURE_SECRET` in use: see
- * `sealing.ts`. Once that has been rotated they are encrypted again, and none
+ * anything, so id has it by then, and those before it for as long as anything
+ * they signed for another service is of use. Each is encrypted in the database
+ * with the `FG_PROCEDURE_SECRET` in use: see `sealing.ts`. Once that has been rotated they are encrypted again, and none
  * changes, so it signs nobody out and the id service need not be told.
  *
  * What an organization signs with one of them is kept for years, and the key is
@@ -27,8 +27,14 @@ export type ClientKey = JWK & { kid: string; alg: 'ES256' }
 
 const DAY = 24 * 60 * 60 * 1000
 const ROTATION = 30 * DAY
-/** The one signing, the one after it, and the one before. */
-const KEEP = 3
+/**
+ * How long something signed with one can be shown for: that this service
+ * writes to somebody, which goes with an email for as long as that may be sent
+ * again. See `delivering.ts`.
+ */
+export const SIGNED_LASTS_DAYS = 60
+/** One that can't be read may be another deployment's. By then it is nobody's: a month in use, a day until the next is, what it signed, and a month to spare. */
+const TOO_OLD = 5 * ROTATION
 const LOCK = 7_031_000_102
 const PURPOSE = 'client'
 
@@ -113,6 +119,9 @@ const due = (kept: Kept[]) => kept.length === 0 || kept[0].due || ageOf(kept[0])
 /** Of several, newest first: the newest that id has had a day to find, or, before any has, the oldest there is. */
 const inUse = <Row extends Pick<Kept, 'createdAt'>>(rows: Row[]): Row => rows.find((row) => ageOf(row) >= DAY) ?? rows[rows.length - 1]
 
+/** Whether what one of several, newest first, signed can still be shown: it signed until the one after it had been published for a day. */
+const isStillShown = (kept: Kept[], at: number): boolean => ageOf(kept[at]) >= DAY && ageOf(kept[at - 1]) < (1 + SIGNED_LASTS_DAYS) * DAY
+
 /** The key to sign in to a site's id service with, making it, or the next one, when it is time to. */
 export const signingKey = async (tenant: string): Promise<ClientKey> => {
   const database = await db()
@@ -134,15 +143,15 @@ export const signingKey = async (tenant: string): Promise<ClientKey> => {
         const link = await new SignJWT({ jwk: publicHalf(key) }).setProtectedHeader({ alg: before.alg, kid: before.kid, typ: LINK_TYPE }).setIssuedAt().sign(await importJWK(before, before.alg))
         await tx.insert(keyLinks).values({ tenant, kid: key.kid, after: before.kid, link })
       }
-      // The new key, the one in use, and the newest of the others: asked for
-      // several within the day each is published for, the one in use would
-      // otherwise be pushed out by those that have yet to be. One this
-      // deployment cannot read may be another's, so goes only once it is too
-      // old for that.
+      // The new key, the one in use, the newest of the others, and any that
+      // signed something that can still be shown. Asked for several within the
+      // day each is published for, those between never sign anything, and go.
+      // One this deployment cannot read may be another's, so goes only once it
+      // is too old for that.
       const known = current.map((one) => one.key.kid)
-      const staying = [...new Set([key.kid, ...(current.length ? [inUse(current).key.kid] : []), ...known])].slice(0, KEEP)
+      const staying = [key.kid, ...known.filter((kid, at) => at === 0 || current[at] === inUse(current) || isStillShown(current, at))]
       const past = known.filter((kid) => !staying.includes(kid))
-      const tooOld = lt(clientKeys.createdAt, new Date(Date.now() - (KEEP + 1) * ROTATION))
+      const tooOld = lt(clientKeys.createdAt, new Date(Date.now() - TOO_OLD))
       await tx
         .delete(clientKeys)
         .where(

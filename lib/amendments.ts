@@ -274,6 +274,7 @@ export const missingOf = (need: Need, { current }: Pick<Progress, 'current'>): s
   }
   if (need.kind === 'settled') return need.against.map(({ title, says }) => `It goes against “${title}”, and one of the two has to be changed first. ${says}`)
   if (need.kind === 'no_objections') return ['Somebody whose approval counts has asked for changes to it.']
+  if (need.kind === 'notice' && !need.until && need.onItsWay) return [need.couldNot ? 'Everyone who votes has to be told of it another way: the email about it could not be sent.' : `Everyone who votes is being sent an email about it, and has to have it in front of them for ${need.days} days from then.`]
   if (need.kind === 'notice') return [need.until ? `Everyone who votes has to have it in front of them until ${day(need.until, organization.timeZone)}.` : `Everyone who votes has to have it in front of them for ${need.days} days.`]
   if (need.kind === 'effective') return [takesEffect(need.on)]
   if (need.kind === 'consent') return [`${capitalize(need.by)} has to agree to it as well, in writing.`]

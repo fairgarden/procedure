@@ -8,8 +8,11 @@ import { justNow } from './helpers/signing-in'
 
 /** What the meetings service reads of a draft, and tells of how the members voted on it: it alone, and held to all that an officer's word is. */
 
+// What is seen to once an answer is given has its own tests: `seeing-to-pulls.test.ts`.
+vi.mock('next/server', () => ({ after: () => {} }))
+
 // eslint-disable-next-line react-hooks/rules-of-hooks -- no hook of React’s
-useDatabase()
+const database = useDatabase()
 const TENANT = 'elm.example'
 const SEGMENT = `host~${TENANT}`
 const SITE = `https://${TENANT}`
@@ -64,6 +67,9 @@ const vote = async (draft: string, spec: object = {}, how?: How) =>
     { apiVersion: 'procedure.fairgarden.org/v1alpha1', kind: 'AmendmentVote', spec: ofItsMeeting({ version: (await read(draft)).status?.version, revision: 1, body: 'membership', heldOn: today(), inFavor: 9, against: 2, abstained: 1, entitled: 20, minutes: MINUTES, ...spec }, meetingAt) },
     how
   )
+
+/** The email to every member that it is to be voted on has gone out to them. */
+const haveTheEmail = (id: string) => database.pool.query('delete from procedure_notices where draft = $1', [id])
 
 /** A draft of a change, saved, and in front of everybody unless it says not. */
 const draftOf = async (title: string, change: (handbook: Handbook) => void, { sent = true } = {}): Promise<string> => {
@@ -501,12 +507,16 @@ describe('how a meeting voted', () => {
     const id = await draftOf('Paths', (handbook) => section(handbook, 'paths', 'A path is four feet wide.'))
     const told = await vote(id)
     expect(told).toMatchObject({ code: 201, body: { apiVersion: 'procedure.fairgarden.org/v1alpha1', kind: 'AmendmentVote', status: { counts: true, ready: true, missing: [] } } })
+    // Nobody here gave it the last of what it takes, so each of those who could adopt it is told, and once.
+    const telling = async () => (await database.pool.query("select sub from procedure_emails where about ->> 'what' = 'ready' and about ->> 'draft' = $1 order by sub", [id])).rows.map(({ sub }) => sub)
+    expect(await telling()).toEqual(['ana', 'ben'])
     const written = (await voteOn(id))!
     expect(written).toMatchObject({ heldOn: today(), inFavor: 9, against: 2, abstained: 1, entitled: 20, minutes: MINUTES, recordedBy: 'service:meetings' })
     expect([...(await people.namesOf(TENANT, [written.recordedBy], '?')).values()]).toEqual(['Meetings'])
 
     expect((await vote(id)).code).toBe(200)
     expect((await voteOn(id))!.createdAt).toEqual(written.createdAt)
+    expect(await telling()).toEqual(['ana', 'ben'])
     // Nothing is in force for that: an officer sees to it. Told again after that, it is still the vote it was.
     expect((await drafts.findDraft(TENANT, id))!.state).toBe('review')
     await drafts.adopt(TENANT, id, 'ana')
@@ -668,6 +678,11 @@ describe('how a meeting voted', () => {
     expect((await vote(notice)).body.status.counts).toBe(true)
     await drafts.adopt(TENANT, notice, 'ana')
     const early = await draftOf('Shed', (handbook) => section(handbook, 'shed', 'The shed has one key for each committee.'))
+    // Their notice starts once they have the email about it, and not before.
+    expect((await read(early)).status).not.toHaveProperty('noticedOn')
+    expect((await vote(early)).body.status.missing[0]).toBe('Everyone who votes is being sent an email about it, and has to have it in front of them for 14 days from then.')
+    await haveTheEmail(early)
+    expect((await read(early)).status).toMatchObject({ noticedOn: today() })
     const { status } = (await vote(early)).body
     expect(status).toMatchObject({ counts: false, ready: false })
     expect(status.missing).toEqual([expect.stringMatching(/^Everyone who votes has to have it in front of them until \w+ \d+, \d{4}\.$/), 'It was voted on before everyone had their notice.'])
@@ -939,6 +954,7 @@ describe('a vote on the bylaws of an organization whose own words ask more of it
   const sentLastMonth = async (id: string) => {
     const at = new Date(Date.now() - 31 * 86_400_000)
     await put(id, { reviewAt: at, announcedAt: at })
+    await haveTheEmail(id)
   }
   let id: string
 

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { About } from '@fairgarden/procedure/lib/emails'
 import type { BindingPolicy } from '@fairgarden/procedure/lib/handbook/bindings'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import type { Site } from '@fairgarden/procedure/lib/site'
@@ -20,6 +21,7 @@ const load = async () => ({
   countersigning: await import('@fairgarden/procedure/lib/countersigning'),
   deliveries: await import('@fairgarden/procedure/lib/deliveries'),
   drafts: await import('@fairgarden/procedure/lib/drafts'),
+  written: await import('@fairgarden/procedure/lib/emails-written'),
   file: await import('@fairgarden/procedure/lib/agreement-file'),
   keys: await import('@fairgarden/procedure/lib/client-keys'),
   meeting: await import('@fairgarden/procedure/lib/meeting'),
@@ -116,6 +118,13 @@ const signOurs = async (as = { name: 'Ana Ortiz', as: 'President' }) => {
   return on.signatures.sign(sites[TRUST], { [LICENSE]: on.agreed.agreedDigest(handbook, binding) }, 'ana', as)
 }
 const signTheirs = async (as: { name?: string; seal?: true } = { seal: true }, by = 'ana') => on.countersigning.signTheirs(sites[GARDEN], (await theirs()).parent.id, LICENSE, by, as)
+/** What the email about something says on the garden's site, as it goes. */
+const says = (about: About) => on.written.emailFor(sites[GARDEN], { tenant: GARDEN, sub: 'ana', about } as never)
+/** Who is still to be sent an email about signing on either site, and of what; and nobody is after that. */
+const told = async () => {
+  const { rows } = await database.pool.query("delete from procedure_emails where about ->> 'what' in ('sign', 'bound') returning tenant, sub, about")
+  return (rows as { tenant: string; sub: string; about: Record<string, unknown> }[]).map(({ tenant, sub, about: { what, ...of } }) => [tenant === TRUST ? 'trust' : 'garden', sub, what, of]).sort()
+}
 const refused = async (work: Promise<unknown>) => work.then(() => undefined, (error: { code?: string }) => error.code)
 /** Each site asks another for its keys again when it sees one it has not, but not twice in half a minute. */
 const aMinute = () => vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 60_000, shouldAdvanceTime: true, advanceTimeDelta: 1 })
@@ -143,13 +152,28 @@ describe('an agreement between two sites', () => {
       handbook.affiliates.garden = { id: 'garden', name: 'Serenity Gardens', affiliations: ['licensee'], url: `https://${GARDEN}` }
       handbook.policies[LICENSE] = { id: LICENSE, title: 'Serenity Gardens: License Agreement', topic: 'other', kind: 'statement', text: 'Serenity Gardens is bound by “License Agreement”.', binds: { who: 'affiliate:garden', to: ['pnp/license-agreement'], signings: [] } }
     })
+    // Ana put it in force, and so knows that it is to be signed; and Ben signs for nobody.
+    expect(await told()).toEqual([])
     await on.deliveries.deliver(sites[TRUST])
+    // On the garden's site, whoever signs for it, once: its members are to agree to it first.
+    const bound = [['garden', 'ana', 'bound', { parent: 'trust', policies: [LICENSE] }]]
+    expect(await told()).toEqual(bound)
+    await on.parents.takeLatest(sites[GARDEN], (await on.parents.parentsOf(sites[GARDEN]))[0])
+    expect(await told()).toEqual([])
     expect(on.bindings.inEffect((await theirs()).binding)).toBeUndefined()
     // Whoever signs for it does so for what its members agreed to, and nobody else does.
     expect(await refused(signTheirs())).toBe('changed_meanwhile')
+    const aboutIt: About = { what: 'bound', parent: 'trust', policies: [LICENSE] }
+    expect(await says(aboutIt)).toMatchObject({ subject: 'Maple Land Trust asks garden.example to agree to something', tags: ['Agreement'], html: expect.stringContaining(`href="https://${GARDEN}/parents/trust/policies/${LICENSE}"`) })
     await agree()
+    // Once they have agreed, it is to be signed, and once it is signed there is nothing left to say.
+    const agreed: About = { what: 'sign', ours: [], agreed: ['license'] }
+    expect(await says(aboutIt)).toBeUndefined()
+    expect(await says(agreed)).toMatchObject({ subject: 'Waiting for your signature: Serenity Gardens: License Agreement', html: expect.stringContaining(`href="https://${GARDEN}/parents/trust/policies/${LICENSE}"`) })
     expect(await refused(signTheirs({ seal: true }, 'ben'))).toBe('not_allowed')
     await signTheirs()
+    await on.deliveries.deliver(sites[TRUST])
+    expect(await says(agreed)).toBeUndefined()
     expect(await proven('them')).toEqual({ valid: true, host: GARDEN })
     expect(on.bindings.inEffect((await ours()).binding)).toBeUndefined()
     await signOurs()
@@ -168,8 +192,10 @@ describe('an agreement between two sites', () => {
   it('is signed again only for what changed, with a key that follows from the one before', async () => {
     const first = (await ours()).binding.binds.signings![0]
     const before = JSON.parse(Buffer.from(first.them!.proof!.signed.split('.')[0], 'base64url').toString()).jwk.kid
+    expect(await told()).toEqual([])
     await adopt(TRUST, 'The fee', fee('$120'))
     await on.deliveries.deliver(sites[TRUST])
+    expect(await told()).toEqual([['garden', 'ana', 'bound', { parent: 'trust', policies: [LICENSE] }]])
     // Signed as it was, it is in effect as it was.
     expect(on.agreed.waitsFor((await ours()).handbook, (await ours()).binding, 'them')).toBe(true)
     expect(on.bindings.inEffect((await ours()).binding)).toBeDefined()

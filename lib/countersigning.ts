@@ -9,9 +9,9 @@ import { toSign } from './handbook/agreed.ts'
 import { agreementTo, bindingsOnUs } from './handbook/bindings.ts'
 import { Signed, type Id } from './handbook/model.ts'
 import { followedBy, newestOf, parentsOf, takeLatest } from './parents.ts'
-import { standingOf } from './people.ts'
+import { signsFor, standingOf } from './people.ts'
 import { prove, readSentProof } from './proofs.ts'
-import { countersign, signsFor, type SignedAs } from './signatures.ts'
+import { countersign, type SignedAs } from './signatures.ts'
 import type { Site } from './site.ts'
 
 /**

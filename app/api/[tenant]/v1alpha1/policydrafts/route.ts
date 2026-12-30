@@ -1,4 +1,5 @@
 import { after } from 'next/server'
+import { afterwards } from '@fairgarden/procedure/lib/afterwards'
 import { failure } from '@fairgarden/procedure/lib/api'
 import { draftsFor, takeDraft } from '@fairgarden/procedure/lib/apps'
 import { canPropose } from '@fairgarden/procedure/lib/propose'
@@ -19,6 +20,8 @@ export const POST = (request: Request, context: { params: Promise<{ tenant: stri
   at(request, context, async (site) => {
     const since = new Date()
     const answer = await takeDraft(site, request)
+    // Whoever has to approve it is sent an email.
+    if (answer.ok) afterwards(site)
     // As what is written here does: see `act` in the drafts' actions.
     if (answer.ok && canPropose()) after(() => tendPulls(site, since))
     return answer

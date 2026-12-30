@@ -1,8 +1,9 @@
 import { sql } from 'drizzle-orm'
-import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
+import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import type { Reply } from './agent/reply.ts'
 import type { BuiltBundle } from './built.ts'
 import type { Approved, DecisionSpec, Meeting } from './decision-spec.ts'
+import type { About } from './emails.ts'
 import type { Report } from './handbook/checks.ts'
 import type { Tree } from './handbook/files.ts'
 import type { Needed } from './handbook/for-repository.ts'
@@ -217,6 +218,12 @@ export const drafts = pgTable(
     priorAt: timestamp('prior_at', { withTimezone: true }),
     /** The officer who said the change since goes no further than what was announced, so that its notice still counts. */
     scopeBy: text('scope_by'),
+    /** The officer who said that everybody was told of it in another way, where the email to them could not go. */
+    toldBy: text('told_by'),
+    /** How many members that email could not be sent to, once it was to the others: they are to be told in another way. */
+    unreached: integer('unreached'),
+    /** The version that the officers were last told is ready for one of them to adopt. */
+    readyTold: text('ready_told'),
     /** The day it takes effect, if it says one: it is put into force no sooner. */
     effectiveOn: date('effective_on', { mode: 'string' }),
     /** The officer who put it into force, where the repository has yet to have it. */
@@ -254,6 +261,58 @@ export interface TakenBack {
   /** When another organization agreed to a version, which an officer had written down beside that vote: it is so still. */
   agreed?: { commit: string; on: string }
 }
+
+/**
+ * A draft that every member has yet to be sent an email about, since they vote
+ * on it: of the version there is now, and none before that. It is gone once it
+ * was sent, which is when their notice begins, and once nobody is to be told of
+ * that version any more: see `notices.ts`.
+ */
+export const notices = pgTable(
+  'procedure_notices',
+  {
+    tenant: tenant(),
+    draft: text('draft').notNull(),
+    commit: text('commit').notNull(),
+    /** This one, and none that is written for the same draft after it. */
+    id: uuid('id').notNull().defaultRandom(),
+    /** Put in review on a preview, which can share this database with the site: only a preview has it sent. */
+    preview: boolean('preview').notNull().default(false),
+    attempts: integer('attempts').notNull().default(0),
+    nextAt: timestamp('next_at', { withTimezone: true }).notNull(),
+    /** Some of them may have it by now. */
+    begun: boolean('begun').notNull().default(false),
+    /** They may have been sent one of a version before this. */
+    again: boolean('again').notNull().default(false),
+    /** It can't be sent to anybody, and is not tried again: an officer sees to it. */
+    failed: boolean('failed').notNull().default(false),
+    /** When it was tried first. */
+    triedAt: timestamp('tried_at', { withTimezone: true }),
+  },
+  (table) => [primaryKey({ columns: [table.tenant, table.draft] }), index('procedure_notices_next').on(table.nextAt)]
+)
+
+/**
+ * What somebody has yet to be sent an email about: what it is about, and none
+ * of what it says, which is written as it goes. It is gone once the service
+ * that delivers email has it, and after three days: see `emails.ts`.
+ */
+export const emails = pgTable(
+  'procedure_emails',
+  {
+    tenant: tenant(),
+    /** What the service that delivers it knows it by, so that none goes twice. */
+    id: uuid('id').notNull().defaultRandom(),
+    sub: text('sub').notNull(),
+    about: jsonb('about').$type<About>().notNull(),
+    /** Brought about on a preview, as with a notice. */
+    preview: boolean('preview').notNull().default(false),
+    attempts: integer('attempts').notNull().default(0),
+    nextAt: timestamp('next_at', { withTimezone: true }).notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.tenant, table.id] }), index('procedure_emails_next').on(table.tenant, table.nextAt)]
+)
 
 /** One committee leaves a draft to another. */
 export interface Referral {

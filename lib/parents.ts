@@ -1,11 +1,12 @@
 import { capped } from './capped.ts'
-import { and, eq, isNotNull, isNull, lte, ne, or } from 'drizzle-orm'
+import { and, eq, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm'
 import { askForPolicy, askingToken, atMost, claimedIssuer, DOCUMENTS_TOKEN_TYPE, takeDelivery, TooLargeError } from '@fairgarden/policy/delivery'
 import { builtDocuments, organizationOf, type BuiltBundle, type FollowedDocuments, type OrganizationDocuments } from './built.ts'
 import { keepBundle } from './bundles.ts'
 import { signingKey } from './client-keys.ts'
 import { trimSlash } from './config.ts'
-import { db } from './db.ts'
+import { db, type Executor } from './db.ts'
+import { inForce } from './documents.ts'
 import { asToldTo } from './handbook/affiliates.ts'
 import { askingIn, type Asking } from './handbook/asks.ts'
 import { unsigned } from './handbook/bindings.ts'
@@ -16,6 +17,7 @@ import { repositoryDigest } from './handbook/repository.ts'
 import { BY_REPOSITORY } from './propose.ts'
 import { parentDocuments } from './schema.ts'
 import type { Site } from './site.ts'
+import { tellBound } from './telling.ts'
 
 /**
  * The documents of the organizations this one follows: a garden's land
@@ -104,13 +106,13 @@ const rowOf = async ({ tenant }: Site, { name, url }: Parent): Promise<Row | und
 }
 
 /** With `latest`, only where nothing newer of theirs has come meanwhile. False where it has. */
-const keep = async ({ tenant }: Site, { name, url }: Parent, what: Partial<Omit<Row, 'tenant' | 'parent' | 'url'>>, latest?: Date): Promise<boolean> => {
+const keep = async ({ tenant }: Site, { name, url }: Parent, what: Partial<Omit<Row, 'tenant' | 'parent' | 'url'>>, latest?: Date, executor?: Executor): Promise<boolean> => {
   const nothing: Omit<Row, 'tenant' | 'parent' | 'url'> = {
     ...{ version: null, adoptedAt: null, documents: null, bundle: null, digest: null, asOf: null, takenAt: null, takenBy: null },
     ...{ latestVersion: null, latestAdoptedAt: null, latestDocuments: null, latestBundle: null, latestDigest: null, waitingSince: null },
     ...{ leftAt: null, triedAt: null },
   }
-  const database = await db()
+  const database = executor ?? (await db())
   const [row] = await database.select({ url: parentDocuments.url }).from(parentDocuments).where(and(eq(parentDocuments.tenant, tenant), eq(parentDocuments.parent, name)))
   // Gone by from now on, whether or not it had been left.
   const set = { ...(row && row.url !== url ? nothing : {}), url, ...what, ...(what.takenAt ? { leftAt: null } : {}) }
@@ -235,11 +237,19 @@ export const takeLatest = async (site: Site, parent: Parent): Promise<boolean> =
   const waiting = row?.waitingSince && row.latestDigest !== now ? row.waitingSince : came.adoptedAt
   const latest = { latestVersion: came.version, latestAdoptedAt: came.adoptedAt, latestDocuments: came.documents, latestBundle: came.bundle, latestDigest: came.digest }
   const onlySigned = !parent.byRepository && came.digest !== now && isGoneBy(row, parent) && repositoryDigest(unsigned(row.documents)) === repositoryDigest(unsigned(came.documents))
-  if ((now === undefined && !parent.byRepository) || onlySigned) {
-    return keep(site, parent, { ...latest, ...came, asOf: null, takenAt: new Date(), takenBy: onlySigned ? row!.takenBy : null, waitingSince: null }, came.adoptedAt)
-  }
-  await keep(site, parent, { ...latest, waitingSince: came.digest === now ? null : waiting }, came.adoptedAt)
-  return false
+  const goneBy = (now === undefined && !parent.byRepository) || onlySigned
+  const what = goneBy ? { ...latest, ...came, asOf: null, takenAt: new Date(), takenBy: onlySigned ? row!.takenBy : null, waitingSince: null } : { ...latest, waitingSince: came.digest === now ? null : waiting }
+  const { handbook: own } = await inForce(site.tenant)
+  const kept = await (await db()).transaction(async (tx) => {
+    // One at a time, so that nobody is told twice of the same.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`procedure:parent:${site.tenant}:${parent.name}`}, 0))`)
+    const [had] = await tx.select().from(parentDocuments).where(and(eq(parentDocuments.tenant, site.tenant), eq(parentDocuments.parent, parent.name), eq(parentDocuments.url, parent.url)))
+    if (!(await keep(site, parent, what, came.adoptedAt, tx))) return false
+    // What it says of who is bound to what is so already, looked over or not.
+    await tellBound(tx, site.tenant, parent.name, had?.latestDocuments ?? had?.documents ?? parent.copy?.handbook, came.documents, own)
+    return true
+  })
+  return goneBy && kept
 }
 
 /** What a parent is told of how far this site has come. */

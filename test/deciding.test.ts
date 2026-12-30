@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildBasic, BASICS } from '@fairgarden/procedure/lib/handbook/basics'
-import { couldBe, decidedBy, decidedOn, rulesForDeciding, tooFewOf } from '@fairgarden/procedure/lib/handbook/deciding'
+import { couldBe, decidedBy, decidedOn, rulesForDeciding, tooFewOf, turnOnNotice } from '@fairgarden/procedure/lib/handbook/deciding'
 import { CHANGING_A_DECISION } from '@fairgarden/procedure/lib/handbook/library/order'
 import { emptyHandbook, type Handbook, type PermissionPolicy } from '@fairgarden/procedure/lib/handbook/model'
 import { answering } from './helpers/answering'
@@ -41,6 +41,22 @@ describe('a vote of the members', () => {
     expect(decidedBy(handbook, votes(8, 5), { again: true, told: false }).passed).toBe(true)
     // Adopting something for the first time goes back on nothing.
     expect(decidedBy(handbook, votes(5, 4), { again: false, told: false }).passed).toBe(true)
+  })
+
+  it('turns on whether everyone was told only where one of those rules asks that, itself or through another', () => {
+    const turnsOnNotice = (documents: Handbook, how: { again: boolean }) => turnOnNotice(documents, rulesForDeciding(documents, how))
+    const handbook = usual()
+    delete handbook.policies[CHANGING_A_DECISION.id]
+    expect(turnsOnNotice(handbook, { again: true })).toBe(false)
+    handbook.policies[CHANGING_A_DECISION.id] = CHANGING_A_DECISION
+    expect([turnsOnNotice(handbook, { again: true }), turnsOnNotice(handbook, { again: false })]).toEqual([true, false])
+    // A rule that leaves something to one that asks it; and two that ask each other, which come to an end.
+    const first = Object.values(usual().policies).find((policy) => policy.kind === 'permission')!
+    const through: PermissionPolicy = { ...(first as PermissionPolicy), facts: [{ id: 'may-change', type: 'yes-no', label: 'it may be changed', policy: 'changing' } as never], requirements: [], always: true }
+    const changing = { ...CHANGING_A_DECISION, id: 'changing' }
+    expect(turnsOnNotice(having(through, changing), { again: false })).toBe(true)
+    const each = { ...changing, facts: [{ id: 'decided', type: 'yes-no', label: 'it was decided', policy: through.id } as never] }
+    expect(turnsOnNotice(having(through, each), { again: false })).toBe(false)
   })
 
   it('has more for it than against it whatever a rule says, or where there is none', () => {

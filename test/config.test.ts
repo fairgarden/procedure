@@ -97,6 +97,23 @@ describe('getConfig', () => {
     )
   })
 
+  it('has a tenant in the path at its own address alone, and not at one that whoever asks made up', async () => {
+    process.env.FG_PROCEDURE_SECRET = 'session'
+    Object.assign(process.env, MONOLITH)
+    // Its rewrites put one there for every host of Vercel's, and anybody can have one of those.
+    const made = { host: 'evil.vercel.app', 'x-forwarded-proto': 'https' }
+    expect(await site('path~acme.org', made)).toBeUndefined()
+    vi.resetModules()
+    process.env.FG_PROCEDURE_URL = 'https://apps.example.com'
+    expect(await site('path~acme.org', made)).toBeUndefined()
+    expect(await site('path~acme.org', { host: 'apps.example.com' })).toMatchObject({ tenant: 'acme.org', base: 'https://apps.example.com' })
+    // There, nothing else gets as far as this.
+    vi.resetModules()
+    delete process.env.FG_PROCEDURE_URL
+    process.env.VERCEL_ENV = 'production'
+    expect(await site('path~acme.org', { host: 'garden.vercel.app' })).toMatchObject({ tenant: 'acme.org', base: 'https://garden.vercel.app' })
+  })
+
   it('refuses a segment the rewrites did not write, and any tenant but the one it serves', async () => {
     process.env.FG_PROCEDURE_SECRET = 'session'
     process.env.FG_PROCEDURE_ID_URL = 'https://id.example.com'

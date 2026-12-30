@@ -191,6 +191,8 @@ The list is for sessions. Everything else that is a token here is over by itself
 | An ID token | the exchange it comes from | the session it begins | It is only ever taken from the id service itself, for a code. After that it says who signs out |
 | A security event | 5 minutes | | Taken twice, it is the same as once |
 | A delivery, a request for a policy or for the documents, and an app's draft, each from another service | 5 minutes | the key it is signed with being gone | It says one thing to one service, which is as true twice |
+| An [email](/overview/emails) handed to the delivery service, or a notice to the members service | 1 minute | | Each takes the same one once |
+| That this service writes to somebody, which goes with an email | 60 days | the key it is signed with being gone | It is of use to the delivery service alone, and for that person's address alone |
 | A signature from another organization's site | 10 minutes to be taken | | It is about one text, and is kept with it from then on |
 | That one key came after another, or was seen in person | always | | It shows whose a signature is, and lets nobody in |
 

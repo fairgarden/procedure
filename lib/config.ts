@@ -90,6 +90,8 @@ export const mountedApps = (): Record<string, MountedApp> => {
 }
 
 export const ID_PACKAGE = '@fairgarden/id'
+export const MEMBERS_PACKAGE = '@fairgarden/members'
+export const DELIVERY_PACKAGE = '@fairgarden/delivery'
 
 /**
  * The public URL before any mount, for a deployment serving one tenant:
@@ -106,6 +108,12 @@ export const publicUrl = (): string => {
   return `http://localhost:${env('PORT') ?? '3040'}`
 }
 
+/**
+ * Whether this is a preview: a deployment of what is still being worked on,
+ * beside the one that people use, and often on the same database as that.
+ */
+export const isPreview = (): boolean => env('VERCEL_ENV') === 'preview'
+
 export const isLocal = (url: string): boolean => /^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(url)
 
 export const isLocalHost = (hostname: string): boolean =>
@@ -113,6 +121,17 @@ export const isLocalHost = (hostname: string): boolean =>
   hostname.endsWith('.localhost') ||
   hostname === '127.0.0.1' ||
   hostname === '[::1]'
+
+/**
+ * Whether a host is one of this deployment's own, for a request that has its
+ * tenant in the path: what is under it is where that tenant's id service and the
+ * other apps are taken to be, so it is not for whoever asks to say. Vercel lets
+ * nothing through but what is the project's.
+ */
+export const isOwnHost = (host: string): boolean => {
+  const { hostname } = new URL(`http://${host}`)
+  return isLocalHost(hostname) || env('VERCEL_ENV') !== undefined || hostname === new URL(publicUrl()).hostname
+}
 
 /**
  * Scheme, host and port of the site a request came to. Which port, and whether

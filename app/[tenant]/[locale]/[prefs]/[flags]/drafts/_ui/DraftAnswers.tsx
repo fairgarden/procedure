@@ -28,6 +28,7 @@ const DONE: Readonly<Record<string, ReactNode>> = {
   agreed: <LocaleDrafts.DoneAgreed />,
   counts: <LocaleDrafts.DoneCounts />,
   within: <LocaleDrafts.DoneWithin />,
+  told: <LocaleDrafts.DoneTold />,
   also: <LocaleDrafts.DoneAlso />,
 }
 
@@ -47,6 +48,7 @@ const NOT_DONE: Readonly<Record<string, ReactNode>> = {
   agreed: <LocaleDrafts.NotDoneAgreed />,
   counts: <LocaleDrafts.NotDoneCounts />,
   within: <LocaleDrafts.NotDoneWithin />,
+  told: <LocaleDrafts.NotDoneTold />,
   also: <LocaleDrafts.NotDoneAlso />,
 }
 
@@ -70,7 +72,7 @@ const ALREADY: Readonly<Partial<Record<string, ReactNode>>> = {
 const FOR_THAT = new Set<ActionState['error']>(['changed_meanwhile', 'not_in_review', 'in_review', 'finished', 'on_its_way', 'nothing_changed', 'conflicts'])
 
 /** Whoever approves something approves what they have read. */
-const OF_WHAT_THEY_READ = new Set(['approve', 'vote', 'within'])
+const OF_WHAT_THEY_READ = new Set(['approve', 'vote', 'within', 'told'])
 
 /** What they typed, where there is no form any more that still has it. */
 function Typed({ typed: { body, heldOn, inFavor = '', against = '', abstained = '' } }: { typed: NonNullable<ActionState['typed']> }) {

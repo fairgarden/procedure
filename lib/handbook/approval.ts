@@ -3,7 +3,7 @@ import type { Correcting } from './correcting.ts'
 import { canChangeAtMeeting } from './amending.ts'
 import { areFirst, besideTheNumbers, heldToByBylaws, noticeAsked } from './by-the-numbers.ts'
 import { dayOf, daysAfter, daysBetween } from './dates.ts'
-import { couldBe, decidedByBody, decidedOn, heldTo, heldToRule, rulesForDeciding, type Decided, type Matter, type Unmet } from './deciding.ts'
+import { couldBe, decidedByBody, decidedOn, heldTo, heldToRule, rulesForDeciding, turnOnNotice, type Decided, type Matter, type Unmet } from './deciding.ts'
 import type { BylawsChanges, Handbook, Id, PermissionPolicy } from './model.ts'
 import type { Touched } from './changes.ts'
 
@@ -83,7 +83,7 @@ export type Need =
   | { kind: 'no_objections'; by: string[]; met: boolean }
   /** What a meeting decided goes against a document in force: the one or the other is changed first. See `against.ts`. */
   | { kind: 'settled'; against: readonly Against[]; met: false }
-  | { kind: 'notice'; days: number; from: Date | null; until: Date | null; /** Enough of all the members voted for it that it takes none. */ waived: boolean; met: boolean }
+  | { kind: 'notice'; days: number; from: Date | null; until: Date | null; /** They are being told, and it begins once they have been. */ onItsWay: boolean; /** They could not be, from here. */ couldNot: boolean; /** Enough of all the members voted for it that it takes none. */ waived: boolean; met: boolean }
   | { kind: 'effective'; on: string; met: boolean }
   | (OnTheBylaws & { kind: 'vote'; rule: BylawsChanges; /** They are the first, so nobody has decided what they take: more for them than against. */ first: boolean; vote: Vote | null; /** The meeting is still to come. */ ahead: boolean; /** Enough of those there were for it, as far as that is of how they voted. */ passed: boolean; /** Too few of those who were there were for it, however else it went. */ lost: boolean; /** Nobody counted, and what it takes is for a count to show. */ uncounted: boolean; quorate: boolean; afterNotice: boolean; /** It has all that the numbers ask, so whatever is in the way is said in words. */ byTheNumbers: boolean; /** Another of the same day is written down, and nobody has said which of the two counts. */ unsettled: boolean; met: boolean })
   /** A vote of the members for what they adopt, but for the bylaws: by their own rules for deciding at a meeting. */
@@ -132,6 +132,17 @@ export const isQuorate = (vote: Vote, quorum: BylawsChanges['quorum']): boolean 
 /** More than the share of everyone who could have voted that does without notice, where the bylaws have one. */
 export const doesWithoutNotice = ({ inFavor, entitled }: Vote, { withoutNotice, noticeDays }: BylawsChanges): boolean =>
   withoutNotice !== undefined && noticeDays > 0 && inFavor * withoutNotice.denominator > entitled * withoutNotice.numerator
+
+/**
+ * Whether what a vote takes counts from when the members were told, and not
+ * from when a draft was put in review. Where neither the numbers of the bylaws
+ * nor any rule that such a vote is held to asks for a notice, it does not:
+ * telling them is news then, and nothing waits for it.
+ */
+export const countsFromTelling = (inForce: Handbook, { bylaws, members }: Pick<Touched, 'bylaws' | 'members'>): boolean => {
+  const words = bylaws ? besideTheNumbers(inForce) : undefined
+  return (bylaws && noticeAsked(inForce) > 0) || turnOnNotice(inForce, [...(words ? [words] : []), ...(members ? rulesForDeciding(inForce, { again: members === 'change' }) : [])])
+}
 
 /** Whether a body's vote is as good as an approval of these: it is their own, or they answer to it. */
 const speaksFor = (body: Correcting['body'], from: Approving): boolean =>
@@ -251,6 +262,8 @@ export const whatItTakes = ({
   unsettled = false,
   adopted,
   noticeFrom,
+  onItsWay = false,
+  couldNot = false,
   referred = new Map(),
   effectiveOn,
   against = [],
@@ -272,6 +285,10 @@ export const whatItTakes = ({
   adopted?: Adopted
   /** When that version was put in front of people. */
   noticeFrom: Date | null
+  /** They have yet to be told of it, and are being told. */
+  onItsWay?: boolean
+  /** And that has come to nothing: somebody has to tell them in another way. */
+  couldNot?: boolean
   /** The committee each one has referred it to. */
   referred?: ReadonlyMap<Id, Id>
   /** The day it says it takes effect. */
@@ -334,10 +351,10 @@ export const whatItTakes = ({
     const counts = vote ? couldBe(vote) : []
     const waived = counts.length > 0 && counts.every((counted) => doesWithoutNotice(counted, rule))
     if (days > 0) {
-      forBylaws.push({ kind: 'notice', days, from: noticeFrom, until, waived, met: waived || (until !== null && now >= until) })
+      forBylaws.push({ kind: 'notice', days, from: noticeFrom, until, onItsWay, couldNot, waived, met: waived || (until !== null && now >= until) })
     }
     // A vote that is still to come is none.
-    const afterNotice = Boolean(vote && vote.heldOn <= day(now) && (waived ? noticeFrom : noticedOn && vote.heldOn >= daysAfter(noticedOn, rule.noticeDays)))
+    const afterNotice = Boolean(vote && vote.heldOn <= day(now) && (waived ? noticeFrom || onItsWay : noticedOn && vote.heldOn >= daysAfter(noticedOn, rule.noticeDays)))
     const ahead = Boolean(vote && vote.heldOn > day(now))
     // Named before anybody votes as well: whoever holds the meeting has to know.
     const words = agreed ? undefined : besideTheNumbers(inForce)

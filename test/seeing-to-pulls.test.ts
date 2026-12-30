@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-/** What the meetings service tells reaches the repository as well, without anybody opening a page. */
+/** What the meetings service tells reaches the repository as well, and whoever has something to do for it, without anybody opening a page. */
 
 const later: (() => Promise<void>)[] = []
 vi.mock('next/server', () => ({ after: (work: () => Promise<void>) => void later.push(work) }))
 const tendPulls = vi.hoisted(() => vi.fn(async () => undefined))
 vi.mock('@fairgarden/procedure/lib/pulls', () => ({ tendPulls }))
+const afterwards = vi.hoisted(() => vi.fn())
+vi.mock('@fairgarden/procedure/lib/afterwards', () => ({ afterwards }))
 const told = vi.hoisted(() => ({ answer: () => Response.json({}, { status: 201 }) }))
 vi.mock('@fairgarden/procedure/lib/amendments', () => ({ takeVote: async () => told.answer() }))
 vi.mock('@fairgarden/procedure/lib/meeting-decisions', () => ({ takeDecision: async () => told.answer(), takeApproval: async () => told.answer() }))
@@ -28,6 +30,7 @@ afterEach(() => {
   vi.unstubAllEnvs()
   later.length = 0
   tendPulls.mockClear()
+  afterwards.mockClear()
   told.answer = () => Response.json({}, { status: 201 })
 })
 
@@ -37,14 +40,17 @@ it.each(Object.entries(routes))('sees to the pull requests once it has answered:
   expect(later).toHaveLength(1)
   await later[0]()
   expect(tendPulls).toHaveBeenCalledWith(expect.objectContaining({ tenant: 'elm.example' }))
+  expect(afterwards).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ tenant: 'elm.example' }))
 })
 
 it.each(Object.entries(routes))('does not where that is refused, nor where nothing is proposed from here: %s', async (_name, route) => {
   told.answer = () => Response.json({}, { status: 422 })
   await route()
-  expect(later).toEqual([])
+  expect([later, afterwards.mock.calls]).toEqual([[], []])
   told.answer = () => Response.json({}, { status: 200 })
   vi.stubEnv('FG_PROCEDURE_GITHUB_APP_ID', '')
   await route()
   expect(later).toEqual([])
+  // Emails go all the same.
+  expect(afterwards).toHaveBeenCalledOnce()
 })

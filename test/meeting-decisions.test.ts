@@ -13,6 +13,9 @@ import { justNow } from './helpers/signing-in'
 
 /** What a meeting decided, told by the meetings service: which draft carries it out, and what that still takes. */
 
+// What is seen to once an answer is given has its own tests: `seeing-to-pulls.test.ts`.
+vi.mock('next/server', () => ({ after: () => {} }))
+
 // eslint-disable-next-line react-hooks/rules-of-hooks -- no hook of React’s
 useDatabase()
 const TENANT = 'elm.example'
@@ -282,7 +285,7 @@ describe('what a meeting decided', () => {
     // A decision to change what they decided before, of which nobody had notice: their rule asks for more of those who voted.
     const { body } = await tell(spec({ heldOn: today(), noticedOn: undefined, applies: { kind: 'setting', setting: 'who-may-vote/wait', value: 1 }, vote: voiced, motion: { title: 'A month before voting', text: 'That somebody be a member for a month before they vote.' } }))
     expect(body.status).toMatchObject({ state: 'waiting', draft: { title: 'A month before voting' } })
-    expect(body.status.missing).toEqual(expect.arrayContaining([expect.stringMatching(/^Everyone who votes has to have it in front of them until /), expect.stringMatching(/^Nobody counted the votes/), 'It was voted on before everyone had their notice.']))
+    expect(body.status.missing).toEqual(expect.arrayContaining([expect.stringMatching(/^Everyone who votes is being sent an email about it, and has to have it in front of them for \d+ days from then/), expect.stringMatching(/^Nobody counted the votes/), 'It was voted on before everyone had their notice.']))
   })
 
   it('is one they knew of, where they were sent it before the day of the meeting', async () => {

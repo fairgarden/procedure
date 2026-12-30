@@ -1,8 +1,18 @@
 import path from 'node:path'
+import { compileLocale } from '@fairgarden/localization'
 import { defineConfig } from 'vitest/config'
+
+/** What the Next.js plugin's loader does with a message file: the emails' are in some. */
+const fluent = {
+  name: 'fluent',
+  enforce: 'pre' as const,
+  transform: (code: string, id: string) =>
+    id.endsWith('.ftl') ? { code: `export default ${JSON.stringify(compileLocale(code, id).compiled)}`, map: null } : undefined,
+}
 
 // Unit tests: test/**/*.test.ts. The browser tests are Playwright's, in e2e/.
 export default defineConfig({
+  plugins: [fluent],
   resolve: {
     alias: { '@fairgarden/procedure': path.resolve(import.meta.dirname) },
   },

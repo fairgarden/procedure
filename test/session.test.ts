@@ -46,6 +46,7 @@ describe('sessions', () => {
 
   it("are their site's alone: one made on one site is none on another", async () => {
     const { site, startSession, knownSession } = await load()
+    process.env.VERCEL_ENV = 'preview'
     const here = site('path~one.test', 'preview.example')
     const there = site('path~other.test', 'preview.example')
     await startSession(here, { ...person, ...justNow() })
@@ -58,6 +59,7 @@ describe('sessions', () => {
 
   it('keeps the page somebody who is no member came for: theirs alone, on its own site, and only a page of that site', async () => {
     const { site, saveWanted, wantedPage, forgetWanted, isOwnPath } = await load()
+    process.env.VERCEL_ENV = 'preview'
     const here = site('path~one.test', 'preview.example')
     const there = site('path~other.test', 'preview.example')
     expect(await wantedPage(here, 'guest')).toBeUndefined()
