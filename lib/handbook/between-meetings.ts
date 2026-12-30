@@ -4,7 +4,7 @@ import { asSubject, byName, type Acting, type Away, type Meets, type MeetsBy } f
 import { monthsMetBy, type Bodies } from './meeting-days.ts'
 import { MONTHS, policiesIn, type Handbook, type Id, type MeetingBody, type Month } from './model.ts'
 import { monthsDue } from './routines.ts'
-import { standardsIn } from './standards.ts'
+import { monthSaidFor, saidOn, standardFor } from './subjects.ts'
 
 /**
  * Who has no meeting in some months, and who acts for the members in those:
@@ -74,18 +74,10 @@ export const meetsIn = (handbook: Bodies): MeetsBy =>
     })
   )
 
-const ELECTIONS = 'meetings.fairgarden.org/policies/officer-elections'
-
-/** The month the officers are elected in, where the documents set it. */
-export const electionMonth = (handbook: Pick<Handbook, 'policies'>): Month | undefined => {
-  const term = standardsIn(handbook).get(ELECTIONS)?.terms?.find(({ id }) => id === 'month')
-  return term?.type === 'choice' && MONTHS.includes(term.value as Month) ? (term.value as Month) : undefined
-}
-
-/** The same, where it is the bylaws that do. */
-export const electionInBylaws = (handbook: Pick<Handbook, 'policies' | 'bylaws'>): Month | undefined => {
-  const policy = standardsIn(handbook).get(ELECTIONS)?.id
-  return policy !== undefined && handbook.bylaws.articles.some(({ sections }) => sections.some((section) => policiesIn(section).includes(policy))) ? electionMonth(handbook) : undefined
+/** The month the officers are elected in, where it is the bylaws that set it. */
+export const electionInBylaws = (handbook: Pick<Handbook, 'policies' | 'bylaws'> & Partial<Pick<Handbook, 'origins'>>): Month | undefined => {
+  const policy = saidOn(handbook, standardFor('election'))?.policy
+  return policy !== undefined && handbook.bylaws.articles.some(({ sections }) => sections.some((section) => policiesIn(section).includes(policy))) ? monthSaidFor(handbook, 'election') : undefined
 }
 
 /** Whether the documents keep the budget for the members to adopt: there is one, in the bylaws or in a chapter that is theirs to adopt. */

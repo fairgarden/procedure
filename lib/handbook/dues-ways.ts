@@ -149,18 +149,6 @@ const isMonthsAlone = (words = ''): boolean => new RegExp(`^(?:${MONTH})(?:(?:, 
 const monthsNamed = (words = ''): string[] => MONTHS.map(monthName).filter((month) => new RegExp(`\\b${month}\\b`).test(words))
 
 /**
- * The month in which they are paid once a year, where the group's own rule on
- * paying them has one and no other: as `dues_in` in `rules/consistent.rego` has
- * it, which finds the year saying another.
- */
-export const paidYearlyIn = (handbook: Handbook): Month | undefined => {
-  const paid = waysToPay(handbook)
-  if (!paid || holderOf(handbook, { kind: 'policies', id: paid.policy.id })) return undefined
-  const [month, ...others] = paid.ways.flatMap(({ value: { unit, months } }) => (unit === 'year' && months?.length === 1 ? months : []))
-  return others.length === 0 ? month : undefined
-}
-
-/**
  * The month the dues are collected in, where nothing says yet how they are
  * paid and somebody has changed the rule for collecting them since it was
  * asked, or wrote it themselves: what was answered then is not so any more.

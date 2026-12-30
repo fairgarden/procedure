@@ -139,6 +139,11 @@ export const openApiFor = ({ url, issuer }: Pick<Site, 'url' | 'issuer'>) => {
     wordForWord: { type: 'boolean', description: 'Whether everybody who votes has to have its exact words before the meeting: the bylaws, and whatever else the documents would not have pass without that. No minutes put it right either.' },
     within: { type: 'boolean', description: 'Where it takes its exact words: whether those can still be changed at the meeting, as long as that goes no further than what was sent. Otherwise it is voted on as it was sent, or sent again.' },
   }
+  const heldTo = {
+    type: 'array',
+    items: { enum: ['bylaws', 'decision', 'again'] },
+    description: 'What a vote of the members on it is held to, all of it at once, by the names that `meetings.fairgarden.org/policies/enough-votes` takes as `matters`: what the bylaws say changing them takes, what any decision does, and what going back on one does, where the organization has a rule for that.',
+  }
   const effectiveOn = { type: 'string', format: 'date', description: 'The day it takes effect, where it says one. Everything else can be settled before that, and an officer puts it into force from that day on.' }
   const meeting = { ...schemaOf(Meeting), description: 'Which meeting it was, by the id that Meetings has for it, and when it was called to order. Of two meetings, whichever started later is the later, also on one day.' }
   const amendment = {
@@ -147,6 +152,9 @@ export const openApiFor = ({ url, issuer }: Pick<Site, 'url' | 'issuer'>) => {
     version: { type: 'string', description: 'Which change it is: another for any other, by all of the data it changes and not only by its words, and by the day it takes effect. A vote names the one it was on.' },
     effectiveOn,
     ...wordsAsked,
+    heldTo,
+    noticedOn: { type: 'string', format: 'date', description: 'The day everybody who votes got these words in front of them, on the organization’s own calendar. They knew of it where the vote is on a later day. Left out, where nobody has them yet.' },
+    voteFrom: { type: 'string', format: 'date', description: 'The first day that a vote on these words counts, on the same calendar, where the bylaws ask a notice of it, or a policy on changing them does: the later of the two. Before that, only as many votes as they let do without the notice.' },
     approvals: {
       type: 'array',
       items: {
@@ -617,7 +625,7 @@ export const openApiFor = ({ url, issuer }: Pick<Site, 'url' | 'issuer'>) => {
         }),
         Amendment: object('Amendment', undefined, {
           ...amendment,
-          texts: { type: 'array', items: schemaOf(AmendedText), description: 'Every text it changes, as it reads. `before` is null for one that is new, and `after` for one that goes.' },
+          texts: { type: 'array', items: schemaOf(AmendedText), description: 'Every text it changes, as it reads. `before` is null for one that is new, and `after` for one that goes. With the first article of the bylaws comes how they change from then on, in a sentence, whether or not anybody changed the numbers.' },
         }),
         Setting: object('Setting', undefined, {
           policy: { type: 'string', description: 'The policy it is in.' },
@@ -632,6 +640,7 @@ export const openApiFor = ({ url, issuer }: Pick<Site, 'url' | 'issuer'>) => {
           whole: { type: 'boolean', description: 'Only a whole number will do.' },
           line: { enum: ['income', 'expense'], description: 'Of a line of a budget: which way its money goes.' },
           ...wordsAsked,
+          heldTo,
           url: { type: 'string', format: 'uri' },
         }),
         PolicyReview: object('PolicyReview', schemaOf(PolicyReview.shape.spec), {

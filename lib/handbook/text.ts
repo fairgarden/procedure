@@ -2,13 +2,14 @@ import { isMilestone, MILESTONE_NAMES } from './milestones.ts'
 import { affiliationsOf } from './affiliates.ts'
 import { boundIn, boundTitle, signatureLine } from './bindings.ts'
 import { headingTitles } from './headings.ts'
-import { boardName, executiveName, hasBoard } from './bodies.ts'
+import { changesInWords } from './amending.ts'
+import { boardName, executiveName, hasBoard, inTheirWords } from './bodies.ts'
 import { votersOf } from './calling.ts'
 import { committeeKind, JOINING_SAID } from './committee-names.ts'
 import { meetsSaid } from './regular-days.ts'
 import { notesInEnglish, policyText, shareName } from './english.ts'
 import { policiesIn, type Binds, type Handbook, type Part, type Readers, type Signature } from './model.ts'
-import { INCONSISTENCIES } from './files.ts'
+import { HOW_THEY_CHANGE, INCONSISTENCIES } from './files.ts'
 import { differsUnsaid } from './differences.ts'
 import { organizationText, settingsSaid, type Said } from './settings-said.ts'
 import { agreementNamed } from './standards.ts'
@@ -83,8 +84,8 @@ export const textOf = (handbook: Handbook, path: string): string | undefined => 
   }
   if (path === INCONSISTENCIES) {
     return paragraphs(
-      ...(handbook.inconsistencies ?? []).map(({ title, question, says, reading, policies: named }) =>
-        [title, `To settle: ${question}`, says, reading && `Meanwhile: ${reading}`, named.length > 0 && `Policies: ${named.map((id) => policies[id]?.title ?? id).join(', ')}`].filter(Boolean).join('\n')
+      ...(handbook.inconsistencies ?? []).map(({ title, question, says, reading, policies: named, finding }) =>
+        [title, `To settle: ${question}`, says, reading && `Meanwhile: ${reading}`, named.length > 0 && `Policies: ${named.map((id) => policies[id]?.title ?? id).join(', ')}`, finding && 'The checks found it.'].filter(Boolean).join('\n')
       )
     )
   }
@@ -219,6 +220,18 @@ const lines = (said: readonly Said[]): string => said.map(({ text }) => text).jo
 const wholeText = (handbook: Handbook, path: string): string => paragraphs(textOf(handbook, path), lines(settingsSaid(handbook, path).filter(({ onlyChanged }) => !onlyChanged)))
 
 /**
+ * How the bylaws change, where only one side has any: as a sentence, since
+ * there is nothing on the other to set it beside. It says when it holds, or
+ * whoever votes on the first bylaws would take it for what that vote takes.
+ */
+const ruleOfOneSide = (before: Handbook, after: Handbook, path: string): { before: string; after: string } | undefined => {
+  const [had, has] = [before, after].map(({ bylaws }) => bylaws.articles.length > 0)
+  if (path !== HOW_THEY_CHANGE || had === has) return undefined
+  const said = (handbook: Handbook) => inTheirWords(handbook, changesInWords(handbook.bylaws.changes))
+  return { before: had ? said(before) : '', after: has ? `This is for every change once these bylaws are adopted. ${said(after)}` : '' }
+}
+
+/**
  * Both sides of a file that differs, as they are worth reading. One section
  * more in the bylaws is that section, and not every article there is; a rule
  * or a procedure is shown whole, since a word changed in it is read in its
@@ -230,6 +243,8 @@ const wholeText = (handbook: Handbook, path: string): string => paragraphs(textO
  * without being told that there is one.
  */
 export const sidesOf = (before: Handbook, after: Handbook, path: string): { before: string; after: string } => {
+  const rule = ruleOfOneSide(before, after, path)
+  if (rule) return rule
   const [was, is] = [before, after].map((handbook) => textOf(handbook, path))
   if (was === undefined || is === undefined) return { before: was === undefined ? '' : wholeText(before, path), after: is === undefined ? '' : wholeText(after, path) }
   const settings = [before, after].map((handbook) => settingsSaid(handbook, path))
@@ -257,6 +272,8 @@ const apart = (...sides: [string, string]): string[] => {
  * words put in are marked as put in, so nobody takes one for the other.
  */
 export const wholeOf = (before: Handbook, after: Handbook, path: string, change: 'added' | 'changed' | 'removed'): { text: string; gone: boolean } | undefined => {
+  const rule = ruleOfOneSide(before, after, path)
+  if (rule) return { text: rule.after || rule.before, gone: !rule.after }
   if (change === 'removed') return { text: wholeText(before, path), gone: true }
   if (change === 'added' || !textOf(before, path)) return { text: wholeText(after, path), gone: false }
   return undefined

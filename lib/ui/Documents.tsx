@@ -163,18 +163,21 @@ export function BylawsDocument({ handbook, hrefOf, theirs }: DocumentProps) {
           })}
         </section>
       ))}
-      <section id="bylaws-change" className={styles.part}>
-        <h2 className={type.typeH2}>
-          <span className={styles.number}>
-            <Locale.ArticleNumber number={articles.length + 1} />
-          </span>{' '}
-          <Locale.HowBylawsChange />
-        </h2>
-        <p className={styles.prose}>
-          <ChangesInWords changes={changes} />
-          <Locale.BylawsChangeAbstain />
-        </p>
-      </section>
+      {/* Not before there are any: it would read as if the group had decided it. */}
+      {articles.length > 0 ? (
+        <section id="bylaws-change" className={styles.part}>
+          <h2 className={type.typeH2}>
+            <span className={styles.number}>
+              <Locale.ArticleNumber number={articles.length + 1} />
+            </span>{' '}
+            <Locale.HowBylawsChange />
+          </h2>
+          <p className={styles.prose}>
+            <ChangesInWords changes={changes} />
+            <Locale.BylawsChangeAbstain />
+          </p>
+        </section>
+      ) : null}
     </div>
   )
 }

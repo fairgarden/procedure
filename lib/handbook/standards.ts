@@ -67,6 +67,9 @@ const number = 'number' as const
 const money = 'money' as const
 const choice = 'choice' as const
 
+/** Who is there of a body, and how many could be: of a board with empty seats, how many are in office as well; and of the members, how many there are with those who have no vote. */
+const WHO_IS_THERE = { body: choice, present: number, 'entire-body': number, 'in-office': number, 'all-members': number, 'officers-present': number, 'executive-present': number, 'executive-size': number } as const
+
 const standard = (module: Module, id: Id, title: string, kind: PolicyKind, facts: Record<Id, FactType>, more: Pick<Standard, 'terms' | 'usual'> = {}): Standard => ({
   module,
   id,
@@ -186,6 +189,30 @@ export const STANDARDS: readonly Standard[] = [
     { 'members-present': number, 'voting-members': number, 'votes-for': number, 'votes-against': number, 'votes-cast': number, 'committee-size': number, 'committee-present': number, 'quorum-present': yes },
     { usual: 'deciding-at-a-meeting' }
   ),
+  standard('meetings', 'changing-a-decision', 'Going back on a decision', 'permission', { 'members-told': yes, 'voting-members': number, 'votes-for': number, 'votes-against': number, 'votes-cast': number }, { usual: 'changing-a-decision' }),
+  // Whether enough of a body are there for it to decide anything, and whether so many votes are enough for all that a vote is about, by every rule in the documents that says so: see policies/votes.rego.
+  standard('meetings', 'enough-there', 'Whether there are enough to decide', 'permission', WHO_IS_THERE),
+  standard('meetings', 'enough-votes', 'Whether a vote is enough', 'permission', {
+    ...WHO_IS_THERE,
+    matters: choice,
+    'votes-for': number,
+    'votes-against': number,
+    'votes-cast': number,
+    'members-told': yes,
+    position: choice,
+    'change-notice': number,
+    'voted-as-sent': yes,
+    'discussed-first': yes,
+    'voted-at-subsequent-meeting': yes,
+    'proposed-in-writing': yes,
+    'leadership-reviewed': yes,
+    'all-assets': yes,
+    'notice-given': number,
+    'offered-hearing': yes,
+    'officer-notice': number,
+    'officer-heard': yes,
+    'found-so': yes,
+  }),
   standard('meetings', 'decision-threshold', 'What a decision takes', 'choice', { matter: choice, 'decision-kind': choice }, { usual: 'who-decides-what' }),
   standard('meetings', 'supermajority', 'Passing what takes two-thirds', 'permission', { 'quorum-present': yes, 'votes-for': number, 'votes-cast': number, 'quorum-votes': number }),
   standard(
@@ -289,7 +316,16 @@ export const STANDARDS: readonly Standard[] = [
   standard('membership', 'vacancies', 'Filling a vacancy on the board', 'permission', { 'votes-for': number, 'in-office': number, 'can-represent': yes }),
   standard('membership', 'removal-by-members', 'The members removing a director', 'permission', { 'votes-for': number, 'all-members': number, 'notice-given': yes }),
   standard('membership', 'office-vacancies', 'Filling an office', 'permission', { 'votes-for': number, 'entire-body': number }),
-  standard('membership', 'officer-removal', 'Removing an officer', 'permission', { 'votes-for': number, 'entire-body': number }),
+  // Which of the two it is: whose office is empty is told, and policies/empty-office.rego knows whether it is the president's, and whether there is a vice president.
+  standard('membership', 'filling-an-office', 'Who fills an empty office', 'choice', { position: choice, 'is-presidency': yes, 'has-vice-president': yes }, { usual: 'filling-an-office' }),
+  standard(
+    'membership',
+    'officer-removal',
+    'Removing an officer',
+    'permission',
+    { 'votes-for': number, 'votes-against': number, 'votes-cast': number, 'entire-body': number, 'voting-members': number, 'members-told': yes, 'officer-notice': number, 'officer-heard': yes, 'found-so': yes },
+    { usual: 'removing-an-officer' }
+  ),
   standard('membership', 'sanctions', 'Suspending a member’s rights', 'permission', { 'on-probation': yes, 'weeks-on-probation': number, 'members-written-to': yes, heard: yes }),
   standard('membership', 'grievances', 'Hearing a member’s grievance', 'permission', { 'brought-to-committee': yes, 'president-told': yes, 'president-referred': yes, 'votes-to-hear': number, 'votes-cast': number }),
   // Asked as somebody applies: who sees to it, and what they are at first. Whether somebody may is worked out from the first, by their role: see policies/applicants.rego.
@@ -742,6 +778,15 @@ export const standardsIn = ({ policies }: Pick<Handbook, 'policies'>): Map<strin
   }
   return filled
 }
+
+/** The policies that are an organization's own: not those that a parent's documents came with, which are about the parent. */
+export const ownPolicies = ({ policies, origins = {} }: Pick<Handbook, 'policies'> & Partial<Pick<Handbook, 'origins'>>): Handbook['policies'] => {
+  const held = (id: Id) => Object.values(origins).some(({ kind, holds }) => kind === 'parent' && holds !== undefined && Object.hasOwn(holds, `policies/${id}`))
+  return Object.fromEntries(Object.entries(policies).filter(([id]) => !held(id)))
+}
+
+/** The same as `standardsIn`, of its own alone: where a parent's policy says it fills one as well, its own still does. */
+export const ownStandards = (handbook: Parameters<typeof ownPolicies>[0]): Map<string, Policy> => standardsIn({ policies: ownPolicies(handbook) })
 
 /** The facts a policy reads that a standard it fills never tells it: each would always be missing. */
 export const untoldIn = (standard: Standard, policy: Policy): Id[] =>

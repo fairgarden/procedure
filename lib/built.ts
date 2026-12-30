@@ -111,7 +111,7 @@ export interface BuiltDocuments {
  * service runs.
  */
 export const FOLDER = 'policies'
-const ORGANIZATION = 'organization.rego'
+export const ORGANIZATION = 'organization.rego'
 
 /**
  * Each organization's documents in a distribution's `policies/`: the folder

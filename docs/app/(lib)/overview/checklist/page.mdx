@@ -383,30 +383,92 @@ and *The year* still has it in January. So the checks hold the policies against 
 | What is found | For example |
 | --- | --- |
 | The election in one month by the rule on elections, and in another in the year | “Your bylaws hold the election in May. “The year” has it in January.” |
-| Nominations after the election they are for, or long before it | They are in December, and the election is in May |
+| The nominations in another month than the rule on nominations has | They are in September by the bylaws, and in April in the year |
+| Nominations after every election they could be for, or long before the officers' | They are in December, and the election is in May |
 | An election less often than a term is over | An officer serves one year, and the election is every two |
-| The budget voted on once the fiscal year it is for has begun | The year begins in July, and the vote is in November |
+| The budget voted on once the fiscal year it is for has begun, with no vote on it in time | The year begins in July, and the vote is in November |
 | The dues renewed in another month than the rule on paying them has | They are paid in April, and renewed in September |
 | No report on the money in a month in which an organization that the group is a part of wants one | It asks for one in February, and the year has none then |
 | Something for a body in a month in which it doesn't meet | The members don't meet in November |
 | Something that another body has only because the members don't meet, in a month in which they do | “The members meet in January now. It still goes to the executive committee then.” |
+| A policy on changing the bylaws that asks for less than the [numbers kept with them](/overview/bylaws#how-they-change) | The numbers have a change in front of the members for 14 days, and the policy names no notice |
 
 Each says what the two sides are, and what to do, with a link to where that is. The bylaws come first: where they
-are one of the two, it is the other that is to be moved. None of them stops anything. They are said in the draft
-and its checks, on the home page and on *Updates* for what is in force, by `pnpm handbook check`, and to an AI
-agent that works on the draft. *Note It for Later*, in a draft, makes an inconsistency of one, for a group that
-can't settle it now. It is among those from then on, and isn't found again.
+are one of the two, it is the other that is to be moved. Of two ways to change the bylaws themselves, only the
+group can say which is right, and a change is held to both until then. Such a policy can ask for something else in
+place of what the numbers do, as two more meetings in place of 56 days. No program can tell whether that comes to the
+same, so its own sentence is said, and a group that finds it does notes that. None of them stops anything, and none moves
+anything by itself: what somebody answered in *The year* stays, with what was found beside it. They are said in the draft
+and its checks, on the page of *The year* under the month they are about, on the home page and on *Updates* for what
+is in force, by `pnpm handbook check`, and to an AI agent that works on the draft. *Note It for Later*, in a draft,
+makes an inconsistency of one, for a group that can't settle it now. It is among those from then on, and isn't
+found again while the months or the numbers in it are the same. Once the bylaws say August where they said May, it is
+found again, and the note stays beside it until somebody marks it resolved. A note hides only the finding it was made
+of. One that somebody wrote about the same policies hides none of these. It does hide that two of its policies have
+[somebody different decide](#found-by-the-checks), since nothing but the policies tells one of those from another.
 
-Few things are asked, and only where both sides say something. A program knows what a policy settles by the
-standard that it fills, and what is only in the words is found by reading them. So a group whose bylaws have
-the election “in the spring”, or whose rule fills no standard, is told nothing. What comes before a meeting is
-known by its title in *The year*, so an officers' election that is called something else there isn't asked
-about either.
+The fiscal year is the group's own, where a policy says when it starts. Where none does, it is the one that its own
+budgets are for, and after that the one of an organization it is a part of, where that binds those who follow it.
 
-They are written once, in `lib/handbook/rules/consistent.rego`, beside its tests. It has no sentences: those are in
-`lib/handbook/consistent.ts`. It goes by procedure's own policies, as the one on who meets when, and is
-compiled by itself, so that no other app's bundle carries it. Days of meetings that clash, and two policies
-that have somebody different decide, are worked out elsewhere, and are in the same list.
+#### What is compared, and what isn't
+
+Nothing is told apart by its title. “The election of the safety officer” is not the officers' election, and a
+program couldn't know that from the words. So a policy is compared only where it says what it is about, in a way
+that a program reads. A line is held against the policy that fills the very standard that it is `about`:
+
+| To compare | A line of the year says it is `about` | A policy that fills | Says |
+| --- | --- | --- | --- |
+| The officers' election | `meetings.fairgarden.org/policies/officer-elections` | the same | its `month` |
+| An election of anybody else, or of nobody in particular | `meetings.fairgarden.org/policies/elections` | the same | its `month` |
+| The nominations | `meetings.fairgarden.org/policies/nominations` | `meetings…/nominations` | its `month`. Without one, they are held against the election |
+| A term of office | the same as the officers' election | `membership…/officers` | `term`, a number of years |
+| The budget | `finances.fairgarden.org/policies/budget` | `finances…/fiscal-year`, or a budget | when the year starts |
+| The dues | `membership.fairgarden.org/policies/dues-payment` | the same, or `membership…/dues-collection` where there is only that | its `month`, or the months of a yearly way to pay |
+| The reports | `finances.fairgarden.org/policies/reports` | the `finances…/report-dates` of an organization it is a part of | `months` |
+| A month without a meeting | nothing: every line has a body and its months | the policy on when that body meets | its months |
+
+How the bylaws change is no line of the year. The policy that fills `procedure…/amending-the-bylaws` is asked about
+votes that are too few by the numbers, or come a day too soon, and what is found is that it lets one of them pass. So
+it can be written in any way.
+
+The two elections are kept apart because the bylaws of many organizations have the members elect a board's directors in
+one month, and somebody else elect the officers in another. *The year* asks for the officers' election, and writes that.
+Where a group's only rule on elections fills `meetings…/elections`, its line has to say the same.
+
+*The year* writes what each line is about. In one that was written before lines said so, each is known by the
+question that it came from. In a policy written by hand, both sides are for whoever writes it to say, in the Rego's
+METADATA. No word of the policy changes:
+
+```yaml
+# In the rule on elections
+terms:
+  - {id: "month", label: "The month of the election", type: "months", value: ["october"]}
+# In the year, on a line of an `agenda`
+  - id: "election"
+    title: "The election of the officers"
+    about: "meetings.fairgarden.org/policies/officer-elections"
+    as: "election"
+    body: "membership"
+```
+
+Whatever could not be compared is said, with why: a policy that names no month a program can read, a line that
+doesn't say what it is about, a body that nobody says the months of, or an organization whose documents aren't here, or
+name no month for the reports it wants. *Inconsistencies to resolve* has it under *What the checks compared*, and
+`pnpm handbook check` lists it with what it would take. That nothing was found is said only of what was compared, with
+how many of those the group has noted, and never where the page lists anything found. Nothing at all is said to go
+together where the checks could not run.
+
+These checks hold nothing else against the rest: not when the annual meeting is, not a body that the bylaws have do
+something and another policy doesn't (but for [who decides](#found-by-the-checks)), and not one number that has two
+values in two policies. Nor are the months in which a routine has a body meet compared with the policy on when it
+meets.
+
+They are written once, in `lib/handbook/rules/consistent.rego`, beside its tests, and what could not be compared
+in `compared.rego` there. Neither has any sentences: those are in `lib/handbook/consistent.ts` and
+`lib/handbook/compared.ts`. Which standards say something of each of these is in `lib/handbook/subjects.ts`. The
+rules go by procedure's own policies, as the one on who meets when, and are compiled by themselves, so that no other
+app's bundle carries them. Days of meetings that clash, and two policies that have somebody different decide, are
+worked out elsewhere, and are in the same list.
 
 ### Found by an AI agent
 
@@ -484,7 +546,8 @@ matched by words, in the browser, and nothing typed is sent anywhere.
   back, `lib/handbook/overlaps.ts` finds where overlapping policies disagree,
   `lib/handbook/rules/consistent.rego` what does not go together, with the
   words for it in `lib/handbook/consistent.ts`, and `lib/checklist-page.ts`
-  lists all of them with the checklist
+  lists all of them with the checklist. On a site, `lib/comparing.ts` is the one way to
+  ask: it has what the organizations that the group follows ask for
 
 Whatever is written for an item says so in `covers`, so answering its questions
 again writes over what they wrote before, wherever it has been moved to.

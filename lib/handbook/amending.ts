@@ -1,11 +1,12 @@
-import { BylawsChanges, type Condition, type Handbook, type Policy, type Test } from './model.ts'
+import { capitalize, shareName } from './english.ts'
+import { BylawsChanges, type Condition, type Handbook, type Policy, type Requirement, type Test } from './model.ts'
 import { homesOf, wordsAt } from './placement.ts'
 
 /**
  * What it takes to change the bylaws is kept twice: as numbers with the bylaws
- * (`bylaws.changes`), which are what this service holds a change to; and in
- * the bylaws' own words, as the policy `changing-the-bylaws`, which is what
- * the members read and programs ask. This reads the numbers that policy holds,
+ * (`bylaws.changes`); and in the bylaws' own words, as the policy
+ * `changing-the-bylaws`, which is what the members read and programs ask. This
+ * service holds a change to both. This reads the numbers that policy holds,
  * where it is written the way the template writes it, so the two can be kept
  * saying the same (`in-step.ts`), and a draft where they do not is refused
  * (`structure.ts`).
@@ -29,10 +30,22 @@ const shareIn = (test: Test | undefined, fact: string, of: string, compares: rea
   return { numerator, denominator, compare: test.compare }
 }
 
+/** What the numbers are read from, by the ids the template writes. */
+const NUMBERED: ReadonlySet<string> = new Set(['notice', 'votes', 'quorum', 'consent', 'as-sent'])
+
 type AtMeeting = NonNullable<BylawsChanges['atMeeting']>
 
 /** The fact that a change was voted on in the words it was sent out in. */
 export const AS_SENT = 'voted-as-sent'
+/** That it was, and nothing else. */
+const saysAsSent = (condition: Condition | undefined): boolean => {
+  const test = only(condition)
+  return test?.fact === AS_SENT && 'is' in test && test.is === true
+}
+
+/** Whether the numbers say what this asks. Anything else in the rule is the group's own, beside them, and so is what somebody added to the one that a change is voted on as it was sent: no number has that. */
+export const isNumbered = ({ id, condition }: Requirement): boolean => NUMBERED.has(id) && (id !== 'as-sent' || saysAsSent(condition))
+
 /** How the bylaws say that a change can still be changed at the meeting: the template's words for it, or those the books on order have. */
 export const WITHIN = 'At the meeting it can be changed, as long as that goes no further than what was sent out.'
 /** That it goes no further than what was sent: a limit to what can be done, and no word against doing it. */
@@ -64,7 +77,7 @@ const AGREED = /^(.+) has agreed to it in writing$/
 export const numbersIn = (policy: Policy | undefined): Numbers | undefined => {
   if (policy?.kind !== 'permission') return undefined
   const requirement = (id: string) => policy.requirements.find((each) => each.id === id)
-  const [votes, notice, quorum, agreed, sent] = [requirement('votes'), requirement('notice'), requirement('quorum'), requirement('consent'), only(requirement('as-sent')?.condition)]
+  const [votes, notice, quorum, agreed, sent] = ['votes', 'notice', 'quorum', 'consent', 'as-sent'].map(requirement)
 
   const ofCast = shareIn(only(votes?.condition), 'votes-for', 'votes-cast', ['at-least', 'more-than'])
   const cast = ofCast ?? shareIn(only(votes?.condition), 'votes-for', 'members-taking-part', ['at-least', 'more-than'])
@@ -94,7 +107,7 @@ export const numbersIn = (policy: Policy | undefined): Numbers | undefined => {
     consent = fact && AGREED.exec(fact.label)?.[1]
     if (!consent) return undefined
   }
-  const atMeeting = sent?.fact === AS_SENT && 'is' in sent && sent.is === true ? 'as-sent' : saysWithin(policy.notes) ? 'within' : undefined
+  const atMeeting = saysAsSent(sent?.condition) ? 'as-sent' : saysWithin(policy.notes) ? 'within' : undefined
   return {
     noticeDays,
     votes: { numerator: cast.numerator, denominator: cast.denominator, atLeast: cast.compare === 'at-least', ...(ofCast ? {} : { of: 'present' as const }) },
@@ -119,6 +132,23 @@ const sameShare = (a: Share | undefined, b: Share | undefined) =>
 export const AT_MEETING_SAID: Record<AtMeeting, string> = {
   'as-sent': 'It is voted on word for word as it was sent out.',
   within: 'At the meeting its words can still be changed, as long as that goes no further than what was sent out.',
+}
+
+/** What it takes to change the bylaws, in the words the app prints it in. */
+export const changesInWords = ({ noticeDays, votes, quorum, withoutNotice, consent, atMeeting }: BylawsChanges): string => {
+  const majority = !votes.atLeast && votes.numerator * 2 === votes.denominator && votes.of !== 'present'
+  const share = shareName(votes.numerator, votes.denominator)
+  return [
+    noticeDays === 0 ? 'A change may be voted on as soon as it is proposed.' : `A change is in front of the members for ${noticeDays} ${noticeDays === 1 ? 'day' : 'days'} before they vote.`,
+    majority ? 'It is adopted when more votes are for it than against.' : `It is adopted when ${votes.atLeast ? 'at least' : 'more than'} ${share} of ${votes.of === 'present' ? 'the members present, abstaining or not,' : 'the votes cast'} are for it.`,
+    quorum && `The vote counts when at least ${shareName(quorum.numerator, quorum.denominator)} of those entitled to vote take part.`,
+    withoutNotice && noticeDays > 0 && `Without that notice, it is adopted when more than ${shareName(withoutNotice.numerator, withoutNotice.denominator)} of all those entitled to vote are for it.`,
+    consent && `${capitalize(consent)} has to agree to it as well, in writing.`,
+    atMeeting && AT_MEETING_SAID[atMeeting],
+    'Someone who abstains takes part, and is neither for nor against.',
+  ]
+    .filter(Boolean)
+    .join(' ')
 }
 
 /**

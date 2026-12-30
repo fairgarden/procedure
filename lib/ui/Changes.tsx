@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { TextDiff } from '@fairgarden/design/content/text-diff'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
-import { changesBetween } from '@fairgarden/procedure/lib/handbook/changes'
+import { changesTold } from '@fairgarden/procedure/lib/handbook/changes'
 import type { ChangeKind } from '@fairgarden/procedure/lib/handbook/files'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import { nameOfFile, sidesOf, wholeOf } from '@fairgarden/procedure/lib/handbook/text'
@@ -79,7 +79,7 @@ export function Changes({
   /** Said when there is no difference. */
   nothing: ReactNode
 }) {
-  const changes = changesBetween(before, after)
+  const changes = changesTold(before, after)
   if (changes.length === 0) return <Note>{nothing}</Note>
   return changes.map(({ path, change }) => {
     const title = changedTitle(path, [after, before])

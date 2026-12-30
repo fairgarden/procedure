@@ -7,12 +7,10 @@ import { signingKey } from './client-keys.ts'
 import { trimSlash } from './config.ts'
 import { db } from './db.ts'
 import { asToldTo } from './handbook/affiliates.ts'
-import type { Asking } from './handbook/asks.ts'
+import { askingIn, type Asking } from './handbook/asks.ts'
 import { unsigned } from './handbook/bindings.ts'
 import { compileHandbook } from './handbook/compile.ts'
 import { readSent } from './handbook/inherit.ts'
-import { regularMeetingsOf } from './handbook/meeting-days.ts'
-import { reportDatesOf } from './handbook/report-dates.ts'
 import { namespaceOf, type Handbook } from './handbook/model.ts'
 import { repositoryDigest } from './handbook/repository.ts'
 import { BY_REPOSITORY } from './propose.ts'
@@ -384,15 +382,11 @@ export const followedBy = async (site: Site): Promise<Followed> => {
   return { organizations }
 }
 
-/** What a site's parents ask of the groups that follow them, when they meet, and when they want a report: its own parents, and not theirs, who ask it of them. */
+/** What a site's parents ask of the groups that follow them, when they meet, when they want a report, and the fiscal year they bind them to: its own parents, and not theirs, who ask it of them. One whose documents ask for nothing is among them too. */
 export const askingOf = async (site: Site): Promise<Asking[]> => {
   const { organizations } = await followedBy(site)
   const further = new Set(organizations.flatMap(({ handbook }) => Object.keys(handbook.origins)))
-  return organizations.flatMap(({ id, name, handbook }) => {
-    const asks = handbook.checklist?.local ?? []
-    const [meetings, reports] = [regularMeetingsOf(handbook), reportDatesOf(handbook)]
-    return further.has(id) || (asks.length + meetings.length === 0 && !reports) ? [] : [{ id, name, asks, meetings, ...(reports ? { reports } : {}), handbook }]
-  })
+  return organizations.filter(({ id }) => !further.has(id)).map(askingIn)
 }
 
 /** Every one there has been of a site's parents' documents, each with the parent it is of where that is followed still, and these are what is gone by. */

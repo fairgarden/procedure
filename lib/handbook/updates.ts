@@ -136,6 +136,13 @@ export const keyOf = {
   question: (by: Source, id: Id) => `${by}?${id}`,
 }
 
+/** Without what each line of an agenda says it is about: of what was written before one could, that is known anyway (see `businessIn`), and is nothing for a group to look over. */
+const withoutAbout = (thing: Policy | Procedure): Policy | Procedure =>
+  'terms' in thing && thing.terms ? { ...thing, terms: thing.terms.map((term) => (term.type === 'schedule' && term.agenda ? { ...term, agenda: term.agenda.map(({ about: _about, ...line }) => line) } : term)) } : thing
+
+/** Whether something is what has this digest. */
+const isThat = (thing: Policy | Procedure, digest: string | undefined): boolean => digest !== undefined && (digestOfThing(thing) === digest || digestOfThing(withoutAbout(thing)) === digest)
+
 /** Each update, with what it takes to use one of its things. */
 interface Offer {
   update: Update
@@ -158,7 +165,7 @@ const offersIn = (handbook: Handbook, kept: ReadonlySet<string>): Offer[] => {
     const answered = reads ? writes(handbook, template, true) : undefined
     const asBefore = (kind: Kind, id: Id, was: string | undefined): boolean => {
       const thing = answered?.[kind].find((one) => one.id === id)
-      return thing !== undefined && digestOfThing(thing) === was
+      return thing !== undefined && isThat(thing, was)
     }
     const written = (improved && writes(handbook, template)) || { policies: [], procedures: [], placing: { sections: [], chapter: '' } }
     const things: Changed[] = []
@@ -172,14 +179,14 @@ const offersIn = (handbook: Handbook, kept: ReadonlySet<string>): Offer[] => {
       if (!now && (known || notes.length === 0)) continue
       claimed.add(path)
       const key = keyOf.thing(path, next)
-      const [was, would] = [known?.digest, digestOfThing(next)]
+      const was = known?.digest
       if (!now) {
         if (!kept.has(key)) things.push({ key, path, kind, id: next.id, title: next.title, next, edited: 'new' })
         continue
       }
       const is = digestOfThing(now)
       // Nothing new: as it is, as it was written, or what they chose not to have.
-      if (would === is || would === was || kept.has(key) || (was !== is && asBefore(kind, next.id, was))) continue
+      if (isThat(next, is) || isThat(next, was) || kept.has(key) || (was !== is && asBefore(kind, next.id, was))) continue
       things.push({ key, path, kind, id: next.id, title: next.title, now, next, edited: was === undefined ? 'unknown' : was === is ? 'no' : 'yes' })
     }
     // Nor what an organization like this is not asked: answering again would never have it.

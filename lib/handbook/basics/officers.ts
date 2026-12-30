@@ -1,5 +1,4 @@
 import type { Basic } from '../basics.ts'
-import { electionMonth } from '../between-meetings.ts'
 import { monthInTheYear } from '../coming-up.ts'
 import { idFrom, type Fact, type Position, type Said, type StatementPolicy } from '../model.ts'
 import { IN_GOOD_STANDING, KIND_OF_MEMBER, VOTES_CAST } from '../library/facts.ts'
@@ -7,6 +6,7 @@ import { all, among, atLeast, duration, fails, holds, share, yesNo } from '../li
 import { ELECTING_AN_OFFICER, fillingAnOffice, OFFICES, REMOVING_AN_OFFICER, REMOVING_FOR_CAUSE, theOfficers, WHO_MAY_SERVE, type Officers } from '../library/officers.ts'
 import { oneOf } from '../library/terms.ts'
 import { saidFor } from '../questions.ts'
+import { monthSaidFor } from '../subjects.ts'
 import { factIn, inWords, MONTH_NAMES, MONTHS, months, options, orAlways, permission, type Part } from './write.ts'
 
 /**
@@ -365,7 +365,7 @@ export const ELECTING_BASIC: Basic = {
   },
   // Nothing says yet when it is: the month that the year has it in.
   reads: (handbook): Said => {
-    const month = saidFor(handbook, 'electing') || electionMonth(handbook) ? undefined : monthInTheYear(handbook, 'election')
+    const month = saidFor(handbook, 'electing') || monthSaidFor(handbook, 'election') ? undefined : monthInTheYear(handbook, 'election')
     return month ? { month } : {}
   },
   policies: ['how-officers-are-elected', 'electing-an-officer'],

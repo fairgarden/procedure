@@ -1541,7 +1541,7 @@ export interface Messages {
    * Where the vote that was written down did not get enough votes for it.
    *
    * ```ftl
-   * next-vote-again = The vote that was written down is not enough to adopt it. If it is voted on again, write down how that went.
+   * next-vote-again = The vote that was written down is not enough to adopt it. If something about it was written down wrong, put it right below. If it is voted on again, write down how that went.
    * ```
    */
   NextVoteAgain: Message<Record<never, never>>
@@ -1559,7 +1559,7 @@ export interface Messages {
   NextSettleVotesGo: Message<Record<never, never>>
   /**
    * ```ftl
-   * next-vote-again-go = Write Down Another Vote
+   * next-vote-again-go = Write Down the Vote Again
    * ```
    */
   NextVoteAgainGo: Message<Record<never, never>>
@@ -1575,7 +1575,7 @@ export interface Messages {
    * Where it was held too soon, or with too few there, and not for being voted down: its line, over this, says which. How many were for it is not said, since that depends on their own rule, which can ask for a number of votes, or for a share of them.
    *
    * ```ftl
-   * next-vote-over = It was not voted down, but that vote does not count, for the reason above. Once it has been voted on again, and counts, write down how that went.
+   * next-vote-over = It was not voted down, but that vote does not count, for the reason above. If something about it was written down wrong, such as how many were there, put it right below. Otherwise it has to be voted on again, and then you write down how that went.
    * ```
    */
   NextVoteOver: Message<Record<never, never>>
@@ -1583,7 +1583,7 @@ export interface Messages {
    * Where it did not get enough, to somebody who works on it and is no officer.
    *
    * ```ftl
-   * next-change-again = The vote that was written down is not enough to adopt it. Change it so that more people can agree to it, and send it for review again.
+   * next-change-again = The vote that was written down is not enough to adopt it. Change it so that more people can agree to it, and send it for review again. If something about the vote is wrong, it can be put right where it was written down.
    * ```
    */
   NextChangeAgain: Message<Record<never, never>>
@@ -1647,7 +1647,7 @@ export interface Messages {
   WaitsSettleVotes: Message<Record<never, never>>
   /**
    * ```ftl
-   * waits-vote-over = There is nothing for you to do now. It was not voted down, but that vote does not count, for the reason above. It waits to be voted on again.
+   * waits-vote-over = There is nothing for you to do now. It was not voted down, but that vote does not count, for the reason above. It waits to be voted on again. If something about the vote is wrong, it can be put right where it was written down.
    * ```
    */
   WaitsVoteOver: Message<Record<never, never>>
@@ -1655,7 +1655,7 @@ export interface Messages {
    * Where too few were for it in the vote that was written down. { $name } is who started it.
    *
    * ```ftl
-   * waits-vote-again = There is nothing for you to do now. The vote that was held is not enough to adopt it. It waits for another vote, or for { $name }, or whoever is working on it, to change it.
+   * waits-vote-again = There is nothing for you to do now. The vote that was held is not enough to adopt it. It waits for another vote, or for { $name }, or whoever is working on it, to change it. If something about the vote is wrong, it can be put right where it was written down.
    * ```
    */
   WaitsVoteAgain: Message<{
@@ -2316,6 +2316,71 @@ export interface Messages {
    */
   NeedVoteEarly: Message<Record<never, never>>
   /**
+   * Where the bylaws ask more of a vote in their own words than the numbers beside them do. { $policy } is the title of the policy, and { $says } its own sentence, or several.
+   *
+   * ```ftl
+   * need-vote-words = It does not meet “{ $policy }”: { $says }
+   * ```
+   */
+  NeedVoteWords: Message<{
+    policy: string | number | NumberValue | Date | DateValue
+    says: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * The same, where it has all that the numbers ask. “How the bylaws change” is what those are called.
+   *
+   * ```ftl
+   * need-vote-words-only = That is enough for “How the bylaws change”, but not for “{ $policy }”: { $says }
+   * ```
+   */
+  NeedVoteWordsOnly: Message<{
+    policy: string | number | NumberValue | Date | DateValue
+    says: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * The same, of what nobody has said is so or not. It holds nothing up.
+   *
+   * ```ftl
+   * need-vote-unsaid = Still to be told, for “{ $policy }”: { $says }
+   * ```
+   */
+  NeedVoteUnsaid: Message<{
+    policy: string | number | NumberValue | Date | DateValue
+    says: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * Under a vote on the bylaws, or before it. { $says } is sentences such as “It is adopted when at least two-thirds of the votes cast are for it.”
+   *
+   * ```ftl
+   * vote-held-to = This is held to how the bylaws change now. { $says }
+   * ```
+   */
+  VoteHeldTo: Message<{
+    says: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * Where there are no bylaws yet.
+   *
+   * ```ftl
+   * vote-held-to-first = These are your first bylaws. They are adopted when more votes are for them than against, and no notice is asked. What they say of how the bylaws change is for every change after that.
+   * ```
+   */
+  VoteHeldToFirst: Message<Record<never, never>>
+  /**
+   * Before the title of the policy that says it in words, a link.
+   *
+   * ```ftl
+   * vote-held-to-words = It is held to what this policy says as well:
+   * ```
+   */
+  VoteHeldToWords: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * vote-still-to-tell = What is still to be told is for whoever was there to know. Nothing waits for it here.
+   * ```
+   */
+  VoteStillToTell: Message<Record<never, never>>
+  /**
    * What everyone who votes adopted, such as a budget, or is to adopt.
    *
    * ```ftl
@@ -2414,6 +2479,14 @@ export interface Messages {
    * ```
    */
   NeedCorrectedFew: Message<Record<never, never>>
+  /**
+   * Where enough were for it, and the rule of that board or committee also asks something else, such as how many officers were there.
+   *
+   * ```ftl
+   * need-corrected-also = The rule for that also asks something the count does not show, for whoever was there to know.
+   * ```
+   */
+  NeedCorrectedAlso: Message<Record<never, never>>
   /**
    * ```ftl
    * need-corrected-otherwise = This draft isn’t what was approved with the minutes.
@@ -7376,13 +7449,13 @@ export interface Messages {
   AmendingRuleUnfit: Message<Record<never, never>>
   /**
    * ```ftl
-   * problem-bylaws-changes-differ = It does not say what “How the bylaws change” does, and a change to the bylaws is held to that. Change the numbers here, or those in the bylaws, so the two say the same.
+   * problem-bylaws-changes-differ = It does not say what “How the bylaws change” does, and a change to the bylaws is held to both. Change the numbers here, or those in the bylaws, so the two say the same.
    * ```
    */
   ProblemBylawsChangesDiffer: Message<Record<never, never>>
   /**
    * ```ftl
-   * problem-bylaws-changes-unread = Its numbers cannot be read from how it is written, and a change to the bylaws is held to what “How the bylaws change” says. Make sure the two say the same.
+   * problem-bylaws-changes-unread = Its numbers cannot be read from how it is written, and a change to the bylaws is held to what “How the bylaws change” says as well. Make sure the two say the same.
    * ```
    */
   ProblemBylawsChangesUnread: Message<Record<never, never>>
@@ -7440,6 +7513,14 @@ export interface Messages {
    * ```
    */
   ProblemRoutineWithoutProcedure: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-agenda-about-unknown = “{ $what }” says it is about a standard policy that the services don’t know. Leave that out where it is about none of them.
+   * ```
+   */
+  ProblemAgendaAboutUnknown: Message<{
     what: string | number | NumberValue | Date | DateValue
   }>
   /**

@@ -28,6 +28,7 @@ export default async function ParentPolicyPage({ params, searchParams }: Props) 
   const simulation = simulationOf(handbook, id) ?? notFound()
   return (
     <PolicyDetails
+      site={undefined}
       handbook={handbook}
       simulation={simulation}
       id={id}

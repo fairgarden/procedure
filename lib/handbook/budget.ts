@@ -1,5 +1,5 @@
-import { idFrom, MONTHS, type ChoicePolicy, type FactValue, type Handbook, type Id, type Month, type Term, type Test } from './model.ts'
-import { standardsIn } from './standards.ts'
+import { idFrom, MONTHS, type ChoicePolicy, type FactValue, type Handbook, type Id, type Month, type Origin, type Policy, type Term, type Test, type YearStart } from './model.ts'
+import { ownPolicies, ownStandards, standardsIn } from './standards.ts'
 
 /**
  * The budget: what the members expect to come in and to go out over a fiscal
@@ -33,17 +33,67 @@ export type BudgetLineTerm = Extract<Term, { type: 'budget-line' }>
 /** The standard that says when an organization's fiscal year starts. */
 export const FISCAL_YEAR = 'finances.fairgarden.org/policies/fiscal-year'
 
-/** When the organization's fiscal year starts, as the policy that fills `FISCAL_YEAR` says: May 1st. */
-export const fiscalYearOf = (handbook: Pick<Handbook, 'policies'>): { month: Month; day: number } | undefined => {
-  const policy = standardsIn(handbook).get(FISCAL_YEAR)
+type Following = Pick<Handbook, 'policies'> & Partial<Pick<Handbook, 'origins'>>
+
+/** When an organization's fiscal year starts, and who says so. */
+export interface FiscalYear extends YearStart {
+  /** Its own policy, or its own budget that starts then. */
+  by?: Id
+  /** Or an organization that it follows, whose fiscal year it is bound to. */
+  of?: Pick<Origin, 'id' | 'name'>
+}
+
+/** As a policy that fills `FISCAL_YEAR` says it: May 1. */
+const startIn = (policy: Policy | undefined): YearStart | undefined => {
   const month = policy?.terms?.find(({ id }) => id === 'starts-in')
   const day = policy?.terms?.find(({ id }) => id === 'starts-on')
   if (month?.type !== 'choice' || !MONTHS.includes(month.value as Month)) return undefined
-  return { month: month.value as Month, day: day?.type === 'number' ? day.value : 1 }
+  return { month: month.value as Month, day: day?.type === 'number' && Number.isInteger(day.value) && day.value >= 1 && day.value <= 31 ? day.value : 1 }
+}
+
+const ownFiscalYear = (handbook: Following): FiscalYear | undefined => {
+  const policy = ownStandards(handbook).get(FISCAL_YEAR)
+  const starts = startIn(policy)
+  return starts && { ...starts, by: policy!.id }
+}
+
+/** As a policy among these documents says: its own, or one that came with a parent's. */
+export const fiscalYearIn = (handbook: Following): YearStart | undefined => ownFiscalYear(handbook) ?? startIn(standardsIn(handbook).get(FISCAL_YEAR))
+
+/** The one that those who follow these documents are bound to, where they say so: as an agreement to sponsor them does. */
+export const fiscalYearBelow = (handbook: Following): YearStart | undefined => {
+  const policy = ownStandards(handbook).get(FISCAL_YEAR)
+  return policy?.bindsFollowers ? startIn(policy) : undefined
+}
+
+/** And the one that these documents are bound to by an organization they follow, whose documents are beside them or among them. */
+export const fiscalYearAbove = ({ policies, origins = {} }: Following): FiscalYear | undefined => {
+  for (const { kind, id, name, fiscalYear, holds = {} } of Object.values(origins)) {
+    if (kind !== 'parent') continue
+    const theirs = Object.fromEntries(Object.entries(policies).filter(([policy, { bindsFollowers }]) => bindsFollowers && Object.hasOwn(holds, `policies/${policy}`)))
+    const starts = fiscalYear ?? startIn(standardsIn({ policies: theirs }).get(FISCAL_YEAR))
+    if (starts) return { ...starts, of: { id, name } }
+  }
+  return undefined
+}
+
+/**
+ * When the organization's fiscal year starts: as its own policy says; or else
+ * as its own newest budget does; or else as an organization that it follows
+ * has it, where that binds it. Whatever goes by the fiscal year asks here: the
+ * questions that offer a month for the budget, and the checks.
+ */
+export const fiscalYearOf = (handbook: Following): FiscalYear | undefined => {
+  const own = ownFiscalYear(handbook)
+  if (own) return own
+  const budget = budgetsOf({ policies: ownPolicies(handbook) }).find(({ starts }) => starts)
+  if (!budget) return fiscalYearAbove(handbook)
+  const [, month, day] = budget.starts!.split('-').map(Number)
+  return { month: MONTHS[month - 1], day, by: budget.policy }
 }
 
 /** Whether a day is the first of a fiscal year that starts as `starts` says. */
-export const startsFiscalYear = (day: string, starts: { month: Month; day: number }): boolean => {
+export const startsFiscalYear = (day: string, starts: YearStart): boolean => {
   const [, month, date] = day.split('-').map(Number)
   return MONTHS[month - 1] === starts.month && date === starts.day
 }

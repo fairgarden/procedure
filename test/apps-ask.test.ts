@@ -7,6 +7,7 @@ import { ABOUT, emptyHandbook, type Handbook, type Id } from '../lib/handbook/mo
 import { STANDARDS, standardNamed, standardsIn } from '../lib/handbook/standards.ts'
 import { businessOf } from '../lib/handbook/the-year.ts'
 import { answering, type Given } from './helpers/answering.ts'
+import { asker } from './helpers/asking.ts'
 
 /**
  * What the other apps ask of an organization's documents, and where on the
@@ -77,7 +78,7 @@ const ASKED: Record<'id' | 'members' | 'delivery' | 'meetings', Record<string, I
 }
 
 /** What there is to belong to, how an election is held, and who writes down who holds which position: for whichever app keeps some of that, and held to being asked by none. */
-const FOR_ANY: Record<string, Id> = { 'authorities/bodies': 'officers', 'authorities/positions': 'officers', 'authorities/position-keeping': 'looking-after-our-apps', 'meetings/holding-elections': 'electing' }
+const FOR_ANY: Record<string, Id> = { 'authorities/bodies': 'officers', 'authorities/positions': 'officers', 'authorities/position-keeping': 'looking-after-our-apps', 'meetings/holding-elections': 'electing', 'meetings/changing-a-decision': 'deciding', 'membership/filling-an-office': 'electing' }
 
 /** Worked out by procedure's own rules, in `policies/`, from what the documents say to another. */
 const WORKED_OUT: Record<string, string> = {
@@ -104,6 +105,9 @@ const FROM_POSITIONS = ['authorities/seats', 'authorities/bodies', 'authorities/
 
 /** And from what the policies that an item writes bring before a meeting. */
 const FROM_AGENDAS = ['meetings/recurring-business']
+
+/** And from whichever policies say how many have to be there, and how many of those have to be for it: for any app that tells whether a vote was enough. */
+const FROM_NUMBERS = ['meetings/enough-there', 'meetings/enough-votes']
 
 /** What an app reads where there is some, with no item of its own: each with why. */
 const UNASKED: Record<string, string> = {
@@ -180,6 +184,16 @@ describe('what the other apps ask', () => {
     expect([...standardsIn(handbook).keys()]).toContain(full(saidBy(standard)))
   })
 
+  it.each(FROM_NUMBERS)('can be told once the checklist has what a decision takes: %s', async (standard) => {
+    const handbook = structuredClone(group)
+    const { form } = everyItemOf(group).find(({ id }) => id === 'deciding')!
+    form!.build(handbook, answering(form!.questions, {}))
+    // Two of twelve are too few, whichever share of them has to be there.
+    const ask = await asker(handbook)
+    const told = { body: 'membership', 'entire-body': 12, 'members-told': true, matters: ['decision'], 'votes-against': 0 }
+    expect([2, 12].map((present) => ask(full(standard), { ...told, present, 'votes-for': present })?.allow)).toEqual([false, true])
+  })
+
   it('works out from the documents each that they do not answer themselves', () => {
     const rules = path.resolve(import.meta.dirname, '../policies')
     for (const [standard, from] of Object.entries(WORKED_OUT)) {
@@ -188,13 +202,13 @@ describe('what the other apps ask', () => {
       expect(text, standard).toMatch(new RegExp(`import data\\.org\\.fairgarden\\.${from.split('/')[0]}\\.policies(\\.${from.split('/')[1]}|\\["${from.split('/')[1]}"\\])`))
       expect(STANDARDS.map(({ name }) => name)).toContain(full(from))
     }
-    for (const standard of [...FROM_POSITIONS, ...FROM_AGENDAS]) expect(readFileSync(path.join(rules, `${standard.split('/')[1]}.rego`), 'utf8')).toContain(`standard: "${full(standard)}"`)
+    for (const standard of [...FROM_POSITIONS, ...FROM_AGENDAS, ...FROM_NUMBERS]) expect(readFileSync(path.join(rules, `${standard.split('/')[1]}.rego`), 'utf8')).toContain(`standard: "${full(standard)}"`)
   })
 
   /** Each standard an app's source names: whole, or by the domain it is in, as `meetings('notice')`. */
   const namedIn = (source: string): string[] => [
     ...[...source.matchAll(/([a-z]+)\.fairgarden\.org\/policies\/([a-z-]+)/g)].map(([, domain, name]) => `${domain}/${name}`),
-    ...(/policies\/\$\{name\}/.test(source) ? [...source.matchAll(/\b(meetings|authorities)\('([a-z-]+)'\)/g)].map(([, domain, name]) => `${domain}/${name}`) : []),
+    ...(/policies\/\$\{name\}/.test(source) ? [...source.matchAll(/\b(meetings|authorities|membership)\('([a-z-]+)'\)/g)].map(([, domain, name]) => `${domain}/${name}`) : []),
   ]
 
   // Beside the others in a distribution, what they ask is read from them.
@@ -204,7 +218,7 @@ describe('what the other apps ask', () => {
       const said = readdirSync(lib, { recursive: true, encoding: 'utf8' })
         .filter((file) => file.endsWith('.ts'))
         .flatMap((file) => namedIn(readFileSync(path.join(lib, file), 'utf8')))
-      expect([...new Set(said)].filter((standard) => !asked[standard] && !FOR_ANY[standard] && !UNASKED[standard])).toEqual([])
+      expect([...new Set(said)].filter((standard) => !asked[standard] && !FOR_ANY[standard] && !FROM_NUMBERS.includes(standard) && !UNASKED[standard])).toEqual([])
       expect(Object.keys(asked).filter((standard) => !said.includes(standard))).toEqual([])
     })
 

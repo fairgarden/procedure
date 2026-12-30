@@ -3,7 +3,8 @@ import { aboutOf } from '@fairgarden/procedure/lib/handbook/about'
 import { askedFor, checklistOf, othersOf, isOpen, settledIn, standingOfItem, type Item } from '@fairgarden/procedure/lib/handbook/checklist'
 import type { Standing } from '@fairgarden/procedure/lib/handbook/basics'
 import { evaluatorFor } from '@fairgarden/procedure/lib/bundles'
-import { findingsIn, type Finding } from '@fairgarden/procedure/lib/handbook/consistent'
+import { compareOn } from '@fairgarden/procedure/lib/comparing'
+import type { Comparison } from '@fairgarden/procedure/lib/handbook/consistent'
 import { inconsistenciesOf, settledSince } from '@fairgarden/procedure/lib/handbook/inconsistencies'
 import { clashesIn, type Clash } from '@fairgarden/procedure/lib/handbook/meeting-days'
 import { FIRST_ITEMS } from '@fairgarden/procedure/lib/handbook/first'
@@ -146,21 +147,20 @@ const disagreementsInForce = async (tenant: string, { adoption, handbook }: InFo
  * What was found by holding the policies against one another: two that have
  * somebody different decide, what does not go with the rest of the documents,
  * and meetings on the same day. Each is worked out its own way, and all of
- * them are read in one list.
+ * them are read in one list. What could not be compared comes with it, or that
+ * nothing could be: see `Comparison`.
  */
-export interface FoundByComparing {
+export interface FoundByComparing extends Comparison {
   /** Where two policies in force have somebody different decide the same thing, as the compiled policies answer: see `overlaps.ts`. */
   disagreements: Disagreement[]
-  /** Where two of them say two things that cannot both be: see `consistent.ts`. */
-  findings: Finding[]
   /** Regular meetings on the same day as one of an organization it is a part of, or two of its own at once: see `meeting-days.ts`. */
   clashes: Clash[]
 }
 
-export const countFound = ({ disagreements, findings, clashes }: FoundByComparing): number => disagreements.length + findings.length + clashes.length
+export const countFound = ({ disagreements, findings, clashes }: Pick<FoundByComparing, 'disagreements' | 'findings' | 'clashes'>): number => disagreements.length + findings.length + clashes.length
 
 /** The same of a draft, which is not compiled for a page: whom two of its policies have decide is said by its checks. */
-export const foundInDraft = async (handbook: Handbook): Promise<FoundByComparing> => ({ disagreements: [], findings: await findingsIn(handbook), clashes: clashesIn(handbook) })
+export const foundInDraft = async (site: Site, handbook: Handbook): Promise<FoundByComparing> => ({ ...(await compareOn(site, handbook)), disagreements: [], clashes: clashesIn(handbook) })
 
 /** Where one of them is put right: the questions its policy was written from, where they are to be answered, or else the policy. */
 export const whereAnswered = (handbook: Handbook, policy: Id, draft?: string): string => {
@@ -170,7 +170,7 @@ export const whereAnswered = (handbook: Handbook, policy: Id, draft?: string): s
 }
 
 /** All of it, of what is in force. */
-export const foundInForce = async (tenant: string, now: InForce): Promise<FoundByComparing> => ({ ...(await foundInDraft(now.handbook)), disagreements: await disagreementsInForce(tenant, now) })
+export const foundInForce = async (site: Site, now: InForce): Promise<FoundByComparing> => ({ ...(await foundInDraft(site, now.handbook)), disagreements: await disagreementsInForce(site.tenant, now) })
 
 /** While nothing is in force: the draft somebody is writing, their own first, or one of their group's. */
 export const writingOf = (drafts: readonly Draft[], person: Person): Draft | undefined => {
@@ -212,7 +212,7 @@ export const checklistNow = async (site: Site, person: Person): Promise<Checklis
   if (writing) {
     const handbook = await asTheyAre(site, await draftHandbook(writing))
     const inconsistencies = inconsistenciesOf(handbook).map((inconsistency): ListedInconsistency => ({ inconsistency, standing: 'open', href: `/drafts/${writing.id}/inconsistencies` }))
-    return { ...now, drafts, writing, listed: listedIn(handbook, writing.id, now.handbook), others: othersIn(handbook, `/drafts/${writing.id}/checklist`), about: aboutOf(handbook), inconsistencies, found: await foundInDraft(handbook), suggestions: suggestionsIn(handbook, kept) }
+    return { ...now, drafts, writing, listed: listedIn(handbook, writing.id, now.handbook), others: othersIn(handbook, `/drafts/${writing.id}/checklist`), about: aboutOf(handbook), inconsistencies, found: await foundInDraft(site, handbook), suggestions: suggestionsIn(handbook, kept) }
   }
   const open = checklistOf(now.handbook).map((item) => ({ item, standing: standingOfItem(now.handbook, item) }))
   const noted = inconsistenciesOf(now.handbook)
@@ -250,5 +250,5 @@ export const checklistNow = async (site: Site, person: Person): Promise<Checklis
     const { id, title } = there.draft
     return { inconsistency, standing: 'drafting', draft: title, href: worksOn(person, there.draft) ? `/drafts/${id}/inconsistencies` : `/drafts/${id}` }
   })
-  return { ...now, drafts, listed, others: others.filter((other) => !taken.includes(other)), about: aboutOf(now.handbook), inconsistencies, found: await foundInForce(tenant, now), suggestions: suggestionsIn(now.handbook, kept) }
+  return { ...now, drafts, listed, others: others.filter((other) => !taken.includes(other)), about: aboutOf(now.handbook), inconsistencies, found: await foundInForce(site, now), suggestions: suggestionsIn(now.handbook, kept) }
 }

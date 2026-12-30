@@ -295,7 +295,7 @@ export const WHO_BELONGS_BASIC: Basic = {
     }
     if (first.includes('orientation')) {
       parts.push({
-        requirement: { id: 'orientation', condition: all(holds('went-to-orientation')), reason: 'Come to an orientation first.' },
+        requirement: { id: 'orientation', condition: all(holds('went-to-orientation')), reason: reasonOf(BECOMING_A_MEMBER, 'orientation') },
         facts: [factIn(BECOMING_A_MEMBER, 'went-to-orientation')],
         met: { 'went-to-orientation': true },
         no: [{ id: 'missed-orientation', title: 'Missed the orientation', facts: { 'went-to-orientation': false } }],
@@ -335,7 +335,7 @@ export const WHO_BELONGS_BASIC: Basic = {
           id: 'welcomed',
           condition: all(holds('welcomed-at-a-meeting')),
           ...instead,
-          reason: 'The members have not welcomed you at a meeting yet. You are on the agenda of the next one.',
+          reason: reasonOf(BECOMING_A_MEMBER, 'welcomed'),
         },
         facts: [WELCOMED_AT_A_MEETING, ...alsoAsks.facts],
         met: { 'welcomed-at-a-meeting': true, ...alsoAsks.met },

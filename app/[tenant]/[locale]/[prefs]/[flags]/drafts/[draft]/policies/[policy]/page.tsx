@@ -214,7 +214,7 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
       <Page trail={trailOf(draft)} title={policy.title}>
         <RepositoryAlert handbook={handbook} />
         <PolicyText policy={policy} currency={currency} />
-        <YearByMonth handbook={handbook} policy={policy} />
+        <YearByMonth site={site} handbook={handbook} policy={policy} />
         <InTheApps handbook={handbook} id={id} locale={place.locale} />
         <InNumbers policy={policy} />
         <Rego open={<Locale.ReadRego />} close={<Locale.HideRego />} label={await Locale.RegoOf.text({ title: policy.title })}>
@@ -232,7 +232,7 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
           <LocaleDrafts.HeldNote />
         </Alert>
         <PolicyText policy={policy} currency={currency} />
-        <YearByMonth handbook={handbook} policy={policy} />
+        <YearByMonth site={site} handbook={handbook} policy={policy} />
         <InTheApps handbook={handbook} id={id} locale={place.locale} />
         <InNumbers policy={policy} />
         <Rego open={<Locale.ReadRego />} close={<Locale.HideRego />} label={await Locale.RegoOf.text({ title: policy.title })}>
@@ -398,7 +398,7 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
       {simple ? (
         <>
           <PolicyText policy={policy} currency={currency} />
-          <YearByMonth handbook={handbook} policy={policy} answers={asked && `/drafts/${draft.id}/${asked}`} />
+          <YearByMonth site={site} handbook={handbook} policy={policy} answers={asked && `/drafts/${draft.id}/${asked}`} />
           <InTheApps handbook={handbook} id={id} locale={place.locale} advised />
           <InNumbers policy={policy} />
           {problems.length > 0 ? <Problems problems={problems} handbook={handbook} /> : null}
@@ -427,7 +427,7 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
                 <PolicyText policy={policy} currency={currency} />
                 {simple ? null : (
                   <>
-                    <YearByMonth handbook={handbook} policy={policy} answers={asked && `/drafts/${draft.id}/${asked}`} />
+                    <YearByMonth site={site} handbook={handbook} policy={policy} answers={asked && `/drafts/${draft.id}/${asked}`} />
                     <InTheApps handbook={handbook} id={id} locale={place.locale} advised />
                     <InNumbers policy={policy} />
                     {problems.length > 0 ? <Problems problems={problems} handbook={handbook} /> : null}

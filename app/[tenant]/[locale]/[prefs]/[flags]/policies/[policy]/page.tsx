@@ -47,6 +47,7 @@ export default async function PolicyPage({ params, searchParams }: Props) {
   const rests = last === undefined ? undefined : (await minutesBehind(site.tenant, [last])).get(last)
   return (
     <PolicyDetails
+      site={site}
       handbook={handbook}
       simulation={simulation}
       id={id}

@@ -44,6 +44,11 @@
   color: var(--role-muted);
 }
 
+/* What does not go with the rest of the documents, under what it is about. */
+.found {
+  margin-block-start: var(--size-px-3);
+}
+
 /* The month beside what comes round in it, once there is room for both. */
 @container (width >= 480px) {
   .month {

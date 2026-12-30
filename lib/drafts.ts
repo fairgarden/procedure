@@ -3,7 +3,7 @@ import { and, asc, desc, eq, inArray, isNull, ne, or, sql, getTableColumns } fro
 import { keepBundle } from './bundles.ts'
 import { db, type Executor } from './db.ts'
 import { isSameMeeting, isSameSetting, latestFirst, type DecisionSpec, type DecisionVote, type Meeting } from './decision-spec.ts'
-import { draftId, findCommit, handbookAt, latestAdoption, readTree, writeCommit, writeFiles, type Adoption, type Commit } from './documents.ts'
+import { blankUnder, draftId, findCommit, handbookAt, latestAdoption, readTree, writeCommit, writeFiles, writtenOn, type Adoption, type Commit } from './documents.ts'
 import { goesAgainst, type DecidedOn } from './handbook/against.ts'
 import { amendingBetween } from './handbook/amended.ts'
 import { canChangeAtMeeting } from './handbook/amending.ts'
@@ -15,7 +15,7 @@ import { check, type Checked, type Report } from './handbook/checks.ts'
 import { mergeAnswered } from './handbook/answered-together.ts'
 import { beyond, heldTo, withDecided, type Changed, type Correcting, type Held } from './handbook/correcting.ts'
 import { dayOf } from './handbook/dates.ts'
-import { canonical, changedFiles, digestOf, filesOf, handbookOf, sameTree, treeOf, type ChangeKind, type Files, type Tree } from './handbook/files.ts'
+import { canonical, changedFiles, digestOf, filesOf, filesToldOf, handbookOf, sameTree, treeOf, type ChangeKind, type FileChange, type Files, type Tree } from './handbook/files.ts'
 import { linesIn } from './handbook/line-ends.ts'
 import { committeesNow, keepListed } from './handbook/committee-list.ts'
 import { keepInStep, stepOf } from './handbook/in-step.ts'
@@ -111,7 +111,7 @@ export const adoptionsOf = async (tenant: string, { limit, offset = 0 }: { limit
   return rows.slice(0, limit).map(({ adoption, title, tree }, index) => {
     const changed = { added: 0, changed: 0, removed: 0 }
     // By the digests of what is in each: nothing has to be read to know.
-    for (const { change } of changedFiles(rows[index + 1]?.tree ?? {}, tree)) changed[change] += 1
+    for (const { change } of filesToldOf(rows[index + 1]?.tree ?? {}, tree)) changed[change] += 1
     return { ...adoption, title, changed }
   })
 }
@@ -220,7 +220,8 @@ export const draftHandbook = async (draft: Draft, executor?: Executor): Promise<
 }
 
 /** The documents in force that the draft started from, or last caught up with: what it changes. */
-export const baseHandbook = async (draft: Pick<Draft, 'tenant' | 'base'>, executor?: Executor): Promise<Handbook> => handbookAt(executor ?? (await db()), draft.tenant, draft.base)
+export const baseHandbook = async (draft: Draft, executor?: Executor): Promise<Handbook> =>
+  draft.base === null ? blankUnder(await draftHandbook(draft, executor)) : handbookAt(executor ?? (await db()), draft.tenant, draft.base)
 
 /** The draft's documents as last saved. */
 export const savedHandbook = async (draft: Draft, executor?: Executor): Promise<Handbook> => handbookAt(executor ?? (await db()), draft.tenant, draft.head)
@@ -345,11 +346,11 @@ export const editDraft = async <T>(
     if (!handbook.repository?.changeable && changedInRepository(handbook).length > 0) throw new DraftError('in_repository')
     // Read back as it will be: what does not fit the model is refused here rather than kept.
     // Nor is anything signed in a draft, by whoever writes it or an agent: see `signatures.ts`.
-    const kept = bindingsIn(handbook).some(({ binds }) => binds.signings) ? signedAsIn(handbook, await handbookAt(tx, tenant, draft.base)) : handbook
+    const kept = bindingsIn(handbook).some(({ binds }) => binds.signings) ? signedAsIn(handbook, await writtenOn(tx, tenant, draft.base, handbook)) : handbook
     const tree = await writeFiles(tx, tenant, asItWas(had, filesOf(handbookOf(filesOf(kept)))))
     const unchanged = sameTree(tree, saved ?? treeOf(filesOf(emptyHandbook())))
     // A title the checklist gave follows what the draft checks off of it.
-    const title = draft.kind === 'checklist' ? retitled(draft.title, handbook, await handbookAt(tx, tenant, draft.base)) : draft.title
+    const title = draft.kind === 'checklist' ? retitled(draft.title, handbook, await writtenOn(tx, tenant, draft.base, handbook)) : draft.title
     await tx
       .update(drafts)
       .set({
@@ -557,10 +558,10 @@ const onto = ({ kind }: Pick<Draft, 'kind'>, ...[current, base, mine, settled]: 
 const prospectOf = async (executor: Executor, draft: Draft): Promise<Prospect> => {
   const { tenant } = draft
   const latest = await latestAdoption(executor, tenant)
-  const current = await handbookAt(executor, tenant, latest?.commit ?? null)
   const mine = await handbookAt(executor, tenant, draft.head)
+  const current = await writtenOn(executor, tenant, latest?.commit ?? null, mine)
   if ((latest?.commit ?? null) === draft.base) return { draft, latest, current, merged: mine, instead: mine, conflicts: [] }
-  const base = await handbookAt(executor, tenant, draft.base)
+  const base = await writtenOn(executor, tenant, draft.base, mine)
   const { handbook, conflicts } = onto(draft, current, base, mine)
   const instead = conflicts.length === 0 ? handbook : onto(draft, current, base, mine, Object.fromEntries(conflicts.map(({ at }) => [at, 'theirs' as const]))).handbook
   return { draft, latest, current, merged: handbook, instead, conflicts }
@@ -570,10 +571,10 @@ const prospectOf = async (executor: Executor, draft: Draft): Promise<Prospect> =
 export const onWhatIsInForce = async (draft: Draft, executor?: Executor): Promise<{ current: Handbook; merged: Handbook; conflicts: Conflict[]; latest: Adoption | undefined }> => {
   const database = executor ?? (await db())
   const latest = await latestAdoption(database, draft.tenant)
-  const current = await handbookAt(database, draft.tenant, latest?.commit ?? null)
   const mine = draft.state === 'open' ? await draftHandbook(draft, database) : await savedHandbook(draft, database)
+  const current = await writtenOn(database, draft.tenant, latest?.commit ?? null, mine)
   if ((latest?.commit ?? null) === draft.base) return { current, merged: mine, conflicts: [], latest }
-  const { handbook, conflicts } = onto(draft, current, await baseHandbook(draft, database), mine)
+  const { handbook, conflicts } = onto(draft, current, await writtenOn(database, draft.tenant, draft.base, mine), mine)
   return { current, merged: handbook, conflicts, latest }
 }
 
@@ -619,7 +620,7 @@ export interface Progress {
   instead: Handbook
   conflicts: Conflict[]
   touched: Touched
-  changed: ReturnType<typeof changedFiles>
+  changed: FileChange[]
   /** The checks of this version on what is in force now. Undefined when something was adopted since: run them again. */
   checks: CheckRun | undefined
   reviews: Review[]
@@ -629,6 +630,8 @@ export interface Progress {
   needs: Need[]
   /** A vote of the members on it that adopts nothing, where it takes none: see `whatItTakes`. */
   voted: Takes['voted']
+  /** What a vote of the members on it is held to, and from when. */
+  held: Takes['held']
   /** Whose approval it takes without a vote of the members, whatever there is of one: what a committee has to have approved before it is on their agenda. */
   approvals: Approvals[]
   /** Whether it can be adopted as it is. */
@@ -674,11 +677,12 @@ const progressIn = async (executor: Executor, draft: Draft, now = new Date()): P
     effectiveOn: draft.effectiveOn,
     against: decided.flatMap((decision) => goesAgainst(current, merged, asDecided(decision.spec))),
     corrections,
+    agreed: draft.state === 'approved',
     now,
   }
   const adopted = await adoptedIn(executor, draft, { before: current, after: merged }, decided, { noticeFrom, now })
-  const { needs, voted } = whatItTakes({ ...asked, adopted })
-  const changed = changedFiles(treeOf(filesOf(current)), treeOf(filesOf(merged)))
+  const { needs, voted, held } = whatItTakes({ ...asked, adopted })
+  const changed = filesToldOf(treeOf(filesOf(current)), treeOf(filesOf(merged)))
   return {
     draft,
     inForce: latest,
@@ -694,6 +698,7 @@ const progressIn = async (executor: Executor, draft: Draft, now = new Date()): P
     decisions: decided,
     needs,
     voted,
+    held,
     approvals: whatItTakes({ ...asked, vote: undefined, unsettled: false }).needs.filter((need) => need.kind === 'approvals'),
     ready:
       draft.state === 'review' &&
@@ -950,14 +955,15 @@ export const changeOf = async ({ tenant, id }: Pick<Draft, 'tenant' | 'id'>, exe
   const [draft] = await database.select({ effectiveOn: drafts.effectiveOn }).from(drafts).where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
   const [before] = await database.select({ commit: adoptions.commit }).from(adoptions).where(and(eq(adoptions.tenant, tenant), eq(adoptions.number, adoption.number - 1)))
   const [was, is] = [await findCommit(database, tenant, before?.commit ?? null), await findCommit(database, tenant, adoption.commit)]
+  const after = await handbookAt(database, tenant, adoption.commit)
   return {
     number: adoption.number,
     commit: adoption.commit,
     from: before?.commit ?? null,
     at: adoption.adoptedAt,
     on: draft?.effectiveOn ?? null,
-    before: await handbookAt(database, tenant, before?.commit ?? null),
-    after: await handbookAt(database, tenant, adoption.commit),
+    before: await writtenOn(database, tenant, before?.commit ?? null, after),
+    after,
     trees: [was?.tree ?? {}, is?.tree ?? {}],
   }
 }
@@ -976,7 +982,8 @@ export const decidedChange = async (executor: Executor, tenant: string, id: stri
   const kept = await findCommit(executor, tenant, id)
   if (!kept) return undefined
   const from = await findCommit(executor, tenant, kept.parents[0] ?? null)
-  return { before: await handbookAt(executor, tenant, from?.id ?? null), after: await readTree(executor, tenant, kept.tree), trees: [from?.tree ?? {}, kept.tree] }
+  const after = await readTree(executor, tenant, kept.tree)
+  return { before: await writtenOn(executor, tenant, from?.id ?? null, after), after, trees: [from?.tree ?? {}, kept.tree] }
 }
 
 /** Whether nobody had said yet what the words are: somebody was to write them. */
@@ -1096,7 +1103,7 @@ export const nothingLeft = async (draft: Draft, executor?: Executor): Promise<No
     // As it was before that, on the version it had been written from.
     const before = await historyOf({ tenant, head: last.parents[0] }, database)
     const from = before.find(({ parents }) => parents.length > 1)?.parents[1] ?? before.at(-1)?.parents[0] ?? null
-    const { conflicts } = onto(draft, documents, await handbookAt(database, tenant, from), had)
+    const { conflicts } = onto(draft, documents, await writtenOn(database, tenant, from, had), had)
     return { how: conflicts.length > 0 ? 'kept' : 'said', settled: { by: last.author, at: last.createdAt }, documents }
   }
   return state === 'closed' ? undefined : saidMeanwhile(database, draft)
@@ -1297,6 +1304,10 @@ const offItsWay = async (tx: Executor, draft: Draft): Promise<Draft> => {
   return now
 }
 
+/** Whether it says what is written down already: held on the same day, with as many each way. Where its minutes are is no part of how it went. */
+const isSameVote = (known: RecordedVote, { heldOn, inFavor, against, abstained, entitled, present = null, consent = false, noticedOn = null }: Voted): boolean =>
+  known.heldOn === heldOn && known.inFavor === inFavor && known.against === against && known.abstained === abstained && known.entitled === entitled && known.present === present && known.consent === consent && known.noticedOn === noticedOn
+
 /**
  * The same as the service that the vote was held in tells it, on whatever
  * `hadThese` says is still what they voted on. A service asks again where it
@@ -1312,6 +1323,10 @@ const offItsWay = async (tx: Executor, draft: Draft): Promise<Draft> => {
  *
  * What a meeting `decided` has revisions of its own, so nothing is held to
  * what was told of the vote by itself.
+ *
+ * What everybody agreed to and is on its way stands by the vote it was agreed
+ * to with. The very same told again, as where its minutes were put right in
+ * something else, asks nothing new of it: only another one does.
  */
 export const recordVoteTold = async (tenant: string, id: string, by: string, { revision, version = null, ...vote }: Voted & { meeting: Meeting; revision: number; version?: string | null }, hadThese: (progress: Progress) => boolean, { decided = false } = {}): Promise<Told> =>
   (await db()).transaction(async (tx) => {
@@ -1337,6 +1352,7 @@ export const recordVoteTold = async (tenant: string, id: string, by: string, { r
       await keepVotes(tx, draft, commit, withTold(there, asWritten(draft, commit, by, { ...vote, revision, version })), agreedTo(draft, commit, there))
     }
     if (state === 'approved') await refuseMerged(tx, draft)
+    const isTheSame = isHere && isOfThose(known) && isSameVote(known, vote)
     if (isHere && isOfThose(known)) await write(known.commit)
     else {
       // What was told of these words before stands on them no longer: they voted on others.
@@ -1351,7 +1367,7 @@ export const recordVoteTold = async (tenant: string, id: string, by: string, { r
       await write(head!)
     }
     const [written] = ofMeeting((await votesOn(tx, draft)).filter(({ commit, recordedBy }) => commit === head && recordedBy === by), vote.meeting)
-    return { vote: written, ...(await comesTo(tx, await offItsWay(tx, draft), by, vote, true)) }
+    return { vote: written, ...(await comesTo(tx, isTheSame ? draft : await offItsWay(tx, draft), by, vote, true)) }
   })
 
 /** Which meeting a service tells of, with what is said of it to people. */
@@ -1457,11 +1473,8 @@ export const catchUp = async (tenant: string, id: string, by: string, settled: R
     let isOver = false
     // With nothing of its own yet, it simply starts from here instead.
     if (draft.head && draft.head !== draft.base) {
-      const [base, mine, theirs] = [
-        await handbookAt(tx, tenant, draft.base),
-        await handbookAt(tx, tenant, draft.head),
-        await handbookAt(tx, tenant, latest.commit),
-      ]
+      const [mine, theirs] = [await handbookAt(tx, tenant, draft.head), await handbookAt(tx, tenant, latest.commit)]
+      const base = await writtenOn(tx, tenant, draft.base, mine)
       const { handbook, conflicts } = onto(draft, theirs, base, mine, settled)
       if (conflicts.length > 0) throw new DraftError('conflicts')
       const isLeft = changesBetween(theirs, handbook).length > 0

@@ -303,6 +303,44 @@ describe('two drafts at once', () => {
     ).toMatchObject({ allow: false })
   })
 
+  it.each([[0, 1], [1, 0]])('that one meeting voted on are adopted one after the other, with the vote that each has', async (first, second) => {
+    const { drafts, outline, people } = on
+    const tenant = `one-meeting-${first}.example`
+    for (const sub of ['ana', 'sam']) await people.rememberSignIn(tenant, { sub, email: `${sub}@example.com`, ...justNow(), name: sub, member: true, roles: ['officers'] })
+    const heldOn = new Date().toISOString().slice(0, 10)
+    const votedOn = async (title: string, change: Parameters<Modules['drafts']['editDraft']>[3]) => {
+      const { id } = await drafts.createDraft(tenant, 'ana', { title })
+      await drafts.editDraft(tenant, id, 'ana', change)
+      const { id: seen } = await drafts.saveVersion(tenant, id, 'ana', { message: title })
+      await drafts.askForReview(tenant, id, 'ana')
+      await drafts.recordVote(tenant, id, 'ana', { heldOn, inFavor: 9, against: 1, abstained: 0, entitled: 12, minutes: null, seen })
+      return id
+    }
+    await drafts.adopt(
+      tenant,
+      await votedOn('Bylaws', (handbook) => {
+        handbook.organization.name = 'Maple Street Garden'
+        handbook.bylaws.changes.noticeDays = 0
+        for (const [id, title] of [['who', 'Who we are'], ['dues', 'Dues']]) outline.addArticle(handbook, title).sections.push({ id, title, text: 'As it was.' })
+      }),
+      'ana'
+    )
+
+    const both = [
+      await votedOn('Who we are', (handbook) => void (handbook.bylaws.articles[0].sections[0].text = 'Anyone who lives here.')),
+      await votedOn('Dues', (handbook) => void (handbook.bylaws.articles[1].sections[0].text = 'Dues are $30.')),
+    ]
+    await drafts.adopt(tenant, both[first], 'ana')
+    const now = async () => drafts.progressOf((await drafts.findDraft(tenant, both[second]))!)
+    // Only the checks are of what was in force before: nobody has to look at it again, or vote.
+    expect(await now()).toMatchObject({ draft: { state: 'review' }, checks: undefined, conflicts: [], vote: { inFavor: 9 }, ready: false })
+    await drafts.runChecks(tenant, both[second], 'ana')
+    expect(await now()).toMatchObject({ draft: { state: 'review' }, vote: { inFavor: 9 }, ready: true })
+    await drafts.adopt(tenant, both[second], 'ana')
+    const { handbook } = await drafts.inForce(tenant)
+    expect(handbook.bylaws.articles.map(({ sections }) => sections[0].text)).toEqual(['Anyone who lives here.', 'Dues are $30.'])
+  })
+
   it('cannot both be the next version', async () => {
     const [one, two] = [
       await start('One', (handbook) => void (handbook.procedures['someone-borrows-a-tool'].purpose = 'So nobody has to buy one.')),

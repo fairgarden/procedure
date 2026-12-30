@@ -101,7 +101,7 @@ export const federation = (answers: Answers): { policies: Policy[]; sections: { 
     const committee = decides === 'committee'
     const who = committee ? 'the membership committee has' : 'the members have'
     joining.push({
-      requirement: { id: 'welcomed', condition: all(holds('organization-welcomed')), reason: committee ? 'The membership committee has not agreed to it yet.' : 'The members have not agreed to it at a meeting yet. It is on the agenda of the next one.' },
+      requirement: { id: 'welcomed', condition: all(holds('organization-welcomed')), reason: committee ? 'The membership committee has not agreed to it yet.' : 'The members have not agreed to it yet. They decide that at one of their meetings.' },
       facts: [yesNo('organization-welcomed', `${who} agreed${committee ? '' : ' at a meeting'} to welcome it`, `${who} not agreed${committee ? '' : ' at a meeting'} to welcome it`)],
       met: { 'organization-welcomed': true },
       no: [{ id: 'meeting-next-month', title: committee ? 'Ready, but the committee meets next month' : 'Ready, but the meeting is next month', facts: { 'organization-welcomed': false } }],

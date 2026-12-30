@@ -1,6 +1,5 @@
 import { policiesOf } from './authority.ts'
 import { CompileError, compileHandbook } from './compile.ts'
-import { findingsIn } from './consistent.ts'
 import { openBundle } from './evaluate.ts'
 import { runExamples, type ExampleResult } from './examples.ts'
 import { isFixed } from './repository.ts'
@@ -12,7 +11,9 @@ import { problemsIn, type Problem } from './structure.ts'
  * The checks: what a continuous integration job would do with the documents.
  * Everything a rule needs is there; every policy compiles; and every example,
  * asked of the compiled policy itself, gives the answer its author said it
- * should.
+ * should. What does not go together is not among them: that goes by what the
+ * organizations these documents follow say as well, stops nothing, and is told
+ * as it is now. See `consistent.ts`.
  */
 
 export interface Report {
@@ -55,11 +56,7 @@ const unshown = (handbook: Handbook, examples: ExampleResult[]): Problem[] =>
   })
 
 export const check = async (handbook: Handbook, { conflicts = [] }: { conflicts?: string[] } = {}): Promise<Checked> => {
-  // What is said twice, and not alike, is for the group to settle: it stops nothing.
-  const problems = [
-    ...problemsIn(handbook),
-    ...(await findingsIn(handbook)).map((finding): Problem => ({ code: 'policies-inconsistent', level: 'advice', about: { kind: 'policy', id: finding.in }, what: finding.title, finding })),
-  ]
+  const problems = problemsIn(handbook)
   const report: Report = {
     problems,
     examples: [],

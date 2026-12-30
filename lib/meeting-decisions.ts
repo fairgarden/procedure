@@ -4,7 +4,7 @@ import { amendingOf, answeringMeetings, changedBy, CHOOSE, day, draftNamed, from
 import { API_VERSION, failure } from './api.ts'
 import { db, type Executor } from './db.ts'
 import { isKeptInMeetings, isLater, isSameMeeting, isSameSetting, SentApproval, SentDecision, type DecisionSpec } from './decision-spec.ts'
-import { findCommit, handbookAt, inForce, latestAdoption, writeCommit, writeFiles, type Adoption } from './documents.ts'
+import { findCommit, handbookAt, inForce, latestAdoption, writeCommit, writeFiles, writtenOn, type Adoption } from './documents.ts'
 import {
   asDecided,
   asVote,
@@ -50,8 +50,7 @@ import type { Handbook } from './handbook/model.ts'
 import { settingIn, settingsIn, whyNotAlone, type Setting } from './handbook/settings.ts'
 import { suggestOurs } from './handbook/suggest.ts'
 import { readWhole } from './handbook/whole-change.ts'
-import { isWordForWord, wordForWordOf, wordsAskedOf } from './handbook/word-for-word.ts'
-import { homesOf } from './handbook/placement.ts'
+import { askedOfAValueIn, isWordForWord, wordsAskedOf } from './handbook/word-for-word.ts'
 import { begin as beginDrafts, BY, comingBefore, decidedSince, groupsFor, isKeptElsewhere, isSettled, latestOf, oneAtATime, replacedIn, saidSince, settle, settleNow, titleOf, withValue, type Ahead, type Replaced, type Since } from './in-turn.ts'
 import { decisions, drafts, votes, type Telling } from './schema.ts'
 import type { Site } from './site.ts'
@@ -103,8 +102,7 @@ const settingsOf = (key: string, handbook: Handbook): Setting[] => {
 export const listSettings = (segment: unknown, request: Request): Promise<Response> =>
   answeringMeetings(segment, request, TOKEN_TYPE, async ({ tenant, url }) => {
     const { adoption, handbook } = await inForce(tenant)
-    const homes = homesOf(handbook)
-    const wordForWord = wordForWordOf(handbook)
+    const askedOf = askedOfAValueIn(handbook)
     const found = adoption ? settingsOf(`${tenant} ${adoption.commit}`, handbook) : []
     return json({
       apiVersion: API_VERSION,
@@ -114,7 +112,7 @@ export const listSettings = (segment: unknown, request: Request): Promise<Respon
         apiVersion: API_VERSION,
         kind: 'Setting',
         metadata: { name: id },
-        status: { ...setting, type: kind, bylaws: homes.get(setting.policy)?.place === 'bylaws', ...wordForWord(setting.policy), url: `${url}/policies/${setting.policy}` },
+        status: { ...setting, type: kind, ...askedOf(setting.policy), url: `${url}/policies/${setting.policy}` },
       })),
     })
   })
@@ -223,11 +221,11 @@ const wordsOf = async (draft: Draft, version: string | undefined): Promise<(Word
   if (version === undefined) return undefined
   const database = await db()
   if ((await amendingOf(draft)).version === version) return { from: draft.base, after: await handbookAt(database, draft.tenant, draft.head), on: draft.effectiveOn }
-  const base = await baseHandbook(draft)
   // Of the days it has had, only the one it has is known; and that it can have been given that since.
   const days = [...new Set([draft.effectiveOn, null])]
   for (const { id } of (await historyOf(draft)).slice(0, MOST_LOOKED_AT)) {
     const after = await handbookAt(database, draft.tenant, id)
+    const base = await writtenOn(database, draft.tenant, draft.base, after)
     const on = days.find((day) => amendingBetween(base, after, day).version === version)
     if (on !== undefined) return { from: draft.base, after, on }
   }
@@ -255,7 +253,10 @@ const namedIn = async (tenant: string, sent: DecisionSpec, known: Decision | und
 const did = async ({ tenant, commit }: Decision, draft: Draft | undefined): Promise<Changed | undefined> => {
   const database = await db()
   const kept = await findCommit(database, tenant, commit)
-  if (kept) return { before: await handbookAt(database, tenant, kept.parents[0] ?? null), after: await handbookAt(database, tenant, kept.id) }
+  if (kept) {
+    const after = await handbookAt(database, tenant, kept.id)
+    return { before: await writtenOn(database, tenant, kept.parents[0] ?? null, after), after }
+  }
   return draft?.head && draft.head !== draft.base ? changedBy(draft) : undefined
 }
 

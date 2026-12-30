@@ -1,4 +1,5 @@
 import { withoutBindings } from './bindings.ts'
+import { fiscalYearBelow } from './budget.ts'
 import { digestOf } from './files.ts'
 import { regularMeetingsOf } from './meeting-days.ts'
 import { reportDatesOf } from './report-dates.ts'
@@ -236,8 +237,8 @@ export const follow = (handbook: Handbook, { name, version, handbook: all }: Sen
     ...(ask.policy ? { policy: names.get(ask.policy) } : {}),
     ...(ask.procedure ? { procedure: procedureNames.get(ask.procedure) } : {}),
   }))
-  const [meetings, reports] = [regularMeetingsOf(theirs), reportDatesOf(theirs)]
-  handbook.origins[from] = { id: from, name, kind: 'parent', ...(version ? { version } : {}), holds, ...(asks?.length ? { asks } : {}), ...(meetings.length > 0 ? { meetings } : {}), ...(reports ? { reports } : {}) }
+  const [meetings, reports, fiscalYear] = [regularMeetingsOf(theirs), reportDatesOf(theirs), fiscalYearBelow(theirs)]
+  handbook.origins[from] = { id: from, name, kind: 'parent', ...(version ? { version } : {}), holds, ...(asks?.length ? { asks } : {}), ...(meetings.length > 0 ? { meetings } : {}), ...(reports ? { reports } : {}), ...(fiscalYear ? { fiscalYear } : {}) }
 }
 
 /** Stop following a parent: what was its is gone from here, and what was made one's own stays. */

@@ -119,6 +119,8 @@ function Said({ problem: { code, what = '', disagrees, finding, before = '', own
       return <Words.ProblemRoutineWithoutProcedure what={what} />
     case 'carries-out-unknown':
       return <Words.ProblemCarriesOutUnknown what={what} />
+    case 'agenda-about-unknown':
+      return <Words.ProblemAgendaAboutUnknown what={what} />
     case 'agenda-body-unknown':
       return <Words.ProblemAgendaBodyUnknown what={what} />
     case 'agenda-from-unknown':

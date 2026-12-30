@@ -15,7 +15,7 @@ import { formFor, named, questionsIn } from '@fairgarden/procedure/lib/handbook/
 import { WillBeRead } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/ReadBy'
 import { LeftOut } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/LeftOut'
 import { readersWritten, STARTERS, writtenByStarter } from '@fairgarden/procedure/lib/handbook/starters'
-import { findingsIn } from '@fairgarden/procedure/lib/handbook/consistent'
+import { compareOn } from '@fairgarden/procedure/lib/comparing'
 import { whoThereIs } from '@fairgarden/procedure/lib/handbook/who'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { Folded } from '@fairgarden/procedure/lib/ui/Folds'
@@ -35,7 +35,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** One example, or a blank one to fill in: its questions, and what they wrote the last time. */
 export default async function StarterPage({ params, searchParams }: Props) {
   const { starter: id } = await params
-  const { place, draft, handbook } = await editorOf({ params, searchParams }, `/starters/${encodeURIComponent(id)}`)
+  const { site, place, draft, handbook } = await editorOf({ params, searchParams }, `/starters/${encodeURIComponent(id)}`)
   // In this group's own words, as it would be written.
   const blank = inTheirWords(handbook, BLANKS.find((candidate) => candidate.id === id))
   const example = STARTERS.find((candidate) => candidate.id === id)
@@ -47,7 +47,7 @@ export default async function StarterPage({ params, searchParams }: Props) {
   // With what the answers brought: the usual ones do not write everything that it can.
   const rules = starter ? [...new Set([...starter.policies.map((policy) => policy.id), ...writtenByStarter(handbook, starter)])].filter((policy) => Object.hasOwn(handbook.policies, policy)) : []
   // Something it wrote does not go with the rest of the documents, such as what is in a month without a meeting: what becomes of it is asked again, in view.
-  const findings = (await findingsIn(handbook)).filter((finding) => rules.includes(finding.in))
+  const findings = (await compareOn(site, handbook)).findings.filter((finding) => rules.includes(finding.in))
   // Done here only where this draft wrote it: something it is noted to have written is new, or other than the draft found it. One that was in force already is here to be changed, and whatever an answer leaves out is not missing.
   const base = await baseHandbook(draft)
   const done = Object.entries(handbook.written ?? {}).some(([path, note]) => {

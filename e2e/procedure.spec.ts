@@ -203,6 +203,10 @@ test('a group has a first draft from one page of questions, and changes a rule w
   await press(page, 'Send It for Review')
   await expect(page.getByRole('heading', { name: 'Not ready to adopt yet' })).toBeVisible()
   await expect(page.getByText('A vote at a meeting, since it changes the bylaws')).toBeVisible()
+  // How the bylaws change from then on is decided with them, and is there to read before anybody votes.
+  await part(page, 'Changes')
+  await expect(page.locator('#changes').getByRole('heading', { name: /^How the bylaws change/ })).toHaveCount(1)
+  await expect(page.locator('#changes').getByText(/^This is for every change once these bylaws are adopted\. A change is in front of the members for 14 days before they vote\./)).toBeVisible()
   await settings(page)
   await unfold(page, 'Take it out of review')
   await confirm(page, 'Take It Out of Review')
@@ -1466,7 +1470,7 @@ test('what is next is true of a vote that was lost, of changes somebody asks of 
   await press(ana, 'Save the Vote')
   await expect(ana.getByText('It was held before everyone had their notice.')).toBeVisible()
   await expect(ana.getByText('It was not voted down, but that vote does not count')).toBeVisible()
-  await expect(ana.getByRole('link', { name: 'Write Down Another Vote' })).toBeVisible()
+  await expect(ana.getByRole('link', { name: 'Write Down the Vote Again' })).toBeVisible()
   await expect(ana.getByRole('button', { name: 'Take It Out of Review' })).toHaveCount(0)
 
   await ana.goto(draft)
@@ -1475,7 +1479,7 @@ test('what is next is true of a vote that was lost, of changes somebody asks of 
   await ana.getByLabel('Against').fill('9')
   await ana.getByLabel('Entitled to vote').fill('12')
   await press(ana, 'Save the Vote')
-  await expect(ana.getByRole('link', { name: 'Write Down Another Vote' })).toBeVisible()
+  await expect(ana.getByRole('link', { name: 'Write Down the Vote Again' })).toBeVisible()
   await expect(ana.getByText('Once the meeting has been held')).toHaveCount(0)
   // Heard as it is seen: what is wrong is in the way, and not still to come.
   const line = (text: string) => ana.getByRole('listitem').filter({ hasText: text }).first()
@@ -3200,6 +3204,12 @@ test('members can pay the dues in parts, as the form asks, and a rule that wants
   await press(ana, 'Write It From These Answers')
   await ana.goto(`${at}/policies/member-in-good-standing`)
   await expect(ana.locator('main').getByText("the member has paid what is due so far of this year's dues").first()).toBeVisible()
+
+  // The first bylaws of this group, as their dues come with them. It changes them without a notice from here on, so that a day is enough for all that is voted on after it.
+  await ana.goto(`${at}/bylaws`)
+  await ana.getByLabel('Days in front of everyone before a vote').fill('0')
+  await press(ana, 'Save')
+  await expect(ana.getByLabel('Days in front of everyone before a vote')).toHaveValue('0')
 
   // Once a year, to begin with. What another way brings up comes with it, and goes with it.
   await ana.goto(`${at}/starters/dues-each-year`)

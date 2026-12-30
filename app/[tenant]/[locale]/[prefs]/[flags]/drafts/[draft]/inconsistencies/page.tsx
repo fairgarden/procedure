@@ -10,7 +10,7 @@ import { keyOf } from '@fairgarden/procedure/lib/handbook/consistent'
 import { inconsistenciesOf, settledSince } from '@fairgarden/procedure/lib/handbook/inconsistencies'
 import { isFixed } from '@fairgarden/procedure/lib/handbook/repository'
 import { RepositoryNote } from '@fairgarden/procedure/lib/ui/InRepository'
-import { FoundList, InconsistencyDetails } from '@fairgarden/procedure/lib/ui/Inconsistencies'
+import { ComparedSection, FoundList, InconsistencyDetails } from '@fairgarden/procedure/lib/ui/Inconsistencies'
 import { Button } from '@fairgarden/design/actions/button'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { Item, Items } from '@fairgarden/procedure/lib/ui/Items'
@@ -28,10 +28,10 @@ export async function generateMetadata(): Promise<Metadata> {
  * draft has settled of what it started from, to put back if it is not.
  */
 export default async function DraftInconsistenciesPage({ params, searchParams }: PageProps<DraftParams>) {
-  const { place, draft, handbook } = await editorOf({ params, searchParams }, '/inconsistencies')
+  const { site, place, draft, handbook } = await editorOf({ params, searchParams }, '/inconsistencies')
   const open = inconsistenciesOf(handbook)
   const settled = settledSince(handbook, await baseHandbook(draft))
-  const found = await foundInDraft(handbook)
+  const found = await foundInDraft(site, handbook)
   // What a meeting decided that this draft carries out, where that goes against something in force. An inconsistency that somebody noted is listed as itself.
   const noted = new Set(open.map(({ question }) => question))
   const against = (await progressOf(draft)).needs.flatMap((need) => (need.kind === 'settled' ? need.against : [])).filter(({ says }) => !noted.has(says))
@@ -90,6 +90,7 @@ export default async function DraftInconsistenciesPage({ params, searchParams }:
           />
         </Section>
       ) : null}
+      <ComparedSection found={found} handbook={handbook} />
       {settled.length > 0 ? (
         <Section title={<LocaleDrafts.InconsistenciesSettledHere count={settled.length} />}>
           <Note>

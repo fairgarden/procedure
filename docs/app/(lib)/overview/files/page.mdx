@@ -59,7 +59,11 @@ it. So is `inconsistencies.rego`, where the documents disagree with themselves
 (see [the checklist](/overview/checklist#where-the-documents-disagree-with-themselves)):
 each as `list` in its METADATA, and as data for a program at
 `data.handbook.<namespace>.inconsistencies.list`. It is gone once every one is
-settled. Nothing is JSON.
+settled. One that was noted from what the checks found has which finding that is, as `finding`: its `id`, the line it
+is about (`in`, `routine`, `line`), whoever asks for it (`of`), and what was so in it (`says`, `months`, `years`,
+`every`), and one without what was so hides nothing. The finding isn't found again while all of that is the same.
+`pnpm handbook check` gives the `finding` of each that it lists, to copy. Leave it out of what you found yourself.
+Nothing is JSON.
 
 A distribution that serves several organizations keeps each one's documents
 in a folder of its own, as `policies/serenity/` and `policies/carver/`, with
@@ -508,6 +512,9 @@ draft has to pass and every example. Run it in CI.
 
 It also says what [does not go together](/overview/checklist#what-does-not-go-together) in the policies, as an
 election in a month other than the bylaws', with what to do. That is for the group to settle, so it fails nothing.
+Under it is [what could not be compared](/overview/checklist#what-is-compared-and-what-isnt), and what each policy
+would have to say for it. The documents of an organization it follows are read from where they are kept beside
+its own. Where they aren't there, it says so.
 
 `pnpm dist policy lint` holds the Rego to [Regal](https://www.openpolicyagent.org/projects/regal)
 and the Markdown to [markdownlint](https://github.com/DavidAnson/markdownlint),

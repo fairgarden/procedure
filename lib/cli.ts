@@ -6,8 +6,10 @@ import { describeKeys, replaceKeys, resealKeys } from './client-keys.ts'
 import { connection, openConnection, type Connection } from './db.ts'
 import { declaredMigrations, migrate, readMigrations, rollback, status } from '@fairgarden/distribution/migrations'
 import { inForce } from './drafts.ts'
-import { BUILT, findFolder, FOLDER } from './built.ts'
+import { BUILT, findFolder, FOLDER, ORGANIZATION } from './built.ts'
+import { askingIn, type Asking } from './handbook/asks.ts'
 import { handbookFromFolder, staleIn } from './handbook/folder.ts'
+import type { Handbook } from './handbook/model.ts'
 import { exportHandbook, readFolder } from './export.ts'
 
 /**
@@ -67,7 +69,9 @@ const USAGE = `Usage:
   pnpm handbook write DIR            write a folder's pages and Rego again from what its Rego and words
                                      say, after somebody changed one by hand
   pnpm handbook check DIR            whether a folder's documents can be read, say what their Rego
-                                     says, and pass the checks a draft has to: for CI
+                                     says, and pass the checks a draft has to: for CI. It says as well
+                                     what does not go together in them, and what it could not compare,
+                                     and fails for neither
   pnpm handbook print [DIR] [CHAPTER]
                                      the bylaws as they are printed, or a chapter of the P&P, from a
                                      folder's pages, as Markdown
@@ -84,6 +88,35 @@ const tenantOf = (given: string | undefined): string => {
   const tenant = (given ?? process.env.FG_TENANT)?.trim().toLowerCase()
   if (!tenant) throw new Error('Which tenant? Pass --tenant HOST, or set FG_TENANT.')
   return tenant
+}
+
+/** What the organizations that a folder's documents follow ask of it, of those whose documents are beside it, where it says that they are. */
+const askingFrom = (dir: string, { origins }: Handbook): Asking[] =>
+  Object.values(origins).flatMap(({ kind, id, name, folder }) => {
+    const at = kind === 'parent' && folder ? path.resolve(dir, folder) : undefined
+    return at && existsSync(path.join(at, ORGANIZATION)) ? [askingIn({ id, name, handbook: handbookFromFolder(readFolder(at)) })] : []
+  })
+
+/**
+ * What does not go together in some documents, what was compared, and what
+ * could not be. It is for the group to settle, and stops nothing: a folder is
+ * as good for it, and what the command ends with is the same.
+ */
+const tellCompared = async (handbook: Handbook, asking: readonly Asking[]): Promise<void> => {
+  const [{ compare, findingInEnglish, notedFrom }, { besideNoted, comparedInEnglish, nothingInEnglish, toCompare, uncomparedInEnglish }] = await Promise.all([import('./handbook/consistent.ts'), import('./handbook/compared.ts')])
+  const { findings, noted, compared, uncompared, failed } = await compare(handbook, asking)
+  if (failed) {
+    console.log('\nThe policies could not be held against one another, so nothing here says that they go together. What went wrong is above.')
+    return
+  }
+  const looked = comparedInEnglish(compared)
+  if (looked) console.log(`\n${looked} ${findings.length === 0 ? nothingInEnglish(noted) : `These don’t go together${besideNoted(noted)}:`}`)
+  // With what a note of it has to have, for a group that can't settle it now.
+  for (const finding of findings) console.log(`- ${finding.policies.join(' and ')}: ${findingInEnglish(handbook, finding)}\n  finding: ${JSON.stringify(notedFrom(finding))}`)
+  const told = uncompared.map((one) => [uncomparedInEnglish(handbook, one), toCompare(one)].filter(Boolean).join(' '))
+  // With no year there is only that to say, and nothing for anybody to look at.
+  if (uncompared.some(({ about }) => about === 'year')) console.log(`\n${told.join('\n')}`)
+  else if (told.length > 0) console.log(['\nNot compared, so nobody knows whether these go together:', ...told.map((one) => `- ${one}`)].join('\n'))
 }
 
 const commands: Record<string, (args: string[]) => Promise<void>> = {
@@ -228,13 +261,11 @@ Object.assign(commands, {
     for (const { code, about } of errors) console.log(`${about.kind} ${'id' in about ? about.id : ''}: ${code}`)
     for (const { policy, example, difference } of failed) console.log(`${policy}, example ${example}: ${difference ?? 'another answer'}`)
     if (report.compiler) console.log(`The rules would not compile: ${report.compiler.message}`)
-    // What does not go together is for the group to settle, and stops nothing: it is said, and what this ends with is the same.
-    const { findingInEnglish } = await import('./handbook/consistent.ts')
-    const inconsistent = report.problems.flatMap(({ finding }) => finding ?? [])
-    for (const finding of inconsistent) console.log(`${finding.policies.join(' and ')}: ${findingInEnglish(handbook, finding)}`)
     const policies = Object.keys(handbook.policies).length
-    if (stale.length + errors.length + failed.length > 0 || report.compiler) process.exit(1)
-    console.log(`${policies} policies, ${report.examples.length} examples: all as they should be.`)
+    const fails = stale.length + errors.length + failed.length > 0 || report.compiler !== null
+    if (!fails) console.log(`${policies} policies, ${report.examples.length} examples: each does what it says.`)
+    await tellCompared(handbook, askingFrom(path.resolve(dir), handbook))
+    if (fails) process.exit(1)
   },
 
   /** The binding bylaws, or a document in the P&P, read from a folder's pages: the same headings, numbers and words the app prints. */

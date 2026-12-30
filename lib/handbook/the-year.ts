@@ -1,12 +1,15 @@
 import { authorityIn } from './authority.ts'
 import { meetingBodyExists } from './between-meetings.ts'
 import { decidingName } from './bodies.ts'
+import { pathOf } from './files.ts'
 import { meetingBefore } from './coming-up.ts'
 import { listInEnglish, monthName, scheduleInEnglish } from './english.ts'
 import { monthsMetBy } from './meeting-days.ts'
 import { MONTHS, type AgendaLine, type Handbook, type Id, type MeetingBody, type Month, type Policy, type Schedule } from './model.ts'
 import { chapterOf } from './placement.ts'
 import { monthsDue, routinesOf, type Routine } from './routines.ts'
+import { standardNamed } from './standards.ts'
+import { IN_THE_YEAR, standardFor } from './subjects.ts'
 
 /**
  * What the year puts before a meeting by itself. A routine says when something
@@ -62,13 +65,27 @@ const monthsOfLine = (schedule: Schedule, { months }: Pick<AgendaLine, 'months'>
   return due && months ? due.filter((month) => months.includes(month)) : (months ?? due)
 }
 
+/** The example that writes *The year*: see `library/the-year.ts`. */
+const WRITES_THE_YEAR = 'starter:what-the-year-brings'
+
+/**
+ * What the lines of a routine are about, where the app wrote them before a line
+ * could say so: known by what wrote them, and by the routine's own id, and
+ * never by what somebody called one.
+ */
+const aboutBefore = ({ written }: Pick<Handbook, 'written'>, { policy, id }: Pick<Routine, 'policy' | 'id'>): string | undefined => {
+  const subject = Object.hasOwn(IN_THE_YEAR, id) ? IN_THE_YEAR[id] : undefined
+  return subject && written?.[pathOf('policies', policy)]?.by === WRITES_THE_YEAR ? standardFor(subject) : undefined
+}
+
 /** What a routine brings before a meeting, each with what the rest of the documents make of it. */
 export const businessIn = (handbook: Handbook, routine: Routine): Business[] => {
   const { every, unit } = routine.schedule
   const given = givenTo(handbook, routine)
-  return routine.agenda.map(({ motion, to, for: whose, ...line }): Business => {
+  const before = aboutBefore(handbook, routine)
+  return routine.agenda.map(({ motion, to, for: whose, about = before, ...line }): Business => {
     const months = monthsOfLine(routine.schedule, line)
-    const all = { routine: routine.id, ...line, ...(whose && whose !== line.body ? { for: whose } : {}), ...(motion && (line.as === 'motion' || line.as === 'task') ? { motion } : {}), every, unit, ...(months ? { months } : {}) }
+    const all = { routine: routine.id, ...line, ...(about ? { about } : {}), ...(whose && whose !== line.body ? { for: whose } : {}), ...(motion && (line.as === 'motion' || line.as === 'task') ? { motion } : {}), every, unit, ...(months ? { months } : {}) }
     if (line.as !== 'task') return all
     const committee = to ?? given
     // What a committee has on its own agenda for itself was never anybody else's to send there.
@@ -164,7 +181,7 @@ export const sentIn = (handbook: Handbook, { body }: Pick<Business, 'body'>, mon
 /** What is wrong in what a policy puts before a meeting: see `PROBLEMS` in `structure.ts`. */
 export interface AgendaProblem {
   policy: Id
-  code: 'agenda-body-unknown' | 'agenda-from-unknown' | 'agenda-to-unknown' | 'agenda-line-twice' | 'agenda-without-month' | 'agenda-month-not-its'
+  code: 'agenda-about-unknown' | 'agenda-body-unknown' | 'agenda-from-unknown' | 'agenda-to-unknown' | 'agenda-line-twice' | 'agenda-without-month' | 'agenda-month-not-its'
   what: string
 }
 
@@ -174,10 +191,11 @@ export const agendaProblems = (handbook: Handbook): AgendaProblem[] => {
   return routinesOf(handbook).flatMap((routine): AgendaProblem[] => {
     const taken = new Set<Id>()
     const due = monthsDue(routine.schedule)
-    return routine.agenda.flatMap(({ id, title, body, from, to, months }): AgendaProblem[] => {
+    return routine.agenda.flatMap(({ id, title, about, body, from, to, months }): AgendaProblem[] => {
       const twice = taken.has(id)
       taken.add(id)
       const codes: AgendaProblem['code'][] = [
+        ...(about && !standardNamed(about) ? ['agenda-about-unknown' as const] : []),
         ...(meetingBodyExists(handbook, body) ? [] : ['agenda-body-unknown' as const]),
         ...(from && !known(from) ? ['agenda-from-unknown' as const] : []),
         ...(to && !known(to) ? ['agenda-to-unknown' as const] : []),

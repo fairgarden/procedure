@@ -640,7 +640,7 @@ export interface Messages {
   InconsistenciesLede: Message<Record<never, never>>
   /**
    * ```ftl
-   * inconsistencies-none = Nothing to resolve. Nobody has noted anywhere your documents disagree with themselves, and the checks found nothing.
+   * inconsistencies-none = Nothing to resolve. Nobody has noted anywhere your documents disagree with themselves.
    * ```
    */
   InconsistenciesNone: Message<Record<never, never>>
@@ -835,6 +835,30 @@ export interface Messages {
    * ```
    */
   YearByMonthLede: Message<Record<never, never>>
+  /**
+   * Over the year, where something in it goes against another policy, or against when somebody meets. The months it is in come after, each a link to where it is said.
+   * Arguments:
+   *   $count (Number) - Of what does not go together.
+   *
+   * ```ftl
+   * year-disagreements = { $count ->
+   *     [one] One thing here doesn’t go with the rest of your documents.
+   *    *[other] { $count } things here don’t go with the rest of your documents.
+   * }
+   * ```
+   */
+  YearDisagreements: Message<{
+    /**
+     * Of what does not go together.
+     */
+    count: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * year-disagreements-in = Look at
+   * ```
+   */
+  YearDisagreementsIn: Message<Record<never, never>>
   /**
    * In place of a month, over what comes round in every one of them; and over what no month is set for.
    *
@@ -1317,6 +1341,51 @@ export interface Messages {
    * ```
    */
   DisagreementsNote: Message<Record<never, never>>
+  /**
+   * Over what the checks held the policies against, and what they could not.
+   *
+   * ```ftl
+   * compared-title = What the checks compared
+   * ```
+   */
+  ComparedTitle: Message<Record<never, never>>
+  /**
+   * Where the checks could not be run.
+   *
+   * ```ftl
+   * compared-failed-title = Your policies could not be compared.
+   * ```
+   */
+  ComparedFailedTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * compared-failed = Something went wrong here, so nobody knows whether they go together. Try again in a while.
+   * ```
+   */
+  ComparedFailed: Message<Record<never, never>>
+  /**
+   * Arguments:
+   *   $count (Number) - Of what could not be compared.
+   *
+   * ```ftl
+   * uncompared-title = { $count ->
+   *     [one] One thing could not be compared
+   *    *[other] { $count } things could not be compared
+   * }
+   * ```
+   */
+  UncomparedTitle: Message<{
+    /**
+     * Of what could not be compared.
+     */
+    count: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * uncompared-note = Nobody knows whether these go together, so look at them yourselves.
+   * ```
+   */
+  UncomparedNote: Message<Record<never, never>>
   /**
    * ```ftl
    * update-untouched = Nobody here has changed it since it was written.

@@ -79,7 +79,7 @@ const amendment = async ({ url }: Site, draft: Draft) => {
       apiVersion: API_VERSION,
       kind: 'Amendment',
       metadata: { name: id },
-      status: { title: title.trim() || 'A change without a name', state, version, ...fromWhen(draft), ...wordsAskedOf(before, after), approvals: progress && state !== 'closed' ? approvalsOf(progress) : [], editUrl: `${url}/drafts/${id}` },
+      status: { title: title.trim() || 'A change without a name', state, version, ...fromWhen(draft), ...wordsAskedOf(before, after), ...(progress && state !== 'closed' ? progress.held : {}), approvals: progress && state !== 'closed' ? approvalsOf(progress) : [], editUrl: `${url}/drafts/${id}` },
     },
   }
 }
@@ -291,7 +291,7 @@ export const missingOf = (need: Need, { current }: Pick<Progress, 'current'>): s
   const uncounted = need.uncounted ? [UNCOUNTED] : []
   const there = nobodyObjected(need.vote)
   if (need.kind === 'members') return [...(there ? [there] : []), ...(need.lost ? ['It did not get enough votes.'] : []), ...uncounted, ...need.because]
-  return [...(there && !(need.passed && need.quorate) ? [there] : []), ...(need.passed ? [] : need.uncounted ? uncounted : ['It did not get enough votes.']), ...(need.quorate ? [] : ['Too few took part in the vote.']), ...(need.afterNotice ? [] : ['It was voted on before everyone had their notice.'])]
+  return [...(there && !(need.passed && need.quorate) ? [there] : []), ...(need.lost ? ['It did not get enough votes.'] : []), ...uncounted, ...(need.quorate ? [] : ['Too few took part in the vote.']), ...(need.afterNotice ? [] : ['It was voted on before everyone had their notice.']), ...need.because]
 }
 
 /** Said of a draft that nobody has been sent, or that was taken back to work on. */

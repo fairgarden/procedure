@@ -4,6 +4,7 @@ import { refresh } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { after } from 'next/server'
 import { deliver } from '@fairgarden/procedure/lib/deliveries'
+import { noteFound } from '@fairgarden/procedure/lib/comparing'
 import { settingsOf } from '@fairgarden/procedure/lib/draft-settings'
 import * as comments from '@fairgarden/procedure/lib/comments'
 import * as drafts from '@fairgarden/procedure/lib/drafts'
@@ -58,8 +59,7 @@ import { withAsks, type Asking } from '@fairgarden/procedure/lib/handbook/asks'
 import { countSoFar, countsSoFar, MUST_SAY, textsOnDues, wholeOnlyThough } from '@fairgarden/procedure/lib/handbook/dues-ways'
 import { agree, setTerms, takeOut, turn, unreadIn } from '@fairgarden/procedure/lib/handbook/adjust'
 import { setUnneeded } from '@fairgarden/procedure/lib/handbook/basics'
-import { findingsIn, keyOf, noteOf } from '@fairgarden/procedure/lib/handbook/consistent'
-import { inconsistenciesOf, inconsistencyIn, reopenInconsistency, settleInconsistency as settleIt } from '@fairgarden/procedure/lib/handbook/inconsistencies'
+import { inconsistencyIn, reopenInconsistency, settleInconsistency as settleIt } from '@fairgarden/procedure/lib/handbook/inconsistencies'
 import { moveToPnp, suggestionsIn } from '@fairgarden/procedure/lib/handbook/suggestions'
 import { tellAgent } from '@fairgarden/procedure/lib/agent/findings'
 import { readReply, ReplyError } from '@fairgarden/procedure/lib/agent/reply'
@@ -993,21 +993,12 @@ export async function settleInconsistency(place: Place, draft: string | null, id
   })
 }
 
-/**
- * Something the checks found in a draft that does not go together, noted as an
- * inconsistency to resolve later: it is among those from then on, and is not
- * found again. `key` is the finding's, as `keyOf` makes it.
- */
+/** Notes something the checks found in a draft, to resolve later: see `noteFound`. */
 export async function noteFinding(place: Place, draft: string, key: string, _state: ActionState, _form: FormData): Promise<ActionState> {
-  return act(place, async ({ tenant, sub }) => {
+  return act(place, async ({ tenant, sub, site }) => {
     const found = await drafts.findDraft(tenant, draft)
     if (!found) throw new DraftError('not_found')
-    const seen = await drafts.draftHandbook(found)
-    const finding = (await findingsIn(seen)).find((one) => keyOf(one) === key)
-    if (!finding) throw new DraftError('changed_meanwhile')
-    await drafts.editDraft(tenant, draft, sub, (handbook) => {
-      handbook.inconsistencies = [...inconsistenciesOf(handbook), noteOf(handbook, finding)]
-    })
+    await noteFound(site, found, sub, key)
   })
 }
 

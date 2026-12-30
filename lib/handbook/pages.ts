@@ -1,14 +1,14 @@
 import path from 'node:path'
 import { parse } from 'yaml'
-import { AT_MEETING_SAID } from './amending.ts'
+import { changesInWords } from './amending.ts'
 import { hasBoard, inTheirWords } from './bodies.ts'
-import { capitalize, scheduleInEnglish, shareName, type EnglishOptions } from './english.ts'
+import { capitalize, scheduleInEnglish, type EnglishOptions } from './english.ts'
 import type { Html, Link, PhrasingContent, RootContent } from 'mdast'
 import { commentsFile, layoutOf, MARKDOWN_WIDTH, PARTS, phrasingMarkdown, policyComments, policyWords, readWords, REFERENCE, startsAnew, unwrapMarkdown, wrapLine, wrapLines, wrapMarkdown, type Layouts, type Refer, type WordsOptions } from './markdown.ts'
 import { heading, html, link, list, markdownOf, paragraph, parseMarkdown, rule, strong, text, textOf, words } from './mdast.ts'
 import { JOINING_SAID } from './committee-names.ts'
 import { meetsSaid } from './regular-days.ts'
-import { ownPoliciesIn, partsOf, policiesIn, type Article, type BylawsChanges, type Chapter, type Affiliation, type Committee, type Handbook, type Id, type Part, type Passage, type Position, type Procedure, type Section } from './model.ts'
+import { ownPoliciesIn, partsOf, policiesIn, type Article, type Chapter, type Affiliation, type Committee, type Handbook, type Id, type Part, type Passage, type Position, type Procedure, type Section } from './model.ts'
 import { isItems, marked, markOf, numberOf, piecesOf, unmarked } from './passages.ts'
 import { homesOf } from './placement.ts'
 import { onlyThere } from './repository.ts'
@@ -320,25 +320,10 @@ const wordsLinked = (text: string, passages: readonly Passage[] | undefined): st
     .map(({ text: said, passage }) => (passage ? [markOf(said), phrasingMarkdown(link(`./${passage.id}/${PAGE}`, oneLine(passage.title || passage.id)))].filter(Boolean).join(' ') : said))
     .join('\n')
 
+/** Whether it is said after the last article: where no section says it, and there are bylaws to change. Before that it would read as if the group had decided it. */
+const hasChangesHere = ({ bylaws }: Handbook): boolean => bylaws.articles.length > 0 && !bylaws.changes.setIn
 /** The same, for whoever votes there. */
 const changesHere = (handbook: Handbook): string => inTheirWords(handbook, changesInWords(handbook.bylaws.changes))
-
-/** What it takes to change the bylaws, in the words the app prints it in. */
-export const changesInWords = ({ noticeDays, votes, quorum, withoutNotice, consent, atMeeting }: BylawsChanges): string => {
-  const majority = !votes.atLeast && votes.numerator * 2 === votes.denominator && votes.of !== 'present'
-  const share = shareName(votes.numerator, votes.denominator)
-  return [
-    noticeDays === 0 ? 'A change may be voted on as soon as it is proposed.' : `A change is in front of the members for ${noticeDays} ${noticeDays === 1 ? 'day' : 'days'} before they vote.`,
-    majority ? 'It is adopted when more votes are for it than against.' : `It is adopted when ${votes.atLeast ? 'at least' : 'more than'} ${share} of ${votes.of === 'present' ? 'the members present, abstaining or not,' : 'the votes cast'} are for it.`,
-    quorum && `The vote counts when at least ${shareName(quorum.numerator, quorum.denominator)} of those entitled to vote take part.`,
-    withoutNotice && noticeDays > 0 && `Without that notice, it is adopted when more than ${shareName(withoutNotice.numerator, withoutNotice.denominator)} of all those entitled to vote are for it.`,
-    consent && `${capitalize(consent)} has to agree to it as well, in writing.`,
-    atMeeting && AT_MEETING_SAID[atMeeting],
-    'Someone who abstains takes part, and is neither for nor against.',
-  ]
-    .filter(Boolean)
-    .join(' ')
-}
 
 /** The bylaws, whole, as they are printed: each page's heading and words, in order. */
 export const bylawsMarkdown = (handbook: Handbook, options: WordsOptions = { currency: handbook.organization.currency }): string => {
@@ -350,7 +335,7 @@ export const bylawsMarkdown = (handbook: Handbook, options: WordsOptions = { cur
     })
   })
   // Where no section sets what it takes to change them, an article written from it does.
-  if (!handbook.bylaws.changes.setIn) nodes.push(heading(2, changesHeading(handbook)), words(layoutOf(changesHere(handbook), options.layouts)))
+  if (hasChangesHere(handbook)) nodes.push(heading(2, changesHeading(handbook)), words(layoutOf(changesHere(handbook), options.layouts)))
   return markdownOf(nodes)
 }
 
@@ -632,17 +617,11 @@ const writePages = (handbook: Handbook, placing: Placing, options: WordsOptions,
 
   // The bylaws: an article a folder, a section a folder in it, and the last article, written from what it takes to change them.
   const bylawsFile = `${BYLAWS}/${PAGE}`
-  pages.set(
-    bylawsFile,
-    markdownOf([
-      heading(1, bylawsHeading(handbook)),
-      rule(),
-      linkList([
-        ...articles.map((article, a) => linkTo(bylawsFile, `${articleFolder(article.id)}/${PAGE}`, articleHeading(a, article))),
-        ...(handbook.bylaws.changes.setIn ? [] : [linkTo(bylawsFile, `${CHANGES_FOLDER}/${PAGE}`, changesHeading(handbook))]),
-      ]),
-    ])
-  )
+  const contents = [
+    ...articles.map((article, a) => linkTo(bylawsFile, `${articleFolder(article.id)}/${PAGE}`, articleHeading(a, article))),
+    ...(hasChangesHere(handbook) ? [linkTo(bylawsFile, `${CHANGES_FOLDER}/${PAGE}`, changesHeading(handbook))] : []),
+  ]
+  pages.set(bylawsFile, markdownOf([heading(1, bylawsHeading(handbook)), rule(), ...(contents.length > 0 ? [linkList(contents)] : [])]))
   articles.forEach((article, a) => {
     const file = `${articleFolder(article.id)}/${PAGE}`
     pages.set(
@@ -675,7 +654,7 @@ const writePages = (handbook: Handbook, placing: Placing, options: WordsOptions,
       pages.set(page, markdownOf(nodes))
     })
   })
-  if (!handbook.bylaws.changes.setIn) {
+  if (hasChangesHere(handbook)) {
     pages.set(
       `${CHANGES_FOLDER}/${PAGE}`,
       markdownOf([heading(1, changesHeading(handbook)), words(layoutOf(changesHere(handbook), layouts, MARKDOWN_WIDTH, refer(`${CHANGES_FOLDER}/${PAGE}`)))])

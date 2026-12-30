@@ -314,16 +314,16 @@ next-review-go = Give Your Review
 next-vote = Once the meeting has been held, write down how the vote went.
 next-vote-go = Write Down the Vote
 # Where the vote that was written down did not get enough votes for it.
-next-vote-again = The vote that was written down is not enough to adopt it. If it is voted on again, write down how that went.
+next-vote-again = The vote that was written down is not enough to adopt it. If something about it was written down wrong, put it right below. If it is voted on again, write down how that went.
 next-settle-votes = Say which of them counts. Until then neither does.
 next-settle-votes-go = See Both Votes
-next-vote-again-go = Write Down Another Vote
+next-vote-again-go = Write Down the Vote Again
 # The same, before the button that takes it out of review: to an officer who also works on it, after the lines above.
 next-vote-again-change = Or change it first, and send it for review again.
 # Where it was held too soon, or with too few there, and not for being voted down: its line, over this, says which. How many were for it is not said, since that depends on their own rule, which can ask for a number of votes, or for a share of them.
-next-vote-over = It was not voted down, but that vote does not count, for the reason above. Once it has been voted on again, and counts, write down how that went.
+next-vote-over = It was not voted down, but that vote does not count, for the reason above. If something about it was written down wrong, such as how many were there, put it right below. Otherwise it has to be voted on again, and then you write down how that went.
 # Where it did not get enough, to somebody who works on it and is no officer.
-next-change-again = The vote that was written down is not enough to adopt it. Change it so that more people can agree to it, and send it for review again.
+next-change-again = The vote that was written down is not enough to adopt it. Change it so that more people can agree to it, and send it for review again. If something about the vote is wrong, it can be put right where it was written down.
 # Where the members have voted for it, and { $by }, another organization, has to agree in writing.
 next-consent = Once { $by } has agreed to it in writing, write down the day.
 next-consent-go = Write It Down
@@ -336,9 +336,9 @@ waits-vacant = It waits for somebody to be on { $group }.
 waits-meeting = There is nothing for you to do now. It waits for the meeting, and for an officer to write down how the vote went.
 # The same.
 waits-settle-votes = There is nothing for you to do now. Two votes of one day are written down, and it waits for an officer to say which of them counts.
-waits-vote-over = There is nothing for you to do now. It was not voted down, but that vote does not count, for the reason above. It waits to be voted on again.
+waits-vote-over = There is nothing for you to do now. It was not voted down, but that vote does not count, for the reason above. It waits to be voted on again. If something about the vote is wrong, it can be put right where it was written down.
 # Where too few were for it in the vote that was written down. { $name } is who started it.
-waits-vote-again = There is nothing for you to do now. The vote that was held is not enough to adopt it. It waits for another vote, or for { $name }, or whoever is working on it, to change it.
+waits-vote-again = There is nothing for you to do now. The vote that was held is not enough to adopt it. It waits for another vote, or for { $name }, or whoever is working on it, to change it. If something about the vote is wrong, it can be put right where it was written down.
 waits-settled = There is nothing for you to do now. It waits until what was decided agrees with what is in force.
 waits-corrected = There is nothing for you to do now. It waits for a meeting to approve the correction, for the reason above.
 waits-notice = There is nothing for you to do now. Everyone who votes has it in front of them until { DATETIME($date, dateStyle: "long") }.
@@ -476,6 +476,19 @@ need-vote-unsettled = Two votes of one day are written down, and an officer has 
 need-vote-uncounted = Your rules ask for a share of the votes, or for so many of them, and only a count shows that.
 need-vote-inquorate = Too few took part.
 need-vote-early = It was held before everyone had their notice.
+# Where the bylaws ask more of a vote in their own words than the numbers beside them do. { $policy } is the title of the policy, and { $says } its own sentence, or several.
+need-vote-words = It does not meet “{ $policy }”: { $says }
+# The same, where it has all that the numbers ask. “How the bylaws change” is what those are called.
+need-vote-words-only = That is enough for “How the bylaws change”, but not for “{ $policy }”: { $says }
+# The same, of what nobody has said is so or not. It holds nothing up.
+need-vote-unsaid = Still to be told, for “{ $policy }”: { $says }
+# Under a vote on the bylaws, or before it. { $says } is sentences such as “It is adopted when at least two-thirds of the votes cast are for it.”
+vote-held-to = This is held to how the bylaws change now. { $says }
+# Where there are no bylaws yet.
+vote-held-to-first = These are your first bylaws. They are adopted when more votes are for them than against, and no notice is asked. What they say of how the bylaws change is for every change after that.
+# Before the title of the policy that says it in words, a link.
+vote-held-to-words = It is held to what this policy says as well:
+vote-still-to-tell = What is still to be told is for whoever was there to know. Nothing waits for it here.
 # What everyone who votes adopted, such as a budget, or is to adopt.
 need-members = Everyone who votes adopts this, at a meeting
 need-members-ahead = The meeting is still to come.
@@ -495,6 +508,8 @@ need-corrected-on = On { DATETIME($date, dateStyle: "long", timeZone: "UTC") }.
 need-corrected-lost = It did not get as many votes as the change itself took.
 # The same where nobody objected, after how many were there.
 need-corrected-few = That is not as much as the change itself took.
+# Where enough were for it, and the rule of that board or committee also asks something else, such as how many officers were there.
+need-corrected-also = The rule for that also asks something the count does not show, for whoever was there to know.
 need-corrected-otherwise = This draft isn’t what was approved with the minutes.
 # { $what } is one name, or several: Dues, and The open hours.
 need-corrected-beyond = It changes more than what was decided: { $what }. That takes a decision of its own.
@@ -1452,8 +1467,8 @@ amending-rule-says = This rule:
 amending-use-bylaws = Use What the Bylaws Say
 amending-use-rule = Use What This Rule Says
 amending-rule-unfit = The bylaws can only keep whole days of notice, up to a year, and shares of whole numbers. Change the numbers here, or use what the bylaws say.
-problem-bylaws-changes-differ = It does not say what “How the bylaws change” does, and a change to the bylaws is held to that. Change the numbers here, or those in the bylaws, so the two say the same.
-problem-bylaws-changes-unread = Its numbers cannot be read from how it is written, and a change to the bylaws is held to what “How the bylaws change” says. Make sure the two say the same.
+problem-bylaws-changes-differ = It does not say what “How the bylaws change” does, and a change to the bylaws is held to both. Change the numbers here, or those in the bylaws, so the two say the same.
+problem-bylaws-changes-unread = Its numbers cannot be read from how it is written, and a change to the bylaws is held to what “How the bylaws change” says as well. Make sure the two say the same.
 problem-standard-unknown = It says it fills { $what }, which is no standard policy the services know.
 problem-agreement-unknown = It says it is { $what }, which is no standard agreement the services know.
 problem-agreement-twice = Another chapter says it is the standard agreement “{ $what }” too. Only one can be.
@@ -1461,6 +1476,7 @@ problem-set-in-unknown = It says it is set in { $what }, which is no section of 
 problem-set-by-unknown = It says { $what } sets what it leaves open, which is no policy or procedure here.
 problem-routine-twice = Another policy has a routine called { $what } too. Give one of them another name.
 problem-routine-without-procedure = Nothing says how “{ $what }” is done yet. Whoever it is left to can adopt a procedure that carries it out.
+problem-agenda-about-unknown = “{ $what }” says it is about a standard policy that the services don’t know. Leave that out where it is about none of them.
 problem-agenda-body-unknown = “{ $what }” comes before somebody who has no meetings here. Pick whose meeting it is for.
 problem-agenda-from-unknown = Whoever brings “{ $what }” to the meeting is nobody here. Pick somebody else, or leave it open.
 problem-agenda-to-unknown = “{ $what }” is work for a committee that isn’t here. Pick another, or leave it to whoever keeps the agenda.

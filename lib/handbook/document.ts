@@ -48,8 +48,9 @@ export const bylawsText = (handbook: Handbook): string => {
         })
       )
     ),
-    `ARTICLE ${articles.length + 1}. How these bylaws change`,
-    [
+    // Not before there are any: it would read as if the group had decided it.
+    articles.length > 0 && `ARTICLE ${articles.length + 1}. How these bylaws change`,
+    articles.length > 0 && [
       noticeDays > 0 ? `${capitalize(who)} are told of a change at least ${noticeDays} days before they vote on it.` : 'No notice of a change has to be given.',
       `It takes ${votes.atLeast ? 'at least' : 'more than'} ${share(votes)} of ${votes.of === 'present' ? `the ${who} present, abstaining or not` : 'the votes cast'}.`,
       quorum && `At least ${share(quorum)} of everyone entitled to vote has to take part.`,

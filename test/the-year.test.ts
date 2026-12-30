@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addCommittee } from '../lib/forms/outline.ts'
 import { check } from '../lib/handbook/checks.ts'
-import { findingInEnglish, findingsIn } from '../lib/handbook/consistent.ts'
 import { canonical, filesOf } from '../lib/handbook/files.ts'
 import { FIRST_QUESTIONS, writeFirst } from '../lib/handbook/first.ts'
 import { folderOf, handbookFromFolder } from '../lib/handbook/folder.ts'
@@ -14,6 +13,7 @@ import { problemsIn } from '../lib/handbook/structure.ts'
 import { businessOf, yearByMonth } from '../lib/handbook/the-year.ts'
 import { answering, type Given } from './helpers/answering.ts'
 import { asker } from './helpers/asking.ts'
+import { findingsIn, saidOf } from './helpers/comparing.ts'
 
 /** What the year puts before a meeting by itself, and how Meetings is told: see `the-year.ts` and `policies/recurring-business.rego`. */
 
@@ -135,17 +135,14 @@ describe('what does not go with the rest', () => {
 
   it('is something in a month that its body does not meet in', async () => {
     const handbook = inSeason(group([budget, reports, gutters]), SEASON)
-    const findings = await findingsIn(handbook)
-    expect(findings.map((finding) => findingInEnglish(handbook, finding))).toEqual([
+    expect(await saidOf(handbook)).toEqual([
       // Both wait for one meeting. Work for a committee is wanted before its month, and waits for nothing.
       'The financial report: The members don’t meet in February or November. It would wait until March. Give it to the executive committee, or move it to March.',
       // A vote is decided there, and a report heard.
       'The budget: The members don’t meet in November. It would wait until March. Give it to the executive committee, where your documents let it decide that, or move it to March.',
     ])
-    expect((await check(handbook)).report.problems.filter(({ finding }) => finding)).toEqual([
-      { code: 'policies-inconsistent', level: 'advice', about: { kind: 'policy', id: YEAR }, what: 'The financial report', finding: findings[0] },
-      expect.objectContaining({ code: 'policies-inconsistent', what: 'The budget' }),
-    ])
+    // Nothing of it is in the report on the handbook itself, which knows nothing of what is above.
+    expect((await check(handbook)).report.problems.map(({ code }) => code)).not.toContain('policies-inconsistent')
     // All year, or where nobody says when they meet: nothing waits.
     expect(await findingsIn(group([budget, reports, gutters]))).toEqual([])
     const silent = group([budget])

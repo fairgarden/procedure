@@ -59,14 +59,11 @@ export interface Meets {
   acting?: readonly Acting[]
 }
 
-/** Who acts in each of some months: the first of them who meets then, each with its months. Nothing, where in one of those none does. */
-export const actingIn = (acting: readonly Acting[] | undefined, missed: readonly Month[]): { by: Acting; months: Month[] }[] | undefined => {
-  const each = missed.map((month) => ({ month, by: acting?.find(({ months }) => months?.includes(month) ?? true) }))
-  if (each.length === 0 || each.some(({ by }) => by === undefined)) return undefined
-  return acting!.flatMap((by) => {
-    const its = each.flatMap((one) => (one.by === by ? [one.month] : []))
-    return its.length > 0 ? [{ by, months: inOrder(its) }] : []
-  })
+/** Who acts in some months: in each the first of them who meets then, each with its months; and those of them in which none does. */
+export const actingIn = (acting: readonly Acting[] = [], missed: readonly Month[]): { takers: { by: Acting; months: Month[] }[]; nobody: Month[] } => {
+  const by = new Map(missed.map((month) => [month, acting.find(({ months }) => months?.includes(month) ?? true)]))
+  const those = (one: Acting | undefined) => inOrder(missed.filter((month) => by.get(month) === one))
+  return { takers: acting.flatMap((one) => (those(one).length > 0 ? [{ by: one, months: those(one) }] : [])), nobody: those(undefined) }
 }
 
 /** What another body has in some months, as the documents have it, of something that comes before the members. */
@@ -150,6 +147,9 @@ export interface Unheld {
   again?: true
 }
 
+/** And when it comes up instead, of what nobody takes in some months: at the next meeting there is, or at the last before. */
+const instead = (met: readonly Month[], way: WayOut | undefined, some: readonly Month[]): Month[] => (way === 'earlier' ? inOrder(some.map((month) => meetingBefore(met, month)!)) : inOrder(waitingFor(met, some).map(({ until }) => until)))
+
 /** Elections, and who is up for them, are the members' own. */
 export const NEVER_TAKEN: readonly string[] = ['election', 'nominations'] satisfies AgendaKind[]
 
@@ -191,31 +191,36 @@ export const unheldIn = (coming: Coming): Unheld | undefined => {
   }
   const missed = waiting.flatMap((some) => some.months)
   const dont = many ? 'don’t' : 'doesn’t'
-  if (set === month) return { says: `Your bylaws say ${monthName(month)}, and ${lowerFirst(who)} ${dont} meet then.`, months: missed, ways: [] }
-  const takers = theirs || NEVER_TAKEN.includes(done) ? undefined : actingIn(acting, missed)
+  // The question above it says that the bylaws have it then.
+  if (set === month) return { says: `${who} ${dont} meet in ${monthName(month)}. Meet then as well, or change what your bylaws say.`, months: missed, ways: [] }
+  const { takers, nobody } = theirs || NEVER_TAKEN.includes(done) ? { takers: [], nobody: missed } : actingIn(acting, missed)
+  const [another] = ways.filter((way) => way !== 'taken')
+  // What none of them has a meeting for either comes up at another one of theirs.
+  const canTake = takers.length > 0 && (nobody.length === 0 || another !== undefined)
   const taking = (): string => {
-    const [{ by, months: its }, ...others] = takers!
+    const [{ by, months: its }, ...others] = takers
     const first = `${by.who} ${by.many ? 'take' : 'takes'} it`
-    return others.length === 0 ? `${first}, in ${months(its)}` : `${first} in ${months(its)}, and ${each(others.map((one) => ({ who: lowerFirst(one.by.who), months: one.months })))}`
+    const all = others.length === 0 ? `${first}, in ${months(its)}` : `${first} in ${months(its)}, and ${each(others.map((one) => ({ who: lowerFirst(one.by.who), months: one.months })))}`
+    return nobody.length === 0 ? all : `${all}. Nobody meets in ${months(nobody, 'or')}, so it comes up in ${months(instead(meets.months, another, nobody))}`
   }
   const label: Record<WayOut, () => string> = {
     taken: taking,
-    later: () => `It waits, and comes up in ${months(waiting.map(({ until }) => until))}`,
-    earlier: () => `It comes up earlier, in ${months(missed.map((one) => meetingBefore(meets.months, one)!))}`,
+    later: () => `It waits, and comes up in ${months(instead(meets.months, 'later', missed))}`,
+    earlier: () => `It comes up earlier, in ${months(instead(meets.months, 'earlier', missed))}`,
   }
   return {
     // One that is theirs again is so whichever is picked.
     says: `${who} ${dont} meet in ${months(missed, 'or')}.${again ? ` ${many ? 'They meet' : 'It meets'} in ${again} now, and ${many ? 'have' : 'has'} it then.` : ''}`,
     months: missed,
     ways: ways
-      .filter((way) => way !== 'taken' || takers !== undefined)
-      .map((value) => ({ value, label: label[value](), ...(value === 'taken' && done === 'motion' ? { note: takers!.length > 1 ? 'They can only decide what your documents let them.' : 'It can only decide what your documents let it.' } : {}) })),
+      .filter((way) => way !== 'taken' || canTake)
+      .map((value) => ({ value, label: label[value](), ...(value === 'taken' && done === 'motion' ? { note: takers.length > 1 ? 'They can only decide what your documents let them.' : 'It can only decide what your documents let it.' } : {}) })),
   }
 }
 
-/** That the bylaws have it in another month than the one picked, where they do. */
+/** That the bylaws have it in another month than the one picked, where they do: the question above it says in which. */
 export const againstBylaws = ({ month, set }: Pick<Coming, 'month' | 'set'>): string | undefined =>
-  set !== undefined && isMonth(month) && month !== set ? `Your bylaws say ${monthName(set)}, and they come first.` : undefined
+  set !== undefined && isMonth(month) && month !== set ? 'Your bylaws come first: pick the month that they have, or change what they say.' : undefined
 
 /** Who has something in some of its months in place of those it is for. */
 export interface Taken {
@@ -242,10 +247,13 @@ export const settledIn = (coming: Coming, picked: string | undefined): { months:
   const offered = unheld.ways.map(({ value }) => value)
   const way = offered.find((one) => one === picked) ?? (picked || offered.length === 1 ? offered[0] : undefined)
   if (way === undefined) return { months: all }
-  if (way === 'taken') return { months: all, taken: actingIn(meets.acting, inOrder(unheld.months))!.map(({ by, months: its }) => ({ body: by.body, months: its, because: true })) }
-  const held = all.filter((one) => !unheld.months.includes(one))
-  const moved = way === 'later' ? waitingFor(meets.months, all).map(({ until }) => until) : unheld.months.map((one) => meetingBefore(meets.months, one)!)
-  return { months: inOrder([...held, ...moved]) }
+  const { takers, nobody } = way === 'taken' ? actingIn(meets.acting, unheld.months) : { takers: [], nobody: unheld.months }
+  const other = way === 'taken' ? offered.find((one) => one !== 'taken') : way
+  const held = all.filter((one) => !nobody.includes(one))
+  return {
+    months: inOrder([...held, ...instead(meets.months, other as WayOut, nobody)]),
+    ...(takers.length > 0 ? { taken: takers.map(({ by, months: its }) => ({ body: by.body, months: its, because: true as const })) } : {}),
+  }
 }
 
 /** What a question calls the body that a thing in a list is for. */

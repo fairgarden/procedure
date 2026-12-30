@@ -1,7 +1,7 @@
 import { createHash, generateKeyPairSync } from 'node:crypto'
 import { importJWK, SignJWT, type JWK } from 'jose'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
+import type { Handbook, PermissionPolicy } from '@fairgarden/procedure/lib/handbook/model'
 import { useDatabase } from './helpers/database'
 import { meetingAt, ofItsMeeting } from './helpers/meetings'
 import { justNow } from './helpers/signing-in'
@@ -140,6 +140,10 @@ describe('a draft, as a meeting reads it', () => {
         bylaws: true,
         wordForWord: true,
         within: false,
+        // What a vote on it is held to, when everybody had it, and from when one counts: the bylaws ask no notice here.
+        heldTo: ['bylaws'],
+        noticedOn: today(),
+        voteFrom: today(),
         // The bylaws have a notice of their own, and nobody's approval before it.
         approvals: [],
         editUrl: `${SITE}/drafts/${id}`,
@@ -206,12 +210,18 @@ describe('a draft, as a meeting reads it', () => {
     expect(code).toBe(200)
     expect(body).toMatchObject({ apiVersion: 'procedure.fairgarden.org/v1alpha1', kind: 'AmendmentList' })
     expect(body.items.map(({ status: { title, state } }: { status: { title: string; state: string } }) => [title, state])).toEqual([['Path width', 'review'], ['Compost days', 'open']])
-    expect(Object.keys(body.items[0].status)).toEqual(['title', 'state', 'version', 'bylaws', 'wordForWord', 'within', 'approvals', 'editUrl'])
+    expect(Object.keys(body.items[0].status)).toEqual(['title', 'state', 'version', 'bylaws', 'wordForWord', 'within', 'heldTo', 'noticedOn', 'voteFrom', 'approvals', 'editUrl'])
+    // Nobody has it in front of them while it is being written.
+    expect(body.items[1].status).toMatchObject({ heldTo: ['bylaws'] })
+    expect(body.items[1].status).not.toHaveProperty('noticedOn')
+    expect(body.items[1].status).not.toHaveProperty('voteFrom')
     expect(body.items[0].status.version).toBe((await read(review)).status.version)
     for (const id of [open, review]) await drafts.setState(TENANT, id, 'ana', 'closed')
     expect((await ask('amendments')).body.items).toEqual([])
     // Given up, it can still be read: a meeting that had it on its agenda says what came of it.
-    expect((await read(open)).status.state).toBe('closed')
+    const { status } = await read(open)
+    expect(status.state).toBe('closed')
+    expect(status).not.toHaveProperty('heldTo')
   })
 
   it('can be read as a whole, by the same version, with a rule in words and in Rego', async () => {
@@ -889,6 +899,86 @@ describe('the votes of more than one meeting', () => {
     expect(await voteOn(id)).toBeUndefined()
     await vote(id, { ...january, revision: 3 })
     expect(await agreedOn()).toBe(today())
+    await drafts.setState(TENANT, id, 'ana', 'closed')
+  })
+})
+
+describe('a vote on the bylaws of an organization whose own words ask more of it than its numbers', () => {
+  const REVIEWED = 'It is reviewed by the officers first.'
+  const MOST = 'More than half of those there have to be for it.'
+  /** Two to one of the votes, and no more than half of those who were there. */
+  const half = { inFavor: 6, against: 3, abstained: 3 }
+  const words: PermissionPolicy = {
+    ...{ id: 'amending-the-bylaws', title: 'Amending the bylaws', topic: 'amendments', kind: 'permission', purpose: 'So everybody knows.', subject: 'An amendment', action: 'pass' },
+    examples: [
+      { id: 'most-of-them', title: 'Most of them', facts: { 'leadership-reviewed': true, 'votes-for': 7, 'members-taking-part': 12 }, expect: { allow: true } },
+      { id: 'half-of-them', title: 'Half of them', facts: { 'leadership-reviewed': true, 'votes-for': 6, 'members-taking-part': 12 }, expect: { allow: false, because: ['most'] } },
+    ],
+    standard: 'procedure.fairgarden.org/policies/amending-the-bylaws',
+    facts: [
+      { id: 'leadership-reviewed', type: 'yes-no', label: 'the officers reviewed it', negative: 'they did not' },
+      { id: 'votes-for', type: 'number', label: 'the number of votes for it' },
+      { id: 'members-taking-part', type: 'number', label: 'the number of members taking part' },
+    ],
+    requirements: [
+      { id: 'reviewed', condition: { match: 'all', tests: [{ fact: 'leadership-reviewed', is: true }] }, reason: REVIEWED },
+      { id: 'most', condition: { match: 'all', tests: [{ fact: 'votes-for', compare: 'more-than', to: { share: { numerator: 1, denominator: 2, of: 'members-taking-part' } } }] }, reason: MOST },
+    ],
+  }
+  const needOf = async (id: string) => (await asked(id)).needs.find((need) => need.kind === 'vote')
+  const stateOf = async (id: string) => (await drafts.findDraft(TENANT, id))!.state
+  const put = async (id: string, state: { state: 'approved'; approvedBy: string } | { reviewAt: Date; announcedAt: Date }) => {
+    const { db } = await import('@fairgarden/procedure/lib/db')
+    const { drafts: table } = await import('@fairgarden/procedure/lib/schema')
+    const { eq } = await import('drizzle-orm')
+    await (await db()).update(table).set(state).where(eq(table.id, id))
+  }
+  /** Everybody agreed to it, and it waits for the site to be updated. */
+  const agreeTo = (id: string) => put(id, { state: 'approved', approvedBy: 'ana' })
+  /** Everybody had it long enough: how long that is was changed above. */
+  const sentLastMonth = async (id: string) => {
+    const at = new Date(Date.now() - 31 * 86_400_000)
+    await put(id, { reviewAt: at, announcedAt: at })
+  }
+  let id: string
+
+  beforeAll(async () => {
+    const rule = await draftOf('How they change', (handbook) => {
+      handbook.policies[words.id] = words
+      handbook.bylaws.articles.find((one) => one.id === 'garden')!.sections.push({ id: words.id, title: words.title, policy: words.id })
+    })
+    await sentLastMonth(rule)
+    // Before it is in force, it holds nothing: not even itself.
+    expect(await vote(rule, half)).toMatchObject({ code: 201, body: { status: { counts: true, ready: true } } })
+    await drafts.adopt(TENANT, rule, 'ana')
+    id = await draftOf('Sheds', (handbook) => section(handbook, 'sheds', 'A shed is green.'))
+    await sentLastMonth(id)
+  }, 60_000)
+
+  it('is held to both: it says what is in the way, and what is still to be told, and loses nothing that was written down', async () => {
+    // Whoever holds the meeting knows of it before anybody votes.
+    expect(await needOf(id)).toMatchObject({ vote: null, met: false, by: { id: words.id, title: words.title }, because: [], unsaid: [] })
+    expect(await vote(id, half)).toMatchObject({ code: 201, body: { spec: half, status: { counts: false, ready: false, missing: ['It did not get enough votes.', MOST] } } })
+    expect(await needOf(id)).toMatchObject({ met: false, passed: false, byTheNumbers: true, by: { id: words.id }, because: [MOST], unsaid: [REVIEWED] })
+    expect(await voteOn(id)).toMatchObject({ ...half, entitled: 20, revision: 1 })
+    await expect(drafts.adopt(TENANT, id, 'ana')).rejects.toMatchObject({ code: 'needs_not_met' })
+    // Put right, it counts. What nobody has told is in nobody's way.
+    expect(await vote(id, { ...half, revision: 2, inFavor: 7, against: 2 })).toMatchObject({ code: 201, body: { status: { counts: true, ready: true, missing: [] } } })
+    expect(await needOf(id)).toMatchObject({ met: true, because: [], unsaid: [REVIEWED] })
+  })
+
+  it('leaves what everybody has agreed to already on its way, though the very same vote is told again', async () => {
+    await vote(id, { ...half, revision: 3 })
+    await agreeTo(id)
+    expect(await needOf(id)).toMatchObject({ passed: true, because: [], unsaid: [] })
+    // The minutes are elsewhere by now, and it went as it did.
+    const moved = `${SERVICES.meetings}/2027-03-09-general/minutes`
+    expect(await vote(id, { ...half, revision: 4, minutes: moved, meeting: meetingAt(today(), MINUTES) })).toMatchObject({ code: 201 })
+    expect(await stateOf(id)).toBe('approved')
+    expect(await voteOn(id)).toMatchObject({ ...half, revision: 4, minutes: moved })
+    // Of one more who was there, it is another vote, and is looked at as any is.
+    expect(await vote(id, { ...half, revision: 5, abstained: 4 })).toMatchObject({ code: 201, body: { status: { counts: false, ready: false } } })
+    expect(await stateOf(id)).toBe('review')
     await drafts.setState(TENANT, id, 'ana', 'closed')
   })
 })

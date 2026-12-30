@@ -183,7 +183,7 @@ const TOOLS: Starter = asked({
                       id: 'trained',
                       condition: all(holds('shown-how')),
                       ...(shown === 'risky' ? { unless: all(among('tool-kind', 'hand-tool')) } : {}),
-                      reason: 'Ask somebody to show you how to use it safely first. It takes ten minutes.',
+                      reason: 'Ask somebody to show you how to use it safely first.',
                     },
                     facts: [yesNo('shown-how', 'the member has been shown how to use the tool safely', 'the member has not been shown how to use the tool safely'), ...(shown === 'risky' ? [TOOL_KIND] : [])],
                     met: { 'shown-how': true, ...(shown === 'risky' ? { 'tool-kind': 'power-tool' } : {}) },

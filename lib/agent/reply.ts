@@ -219,7 +219,9 @@ export const withReply = (handbook: Handbook, { put, remove }: Reply): Handbook 
       for (const noted of handbook.inconsistencies ?? []) {
         if (isFixed(handbook, { kind: 'inconsistencies', id: noted.id }) && canonical(list.find(({ id }) => id === noted.id) ?? null) !== canonical(noted)) findings.push(`${path}: "${noted.id}" ${IN_REPOSITORY}. Give it back as it is.`)
       }
-      if (list.length > 0) after.inconsistencies = list
+      // Which finding of the checks one was noted from is the app's to say: left out, it is as it was.
+      const from = new Map((handbook.inconsistencies ?? []).map(({ id, finding }) => [id, finding]))
+      if (list.length > 0) after.inconsistencies = list.map((noted) => (from.get(noted.id) ? { ...noted, finding: from.get(noted.id) } : noted))
       else delete after.inconsistencies
     }
     if (path === 'bylaws/order.json') orders.articles = read.data as Id[]

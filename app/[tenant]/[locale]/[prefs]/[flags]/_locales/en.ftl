@@ -170,7 +170,7 @@ dues-there-tests = Do the same in its tests, in “{ $tests }” beside it.
 dues-there-words = The words in the “page.md” beside it are as your group adopted them. If those say it another way, change them once your group has agreed to that.
 inconsistencies-title = Inconsistencies to resolve
 inconsistencies-lede = Places where your documents disagree with themselves, or say too little to be applied the same way twice. Until one is resolved, your policies keep to the reading noted under it. To resolve one, change the words in a draft so that they agree: only a draft your group agrees to changes what is in force.
-inconsistencies-none = Nothing to resolve. Nobody has noted anywhere your documents disagree with themselves, and the checks found nothing.
+inconsistencies-none = Nothing to resolve. Nobody has noted anywhere your documents disagree with themselves.
 inconsistencies-reading-note = An officer, or anyone on a committee or in another group, can resolve these in a draft.
 inconsistencies-count = { $count ->
     [one] One inconsistency to resolve
@@ -210,6 +210,14 @@ unmet-answers = Change Your Answers
 # Over a policy’s year: what comes round in each month, and before whose meeting.
 year-by-month = The year, month by month
 year-by-month-lede = Whoever keeps the agenda of a meeting is offered what is for that meeting when its month comes.
+# Over the year, where something in it goes against another policy, or against when somebody meets. The months it is in come after, each a link to where it is said.
+# Arguments:
+#   $count (Number) - Of what does not go together.
+year-disagreements = { $count ->
+    [one] One thing here doesn’t go with the rest of your documents.
+   *[other] { $count } things here don’t go with the rest of your documents.
+}
+year-disagreements-in = Look at
 # In place of a month, over what comes round in every one of them; and over what no month is set for.
 year-every-month = All year
 year-no-month = No month is set
@@ -300,6 +308,18 @@ suggestion-draft-title = Moving “{ $title }” to the P&P
 disagreements-title = Found by comparing your policies
 # Over what was found by holding the policies against one another, and the days of meetings.
 disagreements-note = These don’t go together. Nothing is stopped by it. Change one side in a draft, or note it there, to resolve later.
+# Over what the checks held the policies against, and what they could not.
+compared-title = What the checks compared
+# Where the checks could not be run.
+compared-failed-title = Your policies could not be compared.
+compared-failed = Something went wrong here, so nobody knows whether they go together. Try again in a while.
+# Arguments:
+#   $count (Number) - Of what could not be compared.
+uncompared-title = { $count ->
+    [one] One thing could not be compared
+   *[other] { $count } things could not be compared
+}
+uncompared-note = Nobody knows whether these go together, so look at them yourselves.
 update-untouched = Nobody here has changed it since it was written.
 update-edited = Your group has changed it since it was written. Using the new one undoes that change.
 update-maybe-edited = It may have been changed here since it was written. Using the new one undoes any such change.
