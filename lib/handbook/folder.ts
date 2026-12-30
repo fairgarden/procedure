@@ -32,6 +32,7 @@ import {
   testsFile,
   withoutParentLinks,
 } from './pages.ts'
+import { candidatesDaysIn } from './library/officers.ts'
 import { readRecord, recordRego, RecordError, type RecordShape } from './records.ts'
 import { anchorOf, fileLink, handbookToRego, IN_MARKDOWN } from './rego.ts'
 import { agreementsIn, standardsIn } from './standards.ts'
@@ -258,7 +259,7 @@ export const folderOf = (given: Handbook, { manifest, existing }: { manifest?: s
     const under = setInFolder(handbook, procedure.setIn) ? anchorOf((procedure.title || procedure.id).replaceAll('\n', ' ')) : undefined
     put(
       `${procedureFolder(handbook, procedure.id)}/${recordFile(procedure.id, 'procedure')}`,
-      recordRego(procedure, { ...SHAPES.procedure(procedure.id, procedure.title || procedure.id, under), besides: { responsibilities: besides('procedures', procedure.id, responsible.tasks), stepResponsibilities: besides('procedures', procedure.id, responsible.steps) } })
+      recordRego(procedure, { ...SHAPES.procedure(procedure.id, procedure.title || procedure.id, under), besides: { responsibilities: besides('procedures', procedure.id, responsible.tasks), stepResponsibilities: besides('procedures', procedure.id, responsible.steps), candidatesDays: candidatesDaysIn(procedure) } })
     )
   }
   for (const [file, text] of pagesOf(handbook, placingOf(handbook), options)) put(file, text)

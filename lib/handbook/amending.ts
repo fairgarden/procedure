@@ -1,4 +1,5 @@
-import { BylawsChanges, type Condition, type Policy, type Test } from './model.ts'
+import { BylawsChanges, type Condition, type Handbook, type Policy, type Test } from './model.ts'
+import { homesOf, wordsAt } from './placement.ts'
 
 /**
  * What it takes to change the bylaws is kept twice: as numbers with the bylaws
@@ -28,8 +29,28 @@ const shareIn = (test: Test | undefined, fact: string, of: string, compares: rea
   return { numerator, denominator, compare: test.compare }
 }
 
+type AtMeeting = NonNullable<BylawsChanges['atMeeting']>
+
+/** The fact that a change was voted on in the words it was sent out in. */
+export const AS_SENT = 'voted-as-sent'
+/** How the bylaws say that a change can still be changed at the meeting: the template's words for it, or those the books on order have. */
+export const WITHIN = 'At the meeting it can be changed, as long as that goes no further than what was sent out.'
+/** That it goes no further than what was sent: a limit to what can be done, and no word against doing it. */
+const NO_FURTHER = /\bno further than what (?:was|has been|they were) (?:sent|announced|proposed|told)\b/gi
+const IN_SCOPE = /\bwithin the scope of (?:the |its |that )?notice\b/i
+/** That something can be done. */
+const CAN = /\b(?:can|could|may|might|allowed|permitted|possible|free to|in order)\b/i
+/** That something can't. */
+const NOT = /\b(?:no|not|none|nothing|nobody|never|neither|nor|without|cannot|unless|except|forbidden|prohibited|barred|refused|rejected|out of order)\b|n[’']t\b/i
+/** Read as a yes only where a sentence is one: whatever else it could mean, a change is voted on as it was sent. */
+const isYes = (sentence: string): boolean => {
+  const rest = sentence.replace(NO_FURTHER, '')
+  return (rest !== sentence || IN_SCOPE.test(sentence)) && CAN.test(rest) && !NOT.test(rest)
+}
+const saysWithin = (words: string | undefined): boolean => (words ?? '').split(/(?<=[.!?])\s+|\n+/).some(isYes)
+
 /** What the numbers of a rule for changing the bylaws are, whether or not they are ones that can be kept with them. */
-export type Numbers = { noticeDays: number; votes: Share & { atLeast: boolean; of?: 'present' }; quorum?: Share; withoutNotice?: Share; consent?: string }
+export type Numbers = { noticeDays: number; votes: Share & { atLeast: boolean; of?: 'present' }; quorum?: Share; withoutNotice?: Share; consent?: string; atMeeting?: AtMeeting }
 
 /** How the policy says that another organization agreed, with its name: written, and read back, here. */
 export const agreedBy = (name: string): string => `${name} has agreed to it in writing`
@@ -43,7 +64,7 @@ const AGREED = /^(.+) has agreed to it in writing$/
 export const numbersIn = (policy: Policy | undefined): Numbers | undefined => {
   if (policy?.kind !== 'permission') return undefined
   const requirement = (id: string) => policy.requirements.find((each) => each.id === id)
-  const [votes, notice, quorum, agreed] = [requirement('votes'), requirement('notice'), requirement('quorum'), requirement('consent')]
+  const [votes, notice, quorum, agreed, sent] = [requirement('votes'), requirement('notice'), requirement('quorum'), requirement('consent'), only(requirement('as-sent')?.condition)]
 
   const ofCast = shareIn(only(votes?.condition), 'votes-for', 'votes-cast', ['at-least', 'more-than'])
   const cast = ofCast ?? shareIn(only(votes?.condition), 'votes-for', 'members-taking-part', ['at-least', 'more-than'])
@@ -73,12 +94,14 @@ export const numbersIn = (policy: Policy | undefined): Numbers | undefined => {
     consent = fact && AGREED.exec(fact.label)?.[1]
     if (!consent) return undefined
   }
+  const atMeeting = sent?.fact === AS_SENT && 'is' in sent && sent.is === true ? 'as-sent' : saysWithin(policy.notes) ? 'within' : undefined
   return {
     noticeDays,
     votes: { numerator: cast.numerator, denominator: cast.denominator, atLeast: cast.compare === 'at-least', ...(ofCast ? {} : { of: 'present' as const }) },
     ...(taking ? { quorum: taking } : {}),
     ...(withoutNotice ? { withoutNotice } : {}),
     ...(consent ? { consent } : {}),
+    ...(atMeeting ? { atMeeting } : {}),
   }
 }
 
@@ -92,7 +115,32 @@ export const changesSaidBy = (policy: Policy | undefined): BylawsChanges | undef
 const sameShare = (a: Share | undefined, b: Share | undefined) =>
   a === undefined || b === undefined ? a === b : a.numerator * b.denominator === b.numerator * a.denominator
 
-/** Whether two say the same. Doing without notice is nothing where no notice is asked. */
+/** The same, printed with the rest of how the bylaws change. */
+export const AT_MEETING_SAID: Record<AtMeeting, string> = {
+  'as-sent': 'It is voted on word for word as it was sent out.',
+  within: 'At the meeting its words can still be changed, as long as that goes no further than what was sent out.',
+}
+
+/**
+ * What the documents say of changing the words of a change at the meeting:
+ * what was answered, or else what the bylaws say in words, whoever wrote those.
+ * Nothing, where neither does.
+ */
+export const saidAtMeeting = (handbook: Handbook): AtMeeting | undefined => {
+  const { atMeeting } = handbook.bylaws.changes
+  if (atMeeting) return atMeeting
+  const policy = Object.hasOwn(handbook.policies, AMENDING) ? handbook.policies[AMENDING] : undefined
+  const said = numbersIn(policy)?.atMeeting
+  if (said) return said
+  const where = handbook.bylaws.changes.setIn?.split('/')
+  const set = where && handbook.bylaws.articles.find(({ id }) => id === where[1])?.sections.find(({ id }) => id === where[2])
+  return [policy?.notes, wordsAt(handbook, homesOf(handbook).get(AMENDING))?.text, set?.text].some(saysWithin) ? 'within' : undefined
+}
+
+/** Whether they can be, as long as that goes no further than what was sent. Where nobody has said, a change is voted on as it was sent. */
+export const canChangeAtMeeting = (handbook: Handbook): boolean => saidAtMeeting(handbook) === 'within'
+
+/** Whether two say the same. Doing without notice is nothing where no notice is asked, and one that says nothing of the meeting itself says nothing else than the other. */
 export const sameChanges = (a: BylawsChanges, b: BylawsChanges): boolean =>
   a.noticeDays === b.noticeDays &&
   a.votes.atLeast === b.votes.atLeast &&
@@ -100,4 +148,5 @@ export const sameChanges = (a: BylawsChanges, b: BylawsChanges): boolean =>
   sameShare(a.votes, b.votes) &&
   sameShare(a.quorum, b.quorum) &&
   a.consent === b.consent &&
+  (a.atMeeting === undefined || b.atMeeting === undefined || a.atMeeting === b.atMeeting) &&
   (a.noticeDays === 0 || sameShare(a.withoutNotice, b.withoutNotice))

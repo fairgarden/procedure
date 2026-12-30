@@ -35,7 +35,7 @@ export const adoptable = async (handbook: Handbook, what: string, allowed: Reado
   expect(report.passed, what).toBe(true)
   for (const policy of Object.values(handbook.policies)) {
     // Whether anybody may is what this one is for, and it is in the bylaws.
-    if (policy.id !== 'meeting-from-elsewhere') expect(votesOutsideMeeting(policy), `${what}: ${policy.id}`).toBe(false)
+    if (!['meeting-from-elsewhere', 'voting-before-a-meeting'].includes(policy.id)) expect(votesOutsideMeeting(policy), `${what}: ${policy.id}`).toBe(false)
   }
 }
 

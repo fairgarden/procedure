@@ -127,7 +127,7 @@ describe('what somebody is to the organization changing', () => {
 
     await tell()
     // Nobody at all, and not somebody who is no member: they are sent to sign in, which needs nothing of them.
-    expect(await sessions.knownSession(site)).toEqual({})
+    expect(await sessions.knownSession(site)).toEqual({ over: true })
     expect(await people.standingOf(TENANT, 'olu')).toMatchObject({ officer: false, drafts: false })
 
     await signIn('olu', { advisor: true })

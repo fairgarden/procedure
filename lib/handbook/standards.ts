@@ -171,7 +171,7 @@ export const STANDARDS: readonly Standard[] = [
     'amending-the-bylaws',
     'Amending the bylaws',
     'permission',
-    { 'change-notice': number, 'votes-for': number, 'votes-cast': number, 'members-taking-part': number, 'voting-members': number, 'quorum-present': yes, 'quorum-votes': number, 'discussed-first': yes, 'voted-at-subsequent-meeting': yes, 'proposed-in-writing': yes, 'leadership-reviewed': yes },
+    { 'change-notice': number, 'votes-for': number, 'votes-cast': number, 'members-taking-part': number, 'voting-members': number, 'quorum-present': yes, 'quorum-votes': number, 'discussed-first': yes, 'voted-at-subsequent-meeting': yes, 'proposed-in-writing': yes, 'leadership-reviewed': yes, 'voted-as-sent': yes },
     { usual: 'changing-the-bylaws' }
   ),
 
@@ -188,7 +188,17 @@ export const STANDARDS: readonly Standard[] = [
   ),
   standard('meetings', 'decision-threshold', 'What a decision takes', 'choice', { matter: choice, 'decision-kind': choice }, { usual: 'who-decides-what' }),
   standard('meetings', 'supermajority', 'Passing what takes two-thirds', 'permission', { 'quorum-present': yes, 'votes-for': number, 'votes-cast': number, 'quorum-votes': number }),
-  standard('meetings', 'elections', 'Electing someone', 'permission', { 'candidate-may-serve': yes, nominated: yes, 'quorum-present': yes, 'secret-ballot': yes, 'candidate-votes': number, 'votes-cast': number }, { usual: 'electing-an-officer' }),
+  standard(
+    'meetings',
+    'elections',
+    'Electing someone',
+    'permission',
+    { 'candidate-may-serve': yes, nominated: yes, 'quorum-present': yes, 'secret-ballot': yes, 'candidate-votes': number, 'votes-cast': number, 'most-votes': yes, 'candidate-membership': number },
+    { usual: 'electing-an-officer' }
+  ),
+  // How the officers are elected, as the bylaws have it; and how somebody is elected to one position, which is worked out from that and from how long an officer or a director serves: see policies/holding-elections.rego.
+  standard('meetings', 'officer-elections', 'How the officers are elected', 'statement', {}, { terms: ['month', 'nominated', 'ballot', 'unopposed', 'win'], usual: 'how-officers-are-elected' }),
+  standard('meetings', 'holding-elections', 'How an election is held', 'statement', { position: choice }, { terms: ['seconded', 'runoff', 'declared', 'method', 'begins', 'candidates-days', 'term', 'in-a-row', 'two-offices'] }),
   standard('meetings', 'board-decisions', 'Deciding at a board meeting', 'permission', { present: number, 'entire-body': number, 'votes-for': number, 'all-assets': yes }),
   standard('meetings', 'executive-committee', 'When the executive committee acts', 'permission', { 'board-without-quorum': yes, 'members-present': number, 'officers-present': number, 'votes-for': number, reserved: yes }),
 
@@ -211,6 +221,8 @@ export const STANDARDS: readonly Standard[] = [
   standard('finances', 'grants', 'Applying for a grant', 'choice', { 'needs-501c3': yes, 'uses-sponsor-name': yes }),
   standard('finances', 'budget', 'The annual budget', 'permission', { 'covers-the-fiscal-year': yes, 'has-every-part': yes, approved: yes, 'sent-by-due-date': yes }),
   standard('finances', 'reports', 'Financial reports', 'permission', { 'main-account': yes, 'days-after-quarter': number, 'sent-by-due-date': yes, 'receipts-attached': yes, 'petty-cash-reported': yes, 'keeps-petty-cash': yes }),
+  // When the reports of those an organization sponsors are due to it. Asked of nobody's own documents, but of those of whoever they follow: see `report-dates.ts`.
+  standard('finances', 'report-dates', 'When the reports of those it sponsors are due', 'statement', {}, { terms: ['months', 'due'], usual: 'when-reports-are-due' }),
   standard('finances', 'controls', 'A member’s financial controls', 'statement', {}, { terms: ['petty-cash'] }),
   standard('finances', 'controls-revisions', 'Revising a member’s financial controls', 'choice', { 'first-form': yes, 'member-objects': yes, significant: yes, referred: yes }),
   standard('finances', 'sponsorship', 'Fiscal sponsorship', 'statement', {}, { terms: ['fee', 'fiscal-year'] }),
@@ -252,8 +264,8 @@ export const STANDARDS: readonly Standard[] = [
   standard('documents', 'records', 'The organization’s records', 'permission', { 'has-certificate': yes, 'has-bylaws': yes, 'has-policies': yes, 'has-minutes': yes, 'has-contact-lists': yes }),
 
   // Meetings any nonprofit holds.
-  standard('meetings', 'when-the-members-meet', 'When the members meet', 'statement', {}, { terms: ['often', 'week', 'day', 'starts', 'ends'], usual: 'monthly-meeting-day' }),
-  standard('meetings', 'when-the-board-meets', 'When the board meets', 'statement', {}, { terms: ['often', 'week', 'day', 'starts', 'ends'], usual: 'when-the-board-meets' }),
+  standard('meetings', 'when-the-members-meet', 'When the members meet', 'statement', {}, { terms: ['often', 'week', 'day', 'starts', 'ends', 'months'], usual: 'monthly-meeting-day' }),
+  standard('meetings', 'when-the-board-meets', 'When the board meets', 'statement', {}, { terms: ['often', 'week', 'day', 'starts', 'ends', 'months'], usual: 'when-the-board-meets' }),
   standard('meetings', 'annual-meeting', 'The annual meeting', 'permission', { 'days-before-year-end': number, 'before-the-board': yes }),
   standard('meetings', 'special-meetings', 'Calling a special meeting', 'permission', { 'directors-calling': number, 'officer-calling': yes, 'members-demanding': number, 'voting-members': number, 'officers-agree': yes, 'notice-days': number }, { usual: 'calling-a-special-meeting' }),
   standard('meetings', 'presiding', 'Who presides', 'choice', { 'president-present': yes, 'vice-president-present': yes, 'treasurer-present': yes, 'secretary-present': yes }),
@@ -263,6 +275,13 @@ export const STANDARDS: readonly Standard[] = [
   standard('meetings', 'board-notice', 'Notice of a board meeting', 'permission', { 'fixed-by-the-board': yes, 'regular-meeting': yes, 'must-be-held-sooner': yes, 'notice-hours': number, 'agenda-sent': yes, waived: yes }),
   standard('meetings', 'board-quorum', 'A quorum of the board', 'permission', { present: number, 'entire-body': number, 'officers-present': number }, { usual: 'a-quorum-of-the-executive' }),
   standard('meetings', 'remote-participation', 'Taking part from elsewhere', 'permission', { 'all-can-hear': yes }),
+  // The bylaws' words on it, whole: what they let somebody do from elsewhere, and how notices go.
+  standard('meetings', 'meeting-from-elsewhere', 'Meeting and voting from elsewhere', 'statement', {}, { terms: ['members', 'bodies', 'absent', 'proxies', 'email'], usual: 'meeting-from-elsewhere' }),
+  // A ballot sent in before a meeting, by what is decided there: nobody has one where no document says so.
+  standard('meetings', 'absentee-voting', 'Voting before a meeting', 'permission', { matter: choice }, { usual: 'voting-before-a-meeting' }),
+  // What Meetings does once one is over, and at the end of it.
+  standard('meetings', 'minutes', 'The minutes of a meeting', 'statement', {}, { terms: ['draft-due', 'remind', 'list-names'], usual: 'the-minutes-of-a-meeting' }),
+  standard('meetings', 'next-agenda', 'The next meeting’s agenda', 'statement', {}, { terms: ['at-the-meeting'], usual: 'the-next-agenda' }),
 
   // The board and its people.
   standard('membership', 'board-makeup', 'The board’s make-up', 'permission', { directors: number, 'member-directors': number }),
@@ -435,6 +454,13 @@ export const STANDARDS: readonly Standard[] = [
   standard('projects', 'project-approval', 'Taking on a project', 'permission', { 'regular-upkeep': yes, 'proposal-complete': yes, 'steward-named': yes, funded: yes, 'project-approved': yes }, { usual: 'taking-on-a-project' }),
   standard('projects', 'proposals', 'A complete project proposal', 'permission', Object.fromEntries(['description', 'sketch', 'benefits', 'challenges', 'maintenance', 'funding', 'tools', 'space', 'timeline', 'steward', 'alternatives', 'details'].map((part) => [`answers-${part}`, yes])), { usual: 'a-complete-project-proposal' }),
   standard('meetings', 'agenda', 'Adding to an agenda', 'permission', { 'days-before-meeting': number, urgent: yes, 'members-agreed': yes }, { usual: 'adding-to-the-agenda' }),
+  // Whom the documents leave the agenda of the members' meeting to, and whether somebody with these roles may put a body's in order, which is worked out from that and from who runs its meetings: see policies/ordering-the-agenda.rego.
+  standard('meetings', 'agenda-keepers', 'Who keeps the agenda', 'choice', {}, { usual: 'who-keeps-the-agenda' }),
+  standard('meetings', 'ordering-the-agenda', 'Who may put an agenda in order', 'permission', { roles: choice, body: choice }),
+  // Whom the documents leave the place of a meeting to; and what is worked out from that and from the positions: whose task it is by their titles, and whether somebody with these roles may book one for a body: see policies/place-keepers.rego and policies/booking-the-place.rego.
+  standard('meetings', 'place-bookers', 'Who books the place for a meeting', 'choice', { 'committee-meeting': yes }, { usual: 'who-books-the-place' }),
+  standard('meetings', 'place-keepers', 'Who books the places to meet', 'statement', {}, { terms: ['positions', 'committee-heads'] }),
+  standard('meetings', 'booking-the-place', 'Who may book the place for a meeting', 'permission', { roles: choice, body: choice }),
 
   // Money any nonprofit handles.
   standard('finances', 'compensation', 'Paying directors and officers', 'permission', { 'reasonable-expense': yes, 'board-approved': yes }),
@@ -512,7 +538,8 @@ export const STANDARDS: readonly Standard[] = [
   standard('membership', 'grievance-presiding', 'Who presides over a grievance', 'choice', { 'against-the-president': yes }, { usual: 'who-presides-over-a-grievance' }),
   standard('membership', 'interim-officers', 'Filling an office until the next election', 'permission', { contested: yes, elected: yes }, { usual: 'filling-an-office-for-now' }),
   // Meetings and committees: the executive's own meetings, conflicts, and staffing the committees.
-  standard('meetings', 'executive-meetings', 'The executive’s meetings', 'statement', {}, { usual: 'the-executives-meetings' }),
+  // How often it meets, as a routine or as the members' does, and on which day, where it has one.
+  standard('meetings', 'executive-meetings', 'The executive’s meetings', 'statement', {}, { terms: ['often', 'week', 'day', 'starts', 'ends', 'months'], usual: 'the-executives-meetings' }),
   standard('meetings', 'conflicts-at-a-meeting', 'Settling a conflict at a meeting', 'permission', { 'conflict-resolved': yes, 'on-the-next-agenda': yes }, { usual: 'settling-a-conflict-at-a-meeting' }),
   standard('procedure', 'committee-staffing', 'Staffing the committees', 'statement', {}, { usual: 'staffing-the-committees' }),
   standard('procedure', 'outside-help', 'Help from outside groups', 'statement', {}, { usual: 'help-from-outside' }),
@@ -593,6 +620,8 @@ export const STANDARDS: readonly Standard[] = [
   standard('accounts', 'verifying', 'Who may say that a detail was checked', 'permission', { roles: choice, 'which-detail': choice }),
   standard('accounts', 'correcting', 'Who may put a detail right for somebody', 'permission', { roles: choice, 'which-detail': choice, 'person-asked': yes }),
   standard('accounts', 'locking', 'Who may lock a detail', 'permission', { roles: choice, 'which-detail': choice }),
+  // Who holds which position is written down there: by whoever the documents leave it to. See policies/position-keeping.rego.
+  standard('accounts', 'position-keepers', 'Who writes down who holds which position', 'choice', {}, { usual: 'who-writes-down-who-holds-a-position' }),
   // Name tags. What the documents say: whose each color is, by a term for each, and `everybody-else`'s; and `which-counts` of two; see `name-tags.ts`. And what id asks, with somebody's roles: the `color` of their tag, and the `role` it is for, to say in words on it. A color it does not know is white to it, and so is every tag where nothing is said.
   standard('accounts', 'name-tag-colors', 'What color name tags are', 'statement', {}, { terms: ['orange', 'purple', 'red', 'yellow', 'blue', 'green', 'everybody-else', 'which-counts'], usual: 'what-color-name-tags-are' }),
   standard('accounts', 'name-tag', 'What color somebody’s name tag is', 'statement', { roles: choice }, { terms: ['color', 'role'] }),
@@ -612,6 +641,8 @@ export const STANDARDS: readonly Standard[] = [
   standard('operations', 'closures', 'Who calls something off', 'choice', { 'danger-right-now': yes, 'officials-say-close': yes }, { usual: 'who-calls-it-off' }),
   standard('procedure', 'policy-review', 'When a policy is looked over', 'statement', {}, { terms: ['review-months', 'review-by'], usual: 'when-a-policy-is-looked-over' }),
   standard('membership', 'board-service', 'Doing one’s part on the board', 'permission', { 'board-meetings-attended': number, 'board-meetings-held': number, 'gave-something-this-year': yes, 'signed-this-year': yes, 'kept-confidences': yes }, { usual: 'doing-ones-part-on-the-board' }),
+  // What the year puts before a meeting, worked out from what each routine says it brings to one: see policies/recurring-business.rego.
+  standard('meetings', 'recurring-business', 'What comes before a meeting by itself', 'statement', { body: choice, month: choice }, { terms: ['body', 'known', 'meets', 'months', 'business'] }),
   standard('operations', 'routines', 'Whether a routine is due', 'choice', { routine: choice, 'days-since': number, month: choice }, { usual: 'when-routines-are-done' }),
   standard(
     'finances',
@@ -627,6 +658,12 @@ export const STANDARDS: readonly Standard[] = [
   // Authorities: whose each responsibility is, worked out from the positions, committees and policies.
   standard('authorities', 'responsibilities', 'Whose a responsibility is', 'choice', { task: choice }, { usual: 'who-does-what' }),
   standard('authorities', 'steps', 'Who does each step', 'choice', { step: choice }, { usual: 'who-does-each-step' }),
+  // What somebody sits on by their roles, every body there is with how people join a committee, and every position with whether somebody is elected to it, worked out from the positions and committees: see policies/seats.rego, policies/bodies.rego and policies/positions.rego.
+  standard('authorities', 'seats', 'What somebody sits on', 'statement', { roles: choice }, { terms: ['bodies', 'chairs', 'keeps-minutes'] }),
+  standard('authorities', 'bodies', 'The bodies that meet', 'statement', {}, { terms: ['bodies'] }),
+  standard('authorities', 'positions', 'The positions there are', 'statement', {}, { terms: ['positions'] }),
+  // Whether somebody with these roles may write down by hand who holds one, from whom the documents leave that to: see policies/position-keeping.rego.
+  standard('authorities', 'position-keeping', 'Who may write down who holds which position', 'permission', { position: choice, elected: yes, roles: choice }),
 ]
 
 export const standardNamed = (name: string): Standard | undefined => STANDARDS.find((candidate) => candidate.name === name)
@@ -634,13 +671,13 @@ export const standardNamed = (name: string): Standard | undefined => STANDARDS.f
 /**
  * The standards procedure's own policies answer, for every organization, from
  * what each one's documents keep (see `policies/` in this module): whose
- * something is, whether a routine is due, what can be spent from the budget,
- * and who is bound by what. Built in layers, no policy of the documents answers them; the app's
+ * something is, who sits on what, whether a routine is due, what can be spent
+ * from the budget, and who is bound by what. Built in layers, no policy of the documents answers them; the app's
  * own compile works them out instead.
  */
 export const answeredByProcedure = (name: string): boolean =>
   name.startsWith('authorities.') || OF_PROCEDURE.has(name)
-const OF_PROCEDURE = new Set(['operations.fairgarden.org/policies/routines', 'finances.fairgarden.org/policies/budget-spending', 'procedure.fairgarden.org/policies/binding'])
+const OF_PROCEDURE = new Set(['operations.fairgarden.org/policies/routines', 'meetings.fairgarden.org/policies/recurring-business', 'finances.fairgarden.org/policies/budget-spending', 'procedure.fairgarden.org/policies/binding'])
 
 /**
  * The package a standard or an agreement is asked at, by its name, in the
@@ -672,7 +709,17 @@ export const DUES_PAYMENT = 'membership.fairgarden.org/policies/dues-payment'
 /** When they are collected, and what a newcomer pays of them. */
 export const COLLECTING_DUES = 'membership.fairgarden.org/policies/dues-collection'
 export const A_NEWCOMERS_DUES = 'membership.fairgarden.org/policies/dues-proration'
+/** Who writes down who holds which position, which only the id service asks. */
+export const POSITIONS_KEPT = 'accounts.fairgarden.org/policies/position-keepers'
+/** Whose the agenda of the members' meeting is, which only Meetings asks. */
+export const AGENDA_KEPT = 'meetings.fairgarden.org/policies/agenda-keepers'
+/** How often the executive committee meets, and when. */
+export const EXECUTIVE_MEETS = 'meetings.fairgarden.org/policies/executive-meetings'
+/** Who books the place for a meeting, which only Meetings asks. */
+export const PLACE_BOOKED = 'meetings.fairgarden.org/policies/place-bookers'
+export const VOTING_BEFOREHAND = 'meetings.fairgarden.org/policies/absentee-voting'
 /** What a member keeps up. */
+export const REPORT_DATES = 'finances.fairgarden.org/policies/report-dates'
 export const GOOD_STANDING = 'membership.fairgarden.org/policies/good-standing'
 /** What somebody who wants to join is asked. */
 export const APPLICATION = 'membership.fairgarden.org/policies/application'

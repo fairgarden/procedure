@@ -62,6 +62,19 @@ export const filesOf = (handbook: Handbook): Files => ({
   ),
 })
 
+/** What one of the files has in it. Nothing, where there is no such file. */
+export const fileIn = (handbook: Handbook, path: string): unknown => {
+  const files = filesOf(handbook)
+  return Object.hasOwn(files, path) ? files[path] : undefined
+}
+
+/** The documents with something else in one of the files they have, taken as it is: for working out what a part of a change says. */
+export const withFile = (handbook: Handbook, path: string, content: unknown): Handbook => {
+  const [folder, file] = path.replace(/\.json$/, '').split('/')
+  if (file === undefined) return { ...handbook, [folder]: content }
+  return { ...handbook, [folder]: { ...handbook[folder as 'bylaws' | 'pnp' | keyof typeof MANY], [file]: content } }
+}
+
 /** The documents again. Throws when what is kept is not something this release can read. */
 export const handbookOf = (files: Files): Handbook => {
   const many = (kind: keyof typeof MANY) =>
@@ -92,6 +105,17 @@ export const handbookOf = (files: Files): Handbook => {
     ...(files[REPOSITORY] ? { repository: files[REPOSITORY] } : {}),
   })
 }
+
+/**
+ * Which files say something else. Not those that say nothing of their own: what
+ * was answered can be written down another way, and mean the same. Most are the
+ * very same, down to the order of what is in them, and need no closer look.
+ */
+export const differingIn = (before: Files, after: Files): string[] =>
+  [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((path) => !isBeside(path) && JSON.stringify(before[path]) !== JSON.stringify(after[path]) && canonical(before[path] ?? null) !== canonical(after[path] ?? null))
+
+/** Whether both say the same, whatever either was written from. */
+export const saysTheSame = (one: Handbook, other: Handbook): boolean => differingIn(filesOf(one), filesOf(other)).length === 0
 
 export const treeOf = (files: Files): Tree =>
   Object.fromEntries(Object.entries(files).map(([path, content]) => [path, digestOf(content)]))

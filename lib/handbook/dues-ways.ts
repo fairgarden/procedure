@@ -1,6 +1,7 @@
 import { inTheirWords } from './bodies.ts'
 import { fillIn, monthName } from './english.ts'
 import { pathOf } from './files.ts'
+import { holderOf } from './inherit.ts'
 import { decides, MONTHS, type Fact, type Handbook, type Id, type Month, type PermissionPolicy, type Policy, type Schedule, type Source, type StatementPolicy, type Term } from './model.ts'
 import { A_NEWCOMERS_DUES, COLLECTING_DUES, DUES_PAYMENT, GOOD_STANDING, standardNamed, standardsIn, WHAT_DUES_ARE } from './standards.ts'
 import { isAsWritten } from './written.ts'
@@ -146,6 +147,18 @@ const saidCollected = (collecting: Policy): { once?: string; parts: boolean } | 
 const isMonthsAlone = (words = ''): boolean => new RegExp(`^(?:${MONTH})(?:(?:, | or | and |, or |, and )(?:${MONTH}))*$`).test(words.trim())
 
 const monthsNamed = (words = ''): string[] => MONTHS.map(monthName).filter((month) => new RegExp(`\\b${month}\\b`).test(words))
+
+/**
+ * The month in which they are paid once a year, where the group's own rule on
+ * paying them has one and no other: as `dues_in` in `rules/consistent.rego` has
+ * it, which finds the year saying another.
+ */
+export const paidYearlyIn = (handbook: Handbook): Month | undefined => {
+  const paid = waysToPay(handbook)
+  if (!paid || holderOf(handbook, { kind: 'policies', id: paid.policy.id })) return undefined
+  const [month, ...others] = paid.ways.flatMap(({ value: { unit, months } }) => (unit === 'year' && months?.length === 1 ? months : []))
+  return others.length === 0 ? month : undefined
+}
 
 /**
  * The month the dues are collected in, where nothing says yet how they are

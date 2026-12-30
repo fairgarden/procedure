@@ -1,9 +1,10 @@
 import { listInEnglish, MONTH_NAMES, options, phrase } from '../basics/write.ts'
+import { monthInTheYear } from '../coming-up.ts'
 import { COLLECTING, collectedSince, duesAlone, isAsAnswered, isInParts, JOINING_LATER, type ScheduleTerm, waysToPay, WHEN_THEY_ARE_PAID, yearsDues } from '../dues-ways.ts'
 import { moneyInEnglish, scheduleInEnglish } from '../english.ts'
 import { pathOf } from '../files.ts'
 import { idFrom, MONTHS, type Handbook, type Id, type Month, type Said, type Schedule, type StatementPolicy, type Term } from '../model.ts'
-import type { Answers, Question } from '../questions.ts'
+import { saidFor, type Answers, type Question } from '../questions.ts'
 import { isFixed } from '../repository.ts'
 import type { Known } from '../starters.ts'
 import { DUES_PAYMENT, standardNamed, standardsIn, WHAT_DUES_ARE } from '../standards.ts'
@@ -43,7 +44,7 @@ export const YEAR_ASKED: Question = {
   kind: 'number',
   money: true,
   label: 'What does each member pay for a year?',
-  note: 'With 0, your documents name no amount. Where they say what the dues are in other words already, what they say stays.',
+  note: 'With 0, your documents name no amount. Where they already say what the dues are, in words of their own, what they say stays.',
   min: 0,
   max: 100_000,
   value: 0,
@@ -260,19 +261,24 @@ export const duesSaid = (handbook: Handbook): Said => ({ [A_YEAR]: String(yearsD
 /** When they are paid once a year, as a statement of ours says it in the group's words: "every year, in the first week of spring, all at once". */
 const saidOf = ({ text }: Pick<StatementPolicy, 'text'>, id: Id): string => new RegExp(`\\{${id}\\}, in ([^,.;]+), all at once`).exec(text)?.[1] ?? ''
 
+/** What the answers to its questions are kept under: see `saidAs`. */
+const SAID_AS: Id = `example-${COLLECTING}`
+
 /**
  * What its questions would be answered by the statement there is on how the
  * dues are paid, whatever was answered before: somebody has changed it since,
  * or it was never written from them. Nothing where it is as they wrote it,
  * and the answers say all of it. Where there is none yet, the month is the one
- * the rule for collecting them has by now. Empty where the documents say when,
- * and not so that it can be read, or say none: that is asked for, and never
- * guessed.
+ * the rule for collecting them has by now; or, where nobody has answered them
+ * either, the one the year has the dues renewed in. Empty where the documents
+ * say when, and not so that it can be read, or say none: that is asked for,
+ * and never guessed.
  */
 export const waysSaid = (handbook: Handbook): Said => {
   const theirs = waysToPay(handbook)
   if (!theirs) {
-    const month = collectedSince(handbook)
+    const inTheYear = saidFor(handbook, SAID_AS) ? undefined : monthInTheYear(handbook, 'dues')
+    const month = collectedSince(handbook) ?? (inTheYear && MONTH_NAMES[inTheYear])
     return month === undefined ? {} : { month }
   }
   if (isAsAnswered(handbook, theirs.policy)) return {}

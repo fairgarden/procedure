@@ -20,8 +20,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** A first draft, from one page of questions. There is nothing to start once something is in force: what is there is changed. */
-export default async function FirstDraftPage({ params }: PageProps) {
-  const { site, place, standing } = await readerOf(params, '/drafts/start')
+export default async function FirstDraftPage({ params, searchParams }: PageProps) {
+  const { site, place, standing } = await readerOf({ params, searchParams }, '/drafts/start')
   const { adoption, handbook } = await inForce(site.tenant)
   if (adoption) redirect(href('/drafts', place))
   const title = await LocaleDrafts.FirstDraftTitle.text()

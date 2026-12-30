@@ -6,6 +6,8 @@
  */
 
 import { withLines } from '../handbook/line-ends.ts'
+import type { Lacking } from '../handbook/questions.ts'
+import { ONCE } from './once.ts'
 
 export interface Fields {
   [name: string]: FieldValue
@@ -14,20 +16,25 @@ export type FieldValue = string | string[] | Fields | Fields[]
 
 /** Something was left out that there is no going on without. */
 export class IncompleteError extends Error {
-  constructor() {
+  /** Where in a list it is, as far as that is known. */
+  readonly lacking: readonly Lacking[]
+
+  constructor(lacking: readonly Lacking[] = []) {
     super('Something was left out')
     this.name = 'IncompleteError'
+    this.lacking = lacking
   }
 }
 
 const INDEX = /^\d{1,3}$/
 const UNSAFE = new Set(['__proto__', 'constructor', 'prototype'])
 
-/** A form's fields, nested by the dots in their names. A name that comes more than once is a list. */
+/** A form's fields, nested by the dots in their names. A name that comes more than once is a list, unless the form says that it is not: see `ONCE`. */
 export const fieldsOf = (form: FormData): Fields => {
   const root: Record<string, unknown> = {}
+  const once = new Set(form.getAll(ONCE))
   for (const name of new Set(form.keys())) {
-    // React's own, for which action this is.
+    // React's own, for which action this is; and what is said of the fields themselves.
     if (name.startsWith('$')) continue
     const parts = name.split('.')
     if (parts.length > 8 || parts.some((part) => UNSAFE.has(part))) continue
@@ -37,7 +44,7 @@ export const fieldsOf = (form: FormData): Fields => {
       if (typeof at[part] !== 'object' || at[part] === null || Array.isArray(at[part])) at[part] = {}
       at = at[part] as Record<string, unknown>
     }
-    at[parts.at(-1)!] = values.length > 1 ? values : values[0]
+    at[parts.at(-1)!] = values.length > 1 && !once.has(name) ? values : values[0]
   }
   // Numbered names are a list, in their order, whatever is missing between.
   const settle = (value: unknown): unknown => {
@@ -94,6 +101,9 @@ export interface Intent {
   verb: string
   path: string[]
 }
+
+/** Which button a form was sent by, whole: an answer says it, for a page of forms that has one answer for them all. */
+export const askedOf = (form: FormData): string => String(form.get('intent') ?? '').slice(0, 200)
 
 export const intentOf = (form: FormData): Intent => {
   const [verb = '', path = ''] = String(form.get('intent') ?? '').split(':')

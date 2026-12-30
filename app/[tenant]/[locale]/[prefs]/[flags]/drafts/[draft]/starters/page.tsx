@@ -15,6 +15,7 @@ import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
 import { Fold, Folds } from '@fairgarden/procedure/lib/ui/Folds'
 import { Item, Items } from '@fairgarden/procedure/lib/ui/Items'
 import { Note, Page, Section } from '@fairgarden/procedure/lib/ui/Page'
+import type { PageProps } from '@fairgarden/procedure/lib/viewer'
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: await LocaleDraft.StartersTitle.text() }
@@ -34,8 +35,8 @@ const SUBJECT_NAMES: Readonly<Record<Subject, ReactNode>> = {
  * all, and what other groups have written, by what it is about. What is for
  * other kinds of groups than this one is last.
  */
-export default async function StartersPage({ params }: { params: Promise<DraftParams> }) {
-  const { place, draft, handbook } = await editorOf(params, '/starters')
+export default async function StartersPage({ params, searchParams }: PageProps<DraftParams>) {
+  const { place, draft, handbook } = await editorOf({ params, searchParams }, '/starters')
   const action = takeStarter.bind(null, place, draft.id)
   const at = `/drafts/${draft.id}`
   // An example of something on the list is offered there, beside its questions.

@@ -8,6 +8,7 @@ import { addChapter } from '../lib/forms/outline.ts'
 import type { Site } from '../lib/site.ts'
 import { useDatabase } from './helpers/database.ts'
 import { fakeGitHub, REPOSITORY } from './helpers/github.ts'
+import { meetingsOf } from './helpers/meetings'
 import { justNow } from './helpers/signing-in'
 
 /** What a site's repository has, changed from the site: against a real Postgres, the real compiler, and a git repository that answers as GitHub does. */
@@ -434,6 +435,54 @@ describe('what does not go there', () => {
     }
     expect(hub.calls.length).toBe(asked)
   }, 60_000)
+})
+
+describe('what a meeting decided for a later day, and the documents said already', () => {
+  const { ask, minutes, there } = meetingsOf(TENANT)
+  /** Changed by somebody in the repository itself, and brought with the next site. */
+  const quietThere = async (value: number) => {
+    hub.checkOut()
+    const { handbook } = await on.documents.inForce(TENANT)
+    handbook.policies['quiet-hours'] = { id: 'quiet-hours', title: 'Quiet hours', topic: 'spaces', kind: 'statement', text: 'It is quiet for {hours} each night.', terms: [{ id: 'hours', type: 'number', label: 'For how long', value, unit: 'hours' }] }
+    const [chapter] = handbook.pnp.chapters
+    if (!chapter.policies.includes('quiet-hours')) chapter.policies.push('quiet-hours')
+    exportHandbook(handbook, path.join(hub.root, 'policies'))
+    hub.commitAll(`Quiet for ${value}`)
+    await deploy()
+    expect((await on.documents.inForce(TENANT)).handbook.policies['quiet-hours']).toMatchObject({ terms: [{ value }] })
+  }
+
+  it('has its draft with the site that brings something else', async () => {
+    const answering = globalThis.fetch
+    there({ storage: false })
+    vi.stubGlobal('fetch', ((before) => (input: string | URL | Request, init?: RequestInit) => {
+      const url = input instanceof Request ? input.url : String(input)
+      return url.startsWith(hub.api) ? answering(input, init) : before(input, init)
+    })(globalThis.fetch))
+    await quietThere(8)
+    const spec = {
+      uid: 'winter',
+      revision: 1,
+      body: 'membership',
+      heldOn: '2026-12-01',
+      motion: { title: 'Quiet for 8 in winter', text: 'That it be quiet for 8 hours each night in winter.' },
+      minutes,
+      vote: { method: 'counted', adopted: true, present: 12, entitled: 20, inFavor: 9, against: 2, abstained: 1 },
+      applies: { kind: 'setting', setting: 'quiet-hours/hours', value: 8 },
+      effectiveOn: '2099-03-01',
+    }
+    const { status } = (await ask('decisions', { apiVersion: 'procedure.fairgarden.org/v1alpha1', kind: 'Decision', spec })).body
+    expect(status).toMatchObject({ state: 'waiting', missing: ['The documents say this already. It is looked at again on March 1, 2099.'] })
+    expect(status).not.toHaveProperty('draft')
+
+    await quietThere(12)
+    // Begun with the site, and before anybody asked.
+    const [draft] = (await on.drafts.draftsOf(TENANT)).filter(({ title }) => title === spec.motion.title)
+    expect(draft).toMatchObject({ author: 'service:meetings', state: 'review', effectiveOn: '2099-03-01' })
+    expect((await on.drafts.progressOf(draft)).merged.policies['quiet-hours']).toMatchObject({ terms: [{ value: 8 }] })
+    expect((await ask('decisions/winter')).body.status).toMatchObject({ state: 'waiting', missing: expect.arrayContaining(['It takes effect on March 1, 2099.']), draft: { name: draft.id } })
+    vi.stubGlobal('fetch', answering)
+  }, 90_000)
 })
 
 describe('a parent’s moment', () => {

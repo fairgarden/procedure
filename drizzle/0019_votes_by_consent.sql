@@ -1,0 +1,1 @@
+ALTER TABLE "procedure_votes" ADD COLUMN "consent" boolean DEFAULT false NOT NULL;

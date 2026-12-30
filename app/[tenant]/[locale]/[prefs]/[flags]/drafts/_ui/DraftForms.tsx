@@ -5,8 +5,11 @@ import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs
 import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { useText } from '@fairgarden/localization/locale'
 import { MOST } from '@fairgarden/procedure/lib/forms/limits'
-import { EditorForm, IntentButton, SaveButton } from '@fairgarden/procedure/lib/ui/EditorForm'
-import { RadioField, SelectField, TextField } from '@fairgarden/procedure/lib/ui/fields'
+import { settleField } from '@fairgarden/procedure/lib/forms/settle'
+import { EditorForm, IntentButton, SaveButton, useAnswer } from '@fairgarden/procedure/lib/ui/EditorForm'
+import { KeptForm } from '@fairgarden/procedure/lib/ui/KeptAnswer'
+import { ChecksField, RadioField, SelectField, TextField } from '@fairgarden/procedure/lib/ui/fields'
+import { PolicyLines } from '@fairgarden/procedure/lib/ui/PolicyLines'
 import styles from '@fairgarden/procedure/lib/ui/editor.module.css'
 
 /** The forms on a draft's page. Each is small enough that what it posts can be read here. */
@@ -52,10 +55,10 @@ export function NewProcedure({ action, chapters }: { action: EditorAction; chapt
   )
 }
 
-export function ReviewForm({ action, seen, mayApprove }: { action: EditorAction; seen: string; mayApprove: boolean }) {
+export function ReviewForm({ seen, mayApprove }: { seen: string; mayApprove: boolean }) {
   return (
-    <EditorForm action={action} seen={seen} quiet>
-      <TextField name="body" label={<LocaleDrafts.ReviewBody />} note={mayApprove ? <LocaleDrafts.ReviewBodyNote /> : undefined} lines={3} most={MOST.said} />
+    <KeptForm asks={['approve', 'changes', 'comment']} fields={{ seen }}>
+      <ReviewBody mayApprove={mayApprove} />
       <div className={styles.buttons}>
         {mayApprove ? (
           <>
@@ -72,8 +75,14 @@ export function ReviewForm({ action, seen, mayApprove }: { action: EditorAction;
           <LocaleDrafts.Comment />
         </IntentButton>
       </div>
-    </EditorForm>
+    </KeptForm>
   )
+}
+
+/** With what they wrote, where that was refused: without JavaScript the page they get has a new box. */
+function ReviewBody({ mayApprove }: { mayApprove: boolean }) {
+  const { typed } = useAnswer()
+  return <TextField name="body" label={<LocaleDrafts.ReviewBody />} note={mayApprove ? <LocaleDrafts.ReviewBodyNote /> : undefined} lines={3} most={MOST.said} defaultValue={typed?.body} />
 }
 
 export interface VoteValues {
@@ -86,44 +95,120 @@ export interface VoteValues {
   agreedOn?: string | null
 }
 
-export function VoteForm({ action, seen, vote, consent }: { action: EditorAction; seen: string; vote: VoteValues | null; /** Another organization that has to agree as well, and the earliest it can have. */ consent?: { by: string; since: string } }) {
+interface VoteParts {
+  vote: Partial<VoteValues> | null
+  /** The first day it can have been on: after the last meeting that its own app told of. */
+  since?: string
+  /** Another organization that has to agree as well, and the earliest it can have. */
+  consent?: { by: string; since: string }
+  /** The votes that were told, or taken back, in a sentence each. Of a day like that, whoever writes one down is asked whether it is another. */
+  another?: ReactNode
+}
+
+export function VoteForm({ seen, ...parts }: VoteParts & { seen: string }) {
   return (
-    <EditorForm action={action} seen={seen}>
-      <TextField name="heldOn" type="date" label={<LocaleDrafts.VoteDate />} chars={12} defaultValue={vote?.heldOn} />
-      <div className={styles.columns}>
-        <TextField name="inFavor" numeric chars={6} label={<LocaleDrafts.VoteFor />} defaultValue={vote?.inFavor} />
-        <TextField name="against" numeric chars={6} label={<LocaleDrafts.VoteAgainst />} defaultValue={vote?.against} />
-        <TextField name="abstained" numeric chars={6} label={<LocaleDrafts.VoteAbstained />} defaultValue={vote?.abstained ?? 0} />
-        <TextField name="entitled" numeric chars={6} label={<LocaleDrafts.VoteEntitled />} defaultValue={vote?.entitled} />
-      </div>
-      <TextField name="minutes" label={<LocaleDrafts.VoteMinutes />} optional most={MOST.note} defaultValue={vote?.minutes ?? undefined} />
-      {consent ? <TextField name="agreedOn" type="date" since={consent.since} label={<LocaleDrafts.VoteAgreedOn by={consent.by} />} note={<LocaleDrafts.VoteAgreedOnNote />} optional chars={12} defaultValue={vote?.agreedOn ?? undefined} /> : null}
-      <SaveButton>
+    <KeptForm asks={['vote']} fields={{ seen }} enter="vote">
+      <VoteFields {...parts} />
+      <SaveButton intent="vote">
         <LocaleDrafts.SaveVote />
       </SaveButton>
-    </EditorForm>
+    </KeptForm>
   )
 }
 
-/** One thing both sides changed, as each has it. */
-export interface Settling {
-  at: string
-  title: string
-  mine: string | null
-  theirs: string | null
+function VoteFields({ vote, since, consent, another }: VoteParts) {
+  // What they typed, where that was refused: without JavaScript the page they get has new boxes.
+  const { typed } = useAnswer()
+  const starts = (name: keyof VoteValues) => typed?.[name] ?? vote?.[name] ?? undefined
+  return (
+    <>
+      <TextField name="heldOn" type="date" since={since} label={<LocaleDrafts.VoteDate />} chars={12} defaultValue={starts('heldOn')} />
+      {another ? (
+        <ChecksField
+          name="another"
+          label={<LocaleDrafts.VoteAnother />}
+          over={
+            <>
+              {another} <LocaleDrafts.VoteAnotherAbout />
+            </>
+          }
+          items={[{ value: 'yes', label: <LocaleDrafts.VoteAnotherYes /> }]}
+          defaultValue={typed?.another ? ['yes'] : []}
+        />
+      ) : null}
+      <div className={styles.columns}>
+        <TextField name="inFavor" numeric chars={6} label={<LocaleDrafts.VoteFor />} defaultValue={starts('inFavor')} />
+        <TextField name="against" numeric chars={6} label={<LocaleDrafts.VoteAgainst />} defaultValue={starts('against')} />
+        <TextField name="abstained" numeric chars={6} label={<LocaleDrafts.VoteAbstained />} defaultValue={starts('abstained') ?? 0} />
+        <TextField name="entitled" numeric chars={6} label={<LocaleDrafts.VoteEntitled />} defaultValue={starts('entitled')} />
+      </div>
+      <TextField name="minutes" label={<LocaleDrafts.VoteMinutes />} optional most={MOST.note} defaultValue={starts('minutes')} />
+      {consent ? <AgreedOn {...consent} on={typed?.agreedOn ?? vote?.agreedOn} /> : null}
+    </>
+  )
 }
 
-export function CatchUp({ action, conflicts, solid, beside }: { action: EditorAction; conflicts: readonly Settling[]; /** Where it is what to do next. */ solid: boolean; /** Other buttons, after it. */ beside?: ReactNode }) {
+/** The day another organization agreed to it: with the vote that is written down here, or alone, under one that a meeting's own app told. */
+function AgreedOn({ by, since, on }: { by: string; since: string; on?: string | null }) {
+  return <TextField name="agreedOn" type="date" since={since} label={<LocaleDrafts.VoteAgreedOn by={by} />} note={<LocaleDrafts.VoteAgreedOnNote />} optional chars={12} defaultValue={on ?? undefined} />
+}
+
+export function AgreedForm({ seen, by, since, on }: { seen: string; by: string; since: string; on: string | null }) {
   return (
-    <EditorForm action={action} quiet>
+    <KeptForm asks={['agreed']} fields={{ seen }} enter="agreed">
+      <AgreedOn by={by} since={since} on={on} />
+      <SaveButton intent="agreed">
+        <LocaleDrafts.SaveAgreed />
+      </SaveButton>
+    </KeptForm>
+  )
+}
+
+/** Which of two votes of one day counts, where a meeting's own app told of one, and somebody wrote one down by hand. */
+export function CountsForm({ seen, meeting, revision }: { seen: string; /** The one that was told, as it was told last. */ meeting: string; revision: number }) {
+  return (
+    <KeptForm asks={['counts:told', 'counts:by-hand']} fields={{ seen, meeting, revision: String(revision) }}>
+      <div className={styles.buttons}>
+        <IntentButton intent="counts:told" size="md">
+          <LocaleDrafts.CountsTold />
+        </IntentButton>
+        <IntentButton intent="counts:by-hand" size="md">
+          <LocaleDrafts.CountsByHand />
+        </IntentButton>
+      </div>
+    </KeptForm>
+  )
+}
+
+/** A line of what a side says, and whether the other has it otherwise. */
+export interface SaidLine {
+  text: string
+  differs: boolean
+}
+
+/** One thing both sides changed, as each has it: null for a side that took it out. */
+export interface Settling {
+  /** Where, for each part of it that is settled with this. */
+  at: string[]
+  title: string
+  mine: SaidLine[] | null
+  theirs: SaidLine[] | null
+}
+
+/** What is kept, on the line that says whose it is; or under that, where it is more than one. */
+const Said = ({ lines }: { lines: SaidLine[] | null }) => (lines === null ? <LocaleDrafts.NothingThere /> : lines.length === 1 ? lines[0].text : <PolicyLines lines={lines} />)
+
+export function CatchUp({ conflicts, solid, apart = false, beside }: { conflicts: readonly Settling[]; /** Where it is what to do next. */ solid: boolean; /** It is further down than where the page says that. */ apart?: boolean; /** Other buttons, after it. */ beside?: ReactNode }) {
+  return (
+    <KeptForm asks={apart ? ['catch-up'] : undefined} enter="catch-up">
       {conflicts.map(({ at, title, mine, theirs }) => (
         <RadioField
-          key={at}
-          name={`settle:${at}`}
+          key={at[0]}
+          name={settleField(at)}
           label={title}
           items={[
-            { value: 'mine', label: <><LocaleDrafts.KeepMine />: {mine ?? <LocaleDrafts.NothingThere />}</> },
-            { value: 'theirs', label: <><LocaleDrafts.KeepTheirs />: {theirs ?? <LocaleDrafts.NothingThere />}</> },
+            { value: 'mine', label: <><LocaleDrafts.KeepMine />: <Said lines={mine} /></> },
+            { value: 'theirs', label: <><LocaleDrafts.KeepTheirs />: <Said lines={theirs} /></> },
           ]}
         />
       ))}
@@ -133,6 +218,6 @@ export function CatchUp({ action, conflicts, solid, beside }: { action: EditorAc
         </IntentButton>
         {beside}
       </div>
-    </EditorForm>
+    </KeptForm>
   )
 }

@@ -1,5 +1,6 @@
 import { always, capitalize, days, months as monthsOf, options, orAlways, permission, phrase } from '../basics/write.ts'
-import { idFrom, type ChoicePolicy, type PermissionPolicy, type Policy } from '../model.ts'
+import { idFrom, type ChoicePolicy, type Id, type PermissionPolicy, type Policy } from '../model.ts'
+import { AGENDA_KEPT } from '../standards.ts'
 import type { Starter } from '../starters.ts'
 import { asked } from './asked.ts'
 import { HOUR, IN_SEASON, MEMBERS_VOTED, MISSED_IN_A_ROW, VOTES_CAST, VOTES_FOR, VOTING_MEMBERS } from './facts.ts'
@@ -989,7 +990,7 @@ const HOURS: Starter = asked({
     { id: 'closed', kind: 'number', label: 'When is it empty and locked on a weeknight?', unit: 'o’clock, on a 24-hour clock', min: 12, max: 24, value: 21 },
     { id: 'later', kind: 'number', label: 'How much later on Friday and Saturday?', unit: 'hours', min: 0, max: 4, value: 1 },
     { id: 'opens', kind: 'number', label: 'How early can someone be there in the morning?', unit: 'o’clock, on a 24-hour clock', min: 0, max: 12, value: 6 },
-    { id: 'open-hours', kind: 'text', label: 'When is the space open to the public?', value: 'Tuesday and Thursday from 5:30 to 8 pm, and Sunday from 12 to 6 pm' },
+    { id: 'open-hours', kind: 'text', label: 'When is the space open to the public?', value: 'Tuesday and Thursday from 5:30 to 8 p.m., and Sunday from noon to 6 p.m.' },
     { id: 'attended', kind: 'choice', label: 'Is whoever opened it there the whole time it is open to the public?', options: options({ yes: 'Yes', no: 'No' }), value: 'no', more: true },
     { id: 'members-stay', kind: 'choice', label: 'May members stay after closing?', options: options({ no: 'No', yes: 'Yes: closing is for everyone else' }), value: 'no', more: true },
     { id: 'members-only', kind: 'choice', label: 'Outside the open hours, is the space for members alone?', options: options({ yes: 'Yes', no: 'No' }), value: 'no', more: true },
@@ -1243,6 +1244,24 @@ const PROJECTS: Starter = asked({
   },
 })
 
+const WHO_KEEPS_THE_AGENDA: Id = 'who-keeps-the-agenda'
+
+/** Whose the agenda is to put in order, besides whoever runs the meeting and whoever takes its minutes: see policies/ordering-the-agenda.rego. */
+const keeperOfTheAgenda = (who: string): ChoicePolicy => ({
+  id: WHO_KEEPS_THE_AGENDA,
+  title: 'Who keeps the agenda',
+  topic: 'meetings',
+  kind: 'choice',
+  purpose: 'Whoever wants something on it knows whom to ask, and somebody sees to it that a meeting takes things up in an order that works.',
+  notes: 'They take what is asked for, and put it in order. Whoever runs the meeting, or takes its minutes, can do it as well.',
+  lead: 'The agenda of a members’ meeting is kept by',
+  facts: [],
+  outcomes: [{ id: 'whoever', label: who }],
+  cases: [],
+  otherwise: 'whoever',
+  examples: [answer('a-new-shed', 'A member wants the meeting to talk about a new shed', 'whoever', {})],
+})
+
 const AGENDA: Starter = asked({
   id: 'setting-the-agenda',
   stage: 'meeting',
@@ -1250,9 +1269,21 @@ const AGENDA: Starter = asked({
   description: 'How something gets on the agenda of the next meeting: asked for ahead of time, or added at the meeting if it cannot wait and the members agree.',
   topic: 'meetings',
   chapter: 'Meetings',
+  // A group that took this up before it said who keeps it by a policy of its own has all of it still.
+  besides: [WHO_KEEPS_THE_AGENDA],
   questions: [
     { id: 'ahead', kind: 'number', label: 'How long before the meeting is the agenda set?', unit: 'days', min: 1, max: 60, value: 14 },
-    { id: 'keeper', kind: 'text', who: true, label: 'Who keeps the agenda?', value: 'the chair' },
+    {
+      id: 'keeper',
+      kind: 'text',
+      who: true,
+      some: true,
+      saidBy: AGENDA_KEPT,
+      held: ['Secretary'],
+      label: 'Who keeps the agenda?',
+      note: 'Whoever wants something on it asks them, and they put it in order. Whoever runs the meeting can as well.',
+      value: 'the secretary',
+    },
   ],
   fill(answers) {
     const ahead = answers.number('ahead')
@@ -1289,6 +1320,7 @@ const AGENDA: Starter = asked({
           ],
           { id: 'asked-early', title: 'Asked a month ahead' }
         ),
+        keeperOfTheAgenda(keeper),
       ],
       bylaws: { article: 'Meetings', sections: [{ id: 'adding-to-the-agenda', title: 'Adding to the agenda', policy: 'adding-to-the-agenda' }] },
     }

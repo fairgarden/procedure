@@ -10,7 +10,7 @@ import { documentsAt, newestOf, parentsOf, type FollowedOrganization } from './p
 import type { Standing } from './people.ts'
 import { provenIn, type Confirmed, type Proven } from './proofs.ts'
 import type { Site } from './site.ts'
-import { readerOf } from './viewer.ts'
+import { readerOf, type Asked } from './viewer.ts'
 
 /**
  * One time that an agreement is signed: what was signed, and by whom, put
@@ -106,13 +106,13 @@ const once = async (
   return { ...rest, handbook, binding, number, signing, before, after, isChange: number > 1, proven: await provenBoth(handbook, binding, signing, confirmed), confirmed }
 }
 
-type Params<Extra = object> = Promise<{ tenant: string; locale: string; policy: string; signing: string } & Extra>
+type Which<More = unknown> = Asked<{ policy: string; signing: string } & More>
 
 /** Of this organization's own, as a page or a file of it is asked for. Not found, for anything else. */
-export const ourSigned = async (params: Params): Promise<SignedOnce> => {
-  const { policy: id, signing } = await params
+export const ourSigned = async (asked: Which): Promise<SignedOnce> => {
+  const { policy: id, signing } = await asked.params
   const about = `/policies/${encodeURIComponent(id)}`
-  const { site, standing } = await readerOf(params, `${about}/signed/${encodeURIComponent(signing)}`)
+  const { site, standing } = await readerOf(asked, `${about}/signed/${encodeURIComponent(signing)}`)
   const { handbook } = await inForce(site.tenant)
   const binding = Object.hasOwn(handbook.policies, id) ? handbook.policies[id] : undefined
   if (!binding || !isBinding(binding)) notFound()
@@ -120,9 +120,9 @@ export const ourSigned = async (params: Params): Promise<SignedOnce> => {
 }
 
 /** Of another's, that binds this one. */
-export const theirSigned = async (params: Params<{ parent: string }>): Promise<SignedOnce> => {
-  const { policy: id, signing } = await params
-  const { site, standing, parent, from } = await followedOf(params, `/policies/${encodeURIComponent(id)}/signed/${encodeURIComponent(signing)}`)
+export const theirSigned = async (asked: Which<{ parent: string }>): Promise<SignedOnce> => {
+  const { policy: id, signing } = await asked.params
+  const { site, standing, parent, from } = await followedOf(asked, `/policies/${encodeURIComponent(id)}/signed/${encodeURIComponent(signing)}`)
   const handbook = newestOf(parent)
   const binding = bindingsOnUs(handbook).find((one) => one.id === id) ?? notFound()
   const [{ handbook: own }, parents] = await Promise.all([inForce(site.tenant), parentsOf(site)])

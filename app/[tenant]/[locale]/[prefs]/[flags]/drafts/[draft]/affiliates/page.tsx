@@ -12,14 +12,15 @@ import { headingTitles } from '@fairgarden/procedure/lib/handbook/headings'
 import { isFixed } from '@fairgarden/procedure/lib/handbook/repository'
 import { BindingItems } from '@fairgarden/procedure/lib/ui/BindingSections'
 import { Note, Page, Section } from '@fairgarden/procedure/lib/ui/Page'
+import type { PageProps } from '@fairgarden/procedure/lib/viewer'
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: await LocaleDrafts.Affiliates.text() }
 }
 
 /** The organizations affiliated with this one, and what in the documents makes them so. */
-export default async function AffiliatesPage({ params }: { params: Promise<DraftParams> }) {
-  const { place, draft, handbook } = await editorOf(params, '/affiliates')
+export default async function AffiliatesPage({ params, searchParams }: PageProps<DraftParams>) {
+  const { place, draft, handbook } = await editorOf({ params, searchParams }, '/affiliates')
   const [affiliations, affiliates] = [Object.values(handbook.affiliations), Object.values(handbook.affiliates)]
   const [theirs, those] = [affiliations.filter(({ id }) => isFixed(handbook, { kind: 'affiliations', id })), affiliates.filter(({ id }) => isFixed(handbook, { kind: 'affiliates', id }))]
   const used = new Set(affiliations.map(({ setIn }) => setIn as string | undefined))

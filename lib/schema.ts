@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm'
 import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 import type { Reply } from './agent/reply.ts'
 import type { BuiltBundle } from './built.ts'
+import type { Approved, DecisionSpec, Meeting } from './decision-spec.ts'
 import type { Report } from './handbook/checks.ts'
 import type { Tree } from './handbook/files.ts'
 import type { Needed } from './handbook/for-repository.ts'
@@ -224,6 +225,8 @@ export const drafts = pgTable(
     kind: text('kind').$type<DraftKind>(),
     /** The app that wrote it for its author, who let it, and the standard whose policy it changes: see `apps.ts`. */
     via: jsonb('via').$type<{ app: string; standard: string }>(),
+    /** The votes on it that a service told, and then that there were none after all: one that was held up on the way is not written down again. */
+    takenBack: jsonb('taken_back').$type<TakenBack[]>().notNull().default([]),
     createdAt: created(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -234,6 +237,23 @@ export const drafts = pgTable(
 )
 
 export type Draft = typeof drafts.$inferSelect
+
+/** A vote at a meeting that was none after all, by the last that was told of it. */
+export interface TakenBack {
+  /** Which meeting it was. Not there of one that an officer took out, which somebody had written down by hand. */
+  meeting?: Meeting
+  heldOn: string
+  minutes: string | null
+  /** 0 where a decision was taken back, and the vote with it: those have revisions of their own. */
+  revision: number
+  /** The service that told so, or the officer who did. */
+  by?: string
+  /** Where it stood: the version it was on, and when it was taken back. Not there of one that never came. */
+  commit?: string
+  at?: string
+  /** When another organization agreed to a version, which an officer had written down beside that vote: it is so still. */
+  agreed?: { commit: string; on: string }
+}
 
 /** One committee leaves a draft to another. */
 export interface Referral {
@@ -525,27 +545,119 @@ export const comments = pgTable(
   ]
 )
 
-/** A vote of the members on one saved version of a draft, as it was counted and by whom it was written down. */
+/** A vote that a service told, by its meeting, and which telling of it. */
+export interface CameAfter {
+  meeting: string
+  revision: number
+}
+
+/** A vote that lies under one of a later meeting, as it was told or written down: it is the one that counts again where the later one turns out to have been none. */
+export interface VoteBefore {
+  meeting?: Meeting | null
+  after?: CameAfter[]
+  heldOn: string
+  inFavor: number
+  against: number
+  abstained: number
+  entitled: number
+  present: number | null
+  consent: boolean
+  noticedOn: string | null
+  minutes: string | null
+  agreedOn: string | null
+  recordedBy: string
+  revision: number | null
+  version?: string | null
+  createdAt: string
+  was: VoteBefore | null
+}
+
+/** A vote of the members on one saved version of a draft, as it was counted or announced, and by whom it was written down. */
 export const votes = pgTable(
   'procedure_votes',
   {
     tenant: tenant(),
     draft: text('draft').notNull(),
     commit: text('commit').notNull(),
+    /** Which meeting it was, where a service told it. None, where somebody wrote it down by hand: no service knows of that one. */
+    meeting: jsonb('meeting').$type<Meeting>(),
+    /** Those of the same day that a service told and that an officer said this one came after, which was written down by hand. */
+    after: jsonb('came_after').$type<CameAfter[]>().notNull().default([]),
     heldOn: date('held_on', { mode: 'string' }).notNull(),
     inFavor: integer('in_favor').notNull(),
     against: integer('against').notNull(),
     abstained: integer('abstained').notNull(),
     /** How many could have voted. */
     entitled: integer('entitled').notNull(),
+    /** How many were there, where nobody counted: by voice, say, where the chair announced that it carried. The three counts are 0 then, and mean nothing. */
+    present: integer('present'),
+    /** Nobody objected, where the chair asked whether anybody does: everybody who was there counts as for it. */
+    consent: boolean('consent').notNull().default(false),
+    /** The day everybody who votes was sent the words they voted on, where that was before there was a draft of them. */
+    noticedOn: date('noticed_on', { mode: 'string' }),
     /** Where the minutes are. */
     minutes: text('minutes'),
     /** The day another organization agreed to it, where the bylaws say that a change takes that too. */
     agreedOn: date('agreed_on', { mode: 'string' }),
     recordedBy: text('recorded_by').notNull(),
+    /** Which telling of it this is, by the service it was held in: a correction has a higher one. None, where it was written down by hand. */
+    revision: integer('revision'),
+    /** Which words the service says they voted on: the `version` of them that it had read. A later telling that names others is of no vote on these. */
+    version: text('version'),
+    /** Those of the meetings before it, each in the next: see `votes.ts`. */
+    was: jsonb('was').$type<VoteBefore>(),
     createdAt: created(),
   },
   (table) => [primaryKey({ columns: [table.tenant, table.draft, table.commit] })]
+)
+
+/** One telling of a decision, and what carried it out. */
+export interface Telling {
+  revision: number
+  spec: DecisionSpec
+  draft: string | null
+  version: string | null
+  /** See `commit` of `decisions`. */
+  commit: string | null
+}
+
+/**
+ * What a meeting decided, as the service it was held in told it, and the draft
+ * that carries it out: who moved it, how it was voted on, and whether the
+ * minutes that have it are approved, or have put it right. What it changed is
+ * in the documents, once the draft is in force. See `meeting-decisions.ts`.
+ */
+export const decisions = pgTable(
+  'procedure_decisions',
+  {
+    tenant: tenant(),
+    /** What that service knows it by. */
+    uid: text('uid').notNull(),
+    /** Which telling of it this is: one that puts it right has a higher one. */
+    revision: integer('revision').notNull(),
+    spec: jsonb('spec').$type<DecisionSpec>().notNull(),
+    /** The draft that carries it out: none, where the motion was not adopted after all. */
+    draft: text('draft'),
+    /** Which change was decided, as `amendments.ts` knows one: the vote is of that, and of nothing else that the draft comes to say. */
+    version: text('version'),
+    /** The last telling of it that was put in front of whoever has to agree; or, without a draft, that had its turn, since the documents said it and nothing was still to come before it. */
+    carried: integer('carried').notNull().default(0),
+    /**
+     * The documents with what was decided in them, and nothing else, as a
+     * version that nobody saved: the one before it is what they were changed
+     * from. What the draft comes to say is held to that. Or the version in
+     * force, where it said so already. None, where the words are still to be
+     * written, or where nobody can tell any more which those were.
+     */
+    commit: text('commit'),
+    /** As it was in force before it was put right with the minutes, each time it was: the first is what the meeting was first said to have decided. */
+    was: jsonb('was').$type<Telling[]>().notNull().default([]),
+    /** The minutes that have it, once a meeting has approved them, by the last telling of that. */
+    approved: jsonb('approved').$type<Approved>(),
+    createdAt: created(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.tenant, table.uid] }), index('procedure_decisions_draft').on(table.tenant, table.draft)]
 )
 
 /**

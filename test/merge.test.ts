@@ -101,6 +101,26 @@ describe('merging', () => {
     expect(policy(settled.handbook).requirements[0].condition).toEqual(policy(theirs).requirements[0].condition)
   })
 
+  it('has each number of a policy that decides nothing by itself, whatever else either changed in it', () => {
+    const quiet = (hours: number, from: string, text = 'It is quiet for {hours}, from {from}.') => {
+      const handbook = start()
+      const terms = [{ id: 'hours', type: 'number' as const, label: 'For how long', value: hours, unit: 'hours' }, { id: 'from', type: 'time' as const, label: 'From when', value: from }]
+      handbook.policies.quiet = { id: 'quiet', title: 'Quiet hours', topic: 'spaces', kind: 'statement', text, terms }
+      return handbook
+    }
+    const [base, mine, theirs] = [quiet(8, '22:00'), quiet(10, '22:00'), quiet(9, '21:00')]
+    const { conflicts } = mergeHandbooks(base, mine, theirs)
+    expect(conflicts.map(({ at }) => at)).toEqual(['policies/quiet.json/terms/hours/value'])
+    const by = (side: 'mine' | 'theirs') => mergeHandbooks(base, mine, theirs, { [conflicts[0].at]: side })
+    // Nobody went back on when it begins.
+    expect(by('mine')).toEqual({ conflicts: [], rules: {}, handbook: quiet(10, '21:00') })
+    expect(by('theirs').handbook).toEqual(theirs)
+    // Where they went against each other in its words as well, it is one side's as a whole.
+    const others = quiet(9, '21:00', 'Quiet, for {hours}, from {from}, please.')
+    const words = quiet(10, '22:00', 'For {hours} it is quiet, from {from}.')
+    expect(mergeHandbooks(base, words, others).handbook).toEqual(words)
+  })
+
   it('asks about a thing one side took away and the other changed, and not about one both took away', () => {
     const gone = changed((handbook) => {
       delete handbook.policies.joining

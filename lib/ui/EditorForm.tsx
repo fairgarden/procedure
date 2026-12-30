@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, Fragment, startTransition, useActionState, useCallback, useContext, useEffect, useLayoutEffect, useRef, type ComponentProps, type FormEvent, type ReactNode } from 'react'
+import { createContext, Fragment, startTransition, useActionState, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, type ComponentProps, type FormEvent, type ReactNode } from 'react'
 import { Button } from '@fairgarden/design/actions/button'
 import { Alert } from '@fairgarden/design/feedback/alert'
 import { useToastManager } from '@fairgarden/design/feedback/toast'
@@ -25,6 +25,11 @@ export const REFUSED: Record<NonNullable<ActionState['error']>, ReactNode> = {
   checks_failed: <Locale.ErrorChecksFailed />,
   conflicts: <Locale.ErrorConflicts />,
   not_in_review: <Locale.ErrorNotInReview />,
+  vote_told: <Locale.ErrorVoteTold />,
+  vote_that_day: <Locale.ErrorVoteThatDay />,
+  vote_taken_back: <Locale.ErrorVoteTakenBack />,
+  another_vote: <Locale.ErrorAnotherVote />,
+  as_sent: <Locale.ErrorAsSent />,
   in_review: <Locale.ErrorInReview />,
   needs_not_met: <Locale.ErrorNeedsNotMet />,
   session_ended: (
@@ -33,6 +38,7 @@ export const REFUSED: Record<NonNullable<ActionState['error']>, ReactNode> = {
     </>
   ),
   incomplete: <Locale.ErrorIncomplete />,
+  no_chapter: <Locale.ErrorNoChapter />,
   address: <Locale.ErrorAddress />,
   numbers: <Locale.ErrorNumbers />,
   too_long: <Locale.ErrorTooLong />,
@@ -50,6 +56,9 @@ export const REFUSED: Record<NonNullable<ActionState['error']>, ReactNode> = {
 }
 
 const Answer = createContext<ActionState>({})
+
+/** Around what is in a form, with what its action last answered. */
+export const Answering = Answer.Provider
 
 /** What the form's action last answered, for what is in the form: a list opens the row that was added to it. */
 export const useAnswer = (): ActionState => useContext(Answer)
@@ -96,6 +105,61 @@ const Why = ({ error, numbers = [], long = [] }: ActionState) => (
   </>
 )
 
+/** Why something was not done, in full: over the form it is about, or where the button for it is. */
+export function Refused({
+  state: { error, numbers = [], long = [], fix = [] },
+  isRead = false,
+  title = <Locale.Failed />,
+  why,
+  children,
+}: {
+  state: ActionState
+  /** Something else reads it out already. */
+  isRead?: boolean
+  /** What was not done, in the words of the page it is on. */
+  title?: ReactNode
+  /** Why, where that is known better than by `error` alone. */
+  why?: ReactNode
+  /** What there is to do about it, after that. */
+  children?: ReactNode
+}) {
+  if (!error) return null
+  return (
+    <Alert {...(isRead ? { role: 'group' } : {})} status="danger" statusLabel={<Locale.StatusError />} title={title}>
+      {why ?? REFUSED[error]}
+      {numbers.length > 0 ? (
+        <ul className={styles.fix}>
+          {numbers.map((wanted, index) => (
+            // Two rules can each have a box called the same.
+            <li key={index}>
+              <Wanted {...wanted} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {long.length > 0 ? (
+        <ul className={styles.fix}>
+          {long.map((one) => (
+            <li key={one.label}>
+              <Room {...one} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {fix.length > 0 ? (
+        <ul className={styles.fix}>
+          {fix.map(({ title: named, href }) => (
+            <li key={href}>
+              <Link href={href}>{named}</Link>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {children}
+    </Alert>
+  )
+}
+
 /**
  * A form an action on the server answers. Every button in it posts the whole
  * form, with what the button is for as `intent`, so adding a row never loses
@@ -114,6 +178,7 @@ export function EditorForm({
   seen,
   quiet = false,
   enter,
+  wrong,
   className,
   children,
 }: {
@@ -126,6 +191,8 @@ export function EditorForm({
   quiet?: boolean
   /** What pressing Enter in a field does, where a form is for one thing other than to save: the `intent` of the button that does it. */
   enter?: string
+  /** What of an answer is said at single fields, by their names: each of those is `refusable`. It is of what was sent, so it goes once the form is sent again. */
+  wrong?: (answer: ActionState) => Record<string, string>
   className?: string
   children: ReactNode
 }) {
@@ -142,6 +209,8 @@ export function EditorForm({
     [action]
   )
   const [state, submit, pending] = useActionState<Answered, FormData>(scripted ? send : action, {})
+  // One object for one answer: the form tells by that whether it was said before.
+  const errors = useMemo(() => wrong?.(state), [wrong, state])
   const { add, close } = useToastManager()
   const told = useRef<number | undefined>(undefined)
   /** What takes the notice away again that this form's last answer has up. */
@@ -192,44 +261,12 @@ export function EditorForm({
 
   return (
     <div ref={root}>
-      <Form id={id} action={submit} onSubmit={sent} busy={pending} className={className ?? styles.form}>
+      <Form id={id} action={submit} onSubmit={sent} busy={pending} errors={errors} className={className ?? styles.form}>
         {/* The first submit button is the one Enter presses: this one saves, or does what the form is for, and nothing else. */}
         <button type="submit" hidden tabIndex={-1} aria-hidden name={enter ? 'intent' : undefined} value={enter} />
         {seen ? <input type="hidden" name="seen" value={seen} /> : null}
-        {state.error ? (
-          // Read out by itself; or with the notice, where there is one, and not twice.
-          <Alert {...(state.isOutOfSight ? { role: 'group' } : {})} status="danger" statusLabel={<Locale.StatusError />} title={<Locale.Failed />}>
-            {REFUSED[state.error]}
-            {state.numbers && state.numbers.length > 0 ? (
-              <ul className={styles.fix}>
-                {state.numbers.map((wanted, index) => (
-                  // Two rules can each have a box called the same.
-                  <li key={index}>
-                    <Wanted {...wanted} />
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            {state.long && state.long.length > 0 ? (
-              <ul className={styles.fix}>
-                {state.long.map((one) => (
-                  <li key={one.label}>
-                    <Room {...one} />
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            {state.fix && state.fix.length > 0 ? (
-              <ul className={styles.fix}>
-                {state.fix.map(({ title, href }) => (
-                  <li key={href}>
-                    <Link href={href}>{title}</Link>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </Alert>
-        ) : null}
+        {/* Read out by itself; or with the notice, where there is one, and not twice. */}
+        <Refused state={state} isRead={state.isOutOfSight} />
         {state.tell ? (
           <div className={styles.save}>
             <CopyButton text={state.tell} copied={<Locale.AgentTellCopied />} solid>

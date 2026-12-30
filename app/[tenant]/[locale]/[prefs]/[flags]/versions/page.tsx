@@ -11,9 +11,11 @@ import { adoptionCount, adoptionsOf, inForce } from '@fairgarden/procedure/lib/d
 import type { ChangeKind } from '@fairgarden/procedure/lib/handbook/files'
 import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import { Link } from '@fairgarden/procedure/lib/link'
+import { minutesBehind } from '@fairgarden/procedure/lib/minutes'
 import { pagesIn, pagingOf } from '@fairgarden/procedure/lib/paging'
 import { namesOf } from '@fairgarden/procedure/lib/people'
 import { BY_REPOSITORY } from '@fairgarden/procedure/lib/repository'
+import { OnMinutes } from '@fairgarden/procedure/lib/ui/OnMinutes'
 import { Note, Page, Stack } from '@fairgarden/procedure/lib/ui/Page'
 import { Pages } from '@fairgarden/procedure/lib/ui/Pages'
 import { readerOf, type PageProps } from '@fairgarden/procedure/lib/viewer'
@@ -41,18 +43,19 @@ const A_PAGE = 25
 
 /** Every version that has been in force, the latest first: who adopted it, when, and how much it changed. */
 export default async function VersionsPage({ params, searchParams }: PageProps & { searchParams: Promise<{ page?: string }> }) {
-  const { site } = await readerOf(params, '/versions')
+  const { site } = await readerOf({ params, searchParams }, '/versions')
   const count = await adoptionCount(site.tenant)
   const paging = pagingOf(await searchParams, A_PAGE, count)
   const [versions, { adoption, handbook }] = await Promise.all([adoptionsOf(site.tenant, paging), inForce(site.tenant)])
-  const services = await deliveredTo(site)
+  const [services, resting] = await Promise.all([deliveredTo(site), minutesBehind(site.tenant, versions.map(({ draft }) => draft))])
   const { organization } = handbook
   const names = await namesOf(site.tenant, versions.map(({ adoptedBy }) => adoptedBy).filter((by) => by !== BY_REPOSITORY), await Locale.Unnamed.text())
   return (
     <Page title={<Locale.Versions />} lede={<Locale.VersionsLede />}>
       {versions.length > 0 ? (
         <ActivityFeed aria-label={await LocaleVersions.VersionsHistory.text()}>
-          {versions.map(({ number, title, adoptedAt, adoptedBy, changed }) => {
+          {versions.map(({ number, title, adoptedAt, adoptedBy, changed, draft }) => {
+            const rests = resting.get(draft)
             const byRepository = adoptedBy === BY_REPOSITORY
             const { value, timeZone } = localTo(organization, adoptedAt)
             return (
@@ -66,19 +69,26 @@ export default async function VersionsPage({ params, searchParams }: PageProps &
                   </time>
                 }
                 detail={
-                  <Stack row>
-                    {number === adoption?.number ? (
-                      <Badge status="success">
-                        <LocaleVersions.InForceNow />
-                      </Badge>
+                  <Stack tight>
+                    {rests ? (
+                      <Note>
+                        <OnMinutes rests={rests} both={`/versions/${number}#decided`} />
+                      </Note>
                     ) : null}
-                    {number === 1 ? (
-                      <LocaleVersions.VersionFirst />
-                    ) : (
-                      <TextLink render={<Link href={`/versions/${number}#changed`} />}>
-                        <Counts {...changed} />
-                      </TextLink>
-                    )}
+                    <Stack row>
+                      {number === adoption?.number ? (
+                        <Badge status="success">
+                          <LocaleVersions.InForceNow />
+                        </Badge>
+                      ) : null}
+                      {number === 1 ? (
+                        <LocaleVersions.VersionFirst />
+                      ) : (
+                        <TextLink render={<Link href={`/versions/${number}#changed`} />}>
+                          <Counts {...changed} />
+                        </TextLink>
+                      )}
+                    </Stack>
                   </Stack>
                 }
               >

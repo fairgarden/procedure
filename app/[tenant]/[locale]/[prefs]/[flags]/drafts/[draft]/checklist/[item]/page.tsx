@@ -10,17 +10,18 @@ import { editorOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page
 import { baseHandbook } from '@fairgarden/procedure/lib/drafts'
 import { itemIn, untouched } from '@fairgarden/procedure/lib/handbook/checklist'
 import { Note, Page } from '@fairgarden/procedure/lib/ui/Page'
+import type { PageProps } from '@fairgarden/procedure/lib/viewer'
 
-type Props = { params: Promise<DraftParams & { item: string }> }
+type Props = PageProps<DraftParams & { item: string }>
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: await Locale.Checklist.text() }
 }
 
 /** One item of a draft's checklist. */
-export default async function ItemPage({ params }: Props) {
+export default async function ItemPage({ params, searchParams }: Props) {
   const { item: id } = await params
-  const { place, draft, handbook } = await editorOf(params, `/checklist/${encodeURIComponent(id)}`)
+  const { site, place, draft, handbook } = await editorOf({ params, searchParams }, `/checklist/${encodeURIComponent(id)}`)
   const item = itemIn(handbook, id) ?? notFound()
   // Untouched so far of what is in force: they are here to change it, rather than to see it done.
   const toChange = untouched(handbook, await baseHandbook(draft), item)
@@ -39,9 +40,10 @@ export default async function ItemPage({ params }: Props) {
         </Note>
       ) : null}
       <ItemBody
+        site={site}
         handbook={handbook}
         item={item}
-        locale={place.locale}
+        place={place}
         draft={draft.id}
         toChange={toChange}
         action={settleItem.bind(null, place, draft.id, item.id)}

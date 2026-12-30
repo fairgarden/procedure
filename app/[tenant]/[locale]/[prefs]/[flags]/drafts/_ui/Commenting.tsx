@@ -24,6 +24,7 @@ import { RadioField, SelectField } from '@fairgarden/procedure/lib/ui/fields'
 import { orNotSent } from '@fairgarden/procedure/lib/ui/or-unsent'
 import { Note } from '@fairgarden/procedure/lib/ui/Page'
 import { useScripted } from '@fairgarden/procedure/lib/ui/scripted'
+import { wholeTimes, wholeTimesIn } from '@fairgarden/procedure/lib/ui/whole-times'
 import { InViewContext } from './DraftTabs'
 import { UnpostedContext } from './Unposted'
 import styles from './comments.module.css'
@@ -74,7 +75,7 @@ export function LinesOf({
   return (
     <TextDiff
       {...diff}
-      rows={useMemo(() => drawnAs(lines, whole), [lines, whole])}
+      rows={useMemo(() => drawnAs(lines, whole).map(wholeTimesIn), [lines, whole])}
       marks={marks}
       markLabel={markLabel}
       deletedLabel={<Locale.Deleted />}
@@ -287,7 +288,8 @@ export function Commenting({
           // They are somewhere else by now: at what a link in it led to.
           if (activeElement instanceof HTMLElement && activeElement !== body) return activeElement
           const beside = line === undefined ? null : document.getElementById(line)
-          return beside?.querySelector<HTMLElement>(writing ? '[data-add]' : 'a') ?? null
+          // How many there are is gone once the last of them is settled.
+          return (writing ? undefined : beside?.querySelector<HTMLElement>('[data-said]')) ?? beside?.querySelector<HTMLElement>('[data-add]') ?? null
         }}
       >
         {writing ? (
@@ -329,7 +331,7 @@ const QUOTED = 160
 
 /** The words that something is said of. */
 export function OnWords({ words }: { words: string }) {
-  const line = words.replace(/\s+/g, ' ')
+  const line = wholeTimes(words.replace(/\s+/g, ' '))
   return (
     <Note>
       <LocaleDrafts.CommentOnWords words={line.length > QUOTED ? `${line.slice(0, QUOTED).trimEnd()}…` : line} />
@@ -340,7 +342,13 @@ export function OnWords({ words }: { words: string }) {
 /** Whether a press on a link is for the page to answer: in a tab of its own, it is what it leads to. */
 const isPlain = (event: MouseEvent) => !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)
 
-/** Beside a line: how many comments it has, which leads to the first of them in the history; and the way to comment on it, which is a page of its own. With JavaScript both are the panel instead. */
+/**
+ * Beside a line: the way to comment on it, which is a page of its own; and
+ * under that how many comments it has, which leads to the first of them in the
+ * history. With JavaScript both are the panel instead. The two are nothing but
+ * themselves, for Text Diff to place in the page's margin, and nobody leaves
+ * the page by them: see `isLeaving` in `DraftTabs`.
+ */
 export function Ways({ path, index, comments }: { path: string; index: number; comments: readonly string[] }) {
   const commenting = useContext(CommentingContext)
   const name = commenting?.names[path]?.[index]?.[0]
@@ -351,33 +359,32 @@ export function Ways({ path, index, comments }: { path: string; index: number; c
     act()
   }
   return (
-    // Nobody leaves the page by them: see `isLeaving` in `DraftTabs`.
-    <span data-stays className={styles.ways}>
-      {comments.length > 0 ? (
-        <Button
-          variant="text"
-          size="sm"
-          icon="comment"
-          aria-label={many}
-          render={<a href={`#comment-${comments[0]}`} onClick={answer(() => commenting!.read(path, index, comments))} />}
-          nativeButton={false}
-        >
-          {comments.length}
-        </Button>
-      ) : null}
+    <>
       {commenting?.write && name !== undefined ? (
         <Button
           iconOnly
           icon="add_comment"
           variant="text"
           size="sm"
-          render={<Link href={`${commenting.at}/${addressOf(path, index)}`} prefetch={false} data-add="" onClick={answer(() => commenting.write!(path, index))} />}
+          render={<Link href={`${commenting.at}/${addressOf(path, index)}`} prefetch={false} data-stays="" data-add="" onClick={answer(() => commenting.write!(path, index))} />}
           nativeButton={false}
         >
           <LocaleDrafts.CommentOn words={name} />
         </Button>
       ) : null}
-    </span>
+      {comments.length > 0 ? (
+        <Button
+          variant="text"
+          size="sm"
+          icon="comment"
+          aria-label={many}
+          render={<a href={`#comment-${comments[0]}`} data-stays="" data-said="" onClick={answer(() => commenting!.read(path, index, comments))} />}
+          nativeButton={false}
+        >
+          {comments.length}
+        </Button>
+      ) : null}
+    </>
   )
 }
 
@@ -543,7 +550,7 @@ function Saying({
   }, [])
   const { label, submitLabel } = KINDS[kind]
   return (
-    // Without JavaScript, the page they get back begins at what is to be put right: CommentFields has no way to say so of its box, as of design 0.1.0-alpha.10 (fairgarden/design#42).
+    // Without JavaScript, the page they get back begins at what is to be put right: CommentFields has no way to say so of its box, as of design 0.1.0-alpha.13 (fairgarden/design#42).
     <div ref={root} tabIndex={back ? -1 : undefined} autoFocus={back} className={adrift ? styles.adrift : undefined}>
       <Form id={id} action={submit} busy={pending}>
         {here ? <Here /> : null}
@@ -676,7 +683,7 @@ export function Answering({ children, ...box }: ComponentProps<'div'>) {
       event.stopPropagation()
       return
     }
-    // It is being posted, as they were asked to. Not once it has been: CommentFields takes whatever is said under its box as it is answered for why it was refused, and leaves the words in it, as of design 0.1.0-alpha.10 (fairgarden/design#45).
+    // It is being posted, as they were asked to. Not once it has been: CommentFields takes whatever is said under its box as it is answered for why it was refused, and leaves the words in it, as of design 0.1.0-alpha.13 (fairgarden/design#45).
     if (!(submitter instanceof HTMLButtonElement) || submitter.value !== 'settle') return setAsked(false)
     const answer = event.currentTarget.querySelector('textarea')
     if (!answer || answer.value.trim() === '') return
@@ -753,7 +760,7 @@ function ReplyBox({ on, form, action, done, refused }: { on: string; form: strin
       keepAs={keepAs}
       here
       rows={2}
-      // The button that settles the comment sends this form too, with nothing in it. A Form goes by what is in its fields whichever button that was, `formNoValidate` or not, as of design 0.1.0-alpha.10 (fairgarden/design#43).
+      // The button that settles the comment sends this form too, with nothing in it. A Form goes by what is in its fields whichever button that was, `formNoValidate` or not, as of design 0.1.0-alpha.13 (fairgarden/design#43).
       required={false}
       wrong={asked ? <LocaleDrafts.CommentAnswerFirst /> : undefined}
     />

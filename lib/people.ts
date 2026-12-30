@@ -33,6 +33,11 @@ const AFFILIATE = 'affiliate:'
 export const byAffiliate = (id: Id) => `${AFFILIATE}${id}`
 export const affiliateBehind = (by: string): Id | undefined => (by.startsWith(AFFILIATE) ? by.slice(AFFILIATE.length) : undefined)
 
+/** The same, where another service of the site did it, as Meetings does what a meeting voted: see `amendments.ts`. */
+const SERVICE = 'service:'
+export const byService = (name: string) => `${SERVICE}${name}`
+export const serviceBehind = (by: string): string | undefined => (by.startsWith(SERVICE) ? by.slice(SERVICE.length) : undefined)
+
 export interface Standing {
   sub: string
   officer: boolean
@@ -261,6 +266,11 @@ export const namesOf = async (tenant: string, subs: Iterable<string>, unnamed: s
     .from(people)
     .where(and(eq(people.tenant, tenant), inArray(people.sub, wanted)))
   const names = new Map(found.map(({ sub, name }) => [sub, name ?? unnamed]))
+  // Neither is anybody's account: a service goes by what it is called.
+  for (const by of wanted) {
+    const name = serviceBehind(by)
+    if (name) names.set(by, name[0].toUpperCase() + name.slice(1))
+  }
   // An affiliate, for what its own site sent: nobody here did it.
   const organizations = wanted.filter((by) => affiliateBehind(by) !== undefined)
   if (organizations.length > 0) {

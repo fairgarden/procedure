@@ -9,6 +9,7 @@ import { Link } from '@fairgarden/procedure/lib/link'
 import { Folded } from '@fairgarden/procedure/lib/ui/Folds'
 import { Note, Page } from '@fairgarden/procedure/lib/ui/Page'
 import { PromptButtons } from '@fairgarden/procedure/lib/ui/PromptButtons'
+import type { PageProps } from '@fairgarden/procedure/lib/viewer'
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: await LocaleDrafts.Agent.text() }
@@ -19,8 +20,8 @@ export async function generateMetadata(): Promise<Metadata> {
  * to one: they take it a prompt, and bring back what it gives them. Somebody
  * who can only read the draft can ask about it the same way.
  */
-export default async function AgentPage({ params }: { params: Promise<DraftParams> }) {
-  const { place, standing, draft, editable } = await draftOf(params, '/agent')
+export default async function AgentPage({ params, searchParams }: PageProps<DraftParams>) {
+  const { place, standing, draft, editable } = await draftOf({ params, searchParams }, '/agent')
   const at = `/drafts/${draft.id}/agent`
   const asking = <PromptButtons from={href(`${at}/questions`, place)} copied={<Locale.PromptCopiedAsk />} />
   if (!editable) {

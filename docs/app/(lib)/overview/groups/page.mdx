@@ -26,6 +26,9 @@ called the Garden Committee, that role is the new one's alone. The page of
 positions and committees has a list of the names for whoever sets up accounts,
 and an id only for a group in no document whose name another had first.
 
+The id service asks [`authorities…/positions`](/overview/compiled#what-a-meeting-goes-by) for
+them too: every one, with whether somebody is elected to it.
+
 ## What they sit on
 
 | | Which positions | What it does here |
@@ -86,6 +89,69 @@ day to report by, a head, and a line of the budget. Once it has reported it is
 done, and *It Has Reported* starts a draft that takes it off the list. That
 goes against nothing anybody voted for, so it takes no second vote, only an
 approval from whoever acts between meetings.
+
+## Joining a committee
+
+How somebody comes to be on a committee can be said of each, under *More about it* on the
+page of positions and committees in a draft:
+
+| `joining` | What the documents say |
+| --- | --- |
+| `open` | Anybody who may be on it can join by themselves |
+| `head` | Whoever wants to join asks its head |
+| `vote` | It votes on who joins |
+
+Members goes by it: only an open one has a way to join there. Where the documents don't say,
+nothing is written of it, nobody can join by themselves, and it goes as it always did.
+[`authorities…/bodies`](/overview/compiled#what-a-meeting-goes-by) has it for each committee.
+
+## When a committee meets
+
+Whoever joins a committee comes to its meetings, so the day is worth knowing before. *When does it
+meet?* is right after how people join, and starts at *No regular day*. A committee that has one says
+how often, in which week, on which day, and, if it likes, from when and for how long. It starts from
+a day on which neither the members nor the board meet.
+
+It is `meets`, in the committee's own record:
+
+```yaml
+meets:
+  often: "monthly"
+  week: "first"
+  day: "monday"
+  starts: "18:30"
+  ends: "19:30"
+```
+
+| `often` | When that is | `week` |
+| --- | --- | --- |
+| `weekly` | Every week | None |
+| `twice-a-month` | Two weeks of every month | `first-and-third` or `second-and-fourth` |
+| `monthly` | Every month | `first`, `second`, `third`, `fourth`, or `last` |
+| `every-two-months` | January, March, May, July, September, and November | As every month |
+| `quarterly` | January, April, July, and October | As every month |
+| `yearly` | January | As every month |
+
+A committee that meets in a part of the year alone says so: *Does it meet all year?* asks for the
+first month and the last, and `months` has every one it meets in. Where that is there, it goes
+before what `often` says in the table:
+
+```yaml
+meets:
+  often: "every-two-months"
+  week: "first"
+  day: "tuesday"
+  months: ["march", "may", "july", "september"]
+```
+
+
+`starts` can be missing, and so can `ends`, for a meeting that takes as long as it takes. The
+documents have it in a sentence, on the committee's page and on paper: “It meets on the first Monday
+of every month, from 6:30 p.m. to 7:30 p.m. Whoever is on it comes to its meetings.” In a season
+it is “on the first Tuesday of every other month from March to September”.
+
+Members says it to whoever thinks of joining, and Meetings offers it when a meeting of that
+committee is planned. A committee without a regular day meets whenever it calls a meeting.
 
 ## A board, an executive committee, or both
 
@@ -226,7 +292,8 @@ see. A parent whose advisor is gone knows what it is
 
 Members, [advisors](#advisors), and nobody else. Anyone at all can have an account with the id service, so
 an account alone opens nothing: no page, no download and none of
-[the API](/reference/api). Somebody who signs in and is not a member is told so, with
+[the API](/reference/api). Somebody not signed in is sent [to sign in](/overview/signing-in#straight-to-the-id-service)
+at once. Somebody who signs in and is not a member is told so, with
 which account it was, a link to where they can join, and a way to check again once they
 have, which takes them on to the page they came for. That page is remembered in their own
 browser, for an hour. Nothing about them is kept here, but for what

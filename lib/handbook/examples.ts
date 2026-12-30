@@ -160,6 +160,18 @@ const read = (policy: DecidingPolicy, facts: Record<string, unknown>): Reading =
   return { missing, statuses: new Map(), fit: policy.cases.findIndex(({ condition }) => conditionHolds(condition, known)) }
 }
 
+/** What an example of a situation would expect by a plain reading of the policy, before anybody has asked it. Undefined, where too little is known of it. */
+export const readsAs = (policy: DecidingPolicy, facts: Readonly<Record<Id, FactValue>>): PermissionExample['expect'] | ChoiceExample['expect'] | undefined => {
+  const reading = read(policy, facts)
+  if (reading.missing.length > 0) return undefined
+  if (policy.kind === 'choice') {
+    const outcome = policy.cases[reading.fit]?.outcome ?? policy.otherwise
+    return outcome ? { outcome } : undefined
+  }
+  const because = unmetIn(reading)
+  return because.length === 0 ? { allow: true } : { allow: false, because }
+}
+
 const unmetIn = (reading: Reading) => [...reading.statuses].filter(([, status]) => status === 'unmet').map(([id]) => id)
 
 const always = (condition: Condition | undefined) => condition !== undefined && condition.match === 'all' && condition.tests.length === 0

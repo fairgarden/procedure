@@ -31,13 +31,23 @@ const changing = (names: Names): Names => new Map([...names].filter(([from, to])
 /** Something about to be written, or asked, with the bodies in it called as they are here. Ids never have a space, so they stay as they are. */
 export const saying = <T>(written: T, names: Names): T => (changing(names).size === 0 ? written : everywhere(written, renaming(names)))
 
-/** The same, for everything that is the group's own to change. */
-export const rename = (handbook: Handbook, names: Names): void => {
-  if (changing(names).size > 0) reword(handbook, renaming(names))
+/** What brings something to a meeting of one of the two bodies, which each line of it names by itself. */
+const isForOne = (thing: Handbook['policies'][string] | Handbook['procedures'][string]): boolean =>
+  'terms' in thing && (thing.terms ?? []).some((term) => term.type === 'schedule' && (term.agenda ?? []).some(({ body }) => body === 'board' || body === 'executive'))
+
+/**
+ * The same, for everything that is the group's own to change. Where another
+ * body acts by now than did, only what each is `called` itself is said again
+ * where a meeting of one of them is meant: what the board had is not the
+ * executive committee's until somebody says so.
+ */
+export const rename = (handbook: Handbook, names: Names, called: Names = names): void => {
+  const [change, apart] = [names, called].map((some) => (changing(some).size > 0 ? renaming(some) : undefined))
+  if (change || apart) reword(handbook, change ?? ((text) => text), (thing) => (isForOne(thing) ? (apart ?? ((text) => text)) : undefined))
 }
 
-/** Everything that is the group's own to change, in other words. */
-export const reword = (handbook: Handbook, change: (text: string) => string): void => {
+/** Everything that is the group's own to change, in other words: or `besides`, for a policy or a procedure that has its own. */
+export const reword = (handbook: Handbook, change: (text: string) => string, besides: (thing: Handbook['policies'][string] | Handbook['procedures'][string]) => ((text: string) => string) | undefined = () => undefined): void => {
   for (const kind of ['policies', 'procedures'] as const) {
     const things = handbook[kind]
     for (const id of Object.keys(things)) {
@@ -46,7 +56,7 @@ export const reword = (handbook: Handbook, change: (text: string) => string): vo
       const path = pathOf(kind, id)
       const known = handbook.written?.[path]
       const asWritten = known !== undefined && known.digest === digestOfThing(things[id])
-      things[id] = everywhere(things[id], change)
+      things[id] = everywhere(things[id], besides(things[id]) ?? change)
       if (asWritten) handbook.written = { ...handbook.written, [path]: { ...known, digest: digestOfThing(things[id]) } }
     }
   }

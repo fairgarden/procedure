@@ -28,7 +28,8 @@ export interface Voters {
 
 type Called = Pick<Organization, 'member' | 'boardRun'>
 
-const possessive = (many: string): string => (many.endsWith('s') ? `${many}’` : `${many}’s`)
+/** What is theirs: “members’”, “people’s”. */
+export const possessive = (many: string): string => (many.endsWith('s') ? `${many}’` : `${many}’s`)
 
 export const MEMBERS: Voters = { one: 'member', many: 'members', meeting: 'members’ meeting', body: 'the membership', being: 'membership' }
 

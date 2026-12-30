@@ -1,7 +1,7 @@
 import { capitalize, days, MONTH_NAMES, months, options, permission, phrase, type Part } from '../basics/write.ts'
 import { decides, emptyHandbook, type BylawsChanges, type PermissionPolicy, type Policy, type Procedure, type StatementPolicy, type Step } from '../model.ts'
 import type { Starter, Written } from '../starters.ts'
-import { agreedBy } from '../amending.ts'
+import { agreedBy, AS_SENT, saidAtMeeting, WITHIN } from '../amending.ts'
 import { DUE_SO_FAR, duesAlone, JOINING_LATER, WHEN_THEY_ARE_PAID } from '../dues-ways.ts'
 import { asked } from './asked.ts'
 import { TIME_SINCE_JOINED, IN_GOOD_STANDING, VOTES_CAST, VOTES_FOR, VOTING_MEMBERS } from './facts.ts'
@@ -431,7 +431,7 @@ const fewest = (of: number, { numerator, denominator }: { numerator: number; den
   atLeast ? Math.ceil((of * numerator) / denominator) : Math.floor((of * numerator) / denominator) + 1
 
 /** What it takes to change the bylaws, as the rule kept with them has it: see `BylawsChanges`. */
-export const changingTheBylaws = ({ noticeDays, votes, quorum, withoutNotice, consent }: BylawsChanges): PermissionPolicy => {
+export const changingTheBylaws = ({ noticeDays, votes, quorum, withoutNotice, consent, atMeeting }: BylawsChanges): PermissionPolicy => {
   // Of the members present, abstaining or not, as some bylaws count it, rather than of the votes cast: as many there as a quorum takes.
   const present = votes.of === 'present'
   const entitled = 30
@@ -487,6 +487,17 @@ export const changingTheBylaws = ({ noticeDays, votes, quorum, withoutNotice, co
           },
         ]
       : []),
+    ...(atMeeting === 'as-sent'
+      ? [
+          {
+            // Enough of everybody does without having been sent it, and so without its having been these words.
+            requirement: { id: 'as-sent', condition: all(holds(AS_SENT)), ...(noticeDays > 0 ? enough : {}), reason: 'It is voted on word for word as it was sent out. If the words change, it is sent out again, and decided at a later meeting.' },
+            facts: [yesNo(AS_SENT, 'it is voted on word for word as it was sent out', 'its words were changed after it was sent out')],
+            met: { [AS_SENT]: true },
+            no: [{ id: 'changed-at-the-meeting', title: 'Everyone is for it, and its words are not those that were sent out', facts: { [AS_SENT]: false } }],
+          },
+        ]
+      : []),
   ]
   return permission(
     {
@@ -495,7 +506,7 @@ export const changingTheBylaws = ({ noticeDays, votes, quorum, withoutNotice, co
       topic: 'amendments',
       purpose:
         'The bylaws are what every member agreed to when they joined, so changing them takes more than an everyday decision: time to read the change, and more of the members behind it.',
-      notes: `Any member can propose a change, in writing, word for word.${noticeDays > 0 ? '' : ' It is sent to every member before the meeting that decides it.'} At the meeting it can be changed, as long as that goes no further than what was sent out. A change is decided under the bylaws as they are on the day, never under the change being proposed, and takes effect as soon as it passes, unless it says when. The policies and procedures change more easily, as they themselves say.`,
+      notes: `Any member can propose a change, in writing, word for word.${noticeDays > 0 ? '' : ' It is sent to every member before the meeting that decides it.'}${atMeeting === undefined ? '' : ` ${atMeeting === 'within' ? WITHIN : 'At the meeting it is voted on as it was sent. If the words change, it is sent out again.'}`} A change is decided under the bylaws as they are on the day, never under the change being proposed, and takes effect as soon as it passes, unless it says when. The policies and procedures change more easily, as they themselves say.`,
       subject: 'The members',
       action: 'change these bylaws',
     },
@@ -504,7 +515,12 @@ export const changingTheBylaws = ({ noticeDays, votes, quorum, withoutNotice, co
   )
 }
 
-export const PROPOSING_A_CHANGE: Procedure = {
+const THERE = {
+  within: 'It can be changed there, as long as that goes no further than what was sent out: dues that were to go up by $10 can go up by $5, and not by $20. Anything past that is a new proposal, and needs its own notice.',
+  'as-sent': 'It is voted on there as it was sent out. If the talk changes the words, those are a new proposal, and need their own notice.',
+}
+
+const proposingAChange = (atMeeting: keyof typeof THERE): Procedure => ({
   id: 'proposing-a-change-to-the-bylaws',
   title: 'Proposing a change to the bylaws',
   purpose: 'So every member sees a change to the bylaws, word for word, before it is decided.',
@@ -517,7 +533,7 @@ export const PROPOSING_A_CHANGE: Procedure = {
       id: 'discuss',
       actor: 'The members',
       action: 'talk it through at the members’ meeting it was sent out for',
-      details: 'It can be changed there, as long as that goes no further than what was sent out: dues that were to go up by $10 can go up by $5, and not by $20. Anything past that is a new proposal, and needs its own notice.',
+      details: THERE[atMeeting],
       policies: [],
     },
     {
@@ -528,7 +544,10 @@ export const PROPOSING_A_CHANGE: Procedure = {
     },
     { id: 'update', actor: 'The secretary', action: 'updates the bylaws, dated, and sends every member the new version', policies: [] },
   ],
-}
+})
+
+/** The numbers that are kept with the bylaws, with what counts of the meeting itself, for a rule that says so. */
+const saying = (changes: BylawsChanges, atMeeting: BylawsChanges['atMeeting']) => ({ ...changes, atMeeting: atMeeting ?? ('as-sent' as const) })
 
 export const WHAT_THE_BYLAWS_STAND_ON: StatementPolicy = {
   id: 'what-the-bylaws-stand-on',
@@ -639,13 +658,12 @@ export const BYLAWS_STARTERS: Starter[] = [
     topic: 'amendments',
     chapter: 'These documents',
     // By the rule that is kept with the bylaws, which is what counts.
-    fill: (_, { bylaws }) => ({
-      procedures: [PROPOSING_A_CHANGE],
-      policies: [changingTheBylaws((bylaws ?? emptyHandbook().bylaws).changes)],
-      bylaws: CHANGING_THEM,
-    }),
-    procedures: [PROPOSING_A_CHANGE],
-    policies: [changingTheBylaws(emptyHandbook().bylaws.changes)],
+    fill: (_, { bylaws = emptyHandbook().bylaws, policies }) => {
+      const changes = saying(bylaws.changes, saidAtMeeting({ ...emptyHandbook(), bylaws, policies }))
+      return { procedures: [proposingAChange(changes.atMeeting)], policies: [changingTheBylaws(changes)], bylaws: CHANGING_THEM }
+    },
+    procedures: [proposingAChange('as-sent')],
+    policies: [changingTheBylaws(saying(emptyHandbook().bylaws.changes, undefined))],
     bylaws: CHANGING_THEM,
   },
   {

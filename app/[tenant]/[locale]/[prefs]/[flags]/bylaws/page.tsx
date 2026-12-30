@@ -16,8 +16,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** The bylaws in force. */
-export default async function BylawsPage({ params }: PageProps) {
-  const { site } = await readerOf(params, '/bylaws')
+export default async function BylawsPage({ params, searchParams }: PageProps) {
+  const { site } = await readerOf({ params, searchParams }, '/bylaws')
   const [{ adoption, handbook }, followed] = await Promise.all([inForceHere(site.tenant), followedHere(site)])
   const theirs = <FollowedDocuments followed={followed} document="bylaws" />
   if (!adoption || handbook.bylaws.articles.length === 0) {

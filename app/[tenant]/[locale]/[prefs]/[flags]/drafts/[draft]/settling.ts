@@ -1,7 +1,7 @@
-import { conditionInEnglish } from '@fairgarden/procedure/lib/handbook/english'
-import type { Conflict } from '@fairgarden/procedure/lib/handbook/merge'
+import { conditionInEnglish, policyText } from '@fairgarden/procedure/lib/handbook/english'
+import { settledTogether, type Conflict } from '@fairgarden/procedure/lib/handbook/merge'
 import { Condition, type Handbook } from '@fairgarden/procedure/lib/handbook/model'
-import type { Settling } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/DraftForms'
+import type { SaidLine, Settling } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/DraftForms'
 
 /** What a conflict is about, by where it is: the title of the policy or procedure, and the names on the way to it. */
 const titleOf = (at: string, sides: readonly Handbook[]): string => {
@@ -29,10 +29,34 @@ const wordsOf = (value: unknown, at: string, handbook: Handbook): string | null 
   return JSON.stringify(value)
 }
 
+const oneLine = (words: string | null): SaidLine[] | null => (words === null ? null : [{ text: words, differs: false }])
+
+/** All that a policy says, on both sides, line by line, with those that are other lines on the other side marked. Undefined where they read the same. */
+const wholeOf = (at: string, mine: Handbook, theirs: Handbook): [SaidLine[], SaidLine[]] | undefined => {
+  const id = at.split('/')[1]?.replace(/\.json$/, '')
+  const [one, other] = [mine, theirs].map(({ policies, organization }) => (Object.hasOwn(policies, id) ? policyText(policies[id], organization).split('\n') : undefined))
+  if (!at.startsWith('policies/') || !one || !other || one.join('\n') === other.join('\n')) return undefined
+  const marked = (lines: string[], beside: string[]) => lines.map((text) => ({ text, differs: !beside.includes(text) }))
+  const both: [SaidLine[], SaidLine[]] = [marked(one, other), marked(other, one)]
+  // Where all of it differs, there is nothing to find in it.
+  return both.every((lines) => lines.every(({ differs }) => differs)) ? [one, other].map((lines) => lines.map((text) => ({ text, differs: false }))) as [SaidLine[], SaidLine[]] : both
+}
+
+/**
+ * What somebody has to choose between, by each choice there is to make. Of a
+ * rule that is the whole of it as it would be with the one or the other, so
+ * that nobody puts it together from its parts. `mine` is the draft's in all of
+ * them, and `theirs` what is in force in all of them.
+ */
 export const settlingOf = (conflicts: readonly Conflict[], mine: Handbook, theirs: Handbook): Settling[] =>
-  conflicts.map((conflict) => ({
-    at: conflict.at,
-    title: titleOf(conflict.at, [mine, theirs]),
-    mine: wordsOf(conflict.mine, conflict.at, mine),
-    theirs: wordsOf(conflict.theirs, conflict.at, theirs),
-  }))
+  settledTogether(conflicts).flatMap((together): Settling[] => {
+    const whole = together.inRule ? wholeOf(together.at, mine, theirs) : undefined
+    const name = together.conflicts.map(({ at }) => at)
+    if (whole) return [{ at: name, title: titleOf(together.at, [mine, theirs]), mine: whole[0], theirs: whole[1] }]
+    return together.conflicts.map((conflict) => ({
+      at: [conflict.at],
+      title: titleOf(conflict.at, [mine, theirs]),
+      mine: oneLine(wordsOf(conflict.mine, conflict.at, mine)),
+      theirs: oneLine(wordsOf(conflict.theirs, conflict.at, theirs)),
+    }))
+  })

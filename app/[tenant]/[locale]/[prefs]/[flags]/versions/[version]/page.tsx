@@ -11,6 +11,7 @@ import { findDraft, inForce, versionOf } from '@fairgarden/procedure/lib/drafts'
 import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import { href } from '@fairgarden/procedure/lib/href'
 import { Link } from '@fairgarden/procedure/lib/link'
+import { minutesBehind } from '@fairgarden/procedure/lib/minutes'
 import { namesOf } from '@fairgarden/procedure/lib/people'
 import { BY_REPOSITORY } from '@fairgarden/procedure/lib/repository'
 import { contentsOf } from '@fairgarden/procedure/lib/ui/contents-of'
@@ -18,13 +19,15 @@ import { ContentsOver } from '@fairgarden/procedure/lib/ui/Contents'
 import { BylawsDocument, ProceduresDocument } from '@fairgarden/procedure/lib/ui/Documents'
 import { Changes } from '@fairgarden/procedure/lib/ui/Changes'
 import { Fold, Folds } from '@fairgarden/procedure/lib/ui/Folds'
+import { OnMinutes } from '@fairgarden/procedure/lib/ui/OnMinutes'
+import { Otherwise } from '@fairgarden/procedure/lib/ui/Otherwise'
 import { Note, Page, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
-import { readerOf } from '@fairgarden/procedure/lib/viewer'
+import { readerOf, type PageProps } from '@fairgarden/procedure/lib/viewer'
 
 /** One version: what it changed from the one before, and under that the documents as they were while it was in force. */
-export default async function VersionPage({ params }: { params: Promise<{ tenant: string; locale: string; version: string }> }) {
+export default async function VersionPage({ params, searchParams }: PageProps<{ version: string }>) {
   const { version } = await params
-  const { site, place } = await readerOf(params, `/versions/${version}`)
+  const { site, place } = await readerOf({ params, searchParams }, `/versions/${version}`)
   const number = Number(version)
   const [found, current] = await Promise.all([
     Number.isSafeInteger(number) && number > 0 && number < 2 ** 31 ? versionOf(site.tenant, number) : undefined,
@@ -38,6 +41,7 @@ export default async function VersionPage({ params }: { params: Promise<{ tenant
   // One that an update of the site brought was adopted by nobody here, and there is no draft of it to go to.
   const here = adoption.adoptedBy !== BY_REPOSITORY
   const [names, draft] = here ? await Promise.all([namesOf(site.tenant, [adoption.adoptedBy], await Locale.Unnamed.text()), findDraft(site.tenant, adoption.draft)]) : []
+  const rests = here ? (await minutesBehind(site.tenant, [adoption.draft])).get(adoption.draft) : undefined
   const whole = (
     <>
       <Section title={<Locale.Bylaws />}>
@@ -75,6 +79,21 @@ export default async function VersionPage({ params }: { params: Promise<{ tenant
         </>
       }
     >
+      {rests ? (
+        <Note>
+          <OnMinutes rests={rests} />
+        </Note>
+      ) : null}
+      {rests?.otherwise ? (
+        <Section id="decided" title={<LocaleVersions.OtherwiseTitle />}>
+          {rests.otherwise.is ? (
+            <p>
+              <Locale.OtherwiseKept />
+            </p>
+          ) : null}
+          <Otherwise held={rests.otherwise} says={handbook} label={<Locale.AsAdopted />} marks={<Locale.OtherwiseMarks />} adopted />
+        </Section>
+      ) : null}
       {latest === number ? null : (
         <Alert status="info" statusLabel={<Locale.StatusInformation />} title={<LocaleVersions.ReadingPast number={number} />}>
           <Stack row>

@@ -1,6 +1,7 @@
 package org.fairgarden.accounts.policies.locking_test
 
 import data.org.fairgarden.accounts.policies.locking
+import data.org.fairgarden.authorities.nearest_test
 import rego.v1
 
 handbook := {"maple": {
@@ -73,4 +74,27 @@ test_an_officer_may_where_it_is_left_to_somebody_who_is_no_role_here if {
 test_without_roles_or_a_detail_nobody_may if {
 	answer := locking.decision with data.handbook as handbook with input as {"facts": {}}
 	answer == {"allow": false, "reasons": {}, "missing": ["roles", "which-detail"]}
+}
+
+# An organization that this one is a part of has a rule on it as well.
+test_each_of_several_may_where_another_organization_has_a_rule if {
+	several := {
+		"outcome": "whoever",
+		"label": "the clerk or the Credentialing Committee",
+		"any_of": ["position:clerk", "committee:credentialing-committee"],
+		"missing": [],
+	}
+	locking.decision.allow with data.handbook as handbook
+		with data.org.fairgarden.accounts.policies.locks as once_checked("locked")
+		with data.org.fairgarden.accounts.policies.checkers as {"decision": nearest_test.together(several)}
+		with input as asking(["Credentialing Committee"])
+}
+
+test_it_is_not_locked_where_its_own_words_changed_whatever_another_organization_has if {
+	reworded := {"outcome": "locked", "label": "theirs to change", "any_of": [], "missing": []}
+	answer := locking.decision with data.handbook as handbook
+		with data.org.fairgarden.accounts.policies.locks as {"decision": nearest_test.together(reworded)}
+		with data.org.fairgarden.accounts.policies.checkers as checked_by_the_committee
+		with input as asking(["Secretary"])
+	object.keys(answer.reasons) == {"not-locked"}
 }

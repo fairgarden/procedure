@@ -4,15 +4,19 @@ import type { Need } from '@fairgarden/procedure/lib/handbook/approval'
 
 const approval = (more: Partial<Extract<Need, { kind: 'approvals' }>> = {}): Need => ({ kind: 'approvals', from: 'finance', needed: 1, given: [], by: ['sam'], met: false, alone: false, vacant: false, ...more })
 const notice: Need = { kind: 'notice', days: 14, from: null, until: null, waived: false, met: false }
-const vote: Need = { kind: 'members', vote: null, ahead: false, rules: [], because: [], lost: false, carried: false, alsoAsk: [], met: false }
+const vote: Need = { kind: 'members', vote: null, ahead: false, rules: [], because: [], lost: false, carried: false, uncounted: false, unsettled: false, alsoAsk: [], met: false }
 const counted = { heldOn: '2026-06-01', inFavor: 2, against: 9, abstained: 0, entitled: 12 }
 const rule = { votes: { numerator: 2, denominator: 3, atLeast: true }, noticeDays: 14 } as Extract<Need, { kind: 'vote' }>['rule']
 /** Of the bylaws, as nobody has voted yet: `more` is what there is of it. */
-const bylaws = (more: Partial<Extract<Need, { kind: 'vote' }>> = {}): Need => ({ kind: 'vote', rule, vote: null, ahead: false, passed: false, quorate: false, afterNotice: false, met: false, ...more })
+const bylaws = (more: Partial<Extract<Need, { kind: 'vote' }>> = {}): Need => ({ kind: 'vote', rule, vote: null, ahead: false, passed: false, uncounted: false, quorate: false, afterNotice: false, unsettled: false, met: false, ...more })
 const consent: Need = { kind: 'consent', by: 'Oak Street Garden', on: null, met: false }
+/** What a meeting decided goes against a policy in force. */
+const settled: Need = { kind: 'settled', against: [{ policy: 'spending', title: 'Spending', says: 'It costs $900.' }], met: false }
+/** The minutes put right at a later meeting, by `more` of what that takes. */
+const corrected = (more: Partial<Extract<Need, { kind: 'corrected' }>> = {}): Need => ({ kind: 'corrected', body: 'membership', heldOn: '2026-07-01', vote: { ...counted, heldOn: '2026-07-01' }, same: true, beyond: [], ahead: false, passed: false, uncounted: false, because: [], met: false, ...more })
 
 /** Written, in order and up to date: whatever a test is about is said over it. */
-const open = (more: Partial<Known> = {}): Known => ({ state: 'open', things: 2, errors: 0, after: true, behind: false, conflicts: 0, needed: 0, unsaved: false, checks: 'none', needs: [], ready: false, words: [], ...more })
+const open = (more: Partial<Known> = {}): Known => ({ state: 'open', things: 2, errors: 0, after: true, behind: false, conflicts: 0, needed: 0, unsaved: false, checks: 'none', needs: [], ready: false, told: false, words: [], ...more })
 const review = (more: Partial<Known> = {}): Known => open({ state: 'review', checks: 'passed', needs: [approval()], ...more })
 
 const writer: Looking = { sub: 'ana', editable: true, officer: false, drafts: true }
@@ -56,6 +60,12 @@ describe('what counts for a draft, a row for each', () => {
   it('is behind, in review, only where both changed the same thing: it can be adopted on top of anything else', () => {
     expect(kinds(review({ behind: true }))).toEqual(['-need', '+checks'])
     expect(kinds(review({ behind: true, conflicts: 2 }))).toEqual(['-need', '-behind', '+checks'])
+  })
+
+  it('is that a correction was approved with the minutes, and what is in the way of that before it is sent', () => {
+    expect(kinds(open({ needs: [corrected()] }))).toEqual(['+things', '+errors', '+behind', '-need'])
+    expect(kinds(open({ needs: [corrected({ passed: true, met: true })] }))).toEqual(['+things', '+errors', '+behind'])
+    expect(kinds(review({ needs: [corrected({ passed: true, met: true })] }))).toEqual(['+need', '+checks'])
   })
 
   it('is what the site has yet to be updated with, once everybody has agreed', () => {
@@ -106,6 +116,36 @@ describe('the one thing to do next', () => {
     expect(nextOf(review({ needs: [notice, vote] }), officer)).toMatchObject({ waits: { need: { kind: 'notice' } } })
   })
 
+  it('is to say which of two votes of one day counts, for an officer, before anything is said of how either went', () => {
+    for (const need of [bylaws({ vote: counted, unsettled: true }), { ...vote, vote: counted, lost: true, unsettled: true } as Need]) {
+      for (const told of [true, false]) {
+        const two = review({ told, needs: [need] })
+        expect(nextOf(two, officer)).toEqual({ step: 'settle-votes' })
+        for (const looking of [writer, member]) expect(nextOf(two, looking)).toEqual({ waits: { for: 'settle-votes' } })
+      }
+      // Neither counts yet, so neither was lost.
+      expect([fellShort(need), votedDown(need)]).toEqual([false, false])
+    }
+  })
+
+  it('is an officer’s to adopt where the minutes put it right, and nobody’s to vote on again where they did not', () => {
+    const met = corrected({ passed: true, met: true })
+    expect(nextOf(review({ told: true, needs: [met], ready: true }), officer)).toEqual({ step: 'adopt' })
+    for (const looking of [officer, writer, member]) expect(nextOf(review({ told: true, needs: [corrected()] }), looking)).toMatchObject({ waits: { for: 'need', need: { kind: 'corrected' } } })
+    // One that came to the same words since is settled first, by whoever can work on it.
+    expect(nextOf(open({ behind: true, conflicts: 1, needs: [met] }), { ...officer, editable: true })).toEqual({ step: 'settle' })
+  })
+
+  it('is to put back what was approved with the minutes, where the draft says something else', () => {
+    const other = corrected({ passed: true, same: false })
+    for (const known of [open({ needs: [other] }), review({ told: true, needs: [other] })]) {
+      expect(nextOf(known, { ...officer, editable: true })).toEqual({ step: 'put-back' })
+      expect(nextOf(known, member)).toEqual({ waits: { for: 'writer' } })
+    }
+    // Where not enough were for it, putting it back is no help.
+    expect(nextOf(review({ told: true, needs: [corrected({ same: false })] }), { ...officer, editable: true })).toMatchObject({ waits: { need: { kind: 'corrected' } } })
+  })
+
   it('is another vote, or to change it first, once the one that was held is not enough', () => {
     for (const lost of [{ ...vote, vote: counted, lost: true }, bylaws({ vote: counted, quorate: true, afterNotice: true }), bylaws({ vote: counted })]) {
       const held = review({ needs: [approval({ given: ['sam'], met: true }), lost as Need] })
@@ -120,9 +160,9 @@ describe('the one thing to do next', () => {
     expect(nextOf(ahead, member)).toMatchObject({ waits: { need: { kind: 'vote' } } })
   })
 
-  it('is another vote, and nothing to change, where it was not voted down, but too soon, or with too few there', () => {
+  it('is another vote, and nothing to change, where it was not voted down, but too soon, or with too few there, or never counted', () => {
     const carried = { ...counted, inFavor: 11, against: 0 }
-    for (const over of [bylaws({ vote: carried, passed: true, quorate: true }), bylaws({ vote: carried, passed: true, afterNotice: true }), { ...vote, vote: carried, carried: true, because: ['There is no quorum.'] } as Need]) {
+    for (const over of [bylaws({ vote: carried, passed: true, quorate: true }), bylaws({ vote: carried, passed: true, afterNotice: true }), { ...vote, vote: carried, carried: true, because: ['There is no quorum.'] } as Need, bylaws({ vote: { ...counted, inFavor: 0, against: 0, present: 11 }, uncounted: true, quorate: true, afterNotice: true })]) {
       // Whether the notice is up by now or not.
       for (const needs of [[over], [notice, over]]) {
         expect(votedDown(over)).toBe(false)
@@ -131,6 +171,17 @@ describe('the one thing to do next', () => {
         expect(nextOf(review({ needs }), member)).toEqual({ waits: { for: 'vote-over' } })
       }
     }
+  })
+
+  it('is never to write down a vote that the app the meeting was held in has told', () => {
+    const lost = review({ told: true, needs: [bylaws({ vote: counted })] })
+    expect(nextOf(lost, officer)).toEqual({ waits: { for: 'vote' } })
+    expect(nextOf(lost, { ...officer, editable: true })).toEqual({ step: 'change-again' })
+    const over = review({ told: true, needs: [bylaws({ vote: { ...counted, inFavor: 11, against: 0 }, passed: true, afterNotice: true })] })
+    expect(nextOf(over, officer)).toEqual({ waits: { for: 'vote-over' } })
+    expect(nextOf(review({ told: true, needs: [bylaws({ vote: counted, ahead: true })] }), officer)).toMatchObject({ waits: { need: { kind: 'vote' } } })
+    // When somebody else agreed to it is no part of what the meeting tells.
+    expect(nextOf(review({ told: true, needs: [bylaws({ vote: { ...counted, inFavor: 9, against: 2 }, passed: true, quorate: true, afterNotice: true, met: true }), consent] }), officer)).toEqual({ step: 'consent' })
   })
 
   it('is to write down the vote before the notice is up only where enough votes do without it', () => {
@@ -148,6 +199,20 @@ describe('the one thing to do next', () => {
     expect(nextOf(review({ needs: [bylaws(), consent] }), officer)).toEqual({ step: 'vote' })
   })
 
+  it('is to have what was decided agree with what is in force, before anybody votes on it', () => {
+    const against = review({ needs: [settled, approval(), vote] })
+    expect(nextOf(against, writer)).toEqual({ step: 'agree' })
+    expect(nextOf(against, { ...officer, editable: true })).toEqual({ step: 'agree' })
+    // Approving it now would be for nothing.
+    expect(nextOf(against, { ...approver, editable: true })).toEqual({ step: 'agree' })
+    // Whose approval it takes can say what they think of it all the same.
+    expect(nextOf(against, approver)).toEqual({ step: 'review' })
+    expect(nextOf(against, member)).toEqual({ waits: { for: 'need', need: settled } })
+    // It is said while it is being written too, and it can be sent like that: somebody else may have to settle it.
+    expect(kinds(open({ needs: [settled, approval()] }))).toEqual(['+things', '+errors', '+behind', '-need'])
+    expect(nextOf(open({ needs: [settled] }), writer)).toEqual({ step: 'send' })
+  })
+
   it('is to take it out of review, for whoever is writing it, where nothing is left in it', () => {
     const empty = review({ things: 0, needs: [], checks: 'stale' })
     expect(nextOf(empty, writer)).toEqual({ step: 'take-back' })
@@ -155,7 +220,7 @@ describe('the one thing to do next', () => {
   })
 
   it('never has whoever is writing it wait for whoever is writing it', () => {
-    const needs: Need[] = [approval(), { kind: 'no_objections', by: ['ana'], met: false }, notice, bylaws(), bylaws({ vote: counted }), vote, consent]
+    const needs: Need[] = [approval(), { kind: 'no_objections', by: ['ana'], met: false }, notice, bylaws(), bylaws({ vote: counted }), vote, consent, settled]
     for (const checks of ['passed', 'failed', 'stale'] as const)
       for (const conflicts of [0, 1])
         for (const unsaved of [false, true])

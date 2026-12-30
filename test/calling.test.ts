@@ -155,7 +155,8 @@ describe('the documents of a group its board alone runs', () => {
 
   it('can take up any example there is, and still be adopted', async () => {
     const handbook = first({ votes: 'board' })
-    for (const starter of STARTERS.filter(({ replaces, questions }) => !replaces && questions)) buildStarter(handbook, starter, answering(starter.questions!, {}))
+    // Each as its questions are when they are opened: the dues in the month that the year has them in.
+    for (const starter of STARTERS.filter(({ replaces, questions }) => !replaces && questions)) buildStarter(handbook, starter, answering(questionsIn(handbook, formFor(starter)!)))
     const says = textsOf(handbook.policies).filter((text) => /\b(a|the|every|each|any) members?\b(?! (of|on))/i.test(text) && !text.includes('members of our community'))
     expect(says).toEqual([])
     await adoptable(handbook, 'every example, as a board', new Set([...ALLOWED_ADVICE, 'belongs-in-pnp', 'belongs-in-bylaws', 'bylaws-long', 'policies-disagree']))

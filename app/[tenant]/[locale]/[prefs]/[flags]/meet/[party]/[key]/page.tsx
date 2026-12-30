@@ -7,18 +7,18 @@ import { confirmedOf, keyShown, partyIn } from '@fairgarden/procedure/lib/meetin
 import { MeetingCode } from '@fairgarden/procedure/lib/ui/Meeting'
 import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
 import { Note, Page, Section } from '@fairgarden/procedure/lib/ui/Page'
-import { readerOf } from '@fairgarden/procedure/lib/viewer'
+import { readerOf, type PageProps } from '@fairgarden/procedure/lib/viewer'
 
-type Props = { params: Promise<{ tenant: string; locale: string; party: string; key: string }> }
+type Props = PageProps<{ party: string; key: string }>
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: await Locale.MeetThem.text() }
 }
 
 /** Where a phone goes from the code on another organization's screen: whose key it is, to confirm. */
-export default async function ConfirmKeyPage({ params }: Props) {
+export default async function ConfirmKeyPage({ params, searchParams }: Props) {
   const { party: part, key } = await params
-  const { site, place, standing } = await readerOf(params, `/meet/${encodeURIComponent(part)}/${encodeURIComponent(key)}`)
+  const { site, place, standing } = await readerOf({ params, searchParams }, `/meet/${encodeURIComponent(part)}/${encodeURIComponent(key)}`)
   const party = (await partyIn(site, part)) ?? notFound()
   const { host } = new URL(party.url)
   const [last] = await confirmedOf(site.tenant, party.url)

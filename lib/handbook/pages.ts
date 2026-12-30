@@ -1,16 +1,20 @@
 import path from 'node:path'
 import { parse } from 'yaml'
+import { AT_MEETING_SAID } from './amending.ts'
 import { hasBoard, inTheirWords } from './bodies.ts'
 import { capitalize, scheduleInEnglish, shareName, type EnglishOptions } from './english.ts'
 import type { Html, Link, PhrasingContent, RootContent } from 'mdast'
 import { commentsFile, layoutOf, MARKDOWN_WIDTH, PARTS, phrasingMarkdown, policyComments, policyWords, readWords, REFERENCE, startsAnew, unwrapMarkdown, wrapLine, wrapLines, wrapMarkdown, type Layouts, type Refer, type WordsOptions } from './markdown.ts'
 import { heading, html, link, list, markdownOf, paragraph, parseMarkdown, rule, strong, text, textOf, words } from './mdast.ts'
+import { JOINING_SAID } from './committee-names.ts'
+import { meetsSaid } from './regular-days.ts'
 import { ownPoliciesIn, partsOf, policiesIn, type Article, type BylawsChanges, type Chapter, type Affiliation, type Committee, type Handbook, type Id, type Part, type Passage, type Position, type Procedure, type Section } from './model.ts'
 import { isItems, marked, markOf, numberOf, piecesOf, unmarked } from './passages.ts'
 import { homesOf } from './placement.ts'
 import { onlyThere } from './repository.ts'
 import { routinesOf, scheduleOf } from './routines.ts'
 import { COMMENTS_FILE, isTested, WORDS_FILE, yamlString } from './rego.ts'
+import { broughtInEnglish, businessIn, whenInEnglish } from './the-year.ts'
 
 /**
  * The documents as pages, a folder for each heading they are printed with,
@@ -320,7 +324,7 @@ const wordsLinked = (text: string, passages: readonly Passage[] | undefined): st
 const changesHere = (handbook: Handbook): string => inTheirWords(handbook, changesInWords(handbook.bylaws.changes))
 
 /** What it takes to change the bylaws, in the words the app prints it in. */
-export const changesInWords = ({ noticeDays, votes, quorum, withoutNotice, consent }: BylawsChanges): string => {
+export const changesInWords = ({ noticeDays, votes, quorum, withoutNotice, consent, atMeeting }: BylawsChanges): string => {
   const majority = !votes.atLeast && votes.numerator * 2 === votes.denominator && votes.of !== 'present'
   const share = shareName(votes.numerator, votes.denominator)
   return [
@@ -329,6 +333,7 @@ export const changesInWords = ({ noticeDays, votes, quorum, withoutNotice, conse
     quorum && `The vote counts when at least ${shareName(quorum.numerator, quorum.denominator)} of those entitled to vote take part.`,
     withoutNotice && noticeDays > 0 && `Without that notice, it is adopted when more than ${shareName(withoutNotice.numerator, withoutNotice.denominator)} of all those entitled to vote are for it.`,
     consent && `${capitalize(consent)} has to agree to it as well, in writing.`,
+    atMeeting && AT_MEETING_SAID[atMeeting],
     'Someone who abstains takes part, and is neither for nor against.',
   ]
     .filter(Boolean)
@@ -373,6 +378,9 @@ export const documentMarkdown = (handbook: Handbook, id: Id, layouts?: Layouts):
 /*
  * The pages.
  */
+
+/** When a committee meets, in words. A page that has them on one line, as they were written at first, says what it should, and is left as it is. */
+const whenItMeets = (said: string, layouts: Layouts | undefined) => (layouts?.long.has(said) ? paragraph(text(said)) : words(layoutOf(said, layouts)))
 
 /** Phrasing as words of a list's item, `indent` in: written by remark-stringify, then wrapped to the width. */
 const wrapped = (layouts: Layouts | undefined, indent: number, ...nodes: PhrasingContent[]) => {
@@ -608,7 +616,10 @@ const writePages = (handbook: Handbook, placing: Placing, options: WordsOptions,
               ),
             ]
           : []
-      return [[...policyComments(policy, at(file), { ownWords: ownWords(id), linkTo: (other) => documentLink(handbook, placing, file, other) }), ...carried]]
+      // And what each brings before a meeting by itself, for whoever reads the words alone.
+      const agenda = routines.flatMap((routine) => businessIn(handbook, routine).map((line) => `${line.title}: ${whenInEnglish(routine, line)}, ${broughtInEnglish(handbook, line)}`))
+      const brought = agenda.length > 0 ? [heading(3, 'Brought before a meeting'), list(false, agenda.map((line) => [wrapped(layouts, 2, text(line))]))] : []
+      return [[...policyComments(policy, at(file), { ownWords: ownWords(id), linkTo: (other) => documentLink(handbook, placing, file, other) }), ...carried, ...brought]]
     }),
     // Each procedure the words set: its purpose, which is read back, and its steps, written from it.
     ...(setHere.get(path.posix.dirname(file)) ?? []).map((procedure) => [
@@ -799,6 +810,8 @@ const writePages = (handbook: Handbook, placing: Placing, options: WordsOptions,
       html(saidOf('committee', { id: committee.id })),
       ...(committee.purpose !== undefined ? [heading(2, 'Purpose'), words(layoutOf(committee.purpose, layouts, MARKDOWN_WIDTH, refer(`${folder}/${PAGE}`)))] : []),
       ...(committee.handles?.length ? [heading(2, 'What it handles'), list(false, committee.handles.map((line) => [wrapped(layouts, 2, text(oneLine(line)))]))] : []),
+      ...(committee.joining ? [heading(2, 'Joining it'), paragraph(text(JOINING_SAID[committee.joining]))] : []),
+      ...(committee.meets ? [heading(2, 'When it meets'), whenItMeets(meetsSaid(committee.meets), layouts)] : []),
     ])
   }
   if (committees.length > 0) {

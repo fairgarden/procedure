@@ -31,7 +31,8 @@ UPDATE_EXAMPLES=1 pnpm exec vitest run test/examples.test.ts
 
 The browser tests run a production build, sign in with `e2e/mock-id.ts`, an
 oidc-provider standing in for the id service, and write a group's documents
-from nothing.
+from nothing. `e2e/slow-phone.spec.ts` holds a page's scripts back, as on a slow
+phone, and checks that whatever is typed or picked by then stays.
 
 On GitHub the service is built once, by `pnpm test:e2e:build`, and the unit tests
 and the browser tests run in parts at the same time, the latter with that build and

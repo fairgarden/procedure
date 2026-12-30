@@ -31,6 +31,15 @@ export const href = (path: string, place: Place): string =>
 export const idHref = (issuer: string, path: string, locale: string | undefined): string =>
   indicators.isLocale(locale) && locale !== indicators.defaultLocale ? `${issuer}/${locale}${path}` : `${issuer}${path}`
 
+/** What a page was asked for with, as Next has it. */
+export type Query = Record<string, string | string[] | undefined>
+
+/** A page as somebody came to it, for them to come back to that very one. */
+export const withQuery = (page: string, query: Query): string => {
+  const pairs = Object.entries(query).flatMap(([name, value]) => [value ?? []].flat().map((one) => [name, one]))
+  return pairs.length > 0 ? `${page}?${new URLSearchParams(pairs)}` : page
+}
+
 /** To a route handler, which is the same for every locale: never `Link`, which would fetch it. */
 export const signInHref = (place: Place, returnTo: string, consent = false): string =>
   href(`/auth/login?${new URLSearchParams({ returnTo, ...(consent ? { consent: '' } : {}) })}`, place)

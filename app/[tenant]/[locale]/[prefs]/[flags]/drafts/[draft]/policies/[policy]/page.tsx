@@ -54,6 +54,7 @@ import { PolicyText } from '@fairgarden/procedure/lib/ui/PolicyText'
 import { DuesWhole, Problems } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Problems'
 import { Reads } from '@fairgarden/procedure/lib/ui/Reads'
 import { Rego } from '@fairgarden/procedure/lib/ui/Rego'
+import { YearByMonth } from '@fairgarden/procedure/lib/ui/YearByMonth'
 
 type Props = { params: Promise<DraftParams & { policy: string }>; searchParams: Promise<{ from?: string }> }
 
@@ -153,7 +154,7 @@ const tried = (policy: DecidingPolicy, organization: Organization): Promise<Tria
  */
 export default async function PolicyEditorPage({ params, searchParams }: Props) {
   const { policy: id } = await params
-  const { site, place, draft, handbook } = await editorOf(params, `/policies/${encodeURIComponent(id)}`)
+  const { site, place, draft, handbook } = await editorOf({ params, searchParams }, `/policies/${encodeURIComponent(id)}`)
   if (!Object.hasOwn(handbook.policies, id)) notFound()
   const policy = handbook.policies[id]
   const { organization } = handbook
@@ -166,7 +167,7 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
   // It takes all of the year's dues, though they can be paid in parts, and it is the group's own: that one thing can be changed, on a page of its own.
   const whole = wholeOnlyThough(handbook)
   const counts = whole?.own && whole.standing.id === id ? whole : undefined
-  // Where it is has a place of its own on this page, and so has that.
+  // Where it is has a place of its own on this page, and so has that. What does not go with the rest of the documents is said in the year, at its month.
   const problems = problemsIn(handbook).filter(
     ({ about, code }) => about.kind === 'policy' && about.id === id && code !== 'belongs-in-bylaws' && code !== 'belongs-in-pnp' && !(counts && (code === 'dues-whole-to-vote' || code === 'dues-whole-to-stand'))
   )
@@ -213,6 +214,7 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
       <Page trail={trailOf(draft)} title={policy.title}>
         <RepositoryAlert handbook={handbook} />
         <PolicyText policy={policy} currency={currency} />
+        <YearByMonth handbook={handbook} policy={policy} />
         <InTheApps handbook={handbook} id={id} locale={place.locale} />
         <InNumbers policy={policy} />
         <Rego open={<Locale.ReadRego />} close={<Locale.HideRego />} label={await Locale.RegoOf.text({ title: policy.title })}>
@@ -230,6 +232,7 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
           <LocaleDrafts.HeldNote />
         </Alert>
         <PolicyText policy={policy} currency={currency} />
+        <YearByMonth handbook={handbook} policy={policy} />
         <InTheApps handbook={handbook} id={id} locale={place.locale} />
         <InNumbers policy={policy} />
         <Rego open={<Locale.ReadRego />} close={<Locale.HideRego />} label={await Locale.RegoOf.text({ title: policy.title })}>
@@ -395,6 +398,7 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
       {simple ? (
         <>
           <PolicyText policy={policy} currency={currency} />
+          <YearByMonth handbook={handbook} policy={policy} answers={asked && `/drafts/${draft.id}/${asked}`} />
           <InTheApps handbook={handbook} id={id} locale={place.locale} advised />
           <InNumbers policy={policy} />
           {problems.length > 0 ? <Problems problems={problems} handbook={handbook} /> : null}
@@ -423,6 +427,7 @@ export default async function PolicyEditorPage({ params, searchParams }: Props) 
                 <PolicyText policy={policy} currency={currency} />
                 {simple ? null : (
                   <>
+                    <YearByMonth handbook={handbook} policy={policy} answers={asked && `/drafts/${draft.id}/${asked}`} />
                     <InTheApps handbook={handbook} id={id} locale={place.locale} advised />
                     <InNumbers policy={policy} />
                     {problems.length > 0 ? <Problems problems={problems} handbook={handbook} /> : null}

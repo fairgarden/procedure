@@ -5,7 +5,7 @@ import { followedBy, type FollowedOrganization } from './parents.ts'
 import type { Session } from './session.ts'
 import type { Standing } from './people.ts'
 import type { Site } from './site.ts'
-import { readerOf } from './viewer.ts'
+import { readerOf, type Asked } from './viewer.ts'
 
 /** One of those this one follows, by its id; or by the name its policies go by, which is all that the other services know it by, and link by. */
 export const findFollowed = (organizations: readonly FollowedOrganization[], id: string): FollowedOrganization | undefined =>
@@ -13,11 +13,11 @@ export const findFollowed = (organizations: readonly FollowedOrganization[], id:
 
 /** The documents of an organization that this one follows, as a page of them is asked for. Not found, for one it does not. */
 export const followedOf = async (
-  params: Promise<{ tenant: string; locale: string; parent: string }>,
+  asked: Asked<{ parent: string }>,
   page: string
 ): Promise<{ site: Site; place: Place; session: Session; standing: Standing; parent: FollowedOrganization; from: string }> => {
-  const { parent: id } = await params
-  const { site, place, session, standing } = await readerOf(params, `/parents/${encodeURIComponent(id)}${page}`)
+  const { parent: id } = await asked.params
+  const { site, place, session, standing } = await readerOf(asked, `/parents/${encodeURIComponent(id)}${page}`)
   const { organizations } = await followedBy(site)
   const parent = findFollowed(organizations, id) ?? notFound()
   return { site, place, session, standing, parent, from: `/parents/${parent.id}` }

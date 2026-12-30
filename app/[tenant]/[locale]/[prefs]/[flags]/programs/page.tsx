@@ -23,8 +23,8 @@ const heldIn = (handbook: Handbook, policies: readonly string[]): string | undef
 }
 
 /** What the group puts on for people: what others know it by, more often than by its committees. */
-export default async function ProgramsPage({ params }: PageProps) {
-  const { site, standing } = await readerOf(params, '/programs')
+export default async function ProgramsPage({ params, searchParams }: PageProps) {
+  const { site, standing } = await readerOf({ params, searchParams }, '/programs')
   const { handbook } = await inForce(site.tenant)
   const programs = programsIn(handbook)
   return (

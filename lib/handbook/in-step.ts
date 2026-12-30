@@ -1,4 +1,4 @@
-import { AMENDING, changesSaidBy, sameChanges } from './amending.ts'
+import { AMENDING, changesSaidBy, numbersIn, sameChanges } from './amending.ts'
 import { inTheirWords } from './bodies.ts'
 import { factsIn } from './conditions.ts'
 import { canonical } from './files.ts'
@@ -30,7 +30,7 @@ export const stepOf = (handbook: Pick<Handbook, 'bylaws' | 'policies'>): Step =>
 /** What the template writes from some numbers, in this group's words. */
 const written = (handbook: Handbook, changes: BylawsChanges): PermissionPolicy => inTheirWords(handbook, changingTheBylaws(changes))
 
-const NUMBERED = new Set(['notice', 'votes', 'quorum', 'consent'])
+const NUMBERED = new Set(['notice', 'votes', 'quorum', 'consent', 'as-sent'])
 const WORDS = ['title', 'purpose', 'notes', 'subject', 'action'] as const
 const FACT_WORDS = ['label', 'negative', 'help', 'unit'] as const
 
@@ -56,7 +56,9 @@ const theirWords = <T extends object>(fresh: T, mine: T | undefined, old: T | un
  * wrote, for the checks to try on the new numbers.
  */
 const rewritten = (handbook: Handbook, said: PermissionPolicy, was: BylawsChanges): PermissionPolicy => {
-  const [old, now] = [written(handbook, was), written(handbook, handbook.bylaws.changes)]
+  // Whether its words can be changed at the meeting is said by the rule alone where nobody was asked: it says so still.
+  const saying = (changes: BylawsChanges): BylawsChanges => ({ ...changes, atMeeting: changes.atMeeting ?? numbersIn(said)?.atMeeting })
+  const [old, now] = [written(handbook, saying(was)), written(handbook, saying(handbook.bylaws.changes))]
   const words = Object.fromEntries(WORDS.map((key) => [key, reworded(said[key], old[key]) ? said[key] : now[key]]))
   // The same for each part of it, by its id: a reason, what a fact is called, what an example is called.
   const byId = <T extends { id: string }>(things: readonly T[], id: string) => things.find((thing) => thing.id === id)
@@ -94,11 +96,14 @@ export const ruleAsBylaws = (handbook: Handbook): void => {
   handbook.policies[AMENDING] = said.kind === 'permission' && was ? rewritten(handbook, said, was) : written(handbook, handbook.bylaws.changes)
 }
 
+/** The numbers a rule says, with an answer about the meeting itself only where there was one: nobody has given one by leaving a sentence in it. */
+const asAsked = ({ atMeeting = undefined, ...now }: BylawsChanges, was: BylawsChanges): BylawsChanges => (was.atMeeting === undefined ? now : { ...now, atMeeting: atMeeting ?? was.atMeeting })
+
 /** Changes `handbook`: the numbers kept with the bylaws are what the rule says, where they can be read from it. */
 export const bylawsAsRule = (handbook: Handbook): void => {
   if (held(handbook)) return
   const said = changesSaidBy(saidIn(handbook))
-  if (said) handbook.bylaws.changes = said
+  if (said) handbook.bylaws.changes = asAsked(said, handbook.bylaws.changes)
 }
 
 /** Changes `handbook`: the one of the two that was not changed since `before` says what the other does now. */
@@ -114,6 +119,6 @@ export const keepInStep = (handbook: Handbook, before: Step): void => {
     handbook.policies[AMENDING] = rewritten(handbook, said, before.changes)
   } else if (ruleChanged && !numbersChanged) {
     const now = changesSaidBy(said)
-    if (now && !sameChanges(now, changes)) handbook.bylaws.changes = now
+    if (now && !sameChanges(now, changes)) handbook.bylaws.changes = asAsked(now, changes)
   }
 }

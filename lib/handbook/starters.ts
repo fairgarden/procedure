@@ -1,19 +1,20 @@
 import { carryOver } from './additions.ts'
 import { asInLibrary, inTheirWords } from './bodies.ts'
 import { adoptedAs, addChapter, placePolicy } from '../forms/outline.ts'
-import { articleFor } from './articles.ts'
+import { articleFor, titleOfLeads } from './articles.ts'
 import { pathOf } from './files.ts'
 import { holderOf } from './inherit.ts'
 import { inRepository, isFixed } from './repository.ts'
 import { digestOfThing, noteWritten } from './written.ts'
 import { releaseOfStarter } from './releases.ts'
 import { STARTERS } from './library/index.ts'
-import { readAnswers, remember, saidFor, usualAnswers, type Answers, type Question } from './questions.ts'
+import { readAnswers, remember, saidFor, usualAnswers, type Answers, type Question, type Lacking } from './questions.ts'
 import { keepSteps, stepsBefore } from './steps.ts'
 import { decides, idFrom, type Chapter, type Handbook, type Id, type Policy, type Procedure, type Readers, type Said, type Section, type Source, type Topic } from './model.ts'
 import { committeeNamed } from './committee-names.ts'
 import { homesOf, wordsAt } from './placement.ts'
 import { readersOfStandard } from './readers.ts'
+import { scheduleOf } from './routines.ts'
 import { STANDARDS, standardsIn } from './standards.ts'
 import { knowUsual, knowWriter } from './usual.ts'
 
@@ -33,6 +34,8 @@ export interface Written {
   bylaws?: { article: string; sections: Section[] }
   /** The chapter is the members' to adopt, at a meeting, rather than the board's or a committee's: as a budget. */
   adoptedBy?: Chapter['adoptedBy']
+  /** The chapter is one that whoever leads changes by itself: see `titleOfLeads`. */
+  ofLead?: true
   /** The chapter is a program: see `programs.ts`. */
   program?: {
     /** What it is called, which is the chapter's title. */
@@ -45,7 +48,7 @@ export interface Written {
 }
 
 /** What a group has said already, for what is written to agree with. */
-export type Known = Pick<Handbook, 'policies' | 'answers'> & Partial<Pick<Handbook, 'bylaws' | 'procedures' | 'written'>>
+export type Known = Pick<Handbook, 'policies' | 'answers'> & Partial<Pick<Handbook, 'bylaws' | 'pnp' | 'procedures' | 'written' | 'organization' | 'committees' | 'positions' | 'origins'>>
 
 /**
  * What other groups have written, to start from: a procedure and the policies
@@ -75,8 +78,8 @@ export interface Starter extends Written {
   reads?(handbook: Handbook): Said
   /** By a question with things to tick: what the group has of its own besides, which the question cannot say, and which stays however it is answered. */
   has?(handbook: Handbook): Readonly<Record<Id, readonly string[]>>
-  /** Whether its answers say too little to write anything from, as that nobody can pay in any way: then they are asked for again. */
-  lacks?(answers: Answers, handbook: Handbook): boolean
+  /** Whether its answers say too little to write anything from, as that nobody can pay in any way; or where in a list something is missing. Then they are asked for again. */
+  lacks?(answers: Answers, handbook: Handbook): boolean | Lacking[]
   /** Changes `handbook`, once it is written there: what the group has that says the same thing, and says it no more. */
   settles?(handbook: Handbook): void
   /** Policies another one writes too. What a group has already stays as it is. */
@@ -193,8 +196,15 @@ export const takenOver = (handbook: Handbook, written: Written, overwrites: (id:
     const named = { ...policy, id: theirs.id, title: theirs.title, ...(theirs.purpose ? { purpose: theirs.purpose } : {}), ...(standard ? { standard } : {}) } as Policy
     return decides(named) ? ({ ...named, facts: named.facts.map((fact) => (fact.type === 'yes-no' && fact.policy ? { ...fact, policy: to(fact.policy) } : fact)) } as Policy) : named
   })
-  const procedures = written.procedures.map((procedure) => ({
+  // One that says how something in a policy is done says it of the group's own, where that has such a thing in it.
+  const carrying = ({ carriesOut }: Procedure): Pick<Procedure, 'carriesOut'> => {
+    if (!carriesOut || to(carriesOut.policy) === carriesOut.policy) return carriesOut ? { carriesOut } : {}
+    const there = { policy: to(carriesOut.policy), term: carriesOut.term }
+    return renamed.has(carriesOut.policy) || scheduleOf(handbook, { carriesOut: there }) ? { carriesOut: { ...carriesOut, ...there } } : {}
+  }
+  const procedures = written.procedures.map(({ carriesOut, ...procedure }) => ({
     ...procedure,
+    ...carrying({ ...procedure, carriesOut }),
     steps: procedure.steps.map((step) => ({ ...step, policies: step.policies.map((used) => ({ ...used, policy: to(used.policy) })) })),
   }))
   // The group's own is in its place already, so a section of the template's for it is not written.
@@ -391,7 +401,7 @@ export const put = (
   for (const procedure of wanted) handbook.procedures[procedure.id] = procedure
   if (from) noteWritten(handbook, from.by, from.of, { policies, procedures })
   const unplaced = wanted.filter(({ id }) => !handbook.pnp.chapters.some((chapter) => chapter.procedures.includes(id)))
-  const name = written.program?.title ?? title ?? named
+  const name = written.program?.title ?? (written.ofLead ? titleOfLeads(handbook, title ?? named) : (title ?? named))
   const its = new Set([...policies, ...procedures].map(({ id }) => id))
   const { chapters } = handbook.pnp
   const called = chapters.find((candidate) => candidate.title === name && !isFixed(handbook, { kind: 'chapters', id: candidate.id }))

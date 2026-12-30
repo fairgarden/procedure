@@ -62,6 +62,8 @@ const confirm = async (page: Page, name: string, yes = name) => {
 const pick = async (page: Page, label: string, option: string, nth = 0) => {
   await page.getByRole('combobox', { name: label, exact: true }).nth(nth).click()
   await page.getByRole('option', { name: option, exact: true }).click()
+  // A list that is still closing has the same options as the next one.
+  await expect(page.getByRole('listbox')).toHaveCount(0)
   await settled(page)
 }
 
@@ -222,7 +224,7 @@ test('a charity its board runs has a board’s bylaws, the list a group like it 
   await expect(page.getByRole('heading', { name: 'Our first bylaws', level: 1, exact: true })).toBeVisible()
   const at = new URL(page.url()).pathname
   await page.goto(`${at}/bylaws`)
-  await expect(page.getByText('The directors meet on the first Tuesday of every month, from 6:30 pm to 7:30 pm').first()).toBeVisible()
+  await expect(page.getByText('The directors meet on the first Tuesday of every month, from 6:30 p.m. to 7:30 p.m.').first()).toBeVisible()
   await expect(page.getByText('members of our community never go hungry').first()).toBeVisible()
 
   // Its list has who it helps, and nobody's plot; the rest can be found, and what it goes by changed.
@@ -660,7 +662,8 @@ test('an advisor reads what members read and starts drafts, until what they are 
 
   expect((await request.post(`${MOCK_ID}/members/test/changed`, { data: 'ada-1@example.com', headers: { 'content-type': 'text/plain' } })).status()).toBe(200)
   await ada.goto('/')
-  await expect(ada.getByRole('link', { name: 'Sign In' })).toBeVisible()
+  await expect(ada.getByRole('heading', { name: "You're not signed in", level: 1 })).toBeVisible()
+  await expect(ada.getByText('You were signed out while you were signing in.')).toBeVisible()
   await kim.reload()
   await expect(kim.getByRole('heading', { name: 'Advisors', exact: true })).toHaveCount(0)
 })
@@ -1591,7 +1594,10 @@ test('a draft’s page has a part for all that it changes, and where a reviewer 
   await part(sam, 'Changes')
   await expect(sam.getByRole('heading', { name: 'Who may borrow a power tool Removed' })).toBeVisible()
   await expect(sam.getByRole('link', { name: 'Settings', exact: true })).toHaveCount(0)
+  // Nothing is left to do to the draft itself either: that page says so, and where the draft is.
   await sam.goto(`${new URL(sam.url()).pathname}/settings`)
+  await expect(sam.getByText('There is nothing left to do here with this draft.')).toBeVisible()
+  await sam.getByRole('main').getByRole('button', { name: 'Go to the Draft' }).or(sam.getByRole('main').getByRole('link', { name: 'Go to the Draft' })).click()
   await expect(sam.getByText('This was adopted')).toBeVisible()
 })
 
@@ -1790,8 +1796,11 @@ for (const { width, height, number, words } of [
     expect(await marked(sam, '#changes')).toContain(words)
     const many = lent(sam, number).getByRole('link', { name: 'One comment' })
     await expect(many).toBeVisible()
-    // Nor has the page moved for there being one.
-    expect(await paragraphs(sam)).toEqual(before)
+    // Nor has the page moved for there being one: but how many there are has the second line of a paragraph, and one of a single line gets another for it.
+    const down = (await paragraphs(sam)).map((at, index) => at - before[index])
+    const [own, line] = await lent(sam, number).evaluate((it) => [[...document.querySelectorAll('#changes [id^=line-]')].indexOf(it), parseFloat(getComputedStyle(it.querySelector('p')!).lineHeight)])
+    expect(new Set(down.slice(0, own + 1))).toEqual(new Set([0]))
+    expect(Math.max(...down)).toBeLessThanOrEqual(width < 768 ? 0 : Math.ceil(line))
 
     // Escape closes it, and they are back beside the line; and pressing the words opens it again, as does how many there are.
     await sam.keyboard.press('Escape')
@@ -3245,7 +3254,7 @@ test('members can pay the dues in parts, as the form asks, and a rule that wants
   await expect(way('season')).toBeChecked()
   await expect(way('monthly')).not.toBeChecked()
   await expect(off.getByLabel('Once a year: in which month?')).toHaveValue('May')
-  await expect(off.locator('[name="answers.season-to"]')).toHaveValue('september')
+  await expect(off.locator('select[name="answers.season-to"]')).toHaveValue('september')
   await expect(off.getByLabel('What is one part, over the season?')).toHaveValue('12')
   await expect(off.getByText('6 parts of $12 are $72; the year is $20.')).toBeVisible()
   // With nothing ticked it is refused as well.

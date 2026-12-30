@@ -1,6 +1,6 @@
-import { capitalize, days, months, options, orAlways, permission, phrase, type Part } from '../basics/write.ts'
+import { capitalize, days, MONTH_NAMES, months, options, orAlways, permission, phrase, type Part } from '../basics/write.ts'
 import { listInEnglish } from '../english.ts'
-import { idFrom, type ChoicePolicy } from '../model.ts'
+import { idFrom, type ChoicePolicy, type Month } from '../model.ts'
 import type { Starter } from '../starters.ts'
 import { CORRECTIONS, LIST_READERS, LOCKS } from '../known-answers.ts'
 import { COUNTS, EVERYBODY_ELSE, tagsSaid, WHICH_COUNTS } from '../name-tags.ts'
@@ -8,7 +8,8 @@ import { TAG_COLORS, TAG_GROUNDS, type TagColor } from '../tag-colors.ts'
 import { asked } from './asked.ts'
 import { all, among, amount, answer, atLeast, atMost, choice, count, duration, holds, yesNo } from './helpers.ts'
 import { enoughOf, must, mustNot, noMoreThan, procedure, step } from './rule.ts'
-import { numberOf, oneOf, routine, words } from './terms.ts'
+import { monthsOf, numberOf, oneOf, routine, words } from './terms.ts'
+import { asItIs, COMING_BEFORE, comingUp, lackingIn } from './the-year.ts'
 
 /**
  * Looking after what a group is trusted with: money given for something,
@@ -265,6 +266,40 @@ const RESERVE: Starter = asked({
           ],
           { id: 'the-boiler', title: 'A boiler that died in January' }
         ),
+      ],
+    }
+  },
+})
+
+// What a sponsor asks of those whose money it holds: `report-dates.ts` reads it for them.
+const SPONSORED_REPORTS: Starter = asked({
+  id: 'reports-from-those-we-sponsor',
+  stage: 'running',
+  title: 'Reports from those we sponsor',
+  description: 'The months in which each organization that the group sponsors reports on its money, and by when. When one of them writes down its own year, that starts from these months.',
+  topic: 'money',
+  chapter: 'Money',
+  questions: [
+    { id: 'months', kind: 'several', label: 'When are their reports due?', note: 'Each month in which the group wants one from everybody it sponsors.', options: options(MONTH_NAMES), value: ['january', 'april', 'july', 'october'] },
+    { id: 'due', kind: 'text', label: 'By which day?', note: 'In words, as “the last day of the month”, or “April 30 and October 31”.', value: 'the last day of the month' },
+  ],
+  lacks: (answers) => answers.several('months').length === 0,
+  fill(answers) {
+    const due = answers.several('months') as Month[]
+    if (due.length === 0) return { procedures: [], policies: [] }
+    return {
+      procedures: [],
+      policies: [
+        {
+          id: 'when-reports-are-due',
+          title: 'When reports are due',
+          topic: 'money',
+          kind: 'statement',
+          bindsFollowers: true,
+          purpose: 'So whoever keeps the books of an organization that the group sponsors knows the dates before the year starts, and can bring each report to a meeting in time.',
+          text: 'Each organization that the group sponsors sends it a report on its money {months}, by {due}: what came in, what went out, and what there is.',
+          terms: [monthsOf('months', 'The months in which a report is due', due), words('due', 'By which day', phrase(answers.text('due')).replace(/^by /i, ''))],
+        },
       ],
     }
   },
@@ -1047,6 +1082,7 @@ const COMING_ROUND: Starter = asked({
       columns: [
         { id: 'what', label: 'What' },
         { id: 'often', label: 'How often', options: options({ week: 'Every week', 'two-weeks': 'Every two weeks', month: 'Every month', quarter: 'Every three months', 'half-year': 'Every six months', year: 'Every year' }) },
+        ...COMING_BEFORE,
         { id: 'how', label: 'Where, and how' },
       ],
       value: COMES_ROUND,
@@ -1054,6 +1090,7 @@ const COMING_ROUND: Starter = asked({
     },
     { id: 'who', kind: 'text', who: true, label: 'Who sees that each is done?', note: 'They do it, or ask somebody to.', value: 'the secretary' },
   ],
+  lacks: (answers, handbook) => lackingIn(handbook, 'work', answers.rows('work')),
   fill(answers, handbook) {
     const who = phrase(answers.text('who'))
     const rows = answers.rows('work')
@@ -1061,10 +1098,14 @@ const COMING_ROUND: Starter = asked({
     const taken: string[] = Object.values(handbook.procedures ?? {}).flatMap(({ id, carriesOut }) => (carriesOut?.policy === 'what-comes-round-again' ? [] : [id]))
     // Nothing that comes round is nothing to write down.
     if (rows.length === 0) return { procedures: [], policies: [] }
-    const work = rows.map(({ what, often, how }) => {
+    const work = rows.map((row) => {
+      const { what, often, how } = row
       const id = idFrom(what, taken, 'work')
       taken.push(id)
-      return { id, what: phrase(what), how: how?.trim() || undefined, schedule: OFTEN[often as keyof typeof OFTEN] }
+      const title = capitalize(phrase(what))
+      const { schedule, agenda, words } =
+        (answers.isUntouched?.('work') && asItIs(handbook, 'what-comes-round-again', { id, title, committee: row.committee, taken })) || comingUp(handbook, { id, title, often, schedule: OFTEN[often as keyof typeof OFTEN], row, who, taken })
+      return { id, what: phrase(what), how: how?.trim() || undefined, schedule, agenda, words }
     })
     return { procedures: work.map(({ id, what, how }) => ({
         id,
@@ -1083,12 +1124,12 @@ const COMING_ROUND: Starter = asked({
           topic: 'records',
           kind: 'statement',
           purpose: 'So it does not hang on one person remembering, and nothing is found out from a letter that says it is late.',
-          text: `Each of these is done as often as it says, and ${who} sees that it is:\n${work.map(({ id, what }) => `- ${capitalize(what)}: {${id}}`).join('\n')}`,
-          terms: work.map(({ id, what, schedule }) => routine(id, capitalize(what), { ...schedule }, who)),
+          text: `Each of these is done as often as it says, and ${who} sees that it is:\n${work.map(({ id, what, words }) => `- ${capitalize(what)}: {${id}}${words}`).join('\n')}`,
+          terms: work.map(({ id, what, schedule, agenda }) => routine(id, capitalize(what), schedule, who, agenda)),
         },
       ],
     }
   },
 })
 
-export const STEWARDSHIP_STARTERS: readonly Starter[] = [COMING_ROUND, FUNDRAISER, CARD, AI, RESTRICTED, GIVERS, CONTRACTS, BUYING, RESERVE, PRIVACY, SITE_ACCOUNTS, CHECKING, NAME_TAGS, ACCOUNTS, SHOWING, NAME, CALLED_OFF, LOOKING_OVER, BOARD_SERVICE]
+export const STEWARDSHIP_STARTERS: readonly Starter[] = [COMING_ROUND, FUNDRAISER, CARD, AI, RESTRICTED, GIVERS, CONTRACTS, BUYING, RESERVE, SPONSORED_REPORTS, PRIVACY, SITE_ACCOUNTS, CHECKING, NAME_TAGS, ACCOUNTS, SHOWING, NAME, CALLED_OFF, LOOKING_OVER, BOARD_SERVICE]

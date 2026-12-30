@@ -29,6 +29,11 @@ export const readTree = async (executor: Executor, tenant: string, tree: Tree): 
   read.delete(key)
   read.set(key, known ?? JSON.stringify(handbook))
   if (read.size > MOST_READ) read.delete(read.keys().next().value!)
+  return asReadHere(tenant, handbook)
+}
+
+/** What the documents don’t say themselves of the repository: whether a draft here can change what is kept there, and whether anybody can read it. */
+export const asReadHere = async (tenant: string, handbook: Handbook): Promise<Handbook> => {
   if (handbook.repository) {
     if (canPropose()) handbook.repository.changeable = true
     const built = await builtDocuments()
@@ -141,6 +146,8 @@ export const writeCommit = async (
   const [commit] = await executor
     .insert(commits)
     .values({ tenant, id, ...said, contributors, group, createdAt })
+    // The same words from the same version, by the same author at the same moment: that is one version, whoever keeps it twice.
+    .onConflictDoUpdate({ target: [commits.tenant, commits.id], set: { id } })
     .returning()
   return commit
 }

@@ -18,7 +18,7 @@ export const WHO_KEEPS_IT: Extract<Question, { kind: 'text' }> = {
   who: true,
   some: true,
   saidBy: DUES_KEPT,
-  held: 'Treasurer',
+  held: ['Treasurer'],
   label: 'Who keeps the record of who has paid?',
   note: 'They see what everybody has paid, and each member sees their own. An officer always can as well.',
   value: 'the treasurer',

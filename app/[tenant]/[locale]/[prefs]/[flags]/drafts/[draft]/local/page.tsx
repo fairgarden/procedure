@@ -12,14 +12,15 @@ import { isFixed } from '@fairgarden/procedure/lib/handbook/repository'
 import { STARTERS } from '@fairgarden/procedure/lib/handbook/starters'
 import { Item, Items } from '@fairgarden/procedure/lib/ui/Items'
 import { Note, Page } from '@fairgarden/procedure/lib/ui/Page'
+import type { PageProps } from '@fairgarden/procedure/lib/viewer'
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: await LocaleDrafts.Local.text() }
 }
 
 /** The checklist an organization gives the groups that follow it. */
-export default async function LocalPage({ params }: { params: Promise<DraftParams> }) {
-  const { place, draft, handbook } = await editorOf(params, '/local')
+export default async function LocalPage({ params, searchParams }: PageProps<DraftParams>) {
+  const { place, draft, handbook } = await editorOf({ params, searchParams }, '/local')
   // Its own rules first, since those are what it knows; a parent's are not its to pass on.
   const own = (['procedures', 'policies'] as const).flatMap((kind) =>
     Object.values(handbook[kind])

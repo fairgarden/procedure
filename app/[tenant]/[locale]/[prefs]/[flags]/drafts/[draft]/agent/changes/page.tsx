@@ -17,6 +17,7 @@ import { Folded } from '@fairgarden/procedure/lib/ui/Folds'
 import { Page, Stack } from '@fairgarden/procedure/lib/ui/Page'
 import { Prose } from '@fairgarden/procedure/lib/ui/PolicyText'
 import styles from '@fairgarden/procedure/lib/ui/editor.module.css'
+import type { PageProps } from '@fairgarden/procedure/lib/viewer'
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: await LocaleDrafts.AgentChanges.text() }
@@ -27,8 +28,8 @@ export async function generateMetadata(): Promise<Metadata> {
  * in it yet. Somebody looks it over, as they would what anybody else wrote for
  * them, and puts it in or does not.
  */
-export default async function AgentChangesPage({ params }: { params: Promise<DraftParams> }) {
-  const { place, standing, draft } = await draftOf(params, '/agent/changes', { editing: true })
+export default async function AgentChangesPage({ params, searchParams }: PageProps<DraftParams>) {
+  const { place, standing, draft } = await draftOf({ params, searchParams }, '/agent/changes', { editing: true })
   const found = await replyFor(draft, standing.sub)
   if (!found) redirect(href(`/drafts/${draft.id}/agent`, place))
   const { reply, before, after, state, report, bare, findings, over } = found

@@ -10,5 +10,22 @@ export const dayOf = ({ timeZone = 'UTC' }: Pick<Organization, 'timeZone'>, valu
   return `${part('year')}-${part('month')}-${part('day')}`
 }
 
+/** The moment a day begins there. */
+export const beginningOf = (organization: Pick<Organization, 'timeZone'>, day: string): Date => {
+  const MINUTE = 60_000
+  const midnight = Date.parse(`${day}T00:00:00Z`)
+  // No calendar is further from this one than that. The clocks can be put back or forward that night, so it is looked for.
+  let [before, on] = [midnight - 15 * 60 * MINUTE, midnight + 13 * 60 * MINUTE]
+  while (on - before > MINUTE) {
+    const between = Math.floor((before + on) / 2 / MINUTE) * MINUTE
+    if (dayOf(organization, new Date(between)) >= day) on = between
+    else before = between
+  }
+  return new Date(on)
+}
+
+/** The day after another: `2027-01-01` after `2026-12-31`. */
+export const dayAfter = (day: string): string => new Date(Date.parse(`${day}T00:00:00Z`) + 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+
 /** The same day last year, there: the longest ago that something can be so of what is before the members now. */
 export const aYearAgo = (organization: Pick<Organization, 'timeZone'>, now = new Date()): string => dayOf(organization, new Date(now.getTime() - 366 * 24 * 60 * 60 * 1000))

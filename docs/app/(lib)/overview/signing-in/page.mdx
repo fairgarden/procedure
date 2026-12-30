@@ -8,6 +8,49 @@ DPoP. The members docs say more of each; the code is the same.
 It asks for `openid email profile`, and `membership` where the id service
 offers it, which is how it knows [the membership](/overview/groups#the-membership).
 
+## Straight to the id service
+
+There is no sign-in page here. Every page is for somebody, so whoever is not signed in and
+opens one is sent to the id service at once, and comes back to that page, with whatever was
+in its address. That begins only as somebody opens a page. A script, a page the browser
+fetches ahead, a form and the API never begin one.
+
+What says nothing of an organization's documents is open to all, as it is to other services:
+the keys at `/auth/jwks`, what the API has at `/api/v1alpha1` and `/api/openapi/v3`, and that
+there is nothing at an address.
+
+| Address | What it does |
+| --- | --- |
+| `/auth/login?returnTo=` | Sends the browser to sign in for a page. A form that was sent here without JavaScript is told that nothing came of it |
+| `/auth/callback` | Takes it back, and goes on to the page |
+| `/auth/outside?returnTo=` | Keeps the page somebody came for who is no member, and tells them so |
+| `/auth/logout` | Ends the session here, and goes on to the id service, which ends the rest and is where they stay |
+
+Each tab has its own sign-in under way, in a cookie of its own for ten minutes, five at most.
+Which page it is for is in the `state` that comes back, so a tab whose cookie is gone still
+goes to its page where somebody is signed in by then.
+
+## When it did not work
+
+Only then is there a page of this service's: the front page, with `?error=` in its address. It
+says what happened, has a button to try again for the page they were after, and sends nobody
+on by itself.
+
+| `error` | What happened |
+| --- | --- |
+| `access_denied` | They cancelled |
+| `expired` | It took longer than ten minutes |
+| `not_kept` | They came back signed in, and their browser kept no session |
+| `ended_meanwhile` | The session was over as it began |
+| `unreachable` | The id service did not answer, or not within ten seconds |
+| `signed_out` | They sent a form once their session was over, and nothing was changed |
+| `signed_out_here` | They signed out, and the id service could not be reached to do the same |
+| `sign_in_failed` | Anything else: the log says what |
+
+Without `not_kept` a browser that keeps no cookies would go back and forth for ever. So a
+sign-in that worked leaves a cookie for a minute that says so, and whoever is here again by
+then with no session is told, and not sent.
+
 ## Enrolling it
 
 Mounted beside the id service in a monolith, it is enrolled by itself
@@ -38,10 +81,10 @@ own, the token's `sid` and `iat`, and the moment it began. Whether it is over, w
 someone may do and what they are called is looked up each time, in one query, and never
 taken from the cookie alone.
 
-There are two more cookies like it: a sign-in on its way, and the page somebody came for who
-was not let in.
-Which of the three one is, is sealed into it as its `typ`. One sent under the name of
-another is taken for nothing.
+There are two more kinds of cookie like it: a sign-in on its way, one for each tab, and the
+page somebody came for who was not let in. Which of the three one is, is sealed into it as its
+`typ`. One sent under the name of another is taken for nothing. The cookie that says somebody
+came back a moment ago is not sealed, and says nothing else.
 
 ## What ends a session
 
@@ -70,11 +113,12 @@ and nobody is sent to sign in either: every page says that something is wrong, a
 answers with a `Status` of 503.
 
 Signing out ends the session here first, and then goes on to the id service to end the one
-there. Where that cannot be reached, they are out of this service alone, and on its front page.
+there, which is where they stay. Where that cannot be reached, they are out of this service
+alone, and its front page says so.
 
 Somebody whose session ends while they are typing keeps the page and what is on it. It is saved
 once they have signed in again in another tab, which the form tells them. Without JavaScript
-it is lost: the browser is sent to sign in instead.
+it is lost: they are told that nothing was changed, and the way back in leads to that page.
 
 A session of the release before has no `typ`, `jti`, `sid` or `iat`. It is known by its ID
 token, and goes on until it ends, or everything of that person's does.
@@ -110,8 +154,9 @@ changes it.
 
 An event can be late, or come while somebody is signing in. So each of the three is kept with
 when it was last told, and an older word on one is not taken, be it an event's or an ID token's.
-A sign-in that is over before it begins starts no session, and says so on the front page. The
-page they came for is kept, and signing in again goes on to it.
+A sign-in that is over before it begins starts no session, and says so on
+[the page for that](#when-it-did-not-work). The page they came for is kept, and signing in
+again goes on to it.
 
 An event about somebody who was never here is taken as well: what it says is kept for 13 hours,
 for a session of theirs, and is gone after that unless they are let in.
@@ -142,6 +187,7 @@ The list is for sessions. Everything else that is a token here is over by itself
 | --- | --- | --- | --- |
 | A sign-in on its way, in a cookie | 10 minutes | coming back | Its code works once, and only with it |
 | The page somebody came for who was not let in, in a cookie | an hour | being let in, or signing out | It opens nothing |
+| That somebody came back a moment ago, in a cookie | a minute | being told so, or signing out | It only keeps them from being sent again |
 | An ID token | the exchange it comes from | the session it begins | It is only ever taken from the id service itself, for a code. After that it says who signs out |
 | A security event | 5 minutes | | Taken twice, it is the same as once |
 | A delivery, a request for a policy or for the documents, and an app's draft, each from another service | 5 minutes | the key it is signed with being gone | It says one thing to one service, which is as true twice |

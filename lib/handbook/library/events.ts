@@ -151,7 +151,7 @@ const USING_THE_SPACE: Starter = asked({
   id: 'a-room-or-a-space',
   stage: 'running',
   title: 'Booking a room or a space',
-  description: 'Who can use the group’s place for something of their own, how they ask, and how they leave it.',
+  description: 'Who can use the group’s place for something of their own, how they ask, and how they leave it. Who books a place for the group’s own meetings is asked with how a meeting is held.',
   topic: 'spaces',
   chapter: 'Keys and places',
   questions: [

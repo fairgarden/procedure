@@ -89,7 +89,7 @@ interface Placing {
 const writes = (handbook: Handbook, template: Template, /** What its questions were answered, whatever the documents say of that by now. */ asAnswered = false): { policies: Policy[]; procedures: Procedure[]; placing: Placing } | undefined => {
   const answered = template.said === undefined ? undefined : saidNow(handbook, template.said, questionsOf(template))
   // What the documents say otherwise by now, of what its questions can read, as its form would have it.
-  const read = 'starter' in template && !asAnswered ? template.starter.reads?.(handbook) : undefined
+  const read = asAnswered ? undefined : 'starter' in template ? template.starter.reads?.(handbook) : template.basic.reads?.(handbook)
   // In words that cannot be read: what it would write by what was answered before may not be so any more, and is not offered.
   if (Object.values(read ?? {}).includes('')) return undefined
   const said = answered && { ...answered, ...read }

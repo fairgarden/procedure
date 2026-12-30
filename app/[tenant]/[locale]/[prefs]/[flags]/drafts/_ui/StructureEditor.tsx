@@ -7,17 +7,20 @@ import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs
 import { LocaleDrafts as LocaleDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { boardName, hasBoard, hasExecutive } from '@fairgarden/procedure/lib/handbook/bodies'
-import { capitalize } from '@fairgarden/procedure/lib/handbook/english'
+import { capitalize, monthName, seasonInEnglish } from '@fairgarden/procedure/lib/handbook/english'
 import { votersOf } from '@fairgarden/procedure/lib/handbook/calling'
 import { headAsWas, headTitle, listOf, madeByOn } from '@fairgarden/procedure/lib/handbook/committee-names'
 import { headingTitles } from '@fairgarden/procedure/lib/handbook/headings'
 import { ON_LIST } from '@fairgarden/procedure/lib/handbook/limits'
-import type { Committee, Handbook, Position } from '@fairgarden/procedure/lib/handbook/model'
+import type { Clash } from '@fairgarden/procedure/lib/handbook/meeting-days'
+import { MONTHS, type Committee, type Handbook, type Position } from '@fairgarden/procedure/lib/handbook/model'
+import { isInASeason, LENGTHS, minutesFrom, OFTEN_PICKED, OFTENER_PICKED, PAIR_PICKED, seasonMet, WEEK_PICKED, WEEKDAYS, whenInEnglish } from '@fairgarden/procedure/lib/handbook/regular-days'
 import { isFixed } from '@fairgarden/procedure/lib/handbook/repository'
 import { EditorForm, IntentButton, RowControls, SaveButton, useAnswer } from '@fairgarden/procedure/lib/ui/EditorForm'
 import { ChecksField, RadioField, SelectField, TextField } from '@fairgarden/procedure/lib/ui/fields'
 import { Fold, Folded, Folds } from '@fairgarden/procedure/lib/ui/Folds'
 import { Note, Stack } from '@fairgarden/procedure/lib/ui/Page'
+import { wholeTimes } from '@fairgarden/procedure/lib/ui/whole-times'
 import styles from '@fairgarden/procedure/lib/ui/editor.module.css'
 import { Part } from './PolicyEditor'
 
@@ -31,17 +34,88 @@ const firstLine = (text: string | undefined) =>
     .map((line) => line.trim())
     .find(Boolean)
 
+const picked = (words: Readonly<Record<string, string>>) => Object.entries(words).map(([value, label]) => ({ value, label }))
+const [WEEKS_OF_IT, PAIRS_OF_IT, DAYS_OF_IT, OFTEN] = [WEEK_PICKED, PAIR_PICKED, WEEKDAYS, { ...OFTENER_PICKED, ...OFTEN_PICKED }].map(picked)
+const MONTHS_OF_IT = MONTHS.map((value) => ({ value, label: monthName(value) }))
+
+/** Whether a committee meets all year, or from one month to another. Months that were picked one by one, by hand, are neither, and are kept as they are until one of the two is picked. */
+function MeetsAllYear({ name, meets }: { name: string; meets: NonNullable<Committee['meets']> }) {
+  const [all, some] = [useText(LocaleDraft.CommitteeMeetsAllYear), useText(LocaleDraft.CommitteeMeetsSomeMonths)]
+  const season = seasonMet(meets)
+  const byHand = useText(LocaleDraft.CommitteeMeetsTheseMonths, { months: seasonInEnglish(meets.months ?? []).words })
+  const inSeason = isInASeason(meets.often)
+  const isByHand = Boolean(meets.months && !season)
+  if (!inSeason && !isByHand) return null
+  return (
+    <>
+      <SelectField
+        saves
+        name={`${name}.year`}
+        label={<LocaleDraft.CommitteeMeetsYear />}
+        items={[{ value: 'all', label: all }, ...(inSeason ? [{ value: 'some', label: some }] : []), ...(isByHand ? [{ value: 'by-hand', label: byHand }] : [])]}
+        defaultValue={isByHand ? 'by-hand' : season ? 'some' : 'all'}
+      />
+      {season ? (
+        // Of every second month, the last is the last of those, whichever was picked.
+        <div key={season.join(' ')} className={styles.columns}>
+          <SelectField name={`${name}.first-month`} label={<LocaleDraft.CommitteeMeetsFirstMonth />} items={MONTHS_OF_IT} defaultValue={season[0]} />
+          <SelectField name={`${name}.last-month`} label={<LocaleDraft.CommitteeMeetsLastMonth />} items={MONTHS_OF_IT} defaultValue={season[1]} />
+        </div>
+      ) : null}
+    </>
+  )
+}
+
+/** When a committee has its regular meeting: how often, and then the day, which starts from one that is free. A clash is one with the members' or the board's. */
+function Meets({ name, meets, clashes }: { name: string; meets: Committee['meets']; clashes: readonly Clash[] }) {
+  const [none, open] = [useText(LocaleDraft.CommitteeMeetsNone), useText(LocaleDraft.CommitteeMeetsOpen)]
+  const lasts = meets?.starts && meets.ends ? minutesFrom(meets.starts, meets.ends) : undefined
+  // One written by hand can be planned for as long as they like.
+  const other = useText(LocaleDraft.CommitteeMeetsMinutes, { minutes: lasts ?? 0 })
+  const lengths = picked(LENGTHS)
+  return (
+    <>
+      <SelectField saves name={`${name}.often`} label={<LocaleDraft.CommitteeMeets />} note={<LocaleDraft.CommitteeMeetsNote />} items={[{ value: '', label: none }, ...OFTEN]} defaultValue={meets?.often ?? ''} />
+      {meets ? (
+        <>
+          <MeetsAllYear name={name} meets={meets} />
+          <div className={styles.columns}>
+            {meets.often === 'weekly' ? null : (
+              <SelectField key={meets.often} name={`${name}.week`} label={<LocaleDraft.CommitteeMeetsWeek />} items={meets.often === 'twice-a-month' ? PAIRS_OF_IT : WEEKS_OF_IT} defaultValue={meets.week} />
+            )}
+            <SelectField name={`${name}.day`} label={<LocaleDraft.CommitteeMeetsDay />} items={DAYS_OF_IT} defaultValue={meets.day} />
+          </div>
+          <div className={styles.columns}>
+            <TextField name={`${name}.starts`} type="time" chars={12} label={<LocaleDraft.CommitteeMeetsStarts />} optional defaultValue={meets.starts} />
+            <SelectField
+              name={`${name}.lasts`}
+              label={<LocaleDraft.CommitteeMeetsLasts />}
+              items={[...lengths, ...(lasts === undefined || Object.hasOwn(LENGTHS, lasts) ? [] : [{ value: String(lasts), label: other }]), { value: '', label: open }]}
+              defaultValue={lasts === undefined ? '' : String(lasts)}
+            />
+          </div>
+          {clashes.map(({ theirs, other: title = '' }) => (
+            <Note key={theirs.policy}>
+              <LocaleDraft.CommitteeMeetsClash title={title} when={wholeTimes(whenInEnglish(theirs))} />
+            </Note>
+          ))}
+        </>
+      ) : null}
+    </>
+  )
+}
+
 /** The positions there are, what each does and sits on, and the committees. There is nowhere in it to say who. */
-export function StructureEditor({ handbook, action, seen }: { handbook: Handbook; action: EditorAction; seen: string }) {
+export function StructureEditor({ handbook, clashes, action, seen }: { handbook: Handbook; /** The regular meetings somebody would have to be at two of. */ clashes: readonly Clash[]; action: EditorAction; seen: string }) {
   return (
     <EditorForm action={action} seen={seen}>
-      <Structure handbook={handbook} />
+      <Structure handbook={handbook} clashes={clashes} />
     </EditorForm>
   )
 }
 
 /** What is in the form: inside it, to open the row its action says was added. */
-function Structure({ handbook }: { handbook: Handbook }) {
+function Structure({ handbook, clashes }: { handbook: Handbook; clashes: readonly Clash[] }) {
   const words = {
     position: useText(LocaleDraft.NewPositionExample),
     committee: useText(LocaleDraft.NewCommitteeExample),
@@ -65,6 +139,12 @@ function Structure({ handbook }: { handbook: Handbook }) {
     { value: 'executive', label: useText(LocaleDraft.LeadsExecutive) },
     { value: 'board', label: useText(LocaleDraft.LeadsBoard) },
     { value: 'both', label: useText(LocaleDraft.LeadsBoth) },
+  ]
+  const joining = [
+    { value: '', label: useText(LocaleDraft.CommitteeJoiningUnsaid) },
+    { value: 'open', label: useText(LocaleDraft.CommitteeJoiningOpen) },
+    { value: 'head', label: useText(LocaleDraft.CommitteeJoiningHead) },
+    { value: 'vote', label: useText(LocaleDraft.CommitteeJoiningVote) },
   ]
   const { organization } = handbook
   const voter = capitalize(votersOf(organization).one)
@@ -195,7 +275,7 @@ function Structure({ handbook }: { handbook: Handbook }) {
                     </Stack>
                   </Stack>
                 ) : null}
-                <Folded title={<LocaleDraft.RowMore />} open={Boolean(committee.secretary)}>
+                <Folded title={<LocaleDraft.RowMore />} open={Boolean(committee.secretary ?? committee.joining ?? committee.meets)}>
                   <SelectField
                     name={`committees.${index}.secretary`}
                     label={<LocaleDraft.CommitteeSecretary />}
@@ -203,6 +283,8 @@ function Structure({ handbook }: { handbook: Handbook }) {
                     items={[{ value: '', label: words.noSecretary }, ...seated]}
                     defaultValue={committee.secretary ?? ''}
                   />
+                  <SelectField name={`committees.${index}.joining`} label={<LocaleDraft.CommitteeJoining />} note={<LocaleDraft.CommitteeJoiningNote />} items={joining} defaultValue={committee.joining ?? ''} />
+                  <Meets name={`committees.${index}.meets`} meets={committee.meets} clashes={clashes.filter(({ ours }) => 'committee' in ours && ours.committee === committee.id)} />
                 </Folded>
                 <RowControls path="committees" index={index} count={1} />
               </Fold>

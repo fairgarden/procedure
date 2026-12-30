@@ -1,5 +1,5 @@
 import type { Basic } from '../basics.ts'
-import type { BylawsChanges } from '../model.ts'
+import type { BylawsChanges, Said } from '../model.ts'
 import { changingTheBylaws } from '../library/bylaws.ts'
 import { dividing, FORMING_A_LOCAL_GROUP } from '../library/dividing.ts'
 import { VOTES_CAST, VOTES_FOR } from '../library/facts.ts'
@@ -7,7 +7,7 @@ import { MAKING_A_RULE_OF_ORDER, rulesOfOrder } from '../library/order.ts'
 import { all, atLeast, count, holds, share, yesNo } from '../library/helpers.ts'
 import { oneOf } from '../library/terms.ts'
 import { agreementAsked, agreementIn, organizationIn, whichOrganization } from './directors.ts'
-import { agreedBy } from '../amending.ts'
+import { agreedBy, saidAtMeeting } from '../amending.ts'
 import { capitalize, phrase, SHARES, enough, factIn, options, permission, shareTest, type Part, type ShareName } from './write.ts'
 
 /**
@@ -42,6 +42,16 @@ export const CHANGING_THE_BYLAWS_BASIC: Basic = {
       label: 'How many of the votes does a change take?',
       options: options({ majority: SHARES.majority.label, 'two-thirds': SHARES['two-thirds'].label, 'three-quarters': SHARES['three-quarters'].label }, 'two-thirds'),
       value: 'two-thirds',
+    },
+    {
+      id: 'at-meeting',
+      kind: 'choice',
+      label: 'Can the words of a change still be changed at the meeting?',
+      options: options({
+        'as-sent': 'No, it is voted on as it was sent',
+        within: ['Yes, as long as it goes no further than what was sent', 'Dues that were to go up by $10 can go up by $5 there, and not by $20.'],
+      }),
+      value: 'as-sent',
     },
     {
       id: 'of',
@@ -90,6 +100,7 @@ export const CHANGING_THE_BYLAWS_BASIC: Basic = {
       ...(without ? { withoutNotice: { numerator: 1, denominator: 2 } } : {}),
       ...(quorum === 'third' ? { quorum: { numerator: 1, denominator: 3 } } : quorum === 'half' ? { quorum: { numerator: 1, denominator: 2 } } : quorum === 'two-thirds' ? { quorum: { numerator: 2, denominator: 3 } } : {}),
       ...(consent ? { consent } : {}),
+      atMeeting: answers.choice('at-meeting') === 'within' ? 'within' : 'as-sent',
     }
     const policy = changingTheBylaws(changes)
     // Proposed in writing, and looked at first: the group's own beside the numbers, which the bylaws keep.
@@ -109,11 +120,14 @@ export const CHANGING_THE_BYLAWS_BASIC: Basic = {
       changes,
     }
   },
+  // One that says nothing of it is voted on as it was sent, whatever was answered before there was this question.
+  reads: (handbook): Said => (handbook.bylaws.changes.atMeeting || Object.hasOwn(handbook.policies, 'changing-the-bylaws') ? { 'at-meeting': saidAtMeeting(handbook) ?? 'as-sent' } : {}),
   policies: ['changing-the-bylaws'],
   prompts: [
     'How a change is proposed, and by whom',
     'How long members have to read it first',
     'How many of the votes it takes',
+    'Whether its words can still be changed at the meeting',
     'Whether enough members have to take part',
     'That a change is decided under the rules in force, not the ones proposed',
   ],

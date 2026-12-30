@@ -293,6 +293,14 @@ export interface Messages {
    * ```
    */
   IsLate: Message<Record<never, never>>
+  /**
+   * Over each text of a version that isn't as a meeting decided it, both ways.
+   *
+   * ```ftl
+   * otherwise-title = What was decided, and what was adopted
+   * ```
+   */
+  OtherwiseTitle: Message<Record<never, never>>
 }
 
 declare const messages: LocaleMessages<Messages>

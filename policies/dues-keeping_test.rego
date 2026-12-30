@@ -1,5 +1,6 @@
 package org.fairgarden.membership.policies["dues-keeping_test"]
 
+import data.org.fairgarden.authorities.nearest_test
 import data.org.fairgarden.membership.policies["dues-keeping"] as keeping
 import rego.v1
 
@@ -52,4 +53,14 @@ test_an_officer_may_where_it_is_left_to_somebody_who_is_no_role_here if {
 test_without_roles_nobody_may if {
 	answer := keeping.decision with data.handbook as handbook with input as {"facts": {}}
 	answer == {"allow": false, "reasons": {}, "missing": ["roles"]}
+}
+
+# An organization that this one is a part of has a rule on it as well.
+test_each_of_several_may_where_another_organization_has_a_rule if {
+	several := left_to({"any_of": ["position:bookkeeper", "committee:finance-committee"]})
+	every roles in [["Bookkeeper"], ["Finance Committee"], ["Secretary"]] {
+		keeping.decision.allow with data.handbook as handbook
+			with data.org.fairgarden.membership.policies["dues-keepers"] as {"decision": nearest_test.together(several.decision)}
+			with input as asking(roles)
+	}
 }

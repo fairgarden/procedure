@@ -65,9 +65,10 @@
     gap: 24pt;
   }
 
-  /* A heading is never left at the foot of a page, nor a step or a rule's item split from itself. */
+  /* A heading is never left at the foot of a page, nor with only who looks after it under it; and no step or rule's item is split from itself. */
   .part h2,
-  .part h3 {
+  .part h3,
+  .owner {
     break-after: avoid;
   }
 

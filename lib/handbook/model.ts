@@ -208,6 +208,13 @@ const term = { id: Id, /** "How long beforehand members are told". */ label: lin
 export const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'] as const
 export const Month = z.enum(MONTHS)
 export type Month = z.infer<typeof Month>
+/** Some of them, in the order of a season, which can go over the winter. */
+const Months = z.array(Month).min(1).max(12)
+
+const CommitteeRef = z.templateLiteral(['committee:', z.string().regex(ID_PATTERN).max(MAX_ID)])
+/** Whose meeting: everybody who votes, or a body the documents have. */
+export const MeetingBody = z.union([z.enum(['membership', 'board', 'executive']), CommitteeRef])
+export type MeetingBody = z.infer<typeof MeetingBody>
 
 /** Money coming in, and going out. */
 export const BUDGET_FLOWS = ['income', 'expense'] as const
@@ -234,9 +241,39 @@ export const Schedule = z.object({
   every: z.number().int().min(1).max(366),
   unit: z.enum(SCHEDULE_UNITS),
   /** The months it is done in, in order: every month when left out. */
-  months: z.array(Month).min(1).max(12).optional(),
+  months: Months.optional(),
 })
 export type Schedule = z.infer<typeof Schedule>
+
+/** What a meeting does with something that comes before it by itself. A task is work for a committee, which a meeting only sends there. */
+export const AGENDA_KINDS = ['motion', 'report', 'election', 'nominations', 'discussion', 'task'] as const
+export type AgendaKind = (typeof AGENDA_KINDS)[number]
+
+/**
+ * One thing a routine brings before a meeting, each time it comes round: the
+ * words of a policy often have several in one line, "approving the fall
+ * planting, nominating the officers", and stay as they are. See `the-year.ts`.
+ */
+export const AgendaLine = z.object({
+  /** Its own within the routine: the two together name it. */
+  id: Id,
+  /** As an agenda has it: "The fall planting". */
+  title: line(),
+  as: z.enum(AGENDA_KINDS),
+  /** Whose meeting: everybody who votes, or a body the documents have. */
+  body: MeetingBody,
+  /** Who brings it. Nobody is named where it is left out. */
+  from: z.templateLiteral([z.enum(['position', 'committee']), ':', z.string().regex(ID_PATTERN).max(MAX_ID)]).optional(),
+  /** What they vote on, where it is the same every year: "That the budget be adopted as presented". Of a motion, or a task. */
+  motion: prose(2000).optional(),
+  /** Of a task: the committee it is for. */
+  to: CommitteeRef.optional(),
+  /** Those of the routine's months that this one is in, where another line of it has the rest: all of them, when left out. */
+  months: Months.optional(),
+  /** The members', where another body has it only because they don't meet then: they are told of it when they do. */
+  for: z.literal('membership').optional(),
+})
+export type AgendaLine = z.infer<typeof AgendaLine>
 const said = { id: Id, /** As it goes in the policy's words, which may be a sentence or nothing at all. */ label: prose(1000) }
 
 /**
@@ -275,7 +312,7 @@ export const Term = z.discriminatedUnion('type', [
    * procedure that carries it out, which may be another body's, says so: see
    * `Procedure.carriesOut`.
    */
-  z.object({ ...term, type: z.literal('schedule'), value: Schedule, by: line().optional() }),
+  z.object({ ...term, type: z.literal('schedule'), value: Schedule, by: line().optional(), /** What it brings before a meeting each time: see `the-year.ts`. Nothing, when left out, as raking the leaves. */ agenda: z.array(AgendaLine).min(1).max(30).optional() }),
   /**
    * A line of a budget: an amount of money expected to come in, or to go out,
    * in the organization's currency. Its label names it: "The spring fair". An
@@ -301,6 +338,8 @@ export const Term = z.discriminatedUnion('type', [
    */
   z.object({ ...term, type: z.literal('fiscal-year'), value: Day }),
   z.object({ ...term, type: z.literal('time'), value: TimeOfDay }),
+  /** The months something is in, all of them, from the first of its season: those a body meets in, of whichever `often` beside it says. */
+  z.object({ ...term, type: z.literal('months'), value: Months }),
   /**
    * A question of a form somebody fills in, as an application to join: its
    * label is what is asked, and its value how it is answered. The policy's
@@ -908,6 +947,8 @@ export const BylawsChanges = z.object({
   withoutNotice: z.object({ numerator: z.number().int().min(1), denominator: z.number().int().min(1) }).optional(),
   /** Another organization that has to agree as well, in writing, by its name: the one this one supports, or is a part of. */
   consent: line(LONGEST_NAME).optional(),
+  /** Whether the words of a change are voted on as they were sent, or can still be changed at the meeting `within` that. Where nobody has said, the words of the bylaws count, and else they are voted on as they were sent: see `canChangeAtMeeting`. */
+  atMeeting: z.enum(['as-sent', 'within']).optional(),
   /** The section of the bylaws that sets these, where they have one: there is then no article written from them. */
   setIn: SetIn.optional(),
 })
@@ -960,6 +1001,34 @@ export const Position = z.object({
 })
 export type Position = z.infer<typeof Position>
 
+/** How a member comes to be on a committee: any of them can join it, they ask its head, or its members vote. */
+export const JOINING = ['open', 'head', 'vote'] as const
+export type Joining = (typeof JOINING)[number]
+
+/** The day a regular meeting is on, and from when to when: a time that is not said is not known. */
+const ON_A_DAY = {
+  day: z.enum(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']),
+  starts: TimeOfDay.optional(),
+  ends: TimeOfDay.optional(),
+  /** The months it is in, where that is not all year: all of them, whatever `often` means by itself. */
+  months: Months.optional(),
+}
+const IN_A_WEEK = z.enum(['first', 'second', 'third', 'fourth', 'last'])
+const MONTHLY_OR_FEWER = z.enum(['monthly', 'every-two-months', 'quarterly', 'yearly'])
+
+/**
+ * The day a committee meets on, the same every time: as the members do, or
+ * every week, or twice a month. Every other month starts in January, four
+ * times a year is January, April, July, and October, and once a year is January:
+ * unless it says its months.
+ */
+export const CommitteeDay = z.discriminatedUnion('often', [
+  z.object({ often: MONTHLY_OR_FEWER, week: IN_A_WEEK, ...ON_A_DAY }),
+  z.object({ often: z.literal('twice-a-month'), week: z.enum(['first-and-third', 'second-and-fourth']), ...ON_A_DAY }),
+  z.object({ often: z.literal('weekly'), ...ON_A_DAY }),
+])
+export type CommitteeDay = z.infer<typeof CommitteeDay>
+
 /**
  * People who do a part of the organization's work: keep the tool shed, run the
  * events, spend what is set aside for it. Some look after a part of the P&P
@@ -986,6 +1055,10 @@ export const Committee = z.object({
   head: Id.optional(),
   /** A secretary of its own, which a large committee names: the position on it that keeps its minutes and records in its head's place. */
   secretary: Id.optional(),
+  /** Which way somebody joins it. Who may join a committee at all is for the policy on that to say. Left out where the documents don't say. */
+  joining: z.enum(JOINING).optional(),
+  /** Its regular meeting, which whoever is on it comes to. Left out where the documents name no day: it can meet all the same. */
+  meets: CommitteeDay.optional(),
   /** The words that make it, where the documents have them, as the bylaws' section on a committee. */
   setIn: SetIn.optional(),
 })
@@ -1193,17 +1266,19 @@ const PARENT_FOLDER = /^(?:\.\.\/)+[a-z0-9._-]+(?:\/[a-z0-9._-]+)*$/
  * `meeting-days.ts`.
  */
 export const RegularMeeting = z.object({
-  /** Whose it is: those who vote on everything, or a board. */
-  who: z.enum(['members', 'board']),
+  /** Whose it is: those who vote on everything, a board, or the executive committee. */
+  who: z.enum(['members', 'board', 'executive']),
   /** The policy that says so, there. */
   policy: Id,
-  often: z.enum(['monthly', 'every-two-months', 'quarterly', 'yearly']),
-  week: z.enum(['first', 'second', 'third', 'fourth', 'last']),
-  day: z.enum(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']),
-  starts: TimeOfDay.optional(),
-  ends: TimeOfDay.optional(),
+  often: MONTHLY_OR_FEWER,
+  week: IN_A_WEEK,
+  ...ON_A_DAY,
 })
 export type RegularMeeting = z.infer<typeof RegularMeeting>
+
+/** When a sponsor wants the reports of those it sponsors: the months, and by which day, in its own words. */
+export const ReportDates = z.object({ months: Months, due: line().optional() })
+export type ReportDates = z.infer<typeof ReportDates>
 
 export const Origin = z.object({
   /** A parent's namespace, as its documents keep it; a previous organization's id. */
@@ -1221,6 +1296,8 @@ export const Origin = z.object({
   asks: z.array(Ask).max(60).optional(),
   /** For a parent: when it has its regular meetings, for the groups that follow it to keep clear of. */
   meetings: z.array(RegularMeeting).max(10).optional(),
+  /** For a parent that sponsors those who follow it: when it wants their reports, for their own year to start from. */
+  reports: ReportDates.optional(),
   /**
    * For a parent whose documents are kept beside these as files, as a
    * submodule: where they are, from these: `../parents/manhattanlandtrust/org/policies`.

@@ -10,9 +10,9 @@ import { Link } from '@fairgarden/procedure/lib/link'
 import { ChapterDocument } from '@fairgarden/procedure/lib/ui/Documents'
 import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
 import { Page, Stack } from '@fairgarden/procedure/lib/ui/Page'
-import { readerOf, viewerOf } from '@fairgarden/procedure/lib/viewer'
+import { readerOf, viewerOf, type PageProps } from '@fairgarden/procedure/lib/viewer'
 
-type Props = { params: Promise<{ tenant: string; locale: string; program: string }> }
+type Props = PageProps<{ program: string }>
 
 /** By its own name only for whoever may read it. */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -23,9 +23,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /** One program: what it is, the policies it goes by, and how one is held. It is a chapter of the policies and procedures, by itself. */
-export default async function ProgramPage({ params }: Props) {
+export default async function ProgramPage({ params, searchParams }: Props) {
   const { program: id } = await params
-  const { site, place, standing } = await readerOf(params, `/programs/${encodeURIComponent(id)}`)
+  const { site, place, standing } = await readerOf({ params, searchParams }, `/programs/${encodeURIComponent(id)}`)
   const { handbook } = await inForce(site.tenant)
   const index = handbook.pnp.chapters.findIndex((chapter) => chapter.id === id && chapter.program)
   if (index < 0) notFound()

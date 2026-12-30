@@ -2,6 +2,7 @@ import { importJWK } from 'jose'
 import * as client from 'openid-client'
 import { signingKey } from './client-keys.ts'
 import { getConfig } from './config.ts'
+import { stateFor } from './flow-state.ts'
 import { withoutValues } from './log.ts'
 import type { Flow } from './session.ts'
 import type { Site } from './site.ts'
@@ -79,36 +80,53 @@ export const hasMembers = async (site: Pick<Site, 'issuer'>): Promise<boolean> =
 
 const callbackUrl = (site: Site) => `${site.url}/auth/callback`
 
-/**
- * Where to send the browser to sign in, and what to remember until it is
- * back. `consent` asks the person again what to share, for when they
- * declined something joining needs.
- */
-export const beginSignIn = async (
-  site: Site,
-  returnTo: string,
-  { consent = false } = {}
-): Promise<{ url: URL; flow: Omit<Flow, 'tenant'> }> => {
-  const configuration = await signed(site)
-  const verifier = client.randomPKCECodeVerifier()
-  const flow: Omit<Flow, 'tenant'> = {
-    verifier,
-    state: client.randomState(),
-    nonce: client.randomNonce(),
-    returnTo,
-    ...(consent ? { again: true } : {}),
-  }
-  const url = await client.buildAuthorizationUrlWithPAR(configuration, {
-    redirect_uri: callbackUrl(site),
-    scope: scopesOf(configuration.serverMetadata()),
-    ...(consent ? { prompt: 'consent' } : {}),
-    code_challenge: await client.calculatePKCECodeChallenge(verifier),
-    code_challenge_method: 'S256',
-    state: flow.state,
-    nonce: flow.nonce,
+/** How long somebody waits to be sent to the id service. */
+const LONGEST_WAIT_MS = 10_000
+
+/** What the id service says, or that it took longer than anybody waits. */
+const within = async <T>(ms: number, asked: Promise<T>): Promise<T> => {
+  let stop = () => {}
+  const late = new Promise<never>((_, reject) => {
+    const timer = setTimeout(() => reject(new Error(`The id service said nothing for ${ms / 1000} seconds`)), ms)
+    stop = () => clearTimeout(timer)
   })
-  return { url, flow }
+  try {
+    return await Promise.race([asked, late])
+  } finally {
+    stop()
+  }
 }
+
+/**
+ * Where to send the browser to sign in for a page, and what to remember until
+ * it is back. `consent` asks the person again what to share, for when they
+ * declined something joining needs. It throws where the id service cannot be
+ * reached.
+ */
+export const beginSignIn = (site: Site, page: string, { consent = false } = {}): Promise<{ url: URL; flow: Omit<Flow, 'tenant'> }> =>
+  within(
+    LONGEST_WAIT_MS,
+    (async () => {
+      const configuration = await signed(site)
+      const verifier = client.randomPKCECodeVerifier()
+      const flow: Omit<Flow, 'tenant'> = {
+        verifier,
+        state: stateFor(page, client.randomState()),
+        nonce: client.randomNonce(),
+        ...(consent ? { again: true } : {}),
+      }
+      const url = await client.buildAuthorizationUrlWithPAR(configuration, {
+        redirect_uri: callbackUrl(site),
+        scope: scopesOf(configuration.serverMetadata()),
+        ...(consent ? { prompt: 'consent' } : {}),
+        code_challenge: await client.calculatePKCECodeChallenge(verifier),
+        code_challenge_method: 'S256',
+        state: flow.state,
+        nonce: flow.nonce,
+      })
+      return { url, flow }
+    })()
+  )
 
 /**
  * How far the clock of the id service can be ahead of this one: as far as for
@@ -168,16 +186,17 @@ export const completeSignIn = async (site: Site, search: string, flow: Flow) => 
   }
 }
 
-/** Where somebody is signed out of the id service as well; or, where nobody knows where that is just now, this site's front page. */
-export const signOutUrl = async (site: Site, idToken: string | undefined): Promise<string> => {
+/**
+ * Where somebody is signed out of the id service as well, which is where they
+ * stay: it says so, and nothing sends them from there to sign in again.
+ * Undefined where nobody knows where that is just now.
+ */
+export const signOutUrl = async (site: Site, idToken: string | undefined): Promise<string | undefined> => {
   try {
-    const configuration = await configurationFor(site)
-    return client.buildEndSessionUrl(configuration, {
-      post_logout_redirect_uri: site.url,
-      ...(idToken ? { id_token_hint: idToken } : {}),
-    }).href
+    const configuration = await within(LONGEST_WAIT_MS, configurationFor(site))
+    return client.buildEndSessionUrl(configuration, idToken ? { id_token_hint: idToken } : {}).href
   } catch (error) {
     console.error('[procedure] somebody is signed out here, and not of the id service', withoutValues(error))
-    return `${site.url}/`
+    return undefined
   }
 }

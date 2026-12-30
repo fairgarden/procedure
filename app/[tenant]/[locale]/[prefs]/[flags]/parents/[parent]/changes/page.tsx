@@ -18,9 +18,9 @@ import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
 import { OnItsWay } from '@fairgarden/procedure/lib/ui/OnItsWay'
 import { Note, Page, Section } from '@fairgarden/procedure/lib/ui/Page'
 import { WaitingNotice } from '@fairgarden/procedure/lib/ui/Waiting'
-import { viewerOf } from '@fairgarden/procedure/lib/viewer'
+import { viewerOf, type PageProps } from '@fairgarden/procedure/lib/viewer'
 
-type Props = { params: Promise<{ tenant: string; locale: string; parent: string }> }
+type Props = PageProps<{ parent: string }>
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: await Locale.WaitingSee.text() }
@@ -35,8 +35,8 @@ const besideIn = (before: Handbook, after: Handbook, own: Handbook): Policy[] =>
 }
 
 /** What a parent has changed since what is gone by here, beside this organization's own rules on the same; and the button that goes by it. */
-export default async function ParentChangesPage({ params }: Props) {
-  const { site, place, parent } = await followedOf(params, '/changes')
+export default async function ParentChangesPage({ params, searchParams }: Props) {
+  const { site, place, parent } = await followedOf({ params, searchParams }, '/changes')
   const [{ standing }, { handbook: own }] = await Promise.all([viewerOf((await params).tenant), inForce(site.tenant)])
   const { name, handbook, waiting } = parent
   const { organization } = own

@@ -131,6 +131,19 @@
 
 .columns > * {
   flex: 1 1 12rem;
+  min-inline-size: 0;
+}
+
+/* A part of a thing in a list that is not asked of it, by how another part is answered. Without JavaScript that can't be followed, so all of them are asked. */
+@media not (scripting: none) {
+  .unasked {
+    display: none;
+  }
+}
+
+/* One whose words are a sentence takes the whole width of its row. */
+.columns > .across {
+  flex-basis: 100%;
 }
 
 /* One of a list of them, told from the next by more than the words over its fields. */

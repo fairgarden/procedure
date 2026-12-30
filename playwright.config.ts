@@ -18,7 +18,8 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   timeout: 90_000,
   expect: { timeout: 15_000 },
-  use: { baseURL: PROCEDURE, trace: 'retain-on-failure' },
+  // A group that is started here has the browser’s calendar, and the tests count days by the same one: else some of them would fail in the evening.
+  use: { baseURL: PROCEDURE, trace: 'retain-on-failure', timezoneId: 'UTC' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
     {
@@ -42,6 +43,7 @@ export default defineConfig({
         FG_PROCEDURE_SECRET: 'e2e-session-secret',
         FG_PROCEDURE_API_TOKEN: 'e2e-api-token',
         FG_PROCEDURE_SERVICE_MEMBERS_URL: `${MOCK_ID}/members`,
+        FG_PROCEDURE_SERVICE_MEETINGS_URL: `${MOCK_ID}/meetings`,
         FG_PROCEDURE_DATA_DIR: 'e2e/.data',
         FG_PROCEDURE_EMBEDDED_DATABASE_PORT: '30430',
         FG_PROCEDURE_EMBEDDED_S3_PORT: '30431',

@@ -70,7 +70,7 @@ export const theOfficers = ({ offices, term, until, begins, limit, two }: Office
 
 export const OFFICES = [
   { id: 'president', title: 'President', duties: 'Runs the meetings, and speaks for the group.' },
-  { id: 'vice-president', title: 'Vice President', duties: 'Runs the meetings when the president is away, and becomes president if that office empties.' },
+  { id: 'vice-president', title: 'Vice President', duties: 'Books the place for meetings, runs the meetings when the president is away, and becomes president if that office empties.' },
   { id: 'secretary', title: 'Secretary', duties: 'Keeps the list of members and the minutes, and sends out notices.' },
   { id: 'treasurer', title: 'Treasurer', duties: 'Looks after the money, keeps the accounts, and pays the bills.' },
 ]
@@ -173,6 +173,8 @@ export const ELECTING_AN_OFFICER: PermissionPolicy = {
   ],
 }
 
+const ELECTING_OFFICERS = 'electing-officers'
+
 export interface Election {
   /** How long before the election every member has the list of candidates. */
   list: number
@@ -187,13 +189,27 @@ export interface Election {
   declared: boolean
 }
 
+/** How long everybody has the list of candidates, as its step says it. */
+const sharesTheList = (list: number) => `sends every member the list of candidates at least ${days(list)} before the election`
+const LONGEST_LIST = 90
+
+/**
+ * How long before an election everybody has the list of candidates, in days,
+ * as the procedure on electing officers says: for a program to be told, since
+ * only its words have it. Nothing where it is put another way by now.
+ */
+export const candidatesDaysIn = ({ id, steps }: Pick<Procedure, 'id' | 'steps'>): number | undefined => {
+  const says = id === ELECTING_OFFICERS ? steps.find((step) => step.id === 'share')?.action : undefined
+  return says === undefined ? undefined : Array.from({ length: LONGEST_LIST }, (_, index) => index + 1).find((list) => sharesTheList(list) === says)
+}
+
 /** Whether somebody's words are for more than one person: "two members", "the tellers". */
 const several = (who: string) => /s$|\b(two|three|four|people|members)\b/i.test(who.trim())
 
 const electingOfficers = ({ list, counters, speak, chair, secretary, hands, seconded, runoff, declared }: Election): Procedure => {
   const [runs, writes] = [capitalize(phrase(chair)), capitalize(phrase(secretary))]
   return {
-    id: 'electing-officers',
+    id: ELECTING_OFFICERS,
     title: 'Electing officers',
     purpose: 'So any member can stand, everyone knows in good time who is standing, and the result is clear.',
     trigger: 'The members’ meeting before the election',
@@ -212,7 +228,7 @@ const electingOfficers = ({ list, counters, speak, chair, secretary, hands, seco
         action: 'checks that each person nominated may serve',
         policies: [{ policy: 'who-may-serve', otherwise: 'Thank them, and tell them why they cannot stand this time.' }],
       },
-      { id: 'share', actor: writes, action: `sends every member the list of candidates at least ${days(list)} before the election`, policies: [] },
+      { id: 'share', actor: writes, action: sharesTheList(list), policies: [] },
       {
         id: 'again',
         actor: runs,
@@ -246,7 +262,7 @@ const electingOfficers = ({ list, counters, speak, chair, secretary, hands, seco
 
 /** The questions about holding one. What the bylaws were answered about elections, the steps follow. */
 const HOLDING_AN_ELECTION: readonly Question[] = [
-  { id: 'list', kind: 'number', label: 'How long before the election does everyone get the list of candidates?', unit: 'days', min: 1, max: 90, value: 14 },
+  { id: 'list', kind: 'number', label: 'How long before the election does everyone get the list of candidates?', unit: 'days', min: 1, max: LONGEST_LIST, value: 14 },
   { id: 'counters', kind: 'text', who: true, label: 'Who counts the votes?', value: 'two members who are not standing' },
   { id: 'speak', kind: 'choice', label: 'Does each candidate say a few words first?', options: options({ yes: 'Yes', no: 'No' }), value: 'yes' },
   { id: 'chair', more: true, kind: 'text', who: true, label: 'Who runs the election?', value: 'the president' },

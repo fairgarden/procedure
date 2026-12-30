@@ -424,6 +424,33 @@ const monthsInEnglish = (months: readonly Month[]): string => {
   return `in ${listInEnglish(at.map((month) => monthName(MONTHS[month])), 'and')}`
 }
 
+/** Every month of a season, or every second one, in a row round the year: from which to which. Three make a row, or the `least` that do. */
+export const seasonOf = (months: readonly Month[], step = 1, least = 3): readonly [Month, Month] | undefined => {
+  const at = [...new Set(months)].map((month) => MONTHS.indexOf(month)).sort((a, b) => a - b)
+  if (at.length < least || at.length === MONTHS.length) return undefined
+  // One over the winter starts in the fall.
+  for (const [first] of at.entries()) {
+    const row = [...at.slice(first), ...at.slice(0, first)]
+    if (row.every((month, index) => index === 0 || (month - row[index - 1] + MONTHS.length) % MONTHS.length === step)) return [MONTHS[row[0]], MONTHS[row.at(-1)!]]
+  }
+  return undefined
+}
+
+/** "from March to October", after how often it is in them; else each of them, "March, June, and September", from the first. */
+export const seasonInEnglish = (months: readonly Month[], step = 1, least?: number): { row: true; words: string } | { row: false; words: string } => {
+  const season = seasonOf(months, step, least)
+  return season ? { row: true, words: `from ${monthName(season[0])} to ${monthName(season[1])}` } : { row: false, words: listInEnglish([...new Set(months)].map(monthName), 'and') }
+}
+
+/** The months a policy names, in its words: every second one is "from March to September" too, after "of every other month". */
+const monthsOfTerm = (months: readonly Month[], among: readonly Term[]): string => {
+  if (new Set(months).size === MONTHS.length) return 'all year'
+  const often = among.find(({ id }) => id === 'often')
+  // After "of every month", two are a row as well: "from March to April".
+  const { row, words } = seasonInEnglish(months, often?.type === 'choice' && often.value === 'every-two-months' ? 2 : 1, often ? 2 : 3)
+  return row ? words : `in ${words}`
+}
+
 /** A schedule in words: "every day", "every 3 days from May to October", "every week in June and July". Every month of one month alone is once a year. */
 export const scheduleInEnglish = (schedule: Schedule): string => {
   const once = schedule.unit === 'month' && schedule.months?.length === 1
@@ -460,6 +487,8 @@ export const termInEnglish = (term: Term, options: EnglishOptions, /** The polic
       return fiscalYearInEnglish(term.value)
     case 'time':
       return timeInEnglish(term.value)
+    case 'months':
+      return monthsOfTerm(term.value, among)
     case 'question':
       return questionInEnglish(term, among)
   }
@@ -503,12 +532,15 @@ export const questionInEnglish = (term: QuestionTerm, among: readonly Term[] = [
   return [how.length > 0 ? `${term.label} (${how.join('; ')})${ends}` : `${term.label}${ends}`, help].filter(Boolean).join(' ')
 }
 
-/** A time of day in words: "6:30 pm", "7 pm", "noon". */
+/** A time of day in words: "6:30 p.m.", "7 p.m.", "noon". */
 export const timeInEnglish = (time: string): string => {
   const [hour, minute] = time.split(':').map(Number)
   if (minute === 0 && hour % 12 === 0) return hour === 12 ? 'noon' : 'midnight'
-  return `${hour % 12 || 12}${minute ? `:${String(minute).padStart(2, '0')}` : ''} ${hour < 12 ? 'am' : 'pm'}`
+  return `${hour % 12 || 12}${minute ? `:${String(minute).padStart(2, '0')}` : ''} ${hour < 12 ? 'a.m.' : 'p.m.'}`
 }
+
+/** What a full stop comes after: one that ends in a point of its own, as "7:30 p.m." does, gives it up, since no sentence ends in two. */
+export const beforePoint = (words: string): string => words.replace(/\.$/, '')
 
 /** A day in words: "May 1, 2024". */
 export const dayInEnglish = (day: string): string => {
@@ -530,15 +562,40 @@ export const budgetLineInEnglish = (line: Extract<Term, { type: 'budget-line' }>
 
 const PLACE = /\{([a-z][a-z0-9-]*)\}/g
 
-/** The terms that some words are written with. */
+/** The terms that some words are written with, and the lines of an agenda. */
 export const placedIn = (text: string | undefined): Set<Id> => new Set([...(text ?? '').matchAll(PLACE)].map(([, id]) => id))
 
-/** Words, with every term in its place. A term that says nothing leaves no gap where it was. */
+/** The terms that a policy's own words and notes are written with. */
+export const placedInPolicy = (policy: Policy): Set<Id> => new Set([...placedIn(policy.kind === 'statement' ? policy.text : undefined), ...placedIn(policy.notes)])
+
+/** The lines of a routine's agenda that are in some of its months alone, by their ids: words can say each by itself. */
+const partsOfYear = (term: Term): Map<Id, readonly Month[]> => new Map(term.type === 'schedule' ? (term.agenda ?? []).flatMap(({ id, months }) => (months && id !== term.id ? [[id, months] as const] : [])) : [])
+
+/** Everything that words can name in braces: each term, and such a line of a routine's agenda. */
+export const placesIn = (terms: readonly Term[] = []): Set<Id> => new Set(terms.flatMap((term) => [term.id, ...partsOfYear(term).keys()]))
+
+/** Whether some words are written with a term, or with a line of its agenda. */
+export const isPlaced = (term: Term, placed: ReadonlySet<Id>): boolean => [...placesIn([term])].some((id) => placed.has(id))
+
+/** Words, with every term in its place. A term that says nothing leaves no gap where it was. Months that are said by themselves, "in January" for a line of a routine's agenda, are not said again as those of the routine. */
 export const fillIn = (text: string, terms: readonly Term[] | undefined, options: EnglishOptions): string => {
   if (!terms?.length) return text
+  const placed = placedIn(text)
+  const parts = new Map(terms.flatMap((term) => [...partsOfYear(term)]))
   const known = new Map(terms.map((term) => [term.id, term]))
+  const without = (term: Term): Term => {
+    if (term.type !== 'schedule' || !term.value.months) return term
+    const apart = [...partsOfYear(term)].flatMap(([id, months]) => (placed.has(id) && !known.has(id) ? months : []))
+    const months = term.value.months.filter((month) => !apart.includes(month))
+    return apart.length > 0 && months.length > 0 ? { ...term, value: { ...term.value, months } } : term
+  }
   return text
-    .replace(PLACE, (place, id: Id) => (known.has(id) ? termInEnglish(known.get(id)!, options, terms) : place))
+    .replace(PLACE, (place, id: Id, at: number) => {
+      const term = known.get(id)
+      if (!term) return parts.has(id) ? monthsInEnglish(parts.get(id)!) : place
+      const said = termInEnglish(without(term), options, terms)
+      return term.type === 'time' && text[at + place.length] === '.' ? beforePoint(said) : said
+    })
     .split(/\n\s*\n/)
     .map((paragraph) => paragraph.replace(/[ \t]{2,}/g, ' ').replace(/ ([.,;])/g, '$1').trim())
     .filter(Boolean)

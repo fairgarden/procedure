@@ -10,6 +10,7 @@ import { Link } from '@fairgarden/procedure/lib/link'
 import { IntentButton } from './EditorForm'
 import { OneButton } from './OneButton'
 import { Note, Section, Stack } from './Page'
+import { wholeTimes } from './whole-times'
 
 /** The documents with one thing as it would be written now. */
 const withNext = (handbook: Handbook, { kind, id, next }: Changed): Handbook => {
@@ -38,7 +39,7 @@ function Thing({ changed, handbook, settle, inDraft }: { changed: Changed; handb
         <Edited />
       </Note>
       <TextDiff
-        {...sidesOf(handbook, withNext(handbook, changed), changed.path)}
+        {...wholeTimes(sidesOf(handbook, withNext(handbook, changed), changed.path))}
         deletedLabel={<Locale.Deleted />}
         insertedLabel={<Locale.Inserted />}
         beforeLabel={<Locale.UpdateNow />}

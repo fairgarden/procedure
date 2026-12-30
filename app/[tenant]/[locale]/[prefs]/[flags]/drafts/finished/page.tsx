@@ -17,7 +17,7 @@ const A_PAGE = 25
 
 /** Every draft that is over, the latest first. */
 export default async function FinishedPage({ params, searchParams }: PageProps & { searchParams: Promise<{ page?: string }> }) {
-  const { site } = await readerOf(params, '/drafts/finished')
+  const { site } = await readerOf({ params, searchParams }, '/drafts/finished')
   const count = await draftCount(site.tenant, OVER)
   const paging = pagingOf(await searchParams, A_PAGE, count)
   const [drafts, { handbook }] = await Promise.all([draftsOf(site.tenant, OVER, paging), inForce(site.tenant)])

@@ -1,5 +1,5 @@
 import { ON_LIST } from './limits.ts'
-import { fitsAnId, idFrom, titleKey, type Committee, type Handbook, type Id, type Organization, type Policy, type Position } from './model.ts'
+import { fitsAnId, idFrom, titleKey, type Committee, type Handbook, type Id, type Joining, type Organization, type Policy, type Position } from './model.ts'
 
 /** What a committee is called, however somebody typed it, and which policies list them: see `committee-list.ts`. */
 
@@ -12,6 +12,13 @@ export const nameKey = (name: string): string => name.toLowerCase().replace(/^th
 
 /** The committee somebody means by a name, as an answer to a question has it: "the Events Committee". */
 export const committeeNamed = ({ committees }: Pick<Handbook, 'committees'>, name: string): Id | undefined => Object.values(committees).find((committee) => nameKey(committee.name) === nameKey(name))?.id
+
+/** How somebody comes to be on a committee, in words. Who may be on one at all is for another policy to say. */
+export const JOINING_SAID: Readonly<Record<Joining, string>> = {
+  open: 'Anybody who may be on it can join by themselves.',
+  head: 'Whoever wants to join asks its head.',
+  vote: 'It votes on who joins.',
+}
 
 /** What a committee's head is called, unless somebody says otherwise. */
 export const headTitle = (name: string): string => `${name} Head`

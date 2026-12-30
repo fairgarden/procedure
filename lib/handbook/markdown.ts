@@ -284,6 +284,8 @@ export interface Layouts {
   words: Map<string, string>
   /** An item of a list, without its marker and indent: by its Markdown on one line. */
   items: Map<string, string>
+  /** Paragraphs on one line that is longer than the width, as `meetsSaid` was written before it was wrapped: each by its words. */
+  long: Set<string>
 }
 
 /**
@@ -304,7 +306,7 @@ const numberedAfterOne = (node: Tree): boolean => (node.type === 'list' && Boole
 
 /** Each block of words in some Markdown, and each item of its lists, as they are laid out there. */
 export const layoutsIn = (texts: Iterable<string>): Layouts => {
-  const layouts: Layouts = { words: new Map(), items: new Map() }
+  const layouts: Layouts = { words: new Map(), items: new Map(), long: new Set() }
   for (const given of texts) {
     const text = given.replace(/\r\n?/g, '\n')
     const tree = parseMarkdown(text)
@@ -329,7 +331,9 @@ export const layoutsIn = (texts: Iterable<string>): Layouts => {
       if (node.type === 'paragraph') {
         const raw = text.slice(node.position!.start.offset, node.position!.end.offset)
         const words = readWords(raw)
-        if (!layouts.words.has(words) && keepsTo(raw, MARKDOWN_WIDTH)) layouts.words.set(words, raw)
+        if (!keepsTo(raw, MARKDOWN_WIDTH)) {
+          if (!raw.includes('\n')) layouts.long.add(words)
+        } else if (!layouts.words.has(words)) layouts.words.set(words, raw)
       }
     }
     close()

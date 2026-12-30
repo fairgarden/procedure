@@ -3,6 +3,7 @@ import http from 'node:http'
 import type { JWK } from 'jose'
 import Provider from 'oidc-provider'
 import { sendEvent, type SecurityEvent } from '@fairgarden/policy/signals'
+import { mockMeetings } from './mock-meetings.ts'
 import { mockMembers } from './mock-members.ts'
 
 /**
@@ -14,7 +15,10 @@ import { mockMembers } from './mock-members.ts'
  * what comes before the `-`, and they are a member in good standing unless it
  * is `guest`, or `ada`, who is an advisor and no member. `pat` is the
  * Secretary, wherever there is such a position.
- * Members is under `/members`: see `mock-members.ts`.
+ * Members is under `/members`: see `mock-members.ts`; and Meetings under
+ * `/meetings`: see `mock-meetings.ts`.
+ *
+ * It cannot be reached by whoever signs in for a page with `away` in its query.
  *
  * `POST /test/event` has it say what happened to somebody since, as the id
  * service does: `{ sub, kind }`, with the `claims` that are others now. A
@@ -93,6 +97,12 @@ provider.on('grant.success', ({ oidc }) => {
   const { accountId, sid } = oidc.entities.AuthorizationCode ?? {}
   if (accountId && sid) lastSignIn.set(accountId, sid)
 })
+// That it cannot be reached, for one test and none of those beside it: by the page somebody signs in for, which their `state` has.
+provider.use(async (ctx, next) => {
+  await next()
+  const { state = '' } = (ctx.oidc?.params ?? {}) as { state?: string }
+  if (ctx.path === '/request' && Buffer.from(state.split('.')[1] ?? '', 'base64url').toString().includes('away')) Object.assign(ctx, { status: 503, body: {} })
+})
 provider.on('server_error', (_ctx, error) => console.error('[mock-id]', error))
 
 const say = async (req: http.IncomingMessage) => {
@@ -109,11 +119,12 @@ const say = async (req: http.IncomingMessage) => {
 
 const callback = provider.callback()
 const members = mockMembers(`${ISSUER}/members`, SERVERS.procedure)
+const meetings = mockMeetings(`${ISSUER}/meetings`, SERVERS.procedure)
 
 http
   .createServer((req, res) => {
     if (req.url === '/health') return res.end('ok')
-    if (members(req, res)) return
+    if (members(req, res) || meetings(req, res)) return
     if (req.url === '/test/event') {
       say(req).then(
         () => res.end('said'),

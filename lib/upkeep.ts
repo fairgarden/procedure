@@ -22,6 +22,8 @@ export interface Changed {
   /** What it was drafted as. None, for one that came with an update of the site. */
   title: string | null
   adoptedAt: Date
+  /** The draft it was. */
+  draft: string
 }
 
 export interface LookedOver {
@@ -88,7 +90,7 @@ const versionsAt = async (tenant: string, numbers: readonly number[]): Promise<C
   numbers.length === 0
     ? []
     : (await db())
-        .select({ number: adoptions.number, title: titleOf, adoptedAt: adoptions.adoptedAt })
+        .select({ number: adoptions.number, title: titleOf, adoptedAt: adoptions.adoptedAt, draft: adoptions.draft })
         .from(adoptions)
         .innerJoin(drafts, and(eq(drafts.tenant, adoptions.tenant), eq(drafts.id, adoptions.draft)))
         .where(and(eq(adoptions.tenant, tenant), inArray(adoptions.number, [...numbers])))

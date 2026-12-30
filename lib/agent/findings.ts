@@ -1,5 +1,5 @@
 import type { Report } from '../handbook/checks.ts'
-import { placedIn, policyInEnglish } from '../handbook/english.ts'
+import { placedInPolicy, placesIn, policyInEnglish } from '../handbook/english.ts'
 import { canonical } from '../handbook/files.ts'
 import { isFixed } from '../handbook/repository.ts'
 import { decides, type Handbook } from '../handbook/model.ts'
@@ -45,6 +45,11 @@ const ERRORS: Record<ErrorCode, (what: string) => string> = {
   'set-in-unknown': (what) => `"setIn" is "${what}", which is no section of the bylaws or part of a document here.`,
   'set-by-unknown': (what) => `"setBy" names ${what}, which is no policy or procedure here.`,
   'routine-twice': (what) => `Another policy has a schedule term "${what}" too. A routine's id is its term's, so give one of them another.`,
+  'agenda-body-unknown': (what) => `Of a schedule term's "agenda", "${what}" is for a "body" there is none of: "membership", "board" and "executive" where the organization has one, or "committee:{id}".`,
+  'agenda-from-unknown': (what) => `Of a schedule term's "agenda", "${what}" has nobody there is in "from": "position:{id}" or "committee:{id}".`,
+  'agenda-to-unknown': (what) => `Of a schedule term's "agenda", "${what}" is work for a committee there is none of: "to" is "committee:{id}".`,
+  'agenda-line-twice': (what) => `Of a schedule term's "agenda", "${what}" has the "id" of another line in it.`,
+  'agenda-month-not-its': (what) => `Of a schedule term's "agenda", "${what}" has "months" that the schedule does not have. The schedule has all of them, and each line those it is in.`,
   'question-unplaced': (what) => `The question "${what}" is nowhere in the form's text. Put its {id} on a line of its own where it is asked.`,
   'question-without-options': (what) => `The question "${what}" is answered with one or several of its "options", and has none.`,
   'question-after-nothing': (what) => `The question "${what}" has a "when" that names no earlier question answered with yes or no, or with one of its options, or an answer that is not one of those.`,
@@ -124,8 +129,8 @@ const fileOf = (about: Subject): string => {
 const misnamed = (handbook: Handbook): string[] =>
   Object.values(handbook.policies).flatMap((policy) => {
     const file = partPath('policies', policy.id)
-    const terms = new Set(policy.terms?.map(({ id }) => id))
-    const placed = new Set([...(policy.kind === 'statement' ? placedIn(policy.text) : []), ...placedIn(policy.notes)])
+    const terms = placesIn(policy.terms)
+    const placed = placedInPolicy(policy)
     return [
       ...[...placed].filter((id) => !terms.has(id)).map((id) => `${file}: its words have {${id}} in them, and none of its "terms" has that id.`),
       ...(decides(policy) ? policy.facts : []).flatMap((fact) =>

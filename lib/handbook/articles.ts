@@ -1,5 +1,5 @@
 import { addArticle } from '../forms/outline.ts'
-import { inTheirWords } from './bodies.ts'
+import { boardName, hasExecutive, inTheirWords } from './bodies.ts'
 import { isFixed } from './repository.ts'
 import type { Article, Handbook } from './model.ts'
 
@@ -40,4 +40,16 @@ export const articleFor = (handbook: Handbook, title: string): Article => {
     articles.splice(after, 0, made)
   }
   return made
+}
+
+/**
+ * The title of a chapter that whoever leads can change by itself: this one,
+ * unless the group’s own chapter of that name is the members’ to adopt, or a
+ * committee’s to look after. Then it is one named for whoever leads.
+ */
+export const titleOfLeads = (handbook: Handbook, title: string): string => {
+  const { organization, pnp } = handbook
+  const isSomebodyElses = pnp.chapters.some((chapter) => chapter.title === title && (chapter.adoptedBy === 'membership' || chapter.owner !== undefined) && !isFixed(handbook, { kind: 'chapters', id: chapter.id }))
+  if (!isSomebodyElses) return title
+  return hasExecutive(organization) ? (organization.executive ?? 'Executive Committee') : boardName(organization)
 }

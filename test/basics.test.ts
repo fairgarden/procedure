@@ -3,8 +3,10 @@ import { BASICS, buildBasic, readAnswers, standingIn, usualAnswers, type Basic, 
 import { check } from '../lib/handbook/checks.ts'
 import { decides, emptyHandbook, Handbook as HandbookSchema, type Handbook } from '../lib/handbook/model.ts'
 import { votesOutsideMeeting } from '../lib/handbook/placement.ts'
+import { formFor, questionsIn } from '../lib/handbook/checklist.ts'
 import { addStarter, STARTERS } from '../lib/handbook/starters.ts'
 import { addCommittee } from '../lib/forms/outline.ts'
+import { answering } from './helpers/answering.ts'
 import './handbook/fixtures.ts'
 
 /**
@@ -33,6 +35,15 @@ const buildAll = (given: Record<string, Given> = {}, handbook = emptyHandbook('T
   return handbook
 }
 
+/** Every starter as it is, but for the dues: once there is a year, their questions start from the month it has them in. */
+const addAll = (handbook: Handbook): void => {
+  for (const starter of STARTERS) {
+    const form = starter.id === 'dues-each-year' ? formFor(starter)! : undefined
+    if (form) form.build(handbook, answering(questionsIn(handbook, form)))
+    else addStarter(handbook, starter.id)
+  }
+}
+
 const verify = async (handbook: Handbook, built: readonly Basic[], what: string, allowed: ReadonlySet<string> = ALLOWED_ADVICE) => {
   const parsed = HandbookSchema.safeParse(handbook)
   expect(parsed.success ? [] : parsed.error.issues, `${what} is a valid handbook`).toEqual([])
@@ -44,7 +55,7 @@ const verify = async (handbook: Handbook, built: readonly Basic[], what: string,
   expect(report.passed, what).toBe(true)
   for (const policy of Object.values(handbook.policies)) {
     // Whether anybody may is what this one is for, and it is in the bylaws.
-    if (policy.id !== 'meeting-from-elsewhere') expect(votesOutsideMeeting(policy), `${what}: ${policy.id}`).toBe(false)
+    if (!['meeting-from-elsewhere', 'voting-before-a-meeting'].includes(policy.id)) expect(votesOutsideMeeting(policy), `${what}: ${policy.id}`).toBe(false)
   }
   for (const basic of built) expect(standingIn(handbook, basic), `${what}: ${basic.id}`).toBe('settled')
 }
@@ -97,8 +108,8 @@ describe('the basics', () => {
     expect(new Set(BASICS.map(({ id }) => id)).size).toBe(BASICS.length)
     for (const basic of BASICS) {
       expect(basic.questions.length, basic.id).toBeGreaterThanOrEqual(3)
-      // Asked at once, that is: some only come up with another's answer. A meeting has a day, a time, and who runs it.
-      expect(basic.questions.filter(({ when }) => !when).length, basic.id).toBeLessThanOrEqual(basic.id === 'meetings' ? 9 : 8)
+      // Asked at once, that is: some only come up with another's answer. A meeting has a day, a time, whether it is all year, and who runs it.
+      expect(basic.questions.filter(({ when }) => !when).length, basic.id).toBeLessThanOrEqual(basic.id === 'meetings' ? 10 : 8)
       for (const { when } of basic.questions) {
         const about = when && basic.questions.find(({ id }) => id === when.question)
         if (when) expect((about?.kind === 'choice' || about?.kind === 'several') && when.is.every((value) => about.options.some((option) => option.value === value)), basic.id).toBe(true)
@@ -135,7 +146,7 @@ describe('the basics', () => {
     const handbook = buildAll()
     await verify(handbook, BASICS, 'every basic')
     noTwoOfOneThing(handbook, 'every basic')
-    for (const starter of STARTERS) addStarter(handbook, starter.id)
+    addAll(handbook)
     // With the whole library, the bylaws run long, as no group's would.
     await verify(handbook, BASICS, 'every basic, then every starter', new Set([...ALLOWED_ADVICE, 'bylaws-long']))
     noTwoOfOneThing(handbook, 'every basic, then every starter')
@@ -143,7 +154,7 @@ describe('the basics', () => {
 
   it('can be adopted after every starter, without writing anything twice', async () => {
     const handbook = emptyHandbook('Test')
-    for (const starter of STARTERS) addStarter(handbook, starter.id)
+    addAll(handbook)
     buildAll({}, handbook)
     // With the whole library, the bylaws run long, as no group's would.
     await verify(handbook, BASICS, 'every starter, then every basic', new Set([...ALLOWED_ADVICE, 'bylaws-long']))
@@ -285,6 +296,8 @@ describe('the basics', () => {
       // So does how many directors there can be, for a board that decides alone again one day.
       const [kept, asked] = [again.answers?.directors, fresh.answers?.directors]
       for (const id of ['fewest', 'most']) if (kept && asked && !(id in asked)) delete kept[id]
+      // A chapter that is new goes after those there were.
+      for (const { pnp } of [again, fresh]) pnp.chapters.sort((one, other) => one.id.localeCompare(other.id))
       expect(again).toEqual(fresh)
     }
   })

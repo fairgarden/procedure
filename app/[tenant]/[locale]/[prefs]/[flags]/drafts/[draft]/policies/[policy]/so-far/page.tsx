@@ -18,8 +18,9 @@ import { Link } from '@fairgarden/procedure/lib/link'
 import { Page, Stack } from '@fairgarden/procedure/lib/ui/Page'
 import { PolicyText } from '@fairgarden/procedure/lib/ui/PolicyText'
 import styles from '@fairgarden/procedure/lib/ui/editor.module.css'
+import type { PageProps } from '@fairgarden/procedure/lib/viewer'
 
-type Props = { params: Promise<DraftParams & { policy: string }> }
+type Props = PageProps<DraftParams & { policy: string }>
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: await LocaleDrafts.DueSoFarPage.text() }
@@ -56,9 +57,9 @@ const ROOM: Record<DuesText['kind'], Pick<TextBox, 'lines' | 'most'>> = {
  * after another did, or after there was nothing to do any more, it says so,
  * with what they typed.
  */
-export default async function DueSoFarPage({ params }: Props) {
+export default async function DueSoFarPage({ params, searchParams }: Props) {
   const { policy: id } = await params
-  const { place, draft, handbook } = await editorOf(params, `/policies/${encodeURIComponent(id)}/so-far`)
+  const { place, draft, handbook } = await editorOf({ params, searchParams }, `/policies/${encodeURIComponent(id)}/so-far`)
   if (!Object.hasOwn(handbook.policies, id)) notFound()
   const policy = handbook.policies[id]
   const { currency } = handbook.organization

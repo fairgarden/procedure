@@ -7,6 +7,7 @@ import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import { nameOfFile, sidesOf, wholeOf } from '@fairgarden/procedure/lib/handbook/text'
 import { ChangeBadge } from './ChangeBadge'
 import { Note, Section } from './Page'
+import { wholeTimes } from './whole-times'
 import styles from './changes.module.css'
 
 const FILES = {
@@ -50,6 +51,18 @@ export function Changed({ title, change, children }: { title: ReactNode; change:
   )
 }
 
+/** The two sides of one thing that differs, in words: a redline, or all of what is on only one of them. That is under the name of its side where it is to be `named`: nothing over it says that it is new, or gone. */
+export function Sides({ before, after, path, change, title, beforeLabel, afterLabel, named = false }: { before: Handbook; after: Handbook; path: string; change: ChangeKind; title: ReactNode; beforeLabel: ReactNode; afterLabel: ReactNode; named?: boolean }) {
+  const whole = wholeOf(before, after, path, change)
+  if (!whole) return <TextDiff {...wholeTimes(sidesOf(before, after, path))} deletedLabel={<Locale.Deleted />} insertedLabel={<Locale.Inserted />} beforeLabel={beforeLabel} afterLabel={afterLabel} />
+  return (
+    <>
+      {named ? <Note>{whole.gone ? beforeLabel : afterLabel}</Note> : null}
+      <Whole text={whole.text} title={typeof title === 'string' ? title : undefined} gone={whole.gone} />
+    </>
+  )
+}
+
 /** Everything that differs between two sets of documents, in words: a draft beside what is in force, or one version beside the one before. */
 export function Changes({
   before,
@@ -69,15 +82,10 @@ export function Changes({
   const changes = changesBetween(before, after)
   if (changes.length === 0) return <Note>{nothing}</Note>
   return changes.map(({ path, change }) => {
-    const whole = wholeOf(before, after, path, change)
     const title = changedTitle(path, [after, before])
     return (
       <Changed key={path} title={title} change={change}>
-        {whole ? (
-          <Whole text={whole.text} title={typeof title === 'string' ? title : undefined} gone={whole.gone} />
-        ) : (
-          <TextDiff {...sidesOf(before, after, path)} deletedLabel={<Locale.Deleted />} insertedLabel={<Locale.Inserted />} beforeLabel={beforeLabel} afterLabel={afterLabel} />
-        )}
+        <Sides before={before} after={after} path={path} change={change} title={title} beforeLabel={beforeLabel} afterLabel={afterLabel} />
       </Changed>
     )
   })
@@ -89,7 +97,7 @@ function Whole({ text, title, gone }: { text: string; title: string | undefined;
   return (
     <Plain gone={gone}>
       {paragraphs.map((paragraph, index) => (
-        <p key={index}>{paragraph}</p>
+        <p key={index}>{wholeTimes(paragraph)}</p>
       ))}
     </Plain>
   )

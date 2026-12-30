@@ -1,6 +1,7 @@
 import { askingPrompt, draftingPrompt, type DraftingPurpose, type DraftTold, type Told } from './agent/prompt.ts'
 import type { Adoption } from './documents.ts'
 import { draftHandbook, findDraft, inForce, isFinished, progressOf, type Draft } from './drafts.ts'
+import { findingInEnglish, findingsIn } from './handbook/consistent.ts'
 import { dayOf } from './handbook/dates.ts'
 import type { Handbook, Id } from './handbook/model.ts'
 import { asTheyAre } from './kept.ts'
@@ -24,6 +25,9 @@ const told = ({ organization }: Handbook, adoption: Adoption | undefined): Told 
   ...(adoption ? { inForce: { number: adoption.number, on: dayOf(organization, adoption.adoptedAt) } } : {}),
 })
 
+/** What does not go together in them, for an agent to know of. */
+const inconsistentIn = async (handbook: Handbook): Promise<string[]> => (await findingsIn(handbook)).map((finding) => findingInEnglish(handbook, finding))
+
 const draftTold = ({ title, summary, state, effectiveOn }: Draft): DraftTold => ({ title, summary, inReview: state === 'review', effectiveOn })
 
 type Reader = Viewer & { standing: NonNullable<Viewer['standing']> }
@@ -41,7 +45,7 @@ const forReader = async (tenant: string, name: string, prompt: (reader: Reader) 
 export const promptForAsking = (tenant: string, about?: Id): Promise<Response> =>
   forReader(tenant, 'our-rules', async ({ site }) => {
     const { adoption, handbook } = await inForce(site.tenant)
-    return adoption ? askingPrompt(handbook, told(handbook, adoption), { about }) : 404
+    return adoption ? askingPrompt(handbook, told(handbook, adoption), { about, inconsistent: await inconsistentIn(handbook) }) : 404
   })
 
 /** About a draft, and what it would change. */
@@ -51,7 +55,7 @@ export const promptForAskingOfDraft = (tenant: string, id: string): Promise<Resp
     if (!draft) return 404
     const { current, merged, inForce: adoption } = await progressOf(draft)
     const handbook = draft.working ? await draftHandbook(draft) : merged
-    return askingPrompt(handbook, told(handbook, adoption), { draft: { ...draftTold(draft), current } })
+    return askingPrompt(handbook, told(handbook, adoption), { draft: { ...draftTold(draft), current }, inconsistent: await inconsistentIn(handbook) })
   })
 
 /** The file each kind of drafting prompt downloads as. */
@@ -64,5 +68,5 @@ export const promptForDrafting = (tenant: string, id: string, { purpose = 'chang
     if (!draft) return 404
     if (isFinished(draft) || !worksOn(standing, draft)) return 403
     const [handbook, { adoption, handbook: current }] = await Promise.all([draftHandbook(draft), inForce(site.tenant)])
-    return draftingPrompt(handbook, told(handbook, adoption), { draft: draftTold(draft), base: await keepSeen(site.tenant, handbook), current, purpose, asked: await asTheyAre(site, handbook) })
+    return draftingPrompt(handbook, told(handbook, adoption), { draft: draftTold(draft), base: await keepSeen(site.tenant, handbook), current, purpose, asked: await asTheyAre(site, handbook), inconsistent: await inconsistentIn(handbook) })
   })

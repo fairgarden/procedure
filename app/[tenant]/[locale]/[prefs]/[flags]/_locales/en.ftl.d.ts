@@ -640,7 +640,7 @@ export interface Messages {
   InconsistenciesLede: Message<Record<never, never>>
   /**
    * ```ftl
-   * inconsistencies-none = Nothing to resolve. Nobody has noted anywhere your documents disagree with themselves.
+   * inconsistencies-none = Nothing to resolve. Nobody has noted anywhere your documents disagree with themselves, and the checks found nothing.
    * ```
    */
   InconsistenciesNone: Message<Record<never, never>>
@@ -765,17 +765,6 @@ export interface Messages {
    * A regular meeting on the same day as another that some of the same people go to.
    *
    * ```ftl
-   * clashes-title = { $count ->
-   *     [one] A meeting to move to another day
-   *    *[other] { $count } meetings to move to another day
-   * }
-   * ```
-   */
-  ClashesTitle: Message<{
-    count: number | NumberValue
-  }>
-  /**
-   * ```ftl
    * clashes-about = Somebody who has to be at both would have to choose. Pick another day, or ask for the other to move.
    * ```
    */
@@ -792,7 +781,7 @@ export interface Messages {
    * Variables:
    *   $name (String) - An organization this one is a part of.
    *   $who (String) - Whose meeting it is there: members, or its board.
-   *   $when (String) - "the first Tuesday of every month, from 6:30 pm to 7:30 pm"
+   *   $when (String) - "the first Tuesday of every month, from 6:30 p.m. to 7:30 p.m", as the end of a sentence: the point after it is both of theirs.
    *
    * ```ftl
    * clash-theirs = { $who ->
@@ -807,7 +796,7 @@ export interface Messages {
      */
     name: string
     /**
-     * "the first Tuesday of every month, from 6:30 pm to 7:30 pm"
+     * "the first Tuesday of every month, from 6:30 p.m. to 7:30 p.m", as the end of a sentence: the point after it is both of theirs.
      */
     when: string
     /**
@@ -824,6 +813,308 @@ export interface Messages {
     title: string | number | NumberValue | Date | DateValue
     when: string | number | NumberValue | Date | DateValue
   }>
+  /**
+   * To the questions that the year was written from.
+   *
+   * ```ftl
+   * unmet-answers = Change Your Answers
+   * ```
+   */
+  UnmetAnswers: Message<Record<never, never>>
+  /**
+   * Over a policy’s year: what comes round in each month, and before whose meeting.
+   *
+   * ```ftl
+   * year-by-month = The year, month by month
+   * ```
+   */
+  YearByMonth: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * year-by-month-lede = Whoever keeps the agenda of a meeting is offered what is for that meeting when its month comes.
+   * ```
+   */
+  YearByMonthLede: Message<Record<never, never>>
+  /**
+   * In place of a month, over what comes round in every one of them; and over what no month is set for.
+   *
+   * ```ftl
+   * year-every-month = All year
+   * ```
+   */
+  YearEveryMonth: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * year-no-month = No month is set
+   * ```
+   */
+  YearNoMonth: Message<Record<never, never>>
+  /**
+   * Under each thing. { $who } is whose meeting: “the members”, “the Repairs Committee”.
+   *
+   * ```ftl
+   * year-brings = { $as ->
+   *     [motion] Voted on by { $who }.
+   *     [report] A report to { $who }.
+   *     [election] An election, held by { $who }.
+   *     [nominations] Nominations, taken by { $who }.
+   *    *[discussion] Discussed by { $who }.
+   * }
+   * ```
+   */
+  YearBrings: Message<{
+    as: 'motion' | 'report' | 'election' | 'nominations' | 'discussion' | (string & {})
+    who: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * Work that a meeting sends to a committee: { $to } is the one it is for, and { $month } the month of that meeting, the last before the work is done.
+   *
+   * ```ftl
+   * year-task = Work for { $to }, sent there by { $who }.
+   * ```
+   */
+  YearTask: Message<{
+    to: string | number | NumberValue | Date | DateValue
+    who: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * year-task-in = Work for { $to }, sent there by { $who } in { $month }.
+   * ```
+   */
+  YearTaskIn: Message<{
+    month: string | number | NumberValue | Date | DateValue
+    to: string | number | NumberValue | Date | DateValue
+    who: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * year-task-open = Work for a committee, chosen by { $who }.
+   * ```
+   */
+  YearTaskOpen: Message<{
+    who: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * year-task-open-in = Work for a committee, chosen by { $who } in { $month }.
+   * ```
+   */
+  YearTaskOpenIn: Message<{
+    month: string | number | NumberValue | Date | DateValue
+    who: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * year-task-standing = Work that { $to } has already, so no meeting sends it there.
+   * ```
+   */
+  YearTaskStanding: Message<{
+    to: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * { $from } is “the Treasurer”, or “the Events Committee”.
+   *
+   * ```ftl
+   * year-from = Brought by { $from }.
+   * ```
+   */
+  YearFrom: Message<{
+    from: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * year-no-meeting = At no meeting.
+   * ```
+   */
+  YearNoMeeting: Message<Record<never, never>>
+  /**
+   * Of what another body has only because { $who } don't meet then: "the members".
+   *
+   * ```ftl
+   * year-told = This is because { $who } don’t meet then. They are told of it at their next meeting.
+   * ```
+   */
+  YearTold: Message<{
+    who: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * Under "All year", of something that is in some of its months alone.
+   *
+   * ```ftl
+   * year-only-in = Only in { $months }.
+   * ```
+   */
+  YearOnlyIn: Message<{
+    months: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * How something stands that a meeting decided. { $date } is the day of that meeting, and { $on } the day of the one that put its minutes right.
+   *
+   * ```ftl
+   * stands-decided = Decided on { DATETIME($date, dateStyle: "long", timeZone: "UTC") }.
+   * ```
+   */
+  StandsDecided: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * ```ftl
+   * stands-unapproved = The minutes that have it are not approved yet.
+   * ```
+   */
+  StandsUnapproved: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * stands-approved = The minutes that have it were approved on { DATETIME($date, dateStyle: "long", timeZone: "UTC") }.
+   * ```
+   */
+  StandsApproved: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * ```ftl
+   * stands-corrected = Corrected with the minutes of { DATETIME($date, dateStyle: "long", timeZone: "UTC") }, approved on { DATETIME($on, dateStyle: "long", timeZone: "UTC") }.
+   * ```
+   */
+  StandsCorrected: Message<{
+    date: Date | number | DateValue
+    on: Date | number | DateValue
+  }>
+  /**
+   * ```ftl
+   * stands-correcting = Corrected on { DATETIME($on, dateStyle: "long", timeZone: "UTC") }, with the minutes of { DATETIME($date, dateStyle: "long", timeZone: "UTC") }. Those are not approved yet.
+   * ```
+   */
+  StandsCorrecting: Message<{
+    date: Date | number | DateValue
+    on: Date | number | DateValue
+  }>
+  /**
+   * Before a link to the version that has it as it was put right to.
+   *
+   * ```ftl
+   * stands-since = The minutes put it right in
+   * ```
+   */
+  StandsSince: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * stands-since-version = version { $number }
+   * ```
+   */
+  StandsSinceVersion: Message<{
+    number: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * stands-minutes = Read the Minutes
+   * ```
+   */
+  StandsMinutes: Message<Record<never, never>>
+  /**
+   * Where the minutes were put right with another day for it to take effect, and it was in force before that: { $on } is the day of the meeting that did.
+   *
+   * ```ftl
+   * stands-day = The minutes were put right on { DATETIME($on, dateStyle: "long", timeZone: "UTC") }: it was to take effect on { DATETIME($date, dateStyle: "long", timeZone: "UTC") }.
+   * ```
+   */
+  StandsDay: Message<{
+    date: Date | number | DateValue
+    on: Date | number | DateValue
+  }>
+  /**
+   * ```ftl
+   * stands-at-once = The minutes were put right on { DATETIME($on, dateStyle: "long", timeZone: "UTC") }: it was to take effect as soon as it was adopted.
+   * ```
+   */
+  StandsAtOnce: Message<{
+    on: Date | number | DateValue
+  }>
+  /**
+   * Of a version that isn't what a meeting decided. { $date } is the day of that meeting.
+   *
+   * ```ftl
+   * stands-otherwise = A meeting decided something else on { DATETIME($date, dateStyle: "long", timeZone: "UTC") }. This was adopted instead, by whoever can change it by themselves.
+   * ```
+   */
+  StandsOtherwise: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * To where what was decided is beside what was adopted.
+   *
+   * ```ftl
+   * stands-both = See Both
+   * ```
+   */
+  StandsBoth: Message<Record<never, never>>
+  /**
+   * Over some of those, where what was in force stayed as it was.
+   *
+   * ```ftl
+   * otherwise-kept = Somebody chose to keep some of what was in force over what was decided.
+   * ```
+   */
+  OtherwiseKept: Message<Record<never, never>>
+  /**
+   * Under either, where the two are one text with what differs marked.
+   *
+   * ```ftl
+   * otherwise-marks = What was decided is crossed out, and what was adopted instead is underlined.
+   * ```
+   */
+  OtherwiseMarks: Message<Record<never, never>>
+  /**
+   * Over either, where the day it takes effect is another than was decided: first what was decided, and then what the draft says, or that it was adopted sooner.
+   *
+   * ```ftl
+   * otherwise-day = What was decided takes effect on { DATETIME($date, dateStyle: "long", timeZone: "UTC") }.
+   * ```
+   */
+  OtherwiseDay: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * ```ftl
+   * otherwise-at-once = What was decided takes effect as soon as it is adopted.
+   * ```
+   */
+  OtherwiseAtOnce: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * otherwise-day-says = This draft takes effect on { DATETIME($date, dateStyle: "long", timeZone: "UTC") }.
+   * ```
+   */
+  OtherwiseDaySays: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * ```ftl
+   * otherwise-at-once-says = This draft takes effect as soon as it is adopted.
+   * ```
+   */
+  OtherwiseAtOnceSays: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * otherwise-day-early = It was adopted before that.
+   * ```
+   */
+  OtherwiseDayEarly: Message<Record<never, never>>
+  /**
+   * What each side of that is called.
+   *
+   * ```ftl
+   * as-decided = As decided
+   * ```
+   */
+  AsDecided: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * as-adopted = As adopted
+   * ```
+   */
+  AsAdopted: Message<Record<never, never>>
   /**
    * Keeping a policy up to date: when it changed, and when somebody last read it and said that it is right.
    *
@@ -1019,8 +1310,10 @@ export interface Messages {
    */
   DisagreementsTitle: Message<Record<never, never>>
   /**
+   * Over what was found by holding the policies against one another, and the days of meetings.
+   *
    * ```ftl
-   * disagreements-note = The checks asked two of your policies the same thing, and they have somebody different decide. Change one of them in a draft, or note it as an inconsistency to resolve later.
+   * disagreements-note = These don’t go together. Nothing is stopped by it. Change one side in a draft, or note it there, to resolve later.
    * ```
    */
   DisagreementsNote: Message<Record<never, never>>
@@ -1115,18 +1408,23 @@ export interface Messages {
    */
   NavVersions: Message<Record<never, never>>
   /**
+   * The page somebody sees who could not be signed in. Under it is one of the lines
+   * below that say why, and a button to try again.
+   *
    * ```ftl
-   * welcome = How your group does things, written down
+   * not-signed-in = You're not signed in
    * ```
    */
-  Welcome: Message<Record<never, never>>
+  NotSignedIn: Message<Record<never, never>>
   /**
    * ```ftl
-   * welcome-lede = Your bylaws, and how you do things. Answer a few questions, and it writes them with you. It is for members: sign in to read yours, or to start.
+   * try-again = Try Again
    * ```
    */
-  WelcomeLede: Message<Record<never, never>>
+  TryAgain: Message<Record<never, never>>
   /**
+   * The same button for somebody who was signed out.
+   *
    * ```ftl
    * sign-in = Sign In
    * ```
@@ -1237,6 +1535,8 @@ export interface Messages {
    */
   MembersOnlyNone: Message<Record<never, never>>
   /**
+   * Over the same lines for somebody who is signed in all the same.
+   *
    * ```ftl
    * error-title = That didn't work.
    * ```
@@ -1250,7 +1550,7 @@ export interface Messages {
   ErrorAccessDenied: Message<Record<never, never>>
   /**
    * ```ftl
-   * error-expired = Signing in took too long. Try again.
+   * error-expired = Signing in took too long.
    * ```
    */
   ErrorExpired: Message<Record<never, never>>
@@ -1258,16 +1558,44 @@ export interface Messages {
    * They were signed out everywhere, or what they are to the organization changed, just as they signed in.
    *
    * ```ftl
-   * error-ended-meanwhile = You were signed out while you were signing in. Sign in again.
+   * error-ended-meanwhile = You were signed out while you were signing in.
    * ```
    */
   ErrorEndedMeanwhile: Message<Record<never, never>>
   /**
    * ```ftl
-   * error-sign-in-failed = Signing in did not work. Try again.
+   * error-not-kept = Your browser didn't keep the sign-in. Allow cookies for this site, or open it in another browser.
+   * ```
+   */
+  ErrorNotKept: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * error-sign-in-failed = Signing in did not work.
    * ```
    */
   ErrorSignInFailed: Message<Record<never, never>>
+  /**
+   * They sent a form once their session was over.
+   *
+   * ```ftl
+   * error-signed-out = Nothing was changed, since you were signed out by then.
+   * ```
+   */
+  ErrorSignedOut: Message<Record<never, never>>
+  /**
+   * They signed out, and their account is signed in to other services as well.
+   *
+   * ```ftl
+   * error-signed-out-here = You are signed out here. You may still be signed in to your account, which can't be reached right now.
+   * ```
+   */
+  ErrorSignedOutHere: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * error-unreachable = Your account can't be reached right now. Try again in a few minutes.
+   * ```
+   */
+  ErrorUnreachable: Message<Record<never, never>>
   /**
    * ```ftl
    * error-unanswered = Their site did not take the signature, so nothing is signed. Try again in a while.
@@ -1387,6 +1715,44 @@ export interface Messages {
    */
   ErrorNotInReview: Message<Record<never, never>>
   /**
+   * Somebody writes down by hand how a vote went, that the app the meeting was held in has told already.
+   *
+   * ```ftl
+   * error-as-sent = Your bylaws have a change voted on as it was sent. If its words change, its notice starts over.
+   * ```
+   */
+  ErrorAsSent: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * error-vote-told = The app the meeting was held in has written down a later vote. If something in it is wrong, put it right there. A vote of an earlier day would decide nothing any more.
+   * ```
+   */
+  ErrorVoteTold: Message<Record<never, never>>
+  /**
+   * The same, of the very day. “It is another vote” is a box in the form.
+   *
+   * ```ftl
+   * error-vote-that-day = The app the meeting was held in has written down a vote of that day. If something in it is wrong, put it right there. If there was another one after it that day, check “It is another vote”, and save it again.
+   * ```
+   */
+  ErrorVoteThatDay: Message<Record<never, never>>
+  /**
+   * Where somebody adopts a draft that they still see as voted for. The page they have by then says which vote, under “The vote”.
+   *
+   * ```ftl
+   * error-vote-taken-back = The vote on it was taken back in the app the meeting was held in, so it can’t be adopted on that. See “The vote” for what there is now.
+   * ```
+   */
+  ErrorVoteTakenBack: Message<Record<never, never>>
+  /**
+   * Where somebody writes down by hand how a vote went, of a day whose vote was taken back.
+   *
+   * ```ftl
+   * error-another-vote = The vote of that day was taken back in the app the meeting was held in. If there was another one that day, check “It is another vote”, and save it again.
+   * ```
+   */
+  ErrorAnotherVote: Message<Record<never, never>>
+  /**
    * ```ftl
    * error-in-review = It is in review, and this is a part of what people are agreeing to. Take it back first.
    * ```
@@ -1448,6 +1814,14 @@ export interface Messages {
    * ```
    */
   ErrorIncomplete: Message<Record<never, never>>
+  /**
+   * Where somebody writes a policy with the words of a motion, and picked no chapter for it.
+   *
+   * ```ftl
+   * error-no-chapter = Choose a chapter for it first.
+   * ```
+   */
+  ErrorNoChapter: Message<Record<never, never>>
   /**
    * ```ftl
    * error-address = Nothing has been changed: one of the addresses is not one. It looks like https://maple.example/procedure.
@@ -1744,6 +2118,30 @@ export interface Messages {
    */
   WaitingToAdopt: Message<Record<never, never>>
   /**
+   * Of one whose day has come, to an officer.
+   *
+   * ```ftl
+   * waiting-for-more = Something is still missing before you can adopt it
+   * ```
+   */
+  WaitingForMore: Message<Record<never, never>>
+  /**
+   * Of a draft in review, on the day that was decided for it, and after that. What else there is to say of it comes after either.
+   *
+   * ```ftl
+   * takes-effect-today = It takes effect today
+   * ```
+   */
+  TakesEffectToday: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * took-no-effect = It was to take effect on { DATETIME($date, dateStyle: "long", timeZone: "UTC") }
+   * ```
+   */
+  TookNoEffect: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
    * { $title } is a draft's.
    *
    * ```ftl
@@ -1759,6 +2157,14 @@ export interface Messages {
    * ```
    */
   WaitingAdopt: Message<{
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * waiting-more = See What “{ $title }” Still Takes
+   * ```
+   */
+  WaitingMore: Message<{
     title: string | number | NumberValue | Date | DateValue
   }>
   /**
@@ -2820,6 +3226,14 @@ export interface Messages {
    */
   InTheAppsNobody: Message<Record<never, never>>
   /**
+   * Of who books the place when a committee meets: whoever heads the one that does.
+   *
+   * ```ftl
+   * in-the-apps-its-head = the head of the committee that meets
+   * ```
+   */
+  InTheAppsItsHead: Message<Record<never, never>>
+  /**
    * Under the policy that says what color name tags are: whose each one is, as the apps read its words.
    *
    * ```ftl
@@ -2975,6 +3389,18 @@ export interface Messages {
   }>
   /**
    * ```ftl
+   * bylaws-change-as-sent = It is voted on word for word as it was sent out.
+   * ```
+   */
+  BylawsChangeAsSent: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * bylaws-change-within = At the meeting its words can still be changed, as long as that goes no further than what was sent out.
+   * ```
+   */
+  BylawsChangeWithin: Message<Record<never, never>>
+  /**
+   * ```ftl
    * bylaws-change-abstain = Someone who abstains takes part, and is neither for nor against.
    * ```
    */
@@ -2996,6 +3422,27 @@ export interface Messages {
    * ```
    */
   PnpReferredDecide: Message<Record<never, never>>
+  /**
+   * { $voters } is what they are called: “members”.
+   *
+   * ```ftl
+   * pnp-change-voted = What the { $voters } decide at a meeting takes nobody else’s approval.
+   * ```
+   */
+  PnpChangeVoted: Message<{
+    voters: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * { $board } is what theirs is called: “board of directors”.
+   *
+   * ```ftl
+   * pnp-change-voted-board = What the { $voters } decide at a meeting takes nobody else’s approval, but for a chapter that the { $board } adopts itself.
+   * ```
+   */
+  PnpChangeVotedBoard: Message<{
+    board: string | number | NumberValue | Date | DateValue
+    voters: string | number | NumberValue | Date | DateValue
+  }>
   /**
    * ```ftl
    * pnp-under-bylaws = Where this document and the bylaws disagree, the bylaws are followed.
@@ -3306,7 +3753,7 @@ export interface Messages {
   Inserted: Message<Record<never, never>>
   /**
    * ```ftl
-   * the-organization = The organization's name and currency
+   * the-organization = The organization's name, and who decides in it
    * ```
    */
   TheOrganization: Message<Record<never, never>>

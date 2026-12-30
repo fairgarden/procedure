@@ -4,6 +4,7 @@ import { openBundle } from '../../lib/handbook/evaluate.ts'
 import type { ChoicePolicy, Comparison, Condition, DecidingPolicy, Fact, PermissionPolicy, Quantity, Test } from '../../lib/handbook/model.ts'
 import { handbookToRego, regoProblems } from '../../lib/handbook/rego.ts'
 import { handbookOf, runOpa, withFiles } from './fixtures.ts'
+import { random, type Random } from './random.ts'
 import { referenceAnswer } from './reference.ts'
 
 /**
@@ -12,22 +13,6 @@ import { referenceAnswer } from './reference.ts'
  * does, and opa's own evaluator has to agree when the answers are examples.
  * Whatever the policy, opa fmt has nothing to change in its Rego.
  */
-
-const random = (seed: number) => {
-  let state = seed >>> 0
-  const next = () => {
-    state = (state + 0x6d2b79f5) >>> 0
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state)
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296
-  }
-  const pick = <T>(items: readonly T[]): T => items[Math.floor(next() * items.length)]
-  const chance = (p: number) => next() < p
-  const between = (low: number, high: number) => low + Math.floor(next() * (high - low + 1))
-  return { next, pick, chance, between }
-}
-
-type Random = ReturnType<typeof random>
 
 const COMPARISONS: Comparison[] = ['at-least', 'more-than', 'at-most', 'less-than', 'equals']
 const CONSTANTS = [0, 1, 2, 3, 10, 18, 0.5, 12.5, 99.99, 500, -1, 1e15, 0.01]

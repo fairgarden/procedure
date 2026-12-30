@@ -1,6 +1,7 @@
 package org.fairgarden.accounts.policies.verifying_test
 
 import data.org.fairgarden.accounts.policies.verifying
+import data.org.fairgarden.authorities.nearest_test
 import rego.v1
 
 handbook := {"maple": {
@@ -85,4 +86,19 @@ test_an_officer_may_where_it_is_left_to_somebody_who_is_no_role_here if {
 test_without_roles_or_a_detail_nobody_may if {
 	answer := verifying.decision with data.handbook as handbook with input as {"facts": {}}
 	answer == {"allow": false, "reasons": {}, "missing": ["roles", "which-detail"]}
+}
+
+# An organization that this one is a part of has a rule on it as well.
+test_each_of_several_may_where_another_organization_has_a_rule if {
+	several := {
+		"outcome": "whoever",
+		"label": "the greeter or the Credentialing Committee",
+		"any_of": ["position:greeter", "committee:credentialing-committee"],
+		"missing": [],
+	}
+	every roles in [["Greeter"], ["Credentialing Committee"], ["Secretary"]] {
+		verifying.decision.allow with data.handbook as handbook
+			with data.org.fairgarden.accounts.policies.checkers as {"decision": nearest_test.together(several)}
+			with input as asking(roles)
+	}
 }

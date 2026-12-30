@@ -3,6 +3,7 @@ import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import type { Report } from '@fairgarden/procedure/lib/handbook/checks'
 import type { ExampleResult } from '@fairgarden/procedure/lib/handbook/examples'
+import { settledTogether } from '@fairgarden/procedure/lib/handbook/merge'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import { Note, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
 import { Problems } from './Problems'
@@ -73,7 +74,7 @@ export function Checks({ report, handbook, draft }: { report: Report; handbook: 
       </Alert>
       {report.conflicts.length > 0 ? (
         <Note>
-          <LocaleDrafts.ConflictsFound count={report.conflicts.length} />
+          <LocaleDrafts.ConflictsFound count={settledTogether(report.conflicts.map((at) => ({ at }))).length} />
         </Note>
       ) : null}
       {wrong.length > 0 || errors.length > 0 || report.compiler ? (

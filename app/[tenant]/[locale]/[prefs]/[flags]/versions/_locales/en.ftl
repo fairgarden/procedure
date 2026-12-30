@@ -54,3 +54,5 @@ looking-over = Looking over what changed
 looking-over-by = Looking over what changed, by { DATETIME($date, dateStyle: "long") }
 looking-over-late = It had until { DATETIME($date, dateStyle: "long") } to look over what changed.
 is-late = Overdue
+# Over each text of a version that isn't as a meeting decided it, both ways.
+otherwise-title = What was decided, and what was adopted

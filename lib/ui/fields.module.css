@@ -20,3 +20,24 @@
 .beside > * {
   flex: 0 1 auto;
 }
+
+/* The browser's own list, where the design system's would not open. It looks as the browser has it, in this page's type, and is as tall as anything to press is. */
+.plain {
+  display: none;
+}
+
+.plain select {
+  min-block-size: var(--fgd-size-hit);
+  max-inline-size: 100%;
+  font: inherit;
+}
+
+@media (scripting: none) {
+  .plain {
+    display: block;
+  }
+
+  .list {
+    display: none;
+  }
+}

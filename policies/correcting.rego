@@ -12,26 +12,26 @@
 package org.fairgarden.accounts.policies.correcting
 
 import data.org.fairgarden.accounts.policies.corrections
+import data.org.fairgarden.authorities.nearest
 import data.org.fairgarden.authorities.policies.roles
 import rego.v1
+
+# What the organization's own rule says, where another that it is a part of has one as well.
+default own := {}
+
+own := nearest.own(corrections.decision)
 
 # Whoever may, where somebody else may at all: an officer, and whoever the documents leave it to.
 may contains "officers"
 
-# One role, or any of several.
 may contains role if some role in named
 
-named contains role if {
-	role := object.get(corrections.decision, "authority", null)
-	role != null
-}
+named := nearest.named(own)
 
-named contains role if some role in object.get(corrections.decision, "any_of", [])
-
-outcome := object.get(corrections.decision, "outcome", null)
+outcome := object.get(own, "outcome", null)
 
 # There, and empty, where the words are theirs alone in another way, or no longer those the outcome stands for.
-any_of := object.get(corrections.decision, "any_of", null)
+any_of := object.get(own, "any_of", null)
 
 asked if input.facts["person-asked"]
 
@@ -66,7 +66,7 @@ once_asked if not corrections.decision
 
 once_asked if {
 	# regal ignore:with-outside-test-context
-	then := corrections.decision with input.facts["person-asked"] as true
+	then := nearest.own(corrections.decision) with input.facts["person-asked"] as true
 	object.get(then, "outcome", null) != "themselves"
 	object.get(then, "any_of", null) != []
 }

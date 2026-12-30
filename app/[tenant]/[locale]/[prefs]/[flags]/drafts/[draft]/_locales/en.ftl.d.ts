@@ -661,6 +661,12 @@ export interface Messages {
   ChecklistAll: Message<Record<never, never>>
   /**
    * ```ftl
+   * checklist-see = See the Checklist
+   * ```
+   */
+  ChecklistSee: Message<Record<never, never>>
+  /**
+   * ```ftl
    * checklist-all-note = Every milestone, and what each thing on it asks.
    * ```
    */
@@ -1425,6 +1431,30 @@ export interface Messages {
    */
   AlsoBehind: Message<Record<never, never>>
   /**
+   * ```ftl
+   * also-since = Something was decided since about the same thing
+   * ```
+   */
+  AlsoSince: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * also-since-in-force = Something about the same thing is in force from a later day
+   * ```
+   */
+  AlsoSinceInForce: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * also-two-votes = Two votes of one day are written down: say which one counts
+   * ```
+   */
+  AlsoTwoVotes: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * also-two-votes-officer = Two votes of one day are written down, and an officer has to say which one counts
+   * ```
+   */
+  AlsoTwoVotesOfficer: Message<Record<never, never>>
+  /**
    * Under those lines, over the button that does it.
    *
    * ```ftl
@@ -1470,6 +1500,20 @@ export interface Messages {
    */
   NextAnswerGo: Message<Record<never, never>>
   /**
+   * Where what a meeting decided goes against something in force, to whoever can change the draft.
+   *
+   * ```ftl
+   * next-agree = Change the one or the other, so that they agree. Or it is decided once more, by whoever the policy leaves it to.
+   * ```
+   */
+  NextAgree: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * next-agree-go = See What It Goes Against
+   * ```
+   */
+  NextAgreeGo: Message<Record<never, never>>
+  /**
    * ```ftl
    * next-review = Read what it changes, and say what you think at the end of that.
    * ```
@@ -1501,6 +1545,18 @@ export interface Messages {
    * ```
    */
   NextVoteAgain: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * next-settle-votes = Say which of them counts. Until then neither does.
+   * ```
+   */
+  NextSettleVotes: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * next-settle-votes-go = See Both Votes
+   * ```
+   */
+  NextSettleVotesGo: Message<Record<never, never>>
   /**
    * ```ftl
    * next-vote-again-go = Write Down Another Vote
@@ -1585,7 +1641,13 @@ export interface Messages {
    * The same.
    *
    * ```ftl
-   * waits-vote-over = There is nothing for you to do now. It was not voted down, but that vote does not count, for the reason above. It waits to be voted on again, and for an officer to write down how that went.
+   * waits-settle-votes = There is nothing for you to do now. Two votes of one day are written down, and it waits for an officer to say which of them counts.
+   * ```
+   */
+  WaitsSettleVotes: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * waits-vote-over = There is nothing for you to do now. It was not voted down, but that vote does not count, for the reason above. It waits to be voted on again.
    * ```
    */
   WaitsVoteOver: Message<Record<never, never>>
@@ -1599,6 +1661,18 @@ export interface Messages {
   WaitsVoteAgain: Message<{
     name: string | number | NumberValue | Date | DateValue
   }>
+  /**
+   * ```ftl
+   * waits-settled = There is nothing for you to do now. It waits until what was decided agrees with what is in force.
+   * ```
+   */
+  WaitsSettled: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * waits-corrected = There is nothing for you to do now. It waits for a meeting to approve the correction, for the reason above.
+   * ```
+   */
+  WaitsCorrected: Message<Record<never, never>>
   /**
    * ```ftl
    * waits-notice = There is nothing for you to do now. Everyone who votes has it in front of them until { DATETIME($date, dateStyle: "long") }.
@@ -1654,6 +1728,30 @@ export interface Messages {
     abstained: string | number | NumberValue | Date | DateValue
     against: string | number | NumberValue | Date | DateValue
     inFavor: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * The same, where the votes were not counted, as with a show of hands. { $present } is how many who could vote were there.
+   *
+   * ```ftl
+   * need-vote-announced = The chair announced that it carried, with { $present } there. Nobody counted the votes.
+   * ```
+   */
+  NeedVoteAnnounced: Message<{
+    present: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * The same, where the chair asked whether anybody objects. { $entitled } is how many could have voted.
+   *
+   * ```ftl
+   * need-vote-consent = Nobody objected, and { $present } of { $entitled } { $present ->
+   *     [one] was there.
+   *    *[other] were there.
+   *   }
+   * ```
+   */
+  NeedVoteConsent: Message<{
+    entitled: string | number | NumberValue | Date | DateValue
+    present: number | NumberValue
   }>
   /**
    * Over how the members voted, further down.
@@ -2081,11 +2179,41 @@ export interface Messages {
     needed: string | number | NumberValue | Date | DateValue
   }>
   /**
+   * Where that approval is still to come. { $voters } is whose agenda it is: “members’”.
+   *
+   * ```ftl
+   * need-approvals-before = { $group } approves it before it goes on the { $voters } agenda.
+   * ```
+   */
+  NeedApprovalsBefore: Message<{
+    group: string | number | NumberValue | Date | DateValue
+    voters: string | number | NumberValue | Date | DateValue
+  }>
+  /**
    * ```ftl
    * need-alone = There is nobody else to ask yet, so its author's counts.
    * ```
    */
   NeedAlone: Message<Record<never, never>>
+  /**
+   * Why somebody is asked for something that a meeting has decided already. { $what } is the chapters it is in: “Money”.
+   *
+   * ```ftl
+   * need-approvals-why = { $count ->
+   *         [one] { $what } is looked after by { $group },
+   *        *[other] { $what } are looked after by { $group },
+   *     } so { $needed ->
+   *         [one] one of them approves it too.
+   *        *[other] { $needed } of them approve it too.
+   *     }
+   * ```
+   */
+  NeedApprovalsWhy: Message<{
+    count: number | NumberValue
+    group: string | number | NumberValue | Date | DateValue
+    needed: number | NumberValue
+    what: string | number | NumberValue | Date | DateValue
+  }>
   /**
    * Where a committee took another name, and nobody has been put on it by that one. { $group } is "the Records Committee".
    *
@@ -2160,6 +2288,22 @@ export interface Messages {
    */
   NeedVoteLost: Message<Record<never, never>>
   /**
+   * Where the app a meeting was held in told of a vote, and somebody wrote down one of the same day by hand.
+   *
+   * ```ftl
+   * need-vote-unsettled = Two votes of one day are written down, and an officer has to say which of them counts.
+   * ```
+   */
+  NeedVoteUnsettled: Message<Record<never, never>>
+  /**
+   * Where nobody counted, and their rules ask for two thirds of the votes, say.
+   *
+   * ```ftl
+   * need-vote-uncounted = Your rules ask for a share of the votes, or for so many of them, and only a count shows that.
+   * ```
+   */
+  NeedVoteUncounted: Message<Record<never, never>>
+  /**
    * ```ftl
    * need-vote-inquorate = Too few took part.
    * ```
@@ -2223,6 +2367,69 @@ export interface Messages {
    * ```
    */
   NeedConsentNone: Message<Record<never, never>>
+  /**
+   * In the way of a draft: what a meeting decided, and it carries out, says something else than a policy in force.
+   *
+   * ```ftl
+   * need-settled = What was decided agrees with what is in force
+   * ```
+   */
+  NeedSettled: Message<Record<never, never>>
+  /**
+   * Each that it does not agree with. { $says } is a sentence that says how.
+   *
+   * ```ftl
+   * need-settled-by = It goes against “{ $policy }”. { $says }
+   * ```
+   */
+  NeedSettledBy: Message<{
+    policy: string | number | NumberValue | Date | DateValue
+    says: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * need-corrected = The correction was approved with the minutes
+   * ```
+   */
+  NeedCorrected: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * need-corrected-on = On { DATETIME($date, dateStyle: "long", timeZone: "UTC") }.
+   * ```
+   */
+  NeedCorrectedOn: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * ```ftl
+   * need-corrected-lost = It did not get as many votes as the change itself took.
+   * ```
+   */
+  NeedCorrectedLost: Message<Record<never, never>>
+  /**
+   * The same where nobody objected, after how many were there.
+   *
+   * ```ftl
+   * need-corrected-few = That is not as much as the change itself took.
+   * ```
+   */
+  NeedCorrectedFew: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * need-corrected-otherwise = This draft isn’t what was approved with the minutes.
+   * ```
+   */
+  NeedCorrectedOtherwise: Message<Record<never, never>>
+  /**
+   * { $what } is one name, or several: Dues, and The open hours.
+   *
+   * ```ftl
+   * need-corrected-beyond = It changes more than what was decided: { $what }. That takes a decision of its own.
+   * ```
+   */
+  NeedCorrectedBeyond: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
   /**
    * ```ftl
    * need-objections = { $names } asked for changes
@@ -2306,6 +2513,36 @@ export interface Messages {
    */
   DidComment: Message<Record<never, never>>
   /**
+   * { $date } is the day of the meeting, and how many voted each way is under it, with a link to the minutes. Before it is an officer's name, or that of the app the meeting was held in.
+   *
+   * ```ftl
+   * did-vote = wrote down the vote at the meeting on { DATETIME($date, dateStyle: "long", timeZone: "UTC") }
+   * ```
+   */
+  DidVote: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * The same, once it told that there was no vote after all. Under it is a link to the minutes.
+   *
+   * ```ftl
+   * did-take-back = took back the vote at the meeting on { DATETIME($date, dateStyle: "long", timeZone: "UTC") }
+   * ```
+   */
+  DidTakeBack: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * Of one that an officer had written down by hand, once somebody said that it was the same vote as the one that was told.
+   *
+   * ```ftl
+   * did-take-out = took out the vote written down by hand for the meeting on { DATETIME($date, dateStyle: "long", timeZone: "UTC") }, which was told as well
+   * ```
+   */
+  DidTakeOut: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
    * ```ftl
    * did-approve-earlier = approved an earlier version
    * ```
@@ -2347,6 +2584,38 @@ export interface Messages {
    * ```
    */
   RecordVote: Message<Record<never, never>>
+  /**
+   * The same, where the app the last meeting was held in has told how that went already; and under it.
+   *
+   * ```ftl
+   * record-later-vote = Write down a later vote
+   * ```
+   */
+  RecordLaterVote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * record-later-vote-note = If there was another vote on this after that one, at a meeting held without the app, write down how that went. If something about the vote above is wrong, put it right in the app.
+   * ```
+   */
+  RecordLaterVoteNote: Message<Record<never, never>>
+  /**
+   * The same, over a draft that committees approve, which takes no vote; and under it. { $voters } is what they are called: “members”.
+   *
+   * ```ftl
+   * record-other-vote = The { $voters } voted on it
+   * ```
+   */
+  RecordOtherVote: Message<{
+    voters: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * record-other-vote-note = This takes no vote. But what the { $voters } adopt at a meeting takes no committee’s approval, so if they voted on it, write down how that went.
+   * ```
+   */
+  RecordOtherVoteNote: Message<{
+    voters: string | number | NumberValue | Date | DateValue
+  }>
   /**
    * ```ftl
    * vote-date = The meeting was on
@@ -2395,6 +2664,552 @@ export interface Messages {
    */
   VoteMinutes: Message<Record<never, never>>
   /**
+   * How they voted on the draft at a meeting: what was moved, over all the rest of it.
+   *
+   * ```ftl
+   * vote-motion = That this draft be adopted
+   * ```
+   */
+  VoteMotion: Message<Record<never, never>>
+  /**
+   * What came of it. Passed: enough were for it, enough were there, and everybody had notice.
+   *
+   * ```ftl
+   * vote-passed = Passed
+   * ```
+   */
+  VotePassed: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * vote-lost = Did not pass
+   * ```
+   */
+  VoteLost: Message<Record<never, never>>
+  /**
+   * It was not voted down, but too few were there, or it was too soon, or it is not for them to adopt. The lines at the top of the page say which.
+   *
+   * ```ftl
+   * vote-not-counted = Does not count
+   * ```
+   */
+  VoteNotCounted: Message<Record<never, never>>
+  /**
+   * Under how a vote went that nobody had to hold, after why it adopts nothing.
+   *
+   * ```ftl
+   * vote-in-vain = So it takes the approvals above, as it would without that vote.
+   * ```
+   */
+  VoteInVain: Message<Record<never, never>>
+  /**
+   * Over two votes of one day, of which only one can count.
+   *
+   * ```ftl
+   * vote-two = Two votes of { DATETIME($date, month: "long", day: "numeric", timeZone: "UTC") } are written down
+   * ```
+   */
+  VoteTwo: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * Each before how it went. { $app } is the app that the meeting was held in, “Meetings”.
+   *
+   * ```ftl
+   * vote-two-told = { $app } told of one:
+   * ```
+   */
+  VoteTwoTold: Message<{
+    app: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * vote-two-by-hand = { $name } wrote down the other by hand:
+   * ```
+   */
+  VoteTwoByHand: Message<{
+    name: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * vote-two-about = They can be one vote that is written down twice, or a second one after the first.
+   * ```
+   */
+  VoteTwoAbout: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * vote-two-say = If it was one vote, the one that was told counts, and the other is taken out. Neither counts until you have said.
+   * ```
+   */
+  VoteTwoSay: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * vote-two-officer = Neither counts until an officer has said which it was.
+   * ```
+   */
+  VoteTwoOfficer: Message<Record<never, never>>
+  /**
+   * The day that was written down is still to come.
+   *
+   * ```ftl
+   * vote-ahead = Still to come
+   * ```
+   */
+  VoteAhead: Message<Record<never, never>>
+  /**
+   * The draft is in force.
+   *
+   * ```ftl
+   * vote-adopted = Adopted
+   * ```
+   */
+  VoteAdopted: Message<Record<never, never>>
+  /**
+   * Where an app told how a vote went, and later that there was none after all. { $app } is that app, “Meetings”.
+   *
+   * ```ftl
+   * vote-taken-back = The vote of { DATETIME($date, month: "long", day: "numeric", timeZone: "UTC") } was taken back in { $app }.
+   * ```
+   */
+  VoteTakenBack: Message<{
+    app: string | number | NumberValue | Date | DateValue
+    date: Date | number | DateValue
+  }>
+  /**
+   * The same over what there is now, and a link to the minutes of that day.
+   *
+   * ```ftl
+   * vote-taken-back-title = The vote of { DATETIME($date, month: "long", day: "numeric", timeZone: "UTC") } was taken back in { $app }
+   * ```
+   */
+  VoteTakenBackTitle: Message<{
+    app: string | number | NumberValue | Date | DateValue
+    date: Date | number | DateValue
+  }>
+  /**
+   * ```ftl
+   * vote-taken-back-none = There is no vote on it now.
+   * ```
+   */
+  VoteTakenBackNone: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * vote-taken-back-instead = The vote on it now is the one of { DATETIME($date, month: "long", day: "numeric", timeZone: "UTC") }.
+   * ```
+   */
+  VoteTakenBackInstead: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * ```ftl
+   * vote-taken-back-minutes = Read the Minutes of { DATETIME($date, month: "long", day: "numeric", timeZone: "UTC") }
+   * ```
+   */
+  VoteTakenBackMinutes: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * In the form for how a vote went, under the day of the meeting. Before the second one is which vote was taken back.
+   *
+   * ```ftl
+   * vote-another = Another vote on the same day?
+   * ```
+   */
+  VoteAnother: Message<Record<never, never>>
+  /**
+   * Before that, where the app told of a vote that day.
+   *
+   * ```ftl
+   * vote-told-that-day = { $app } told of a vote of { DATETIME($date, month: "long", day: "numeric", timeZone: "UTC") }.
+   * ```
+   */
+  VoteToldThatDay: Message<{
+    app: string | number | NumberValue | Date | DateValue
+    date: Date | number | DateValue
+  }>
+  /**
+   * ```ftl
+   * vote-another-about = To write down a vote of the same day, say that it is another one.
+   * ```
+   */
+  VoteAnotherAbout: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * vote-another-yes = It is another vote
+   * ```
+   */
+  VoteAnotherYes: Message<Record<never, never>>
+  /**
+   * Before the day of the meeting.
+   *
+   * ```ftl
+   * vote-held = Voted on
+   * ```
+   */
+  VoteHeld: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * vote-held-on = { DATETIME($date, dateStyle: "long", timeZone: "UTC") }
+   * ```
+   */
+  VoteHeldOn: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * Before an officer’s name, or that of the app the meeting was held in.
+   *
+   * ```ftl
+   * vote-written-by = Written down by
+   * ```
+   */
+  VoteWrittenBy: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * vote-minutes-at = Minutes
+   * ```
+   */
+  VoteMinutesAt: Message<Record<never, never>>
+  /**
+   * On a draft that carries out what a meeting decided, over the motion as it was adopted.
+   *
+   * ```ftl
+   * what-was-decided = What was decided
+   * ```
+   */
+  WhatWasDecided: Message<Record<never, never>>
+  /**
+   * Where there is more of it than fits over a draft: folded away.
+   *
+   * ```ftl
+   * decided-words = The motion, word for word
+   * ```
+   */
+  DecidedWords: Message<Record<never, never>>
+  /**
+   * Before the body whose meeting it was: “The members”.
+   *
+   * ```ftl
+   * decided-by = Decided by
+   * ```
+   */
+  DecidedBy: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * decided-moved-by = Moved by
+   * ```
+   */
+  DecidedMovedBy: Message<Record<never, never>>
+  /**
+   * Over the day it takes effect, where they decided one.
+   *
+   * ```ftl
+   * decided-from = Takes effect
+   * ```
+   */
+  DecidedFrom: Message<Record<never, never>>
+  /**
+   * How it was voted on, before the count, or that nobody counted.
+   *
+   * ```ftl
+   * way-consent = By unanimous consent.
+   * ```
+   */
+  WayConsent: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * way-voice = By voice.
+   * ```
+   */
+  WayVoice: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * way-hands = By a show of hands.
+   * ```
+   */
+  WayHands: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * way-standing = By standing.
+   * ```
+   */
+  WayStanding: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * way-counted = By a counted vote.
+   * ```
+   */
+  WayCounted: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * way-roll-call = By roll call.
+   * ```
+   */
+  WayRollCall: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * way-ballot = By ballot.
+   * ```
+   */
+  WayBallot: Message<Record<never, never>>
+  /**
+   * What the draft has to do with it. A link to the policy comes after the first.
+   *
+   * ```ftl
+   * decided-setting = This draft puts what they decided in:
+   * ```
+   */
+  DecidedSetting: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * decided-draft = This draft carries it out. Read whether it says what was decided.
+   * ```
+   */
+  DecidedDraft: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * decided-to-write = Nobody has written it yet. This draft is the place for it.
+   * ```
+   */
+  DecidedToWrite: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * decided-write-about = You can begin with the words of the motion, and make a rule of them that people can go by from now on.
+   * ```
+   */
+  DecidedWriteAbout: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * decided-chapter = Which chapter does it belong in?
+   * ```
+   */
+  DecidedChapter: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * decided-chapter-note = Whoever looks after that chapter looks after the policy, and approves it.
+   * ```
+   */
+  DecidedChapterNote: Message<Record<never, never>>
+  /**
+   * In the list of chapters, until one is picked.
+   *
+   * ```ftl
+   * decided-chapter-pick = Choose a chapter
+   * ```
+   */
+  DecidedChapterPick: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * decided-new-chapter = A new chapter
+   * ```
+   */
+  DecidedNewChapter: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * decided-write = Write It as a Policy
+   * ```
+   */
+  DecidedWrite: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * decided-draft-words = They voted on the words that this draft had at the meeting.
+   * ```
+   */
+  DecidedDraftWords: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * decided-corrects = This draft puts right what is in force, with the minutes of that meeting.
+   * ```
+   */
+  DecidedCorrects: Message<Record<never, never>>
+  /**
+   * Under it, where the draft has more in it than that.
+   *
+   * ```ftl
+   * decided-besides = This draft has all of what was decided, and changes more besides. That takes what any change takes.
+   * ```
+   */
+  DecidedBesides: Message<Record<never, never>>
+  /**
+   * Where the draft says something else, over both beside each other. The second is of a draft that puts minutes right.
+   *
+   * ```ftl
+   * decided-otherwise = This draft says something else than what was decided
+   * ```
+   */
+  DecidedOtherwise: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * decided-otherwise-about = Whoever can change this by themselves can adopt it as it is. It is their own change then, and not what the meeting decided.
+   * ```
+   */
+  DecidedOtherwiseAbout: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * decided-otherwise-approved = This draft isn’t what was approved with the minutes
+   * ```
+   */
+  DecidedOtherwiseApproved: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * decided-otherwise-approved-about = It has to say all of what was approved, and nothing else, before anybody can adopt it.
+   * ```
+   */
+  DecidedOtherwiseApprovedAbout: Message<Record<never, never>>
+  /**
+   * Under any of these, where the two are one text with what differs marked. The second is of a draft that was over since somebody chose what is in force.
+   *
+   * ```ftl
+   * decided-marks = What was decided is crossed out, and what this draft says instead is underlined.
+   * ```
+   */
+  DecidedMarks: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * decided-marks-kept = What was decided is crossed out, and what is in force is underlined.
+   * ```
+   */
+  DecidedMarksKept: Message<Record<never, never>>
+  /**
+   * Over what later meetings decided that changes what the draft changes.
+   *
+   * ```ftl
+   * since-title = Decided since about the same thing
+   * ```
+   */
+  SinceTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * since-about = { $count ->
+   *     [one] It was decided at a later meeting than what is in this draft. The minutes, or the chair, can say whether it takes the place of this, or each holds in its turn.
+   *    *[other] These were decided at later meetings than what is in this draft. The minutes, or the chair, can say whether one takes the place of this, or each holds in its turn.
+   * }
+   * ```
+   */
+  SinceAbout: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * The same over what is in force from a later day than this was to be, though it was decided before it.
+   *
+   * ```ftl
+   * since-in-force-title = In force about the same thing, from a later day
+   * ```
+   */
+  SinceInForceTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * since-in-force-about = { $count ->
+   *     [one] It was decided at an earlier meeting than what is in this draft, for a later day, and is in force. The chair can say which of the two counts.
+   *    *[other] These were decided at earlier meetings than what is in this draft, for later days, and are in force. The chair can say which count.
+   * }
+   * ```
+   */
+  SinceInForceAbout: Message<{
+    count: number | NumberValue
+  }>
+  /**
+   * Beside the button that adopts it, before a link to the minutes. { $title } is what the later decision goes by.
+   *
+   * ```ftl
+   * since-in-force = In force about the same thing, from { DATETIME($from, dateStyle: "long", timeZone: "UTC") }: “{ $title }”, decided on { DATETIME($date, dateStyle: "long", timeZone: "UTC") }.
+   * ```
+   */
+  SinceInForce: Message<{
+    date: Date | number | DateValue
+    from: Date | number | DateValue
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * since-on = Decided since about the same thing, on { DATETIME($date, dateStyle: "long", timeZone: "UTC") }: “{ $title }”.
+   * ```
+   */
+  SinceOn: Message<{
+    date: Date | number | DateValue
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * Where the meeting voted on words that the draft has had in none of its versions.
+   *
+   * ```ftl
+   * decided-otherwise-words = The meeting voted on other words than this draft has had in any version that is kept.
+   * ```
+   */
+  DecidedOtherwiseWords: Message<Record<never, never>>
+  /**
+   * The same of one that is in force.
+   *
+   * ```ftl
+   * decided-adopted-otherwise = Something else was adopted than what was decided
+   * ```
+   */
+  DecidedAdoptedOtherwise: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * decided-adopted-otherwise-about = Whoever can change this by themselves did. It is in force, and it is their own change, not what the meeting decided.
+   * ```
+   */
+  DecidedAdoptedOtherwiseAbout: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * put-back = Put Back What Was Decided
+   * ```
+   */
+  PutBack: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * put-back-ask = Put back what was decided?
+   * ```
+   */
+  PutBackAsk: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * put-back-about = What this draft says instead is gone from it then. You can read it over before you send it.
+   * ```
+   */
+  PutBackAbout: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * put-back-leave = Leave It
+   * ```
+   */
+  PutBackLeave: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * next-put-back = Put that back, and send it again.
+   * ```
+   */
+  NextPutBack: Message<Record<never, never>>
+  /**
+   * Over the day of the meeting that put the minutes right.
+   *
+   * ```ftl
+   * decided-corrected = Corrected
+   * ```
+   */
+  DecidedCorrected: Message<Record<never, never>>
+  /**
+   * Who works on a draft that a service of the site began, where no group was given it.
+   *
+   * ```ftl
+   * an-officer = an officer
+   * ```
+   */
+  AnOfficer: Message<Record<never, never>>
+  /**
+   * Before that the chair announced it, where nobody counted.
+   *
+   * ```ftl
+   * vote-how = How it went
+   * ```
+   */
+  VoteHow: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * read-minutes = Read the Minutes
+   * ```
+   */
+  ReadMinutes: Message<Record<never, never>>
+  /**
    * ```ftl
    * vote-agreed-on = The day { $by } agreed to it, in writing
    * ```
@@ -2408,6 +3223,14 @@ export interface Messages {
    * ```
    */
   VoteAgreedOnNote: Message<Record<never, never>>
+  /**
+   * The button under that day, where nothing else is asked with it.
+   *
+   * ```ftl
+   * save-agreed = Save the Day
+   * ```
+   */
+  SaveAgreed: Message<Record<never, never>>
   /**
    * ```ftl
    * save-vote = Save the Vote
@@ -2460,6 +3283,16 @@ export interface Messages {
    * ```
    */
   ScopeNote: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * Where the bylaws have a change voted on as it was sent, so nobody can say that it stays within that.
+   *
+   * ```ftl
+   * scope-as-sent = Everyone was sent this on { DATETIME($date, dateStyle: "long") }, and it has been changed since. Your bylaws have a change voted on in the words that were sent out, so its notice has started over with these.
+   * ```
+   */
+  ScopeAsSent: Message<{
     date: Date | number | DateValue
   }>
   /**
@@ -2561,6 +3394,77 @@ export interface Messages {
    */
   ClosedTitle: Message<Record<never, never>>
   /**
+   * Of a draft with nothing left in it, where somebody chose what is in force over all of it.
+   *
+   * ```ftl
+   * closed-kept-title = What is in force stays as it is
+   * ```
+   */
+  ClosedKeptTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * closed-kept = { $name } chose it over what this draft had in it, on { DATETIME($date, dateStyle: "long") }. Nothing is left for the draft to change.
+   * ```
+   */
+  ClosedKept: Message<{
+    date: Date | number | DateValue
+    name: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * The same of either, where that came to say it by another way.
+   *
+   * ```ftl
+   * closed-said-title = What it says is in force already
+   * ```
+   */
+  ClosedSaidTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * closed-said = Something else that was adopted says it. Nothing was left for this draft to change on { DATETIME($date, dateStyle: "long") }.
+   * ```
+   */
+  ClosedSaid: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * Under either of the two titles over this, of a draft that is still open: whoever can give it up, and whoever can't.
+   *
+   * ```ftl
+   * over-said = Something else that was adopted says it. Nothing is left for the draft to change.
+   * ```
+   */
+  OverSaid: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * over-give-up = There is nothing more to do with it, and you can give it up.
+   * ```
+   */
+  OverGiveUp: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * over-others = There is nothing more to do with it. Whoever started it can give it up, or an officer.
+   * ```
+   */
+  OverOthers: Message<Record<never, never>>
+  /**
+   * In place of either, where what a meeting decided is for a later day, or something else is to come before it. { $title } is the other draft's.
+   *
+   * ```ftl
+   * over-coming-on = What was decided is for { DATETIME($date, dateStyle: "long", timeZone: "UTC") }, so it is looked at again then.
+   * ```
+   */
+  OverComingOn: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * ```ftl
+   * over-coming-after = “{ $title }” is on its way and changes the same thing, so this is looked at again once that is in force, or given up.
+   * ```
+   */
+  OverComingAfter: Message<{
+    title: string | number | NumberValue | Date | DateValue
+  }>
+  /**
    * ```ftl
    * changes-nothing = Nothing yet.
    * ```
@@ -2580,6 +3484,14 @@ export interface Messages {
    * ```
    */
   After: Message<Record<never, never>>
+  /**
+   * The same side of a draft that was over since somebody chose what is in force.
+   *
+   * ```ftl
+   * kept-in-force = In force
+   * ```
+   */
+  KeptInForce: Message<Record<never, never>>
   /**
    * The same side, where it is what the members were told of rather than what is in force.
    *
@@ -4570,6 +5482,30 @@ export interface Messages {
   UnannouncedShare: Message<Record<never, never>>
   /**
    * ```ftl
+   * at-meeting = Can the words of a change still be changed at the meeting?
+   * ```
+   */
+  AtMeeting: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * at-meeting-as-sent = No, it is voted on as it was sent
+   * ```
+   */
+  AtMeetingAsSent: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * at-meeting-within = Yes, as long as it goes no further than what was sent
+   * ```
+   */
+  AtMeetingWithin: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * at-meeting-note = Dues that were to go up by $10 can then go up by $5 there, and not by $20. With neither picked, what the bylaws say in words counts, and where they say nothing, it is no.
+   * ```
+   */
+  AtMeetingNote: Message<Record<never, never>>
+  /**
+   * ```ftl
    * changes-consent = Another organization that has to agree as well
    * ```
    */
@@ -5487,6 +6423,153 @@ export interface Messages {
   CommitteeSecretaryNone: Message<Record<never, never>>
   /**
    * ```ftl
+   * committee-joining = How does somebody join it?
+   * ```
+   */
+  CommitteeJoining: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * committee-joining-note = Who may be on a committee at all is a policy of its own.
+   * ```
+   */
+  CommitteeJoiningNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * committee-joining-unsaid = The documents don't say
+   * ```
+   */
+  CommitteeJoiningUnsaid: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * committee-joining-open = By themselves: it is open
+   * ```
+   */
+  CommitteeJoiningOpen: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * committee-joining-head = They ask its head
+   * ```
+   */
+  CommitteeJoiningHead: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * committee-joining-vote = The committee votes on it
+   * ```
+   */
+  CommitteeJoiningVote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * committee-meets = When does it meet?
+   * ```
+   */
+  CommitteeMeets: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * committee-meets-note = Whoever joins it comes to its meetings, and sees the day before they join.
+   * ```
+   */
+  CommitteeMeetsNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * committee-meets-none = No regular day
+   * ```
+   */
+  CommitteeMeetsNone: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * committee-meets-year = Does it meet all year?
+   * ```
+   */
+  CommitteeMeetsYear: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * committee-meets-all-year = All year
+   * ```
+   */
+  CommitteeMeetsAllYear: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * committee-meets-some-months = Only in some months
+   * ```
+   */
+  CommitteeMeetsSomeMonths: Message<Record<never, never>>
+  /**
+   * { $months } are ones that somebody picked by hand: “May, July, and October”.
+   *
+   * ```ftl
+   * committee-meets-these-months = Only in { $months }
+   * ```
+   */
+  CommitteeMeetsTheseMonths: Message<{
+    months: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * committee-meets-first-month = From which month?
+   * ```
+   */
+  CommitteeMeetsFirstMonth: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * committee-meets-last-month = To which month?
+   * ```
+   */
+  CommitteeMeetsLastMonth: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * committee-meets-week = In which week of the month?
+   * ```
+   */
+  CommitteeMeetsWeek: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * committee-meets-day = On which day of the week?
+   * ```
+   */
+  CommitteeMeetsDay: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * committee-meets-starts = At what time does it start?
+   * ```
+   */
+  CommitteeMeetsStarts: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * committee-meets-lasts = How long is it planned for?
+   * ```
+   */
+  CommitteeMeetsLasts: Message<Record<never, never>>
+  /**
+   * In place of a length, where nobody says one.
+   *
+   * ```ftl
+   * committee-meets-open = As long as it takes
+   * ```
+   */
+  CommitteeMeetsOpen: Message<Record<never, never>>
+  /**
+   * A length that is none of those to pick from, as somebody wrote it by hand.
+   *
+   * ```ftl
+   * committee-meets-minutes = { $minutes } minutes
+   * ```
+   */
+  CommitteeMeetsMinutes: Message<{
+    minutes: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * { $title } is what the documents call the policy on that meeting: “When the members meet”.
+   *
+   * ```ftl
+   * committee-meets-clash = “{ $title }” says it is on { $when }: whoever is on the committee cannot be at both.
+   * ```
+   */
+  CommitteeMeetsClash: Message<{
+    title: string | number | NumberValue | Date | DateValue
+    when: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
    * new-committee = New committee
    * ```
    */
@@ -5949,11 +7032,47 @@ export interface Messages {
    */
   DraftInconsistencies: Message<Record<never, never>>
   /**
+   * Under “Found by comparing your policies”, and beside each of those.
+   *
+   * ```ftl
+   * found-note = These don’t go together. Nothing is stopped by it. Change one side here, or note it, to resolve later.
+   * ```
+   */
+  FoundNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * found-note-for-later = Note It for Later
+   * ```
+   */
+  FoundNoteForLater: Message<Record<never, never>>
+  /**
    * ```ftl
    * draft-inconsistencies-lede = Change the words so that they agree: each policy it is about is linked. Then mark it resolved, and it comes off the list.
    * ```
    */
   DraftInconsistenciesLede: Message<Record<never, never>>
+  /**
+   * Over each policy that what a meeting decided goes against, where a draft carries that out.
+   *
+   * ```ftl
+   * decision-against = What was decided goes against “{ $policy }”
+   * ```
+   */
+  DecisionAgainst: Message<{
+    policy: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * decision-against-note = It can’t be put into force like this. Change the policy in this draft, if it is what should give way. If it is not, whoever it leaves this to has to decide it, or the meeting decides something else.
+   * ```
+   */
+  DecisionAgainstNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * decision-against-change = Change the Policy
+   * ```
+   */
+  DecisionAgainstChange: Message<Record<never, never>>
   /**
    * ```ftl
    * inconsistency-settle = Mark It Resolved
@@ -6321,6 +7440,63 @@ export interface Messages {
    * ```
    */
   ProblemRoutineWithoutProcedure: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-agenda-body-unknown = “{ $what }” comes before somebody who has no meetings here. Pick whose meeting it is for.
+   * ```
+   */
+  ProblemAgendaBodyUnknown: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-agenda-from-unknown = Whoever brings “{ $what }” to the meeting is nobody here. Pick somebody else, or leave it open.
+   * ```
+   */
+  ProblemAgendaFromUnknown: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-agenda-to-unknown = “{ $what }” is work for a committee that isn’t here. Pick another, or leave it to whoever keeps the agenda.
+   * ```
+   */
+  ProblemAgendaToUnknown: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-agenda-line-twice = “{ $what }” goes by the same name as something else that comes up with it. Give it a name of its own.
+   * ```
+   */
+  ProblemAgendaLineTwice: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-agenda-without-month = Nothing says in which month “{ $what }” comes up. Say which, so it is on the agenda when its time comes.
+   * ```
+   */
+  ProblemAgendaWithoutMonth: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-agenda-month-not-its = “{ $what }” is in a month that what it comes round with is not in. Pick one that it is in.
+   * ```
+   */
+  ProblemAgendaMonthNotIts: Message<{
+    what: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * problem-policies-inconsistent = “{ $what }”: { $says }
+   * ```
+   */
+  ProblemPoliciesInconsistent: Message<{
+    says: string | number | NumberValue | Date | DateValue
     what: string | number | NumberValue | Date | DateValue
   }>
   /**
@@ -7014,6 +8190,311 @@ export interface Messages {
   NeedInsteadOf: Message<{
     committee: string | number | NumberValue | Date | DateValue
   }>
+  /**
+   * What a button on a draft came to, in a word for each, wherever whoever pressed it is looking.
+   *
+   * ```ftl
+   * done-check = The checks were run
+   * ```
+   */
+  DoneCheck: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * done-review = It was sent for review
+   * ```
+   */
+  DoneReview: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * done-reopen = It is out of review
+   * ```
+   */
+  DoneReopen: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * done-close = The draft was given up
+   * ```
+   */
+  DoneClose: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * done-catch-up = It has caught up
+   * ```
+   */
+  DoneCatchUp: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * done-put-back = What was decided is back in the draft
+   * ```
+   */
+  DonePutBack: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * done-approve = You approved it
+   * ```
+   */
+  DoneApprove: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * done-changes = You asked for changes
+   * ```
+   */
+  DoneChanges: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * done-comment = Your comment is there for everybody who works on it
+   * ```
+   */
+  DoneComment: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * done-vote = The vote is written down
+   * ```
+   */
+  DoneVote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * done-agreed = The day is written down
+   * ```
+   */
+  DoneAgreed: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * done-counts = It is written down which of the two counts
+   * ```
+   */
+  DoneCounts: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * done-within = It is written down that the notice still counts
+   * ```
+   */
+  DoneWithin: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * done-also = These go to the repository as well
+   * ```
+   */
+  DoneAlso: Message<Record<never, never>>
+  /**
+   * The same, where it was not done. Under each is why, and what somebody typed stays where it was.
+   *
+   * ```ftl
+   * not-done-check = The checks were not run
+   * ```
+   */
+  NotDoneCheck: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * not-done-review = It was not sent for review
+   * ```
+   */
+  NotDoneReview: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * not-done-reopen = It was not taken out of review
+   * ```
+   */
+  NotDoneReopen: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * not-done-close = The draft was not given up
+   * ```
+   */
+  NotDoneClose: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * not-done-adopt = It was not adopted
+   * ```
+   */
+  NotDoneAdopt: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * not-done-catch-up = It has not caught up
+   * ```
+   */
+  NotDoneCatchUp: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * not-done-put-back = Nothing was put back
+   * ```
+   */
+  NotDonePutBack: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * not-done-approve = Your approval was not counted
+   * ```
+   */
+  NotDoneApprove: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * not-done-changes = You have not asked for changes
+   * ```
+   */
+  NotDoneChanges: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * not-done-comment = Your comment was not posted
+   * ```
+   */
+  NotDoneComment: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * not-done-vote = The vote was not written down
+   * ```
+   */
+  NotDoneVote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * not-done-agreed = The day was not written down
+   * ```
+   */
+  NotDoneAgreed: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * not-done-counts = Neither vote was chosen
+   * ```
+   */
+  NotDoneCounts: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * not-done-within = It was not written down that the notice still counts
+   * ```
+   */
+  NotDoneWithin: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * not-done-also = None of these were sent along
+   * ```
+   */
+  NotDoneAlso: Message<Record<never, never>>
+  /**
+   * Instead of that, where somebody else has done the very same: nothing is amiss.
+   *
+   * ```ftl
+   * already-close = The draft was given up already
+   * ```
+   */
+  AlreadyClose: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * already-adopt = It was adopted already
+   * ```
+   */
+  AlreadyAdopt: Message<Record<never, never>>
+  /**
+   * Under that: what became of the draft while somebody had an older page of it open.
+   *
+   * ```ftl
+   * since-changed = Somebody sent it again after you opened this page, with something changed.
+   * ```
+   */
+  SinceChanged: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * since-open = Somebody took it out of review after you opened this page.
+   * ```
+   */
+  SinceOpen: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * since-review = Somebody sent it for review after you opened this page.
+   * ```
+   */
+  SinceReview: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * since-approved = Everyone it takes has agreed to it since you opened this page, and it is on its way.
+   * ```
+   */
+  SinceApproved: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * since-adopted = It was adopted after you opened this page.
+   * ```
+   */
+  SinceAdopted: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * since-closed = Somebody gave it up after you opened this page.
+   * ```
+   */
+  SinceClosed: Message<Record<never, never>>
+  /**
+   * After the first, where somebody approved it, or wrote down a vote on it, for what they had in front of them.
+   *
+   * ```ftl
+   * since-read-it = Read what changed first, since that is what this is about.
+   * ```
+   */
+  SinceReadIt: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * see-since = See What Changed
+   * ```
+   */
+  SeeSince: Message<Record<never, never>>
+  /**
+   * Before what somebody typed into a form that is gone from the page by now.
+   *
+   * ```ftl
+   * what-you-wrote = This is what you wrote:
+   * ```
+   */
+  WhatYouWrote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * vote-you-wrote = You wrote down the meeting on { DATETIME($date, dateStyle: "long", timeZone: "UTC") }: { $inFavor } for, { $against } against and { $abstained } abstained.
+   * ```
+   */
+  VoteYouWrote: Message<{
+    abstained: string | number | NumberValue | Date | DateValue
+    against: string | number | NumberValue | Date | DateValue
+    date: Date | number | DateValue
+    inFavor: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * The two buttons under two votes of one day.
+   *
+   * ```ftl
+   * counts-told = The One That Was Told Counts
+   * ```
+   */
+  CountsTold: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * counts-by-hand = The One Written Down by Hand Counts
+   * ```
+   */
+  CountsByHand: Message<Record<never, never>>
+  /**
+   * Of what changed in a draft since somebody opened a page of it.
+   *
+   * ```ftl
+   * as-you-saw-it = As you saw it
+   * ```
+   */
+  AsYouSawIt: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * changed-since-you-saw = What changed since you opened it
+   * ```
+   */
+  ChangedSinceYouSaw: Message<Record<never, never>>
+  /**
+   * On the page of a draft's settings, once there is nothing left to do there: before a button to the draft.
+   *
+   * ```ftl
+   * settings-none = There is nothing left to do here with this draft.
+   * ```
+   */
+  SettingsNone: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * settings-to-draft = Go to the Draft
+   * ```
+   */
+  SettingsToDraft: Message<Record<never, never>>
 }
 
 declare const messages: LocaleMessages<Messages>

@@ -13,6 +13,7 @@ import { isFixed } from '@fairgarden/procedure/lib/handbook/repository'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { RepositoryNote } from '@fairgarden/procedure/lib/ui/InRepository'
 import { Note, Page, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
+import type { PageProps } from '@fairgarden/procedure/lib/viewer'
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: await LocaleDrafts.Inherit.text() }
@@ -33,8 +34,8 @@ const cameFrom = async (handbook: Handbook, id: string, locale: string | undefin
 }
 
 /** Rules that were there first: bylaws on paper, a previous group's, or a parent organization's. */
-export default async function InheritPage({ params }: { params: Promise<DraftParams> }) {
-  const { place, draft, handbook } = await editorOf(params, '/inherit')
+export default async function InheritPage({ params, searchParams }: PageProps<DraftParams>) {
+  const { place, draft, handbook } = await editorOf({ params, searchParams }, '/inherit')
   const origins = await Promise.all(Object.values(handbook.origins).map(async (origin) => ({ ...origin, came: await cameFrom(handbook, origin.id, place.locale) })))
   const action = bringIn.bind(null, place, draft.id)
   return (

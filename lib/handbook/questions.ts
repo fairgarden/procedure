@@ -1,6 +1,7 @@
 import { withLines } from './line-ends.ts'
 import { readNumber } from '../forms/fields.ts'
-import type { Handbook, Id, Said } from './model.ts'
+import type { Apart, Away, Meets, MeetsBy } from './coming-up.ts'
+import type { AgendaKind, Handbook, Id, Month, Said } from './model.ts'
 import type { TagColor, TagGround } from './tag-colors.ts'
 
 /**
@@ -19,6 +20,10 @@ export interface Option {
   standard?: true
   /** The color it is, shown beside what it is called. */
   tint?: TagGround
+  /** Only offered where another body has something for the members, who meet again in its month: see `WAYS_BACK`. */
+  again?: true
+  /** It names a body that there is none of here: offered only where it was picked while there was, and to be answered again. */
+  gone?: true
 }
 
 interface Asked {
@@ -38,13 +43,38 @@ interface Asked {
   quiet?: true
 }
 
+/** One of the parts that each thing in a list has. */
+export interface Column {
+  id: Id
+  label: string
+  /** Picked from these: the first, where none was. */
+  options?: readonly Option[]
+  /** Its options name bodies, by their ids: only those the organization has are offered. */
+  bodies?: true
+  /** Offers whoever there is, or only the committees. */
+  who?: true | 'committees'
+  /** Only asked where another part of the same thing is answered one of these ways. What it writes makes no use of it otherwise. */
+  when?: { column: Id; is: readonly string[] }
+  /** Only asked, and by name, of something in a month without a meeting for it, by what is picked beside it: see `unheldIn`. What it writes makes no use of it otherwise. */
+  unheld?: true
+}
+
 /**
  * A question, with the answer most groups would give as its `value`: or, for a
  * group that has said what it does and grows nothing, its `elsewhere`. A
  * garden shares out plots, and a workshop its lockers.
  */
 export type Question =
-  | (Asked & { kind: 'choice'; options: readonly Option[]; value: string; elsewhere?: string })
+  | (Asked & {
+      kind: 'choice'
+      options: readonly Option[]
+      value: string
+      elsewhere?: string
+      /** It is the month in which something comes before a meeting: whose, how often it does, what is done with it there, and when they meet, where that is not in every month. `set` is the month of an election that the bylaws have, and `theirs` a budget that is the members' alone to adopt. */
+      comesUp?: { /** What an agenda calls it. */ title: string; before: 'membership' | 'acting'; often: Apart; done: AgendaKind; is?: 'budget' | 'election' | 'money' | 'dues' | 'insurance'; meets?: Meets; set?: Month; theirs?: true; /** What others have of it now. */ away?: readonly Away[] }
+      /** What becomes of something in a month without a meeting for it: only asked where the one it is `of`, just before it, picks such a month, and by its name. See `unheldIn`. */
+      unheld?: { of: Id }
+    })
   | (Asked & {
       kind: 'several'
       options: readonly Option[]
@@ -61,6 +91,8 @@ export type Question =
       parts?: true
       /** It is one part of an amount: of how many there are, or of as many as there are options from one answer to another, round past the last; and of what the `whole` is, where the documents say, or the answer to `year` beside it does. What they come to is said beside it. */
       comesTo?: { parts: number | { from: Id; to: Id }; whole?: number; year?: Id }
+      /** How many days before something is due it is said again, where it is due in as many as another of these says: at least one day after there is anything to say, whatever is answered. See `daysBefore`. */
+      remindsOf?: Id
       min: number
       max: number
       value: number
@@ -88,8 +120,8 @@ export type Question =
       offers?: readonly string[]
       /** The standard of the policy that says it already, where the documents have one: whoever that names is the answer already picked. */
       saidBy?: string
-      /** The position it most often is, by its title: where the group has positions, and none called that, an officer is the answer already picked. */
-      held?: string
+      /** The positions it most often is, by title and likeliest first: where the group has positions, the first of these it has is the answer already picked, and an officer where it has none. */
+      held?: readonly string[]
       /** The committees whose work it most often is, by name and likeliest first: the first the group has is the answer already picked. */
       suits?: readonly string[]
       /** It is that of the organization this one is a part of, or supports: said once, it is there for each question that asks for it. */
@@ -105,11 +137,14 @@ export type Question =
   /** A short list of things with the same few parts: officers, each with a title and what they do. */
   | (Asked & {
       kind: 'rows'
-      /** One with `options` is picked from: the first, where none was. One that asks `who` offers whoever there is, or only the committees. */
-      columns: readonly { id: Id; label: string; options?: readonly Option[]; who?: true | 'committees' }[]
+      columns: readonly Column[]
       value: readonly Readonly<Record<string, string>>[]
       elsewhere?: readonly Readonly<Record<string, string>>[]
       most: number
+      /** Whose meetings are not in every month, for a list of what comes before one. */
+      meets?: MeetsBy
+      /** What others have for the members now, of each, by what it is. */
+      away?: Readonly<Record<string, readonly Away[]>>
     })
 
 /** An answer to each question, by its id, checked against it: see `readAnswers`. */
@@ -123,6 +158,17 @@ export interface Answers {
   /** On a 24-hour clock: "18:30". */
   time(id: Id): string
   rows(id: Id): Record<string, string>[]
+  /** Whether it is as it was before, where only one of them is answered again: what was written from it stays as it is. Not there where all of them are. */
+  isUntouched?(id: Id): boolean
+}
+
+/** Something in a list that there is no going on without: which question's, which of its things, and which part of that. */
+export interface Lacking {
+  question: Id
+  row: number
+  column: Id
+  /** A committee that nobody named, or a body that is gone. */
+  why: 'committee' | 'gone'
 }
 
 type NumberQuestion = Extract<Question, { kind: 'number' }>
@@ -139,6 +185,9 @@ const numberIn = (question: NumberQuestion, sent: unknown): number | undefined =
 
 /** Whether a number is answered only in whole ones: all but an amount, and one that says it takes parts. */
 export const wholeOnly = ({ money, parts }: Pick<NumberQuestion, 'money' | 'parts'>): boolean => !money && !parts
+
+/** How many days before something is due somebody is reminded of it, where it is due in so many: never on the day there is first anything to do, so what is due in a day has no reminder. */
+export const daysBefore = (asked: number, due: number): number => Math.max(0, Math.min(asked, due - 1))
 
 /** A name where it is all of what the words say, or one of those they list: "the treasurer", of "the treasurer or the secretary". */
 const listed = (name: string) => new RegExp(`(?<=^|,\\s*|\\b(?:and|or)\\s+)${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|\\s*,|\\s+(?:and|or)\\s)`, 'i')
@@ -177,8 +226,15 @@ export const apart = (offers: readonly string[], words: string): { ticked: strin
 /** The most that the words of any answer can have. */
 const MOST_WORDS = 4000
 
-/** What each question was answered, whatever was sent: one that does not fit is the one that was already picked. */
-export const readAnswers = (questions: readonly Question[], given: (id: Id) => unknown): Answers => {
+/** Whether a part of a thing in a list is asked, by how its others are answered. */
+export const isColumnAsked = (columns: readonly Column[], { when }: Pick<Column, 'when'>, answered: (id: Id) => string | undefined): boolean => {
+  if (!when) return true
+  const other = columns.find(({ id }) => id === when.column)
+  return other !== undefined && when.is.includes(answered(other.id) ?? '') && isColumnAsked(columns, other, answered)
+}
+
+/** What each question was answered, whatever was sent: one that does not fit is the one that was already picked. `changed` is the only one that is answered otherwise than before, where that is so. */
+export const readAnswers = (questions: readonly Question[], given: (id: Id) => unknown, changed?: { only: Id | undefined }): Answers => {
   const of = <K extends Question['kind']>(id: Id, kind: K) => {
     const question = questions.find((candidate): candidate is Extract<Question, { kind: K }> => candidate.id === id && candidate.kind === kind)
     if (!question) throw new Error(`There is no ${kind} question ${id}`)
@@ -186,6 +242,7 @@ export const readAnswers = (questions: readonly Question[], given: (id: Id) => u
   }
   const line = (value: unknown, most: number) => (typeof value === 'string' ? withLines(value).trim().slice(0, most) : '')
   return {
+    ...(changed ? { isUntouched: (id: Id) => id !== changed.only } : {}),
     choice(id) {
       const { options, value } = of(id, 'choice')
       return options.find((option) => option.value === given(id))?.value ?? value
@@ -221,14 +278,16 @@ export const readAnswers = (questions: readonly Question[], given: (id: Id) => u
       const rows = given(id)
       return (Array.isArray(rows) ? rows : [])
         .slice(0, most)
-        .map((row: unknown) =>
-          Object.fromEntries(
+        .map((sent: unknown) => {
+          const row = Object.fromEntries(
             columns.map(({ id, options }) => {
-              const value = line((row as Record<string, unknown> | null)?.[id], 400)
+              const value = line((sent as Record<string, unknown> | null)?.[id], 400)
               return [id, options ? (options.find((option) => option.value === value) ?? options[0]).value : value]
             })
           )
-        )
+          // What was not asked of it is not answered, whatever was sent.
+          return Object.fromEntries(columns.map((column) => [column.id, isColumnAsked(columns, column, (id) => row[id]) ? row[column.id] : (column.options?.[0].value ?? '')]))
+        })
         // One with no first column is a blank line.
         .filter((row) => row[columns[0].id])
     },
@@ -356,6 +415,9 @@ export const saidNow = (handbook: Pick<Handbook, 'answers' | 'organization' | 'p
 export const forThem = ({ origins }: Pick<Handbook, 'origins'>, questions: readonly Question[]): readonly Question[] =>
   Object.keys(origins).length === 0 ? questions : questions.map((question) => (question.quiet ? { ...question, quiet: undefined } : question))
 
+/** Whether an answer is kept for it. An empty one, to what is picked and not typed, is of words that could not be read. */
+const isSaid = ({ id, kind }: Question, said: Said): boolean => Object.hasOwn(said, id) && !(said[id] === '' && (kind === 'choice' || kind === 'time'))
+
 /**
  * Those asked since the group last answered: none of theirs is kept, and it is
  * asked with what they did answer, rather than hanging on an answer they did
@@ -363,7 +425,7 @@ export const forThem = ({ origins }: Pick<Handbook, 'origins'>, questions: reado
  */
 export const freshIn = (questions: readonly Question[], said: Said | undefined): Question[] =>
   said
-    ? questions.filter((question) => !question.quiet && !Object.hasOwn(said, question.id) && isAsked(questions, question, ({ id, value }) => (Object.hasOwn(said, id) ? said[id] : value)))
+    ? questions.filter((question) => !question.quiet && !isSaid(question, said) && isAsked(questions, question, (other) => (isSaid(other, said) ? said[other.id] : other.value)))
     : []
 
 /** The questions, answered already as `said` has them: the rest, and any answer there no longer is, the usual way, and marked as new. */

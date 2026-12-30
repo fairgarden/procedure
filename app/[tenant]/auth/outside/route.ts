@@ -1,4 +1,5 @@
-import { isOwnPath, knownSession, saveWanted } from '@fairgarden/procedure/lib/session'
+import { isOwnPath } from '@fairgarden/procedure/lib/flow-state'
+import { knownSession, saveWanted } from '@fairgarden/procedure/lib/session'
 import { resolveSite } from '@fairgarden/procedure/lib/site'
 
 type Params = { params: Promise<{ tenant: string }> }

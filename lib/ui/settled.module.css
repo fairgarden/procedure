@@ -1,0 +1,16 @@
+.part,
+.apart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-4);
+}
+
+.apart {
+  gap: var(--size-px-5);
+}
+
+/* With nothing to say yet, it is no gap in the page. */
+.part:empty,
+.apart:empty {
+  display: none;
+}

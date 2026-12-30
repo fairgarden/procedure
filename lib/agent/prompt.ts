@@ -1,7 +1,8 @@
 import { isWorkedOut, policiesOf } from '../handbook/authority.ts'
+import { canChangeAtMeeting } from '../handbook/amending.ts'
 import { changesBetween } from '../handbook/changes.ts'
 import { checklistOf, isOpen, standingOfItem } from '../handbook/checklist.ts'
-import { bylawsText, proceduresText, referenceOf } from '../handbook/document.ts'
+import { bylawsText, decidedByVoters, proceduresText, referenceOf } from '../handbook/document.ts'
 import { listInEnglish, shareName } from '../handbook/english.ts'
 import { linksIn } from '../handbook/links.ts'
 import type { Handbook, Id } from '../handbook/model.ts'
@@ -59,12 +60,17 @@ const titleOf = (path: string, sides: readonly Handbook[]): string => {
   return path
 }
 
+/** What the checks found that does not go together, a sentence or two for each: see `consistent.ts`. */
+const apart = (inconsistent: readonly string[]): string | false =>
+  inconsistent.length > 0 && ['What the checks found that does not go together in it. The group knows, and has not settled it: where what I ask turns on one of these, say so, and do not pick a side for us.', ...inconsistent.map((one) => `- ${one}`)].join('\n')
+
 /** What is so of the documents, and is not in them. They are changed by the rules `current`ly in force, and not by the ones a draft would have. */
 const aboutThem = (handbook: Handbook, { today, inForce }: Told, draft?: DraftTold, current: Handbook = handbook): string => {
   const fixed = fixedHere(handbook)
   const { organization, origins } = handbook
   const { bylaws, pnp } = inForce ? current : handbook
   const { noticeDays, votes, quorum, consent } = bylaws.changes
+  const within = canChangeAtMeeting(inForce ? current : handbook)
   const links = linksIn(policiesOf(handbook))
   const going = [...links].flatMap(([id, { answeredBy }]) => Object.entries(answeredBy).map(([fact, policy]) => `- ${id} asks ${fact}, which ${policy} answers`))
   return lines(
@@ -74,8 +80,8 @@ const aboutThem = (handbook: Handbook, { today, inForce }: Told, draft?: DraftTo
     inForce ? `In force: version ${inForce.number}, since ${inForce.on}.` : 'In force: nothing yet. The group is writing its first documents.',
     draft && `The draft: "${draft.title}". ${draft.inReview ? 'It is in review.' : 'It is being written.'}${draft.effectiveOn ? ` It takes effect on ${draft.effectiveOn}.` : ''}`,
     draft?.summary && `Why there is one: ${draft.summary}`,
-    `To change the bylaws takes ${noticeDays > 0 ? `${noticeDays} days' notice and ` : ''}${votes.atLeast ? 'at least' : 'more than'} ${shareName(votes.numerator, votes.denominator)} of ${votes.of === 'present' ? 'the members present, abstaining or not' : 'the votes cast'}${quorum ? `, with ${shareName(quorum.numerator, quorum.denominator)} of those entitled to vote taking part` : ''}${consent ? `, and ${consent} agreeing to it in writing` : ''}.`,
-    `To change the P&P takes ${pnp.changes.approvals === 1 ? 'one approval' : `${pnp.changes.approvals} approvals`} from whoever looks after each part it touches.`,
+    `To change the bylaws takes ${noticeDays > 0 ? `${noticeDays} days' notice and ` : ''}${votes.atLeast ? 'at least' : 'more than'} ${shareName(votes.numerator, votes.denominator)} of ${votes.of === 'present' ? 'the members present, abstaining or not' : 'the votes cast'}${quorum ? `, with ${shareName(quorum.numerator, quorum.denominator)} of those entitled to vote taking part` : ''}${consent ? `, and ${consent} agreeing to it in writing` : ''}. ${within ? 'At the meeting its words can still be changed, as long as that goes no further than what was sent out.' : 'It is voted on in the very words that were sent out.'}`,
+    `To change the P&P takes ${pnp.changes.approvals === 1 ? 'one approval' : `${pnp.changes.approvals} approvals`} from whoever looks after each part it touches. ${decidedByVoters(inForce ? current : handbook)}`,
     ...Object.values(origins).map(({ name, kind, holds }) =>
       kind === 'parent'
         ? `The group follows ${name}, whose rules bind it and are not its own to change${holds ? `: ${Object.keys(holds).join(', ') || 'none'}` : ''}.`
@@ -122,8 +128,16 @@ const NOT_LAW = 'These are the rules the group has given itself, and not the law
  * Asking about them.
  */
 
-/** For understanding what is there. `about` is the one policy somebody was reading. `draft` is for one that is not in force, beside what is. */
-export const askingPrompt = (handbook: Handbook, told: Told, { about, draft }: { about?: Id; draft?: DraftTold & { current: Handbook } } = {}): string => {
+/**
+ * For understanding what is there. `about` is the one policy somebody was
+ * reading. `draft` is for one that is not in force, beside what is.
+ * `inconsistent` is what does not go together in them.
+ */
+export const askingPrompt = (
+  handbook: Handbook,
+  told: Told,
+  { about, draft, inconsistent = [] }: { about?: Id; draft?: DraftTold & { current: Handbook }; inconsistent?: readonly string[] } = {}
+): string => {
   const name = handbook.organization.name || 'a community group'
   const policy = about && Object.hasOwn(handbook.policies, about) ? handbook.policies[about] : undefined
   const reference = policy && referenceOf(handbook, policy.id)
@@ -144,7 +158,7 @@ export const askingPrompt = (handbook: Handbook, told: Told, { about, draft }: {
 ${NOT_LAW}
 
 ${NOT_ORDERS}`,
-    inside('about', aboutThem(handbook, told, draft, draft?.current)),
+    inside('about', lines(aboutThem(handbook, told, draft, draft?.current), apart(inconsistent))),
     ...(draft ? [inside('what-the-draft-changes', changesIn(draft.current, handbook) || 'Nothing yet.')] : []),
     ...documentsIn(handbook),
     policy
@@ -177,6 +191,7 @@ const PLACES = `- Start from what people do. A procedure says who does what, ste
 - Name positions and committees, and never a person.
 - A committee names its head: the position on it that chairs its meetings and keeps its minutes. Only a large one names a secretary too.
 - What is done again and again, as watering or a report each quarter, is a "schedule" term of the policy that says how often and who sees to it. How it is done is a procedure that names it in "carriesOut".
+- What the year puts before a meeting, as the budget to adopt or the officers to elect, is an "agenda" on the "schedule" term it comes round with: whose meeting it is for, and what is done with it there. Its month is one that they meet in: nothing is brought to a meeting that isn't held. What comes up in a month when the members don't meet is moved to one when they do, or, where it can't wait, as a report that is due to somebody by a date, the executive committee has it in that month, on a line of its own with "months" and "for": "membership". An election and nominations are only ever the members'. Work that nobody is named for, as raking the leaves, is a "task" there, for a meeting to send to a committee. Most of what is done again and again comes before no meeting, and has none.
 - How members can pay their dues is a statement, "how-the-dues-are-paid", with a "schedule" term for each way there is: once a year, in equal parts each month, in parts over a season. A part is due by the end of its month, so name the months of anything but every month. Where a part is not the year's dues divided, a "money" term beside it says what it is, by the way's id and "-amount": "season" and "season-amount". Nobody carries these out, so they name nobody in "by", and no procedure has them in "carriesOut". Say when the dues are paid there alone. Where they can be paid in parts, good standing goes by the fact "dues-up-to-date", that the member has paid what is due so far of this year's dues, and not by "dues-paid", which is all of them.
 - What color name tags are, if I ask for it, is a statement, "what-color-name-tags-are", with "readers": "members" and a "text" term for each color in use, whose id is the color: ${listInEnglish([...TAG_COLORS], 'or')}. Its value says who has that color, as positions and committees there are, by name: "the treasurer and the Finance Committee". A "choice" term, "everybody-else", has everybody else's, which is one of those or "white". Where there are two colors or more, a "choice" term, "which-counts", says which of them somebody with two of the roles has: ${Object.entries(COUNTS).map(([id, label]) => `"${id}", "${label}"`).join('; or ')}. Its words have every term, each with the color that it is, as "orange for {orange}": one they leave out counts for nothing. Most often orange is for money, purple for membership, red for grievances and paid work, yellow for projects, blue for events and green for the grounds. No group lacks this: never suggest it as something missing.
 - A budget the members adopt is a policy of its own, "the-budget", with a "fiscal-year" term and a "budget-line" term for each line: what comes in and what goes out, by category, each with its reason, and who may spend it where it says. While it is not yet in effect, the one before it stays, as "the-previous-budget". Only those two are kept.
@@ -239,9 +254,9 @@ export type DraftingPurpose = 'change' | 'import' | 'review'
 export const draftingPrompt = (
   handbook: Handbook,
   told: Told,
-  { draft, base, current, importing: bringing = false, purpose = bringing ? 'import' : 'change', asked = handbook }: { draft: DraftTold; /** The same documents, with what those they follow ask of the group: what its checklist is worked out from. */ asked?: Handbook; base: string; /** What is in force. */ current: Handbook; /** What the group has somewhere else is to be brought in: the same as `purpose: 'import'`. */ importing?: boolean; purpose?: DraftingPurpose }
+  { draft, base, current, importing: bringing = false, purpose = bringing ? 'import' : 'change', asked = handbook, inconsistent = [] }: { draft: DraftTold; /** What does not go together in them, a sentence or two each. */ inconsistent?: readonly string[]; /** The same documents, with what those they follow ask of the group: what its checklist is worked out from. */ asked?: Handbook; base: string; /** What is in force. */ current: Handbook; /** What the group has somewhere else is to be brought in: the same as `purpose: 'import'`. */ importing?: boolean; purpose?: DraftingPurpose }
 ): string => {
-  if (purpose === 'review') return reviewingPrompt(handbook, told, { draft, base, current })
+  if (purpose === 'review') return reviewingPrompt(handbook, told, { draft, base, current, inconsistent })
   const importing = purpose === 'import'
   const name = handbook.organization.name || 'a community group'
   const list = checklistOf(asked).map((item) => ({ item, standing: standingOfItem(asked, item) }))
@@ -295,6 +310,7 @@ ${inside('example', JSON.stringify(example, null, 1))}`,
         aboutThem(handbook, told, draft, current),
         changed.length > 0 ? ['What the draft changes so far:', ...changed].join('\n') : 'The draft changes nothing yet.',
         wanting.length > 0 && ['What is not right in it yet:', ...wanting].join('\n'),
+        apart(inconsistent),
         bare.length > 0 && ['What is only text in it, with nothing behind it that a program can use. Offer to make policies of it, if it bears on what we are doing:', ...bare].join('\n')
       )
     ),
@@ -314,7 +330,7 @@ ${inside('example', JSON.stringify(example, null, 1))}`,
 }
 
 /** For finding where the documents disagree with themselves: an agent reads them, changes nothing, and gives back what it found as `inconsistencies.json`. */
-const reviewingPrompt = (handbook: Handbook, told: Told, { draft, base, current }: { draft: DraftTold; base: string; current: Handbook }): string => {
+const reviewingPrompt = (handbook: Handbook, told: Told, { draft, base, current, inconsistent }: { draft: DraftTold; base: string; current: Handbook; inconsistent: readonly string[] }): string => {
   const name = handbook.organization.name || 'a community group'
   const noted = handbook.inconsistencies ?? []
   const example = {
@@ -361,7 +377,7 @@ ${inside('types', `type Id = string // lowercase words joined by "-", such as pl
 Here is a whole one, for another group:
 
 ${inside('example', JSON.stringify(example, null, 1))}`,
-    inside('about', lines(aboutThem(handbook, told, draft, current), noted.length > 0 ? `${noted.length === 1 ? 'One is' : `${noted.length} are`} noted already, in "inconsistencies.json" below.` : 'Nothing is noted yet.')),
+    inside('about', lines(aboutThem(handbook, told, draft, current), noted.length > 0 ? `${noted.length === 1 ? 'One is' : `${noted.length} are`} noted already, in "inconsistencies.json" below.` : 'Nothing is noted yet.', inconsistent.length > 0 && ['The checks found these, which nobody has noted. Tell me of each, and note those I say are right:', ...inconsistent.map((one) => `- ${one}`)].join('\n'))),
     ...documentsIn(handbook),
     inside('files', filesIn(handbook)),
     'That is everything: the same documents three times, as people read them, as programs run them, and as files. Start by reading them all, and then tell me what you found.',

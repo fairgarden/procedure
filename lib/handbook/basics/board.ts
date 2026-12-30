@@ -1,12 +1,13 @@
 import type { Basic } from '../basics.ts'
 import { boardName, hasBoard, hasExecutive, USUAL_BOARD, USUAL_EXECUTIVE, type Leads } from '../bodies.ts'
 import { actingBetweenMeetings, type Between } from '../library/between.ts'
-import { whenTheBoardMeets } from '../library/meeting.ts'
+import { whenTheBoardMeets, whenTheExecutiveMeets } from '../library/meeting.ts'
 import type { Handbook, Position } from '../model.ts'
+import { EXECUTIVE_MEETS } from '../standards.ts'
 import { inFull } from '../committee-names.ts'
 import { saidFor, type Question } from '../questions.ts'
 import { appointedAsked, appointedIn } from './directors.ts'
-import { dayAnswered, WHEN_IT_MEETS } from './meetings.ts'
+import { dayAnswered, monthsAnswered, WHEN_IT_MEETS, WHICH_MONTHS } from './meetings.ts'
 import { options } from './write.ts'
 
 /** The basic about who acts between the members' meetings: a board, an executive committee, or both. */
@@ -89,8 +90,21 @@ export const LEADING_BASIC: Basic = {
       options: options({ monthly: 'Every month', quarterly: 'Four times a year', called: 'Only when it is called together' }),
       value: 'monthly',
     },
-    // A board has a regular day, as the members do; the officers find one between them.
-    ...WHEN_IT_MEETS({ week: 'third', day: 'tuesday' }).map((question): Question => ({ ...question, more: true, when: { question: 'leads', is: ['board', 'both'] }, unless: { question: 'meets', is: ['called'] } })),
+    ...WHICH_MONTHS({ often: 'meets', more: true }),
+    // A board has a regular day, as the members do; the officers of most groups find one between them.
+    {
+      id: 'same-day',
+      quiet: true,
+      more: true,
+      kind: 'choice',
+      label: 'Always on the same day?',
+      note: 'Which day that is stands among its own policies, and not in the bylaws, so it can move it whenever it wants to.',
+      when: { question: 'leads', is: ['executive'] },
+      unless: { question: 'meets', is: ['called'] },
+      options: options({ no: ['No, as it suits', 'Whoever is on it finds a day each time.'], yes: ['Yes', 'Everybody keeps it free, and the members know when it meets.'] }),
+      value: 'no',
+    },
+    ...WHEN_IT_MEETS({ week: 'third', day: 'tuesday' }).map((question): Question => ({ ...question, more: true, when: { question: 'meets', is: ['monthly', 'quarterly'] }, unless: { question: 'same-day', is: ['no'] } })),
     {
       id: 'limits',
       more: true,
@@ -108,7 +122,9 @@ export const LEADING_BASIC: Basic = {
     const committees = seated.includes('heads') ? [...new Set(answers.rows('seated-committees').flatMap(({ name = '' }) => (bare(name) ? [inFull(bare(name))] : [])))] : []
     const named = bare(answers.text('executive')) || USUAL_EXECUTIVE
     const meets = answers.choice('meets') as Between['meets']
-    const regular = withBoard && meets !== 'called' ? dayAnswered(answers, meets) : undefined
+    // Asked of the executive committee only where it is who acts; beside a board, it finds a day of its own.
+    const regular = meets !== 'called' && (withBoard || answers.choice('same-day') === 'yes') ? dayAnswered(answers, meets) : undefined
+    const months = monthsAnswered(answers, meets)
     const choices: Between = {
       leads,
       board: bare(answers.text('board')) || USUAL_BOARD,
@@ -120,11 +136,12 @@ export const LEADING_BASIC: Basic = {
       atLarge: seated.includes('at-large'),
       meets,
       ...(regular ? { regular } : {}),
+      ...(months ? { months } : {}),
       full: answers.choice('limits') === 'full',
     }
     const appointed = withBoard ? appointedIn(answers) : undefined
     const acting = actingBetweenMeetings({ ...choices, ...(appointed ? { appointed } : {}) })
-    const written = [acting, ...(regular ? [whenTheBoardMeets(choices.board, regular)] : [])]
+    const written = [acting, ...(regular ? [withBoard ? whenTheBoardMeets(choices.board, regular) : whenTheExecutiveMeets(choices.executive, regular)] : [])]
     const positions: Position[] = []
     if (withBoard) {
       positions.push({ id: 'director', title: 'Director', duties: `Sits on the ${choices.board}, and decides with the others what is best for the organization.`, chosen: 'elected', on: ['board'] })
@@ -134,20 +151,23 @@ export const LEADING_BASIC: Basic = {
     }
     return {
       article: 'Between the members’ meetings',
-      sections: written.map(({ id, title }) => ({ id, title, policy: id })),
+      // On which day the executive committee meets is for it to say, and to change, whenever it wants to.
+      sections: written.filter(({ standard }) => standard !== EXECUTIVE_MEETS).map(({ id, title }) => ({ id, title, policy: id })),
       policies: written,
+      chapter: 'Officers',
+      ofLead: true,
       positions,
       seats: committees,
       leads: { leads, board: choices.board, executive: choices.executive, officersApart: withBoard && !choices.direct },
     }
   },
   policies: ['acting-between-meetings'],
-  more: ['when-the-board-meets'],
+  more: ['when-the-board-meets', 'when-the-executive-meets'],
   prompts: [
     'Who acts between the members’ meetings: an executive committee, a board of directors, or both',
     'Who sits on it, and how they come to',
     'What it may decide, and that it cannot go against the members',
-    'How often it meets, on which day and from when to when, who can call it together, and how many have to be there',
+    'How often it meets, in which months, on which day and from when to when, who can call it together, and how many have to be there',
     'What it tells the members afterwards',
   ],
 }

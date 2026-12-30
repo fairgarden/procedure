@@ -13,6 +13,8 @@ import type { Handbook } from './handbook/model.ts'
  *   adopted is run straight from the build rather than fetched from storage.
  *   The same documents always compile to the same bytes, so a digest names
  *   the same bundle either way, and each is checked against it first.
+ * - `consistent.wasm`: procedure's own checks of whether policies agree with
+ *   one another, compiled. See `handbook/consistent.ts`.
  * - `deployed.json`: when this deployment was made, and from which commit, which
  *   a build cannot say, since a cached one may be from long before. `fg-dist
  *   migrate --build` writes it, on every deployment.
@@ -23,6 +25,7 @@ import type { Handbook } from './handbook/model.ts'
 /** Where they are, inside the project: written at build, ignored by git. */
 export const BUILT = '.handbook'
 const DOCUMENTS = 'documents.json'
+const BUILT_RULES = 'consistent.wasm'
 /** Named in package.json as well, for `fg-dist` to find. */
 const DEPLOYED = 'deployed.json'
 
@@ -264,12 +267,18 @@ const buildDocuments = async (folder: string, into: string): Promise<Organizatio
 }
 
 /** Whole or not at all: a service reading it meanwhile never gets half. */
-const writeDocuments = (project: string, documents: BuiltDocuments) => {
-  const file = path.join(project, BUILT, DOCUMENTS)
+const writeWhole = (project: string, name: string, content: string | Uint8Array) => {
+  const file = path.join(project, BUILT, name)
   const partial = `${file}.${process.pid}.partial`
   mkdirSync(path.dirname(file), { recursive: true })
-  writeFileSync(partial, JSON.stringify(documents))
+  writeFileSync(partial, content)
   renameSync(partial, file)
+}
+
+/** Compile procedure's own checks of whether policies agree into `project`'s `.handbook/`, for the service there to run, and to develop with. */
+export const buildRules = async (project: string): Promise<void> => {
+  const { compileRules } = await import('./handbook/consistent-rules.ts')
+  writeWhole(project, BUILT_RULES, await compileRules())
 }
 
 /**
@@ -282,9 +291,10 @@ const writeDocuments = (project: string, documents: BuiltDocuments) => {
 export const buildFolder = async (project: string): Promise<BuiltDocuments & { folder?: string }> => {
   const folder = findFolder(project)
   const into = path.join(project, BUILT)
-  rmSync(into, { recursive: true, force: true })
+  // Procedure's own checks are of no organization's documents, and are written by themselves.
+  if (existsSync(into)) for (const file of readdirSync(into)) if (file !== BUILT_RULES) rmSync(path.join(into, file), { recursive: true, force: true })
   const documents: BuiltDocuments = { builtAt: new Date().toISOString(), organizations: folder ? await buildDocuments(folder, into) : [] }
-  writeDocuments(project, documents)
+  writeWhole(project, DOCUMENTS, JSON.stringify(documents))
   // There to be filled in, since only what the build leaves goes with a deployment.
   writeFileSync(path.join(into, DEPLOYED), '{}')
   return { ...documents, ...(folder ? { folder } : {}) }

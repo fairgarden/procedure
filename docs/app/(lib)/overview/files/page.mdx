@@ -409,7 +409,10 @@ A committee's `head` is a position on it, which chairs its meetings and keeps
 its minutes unless the committee names a `secretary` of its own. `setIn` says
 where it is created: a section of the bylaws, for an organization committee, or
 the chapter with the members' list or the board's (`of: "board"`). A task force
-is a committee with `taskForce: true`, and `reportsBy` the day it reports by. A
+is a committee with `taskForce: true`, and `reportsBy` the day it reports by.
+`joining` is how somebody comes to be on one, where the documents say: `open`,
+`head` or `vote`. `meets` is the day of
+[its regular meeting](/overview/groups#when-a-committee-meets), if it has one. A
 procedure that carries out a routine says so, as `carriesOut: {policy, term}`,
 and who asks somebody to do it each time, as `assignedBy`. Whose each task and step is
 is worked out from what each record says, and written below it as
@@ -444,16 +447,21 @@ A policy's terms are what a program needs of it besides its answer:
 - a **schedule**, for what is done again and again, and who sees that it is
   done, as `by`: see [Routines](/overview/compiled#routines). In the policy that
   says [how the dues are paid](/overview/compiled#how-the-dues-are-paid), it is
-  a way to pay them, and nobody's to do;
+  a way to pay them, and nobody's to do. Its `agenda` is
+  [what it brings before a meeting](/overview/compiled#what-comes-before-a-meeting-by-itself), and
+  a line of that with `months` of its own can be named in the words by its `id`;
 - a **budget line**, money expected to come in or go out, with its category,
   its reason, and who may spend it, and the budget's **fiscal year**, by its
   first day: see [The budget](/overview/compiled#the-budget);
-- a **time** of day, on a 24-hour clock: `"18:30"`, which reads "6:30 pm".
+- a **time** of day, on a 24-hour clock: `"18:30"`, which reads "6:30 p.m." in the documents;
+- the **months** of a season, every one of them, from its first: `["march", "april", "may"]`,
+  which reads "from March to May".
 
 When a regular meeting is goes by the names `week` and `day`, as choices, with
-`often`, `starts` and `ends` where the policy says them. Any policy that fills
-`meetings.fairgarden.org/policies/when-the-members-meet`, `when-the-board-meets`
-or `regular-meetings` can have them, in an organization's own words too:
+`often`, `starts`, `ends` and `months` where the policy says them. Any policy that fills
+`meetings.fairgarden.org/policies/when-the-members-meet`, `when-the-board-meets`,
+`regular-meetings`, `board-meetings` or `executive-meetings` can have them, in an
+organization's own words too:
 
 ```yaml
 terms:
@@ -469,7 +477,10 @@ terms:
     choices: [{id: "monday", label: "Monday"}]
   - {id: "starts", label: "When it starts", type: "time", value: "18:30"}
   - {id: "ends", label: "When it ends", type: "time", value: "19:30"}
+  - {id: "months", label: "In which months", type: "months", value: ["may", "june", "july", "august", "september"]}
 ```
+
+Without `months` they meet in every month that `often` says. With them, in those and no other.
 
 A budget is a policy the members adopt for one fiscal year. Two are kept at
 most, `the-budget` and `the-previous-budget`: adopting another moves the newest
@@ -494,6 +505,9 @@ in the layers of [fg-policy](https://github.com/fairgarden/policy)'s docs.
 `pnpm handbook check policies` reads the folder, writes it again in memory,
 and fails on any file that would be written otherwise, then runs every check a
 draft has to pass and every example. Run it in CI.
+
+It also says what [does not go together](/overview/checklist#what-does-not-go-together) in the policies, as an
+election in a month other than the bylaws', with what to do. That is for the group to settle, so it fails nothing.
 
 `pnpm dist policy lint` holds the Rego to [Regal](https://www.openpolicyagent.org/projects/regal)
 and the Markdown to [markdownlint](https://github.com/DavidAnson/markdownlint),

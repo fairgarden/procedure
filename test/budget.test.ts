@@ -12,6 +12,7 @@ import { touchedBy } from '@fairgarden/procedure/lib/handbook/changes'
 import { check } from '@fairgarden/procedure/lib/handbook/checks'
 import { checklistOf } from '@fairgarden/procedure/lib/handbook/checklist'
 import { fillIn } from '@fairgarden/procedure/lib/handbook/english'
+import { memoryFor } from '@fairgarden/procedure/lib/handbook/evaluate'
 import { canonical, digestOf, filesOf } from '@fairgarden/procedure/lib/handbook/files'
 import { FIRST_QUESTIONS, writeFirst } from '@fairgarden/procedure/lib/handbook/first'
 import { folderOf, handbookFromFolder } from '@fairgarden/procedure/lib/handbook/folder'
@@ -333,7 +334,7 @@ describe.skipIf(!hasOpa)('the budget, in the policy every service runs', () => {
       // Compiled to WebAssembly, as each service runs it, it knows what day it is too: without the fiscal year, the budget in effect today.
       execFileSync(process.env.OPA ?? 'opa', ['build', '-t', 'wasm', '-e', 'org/fairgarden/finances/policies/budget-spending/decision', '-o', 'bundle.tar.gz', 'policies', 'procedure'], { cwd: root, stdio: 'ignore' })
       const { wasm } = await readBundle(readFileSync(path.join(root, 'bundle.tar.gz')), { allowUnsigned: true })
-      const policy = await loadPolicy(wasm, undefined, BUILTINS)
+      const policy = await loadPolicy(wasm, memoryFor(wasm), BUILTINS)
       for (const facts of [
         { 'budget-line': 'the-spring-fair', 'expense-cost': 120, 'spent-on-line': 200 },
         { 'budget-line': 'tools', 'expense-cost': 300, 'spent-on-line': 0 },

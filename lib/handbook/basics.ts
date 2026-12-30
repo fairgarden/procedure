@@ -1,9 +1,10 @@
 import { addChapter, placePolicy } from '../forms/outline.ts'
 import { carryOver } from './additions.ts'
 import { seatCommittees } from './committee-list.ts'
-import { articleFor } from './articles.ts'
-import { drop, noteWords, sameNamed, takenOver, type Written } from './starters.ts'
+import { articleFor, titleOfLeads } from './articles.ts'
+import { drop, noteWords, sameNamed, standardOf, takenOver, type Written } from './starters.ts'
 import { BASICS } from './basics/index.ts'
+import { BALLOT_BEFOREHAND } from './basics/meetings.ts'
 import { FROM_SENDERS, saidOfSenders } from './library/delegates.ts'
 import { withArticle } from './calling.ts'
 import { pathOf } from './files.ts'
@@ -12,6 +13,7 @@ import { settleInconsistency } from './inconsistencies.ts'
 import { isFixed } from './repository.ts'
 import { digestOfThing, noteWritten } from './written.ts'
 import { releaseOfBasic } from './releases.ts'
+import { VOTING_BEFOREHAND } from './standards.ts'
 import { asInLibrary, hasBoard, inTheirWords, officerSeats, seatOfficers, setLeads, setVoters, type Leads } from './bodies.ts'
 import { readAnswers, remember, saidFor, saidNow, usualAnswers, type Answers, type Question } from './questions.ts'
 import { keepSteps, stepsBefore } from './steps.ts'
@@ -42,6 +44,8 @@ export interface Built {
   policies: Policy[]
   procedures?: Procedure[]
   chapter?: string
+  /** The chapter is one that whoever leads changes by itself: see `titleOfLeads`. */
+  ofLead?: true
   /** For the one that is about changing the bylaws: the rule this service itself goes by. */
   changes?: BylawsChanges
   organization?: Partial<Pick<Organization, 'name'>>
@@ -69,6 +73,8 @@ export interface Basic {
   /** For the few that say something else in another kind of group, `organization` is which it is, and `kinds` one of each. */
   build(answers: Answers, organization?: Kind): Built
   kinds?: readonly Kind[]
+  /** What its questions would be answered by what the documents say by now, of those that can be told, whatever they were answered before. */
+  reads?(handbook: Handbook): Said
   /** Any of these in the bylaws settles it too: an example from the library, say. */
   policies: readonly Id[]
   /** Others it may write, which settle nothing by themselves: how an officer is removed does not say who they are. */
@@ -123,6 +129,7 @@ export const setUnneeded = (handbook: Handbook, id: Id, unneeded: boolean, becau
 
 const LEADING = 'leading'
 const DECIDING = 'deciding'
+const ELSEWHERE = 'from-elsewhere'
 
 /** Changes `handbook`, whose board alone votes now: that is the only board it has, whoever the members had elect one before. */
 const withoutSecondBoard = (handbook: Handbook, theirs: Theirs): void => {
@@ -138,6 +145,32 @@ const withoutSecondBoard = (handbook: Handbook, theirs: Theirs): void => {
     id: OF_ANOTHER_BOARD.acting,
     title: 'Who acts between meetings',
     question: 'The directors decide everything now, and nobody elects another board. Is what the group wrote about who acts between meetings still so?',
+  })
+}
+
+/**
+ * Changes `handbook`, once its board alone votes, or its members do again. A
+ * director votes by being there, so a ballot sent in beforehand counts for
+ * nobody then. What the members had answered is kept, and is so again with
+ * them. Where the group changed that by hand it is let be, and pointed out.
+ */
+const ballotsAsVoted = (handbook: Handbook, theirs: Theirs): void => {
+  const basic = basicOf(ELSEWHERE)
+  const said = saidFor(handbook, ELSEWHERE)
+  if (said?.absent === BALLOT_BEFOREHAND) {
+    const isThere = () => basic.more!.some((id) => Object.hasOwn(handbook.policies, id))
+    // Let be while the board voted, it is there for the members still.
+    const isTheirs = theirs.changed.size > 0 || (!handbook.organization.boardRun && isThere())
+    if (!isTheirs) again(handbook, basic, theirs)
+    // Not where what they made of it has no such ballot any more.
+    handbook.answers = { ...handbook.answers, [ELSEWHERE]: !isTheirs || isThere() ? said : { ...said, absent: 'no' } }
+  }
+  const has = (policy: Policy) => standardOf(policy) === VOTING_BEFOREHAND || (basic.policies.includes(policy.id) && policy.terms?.some(({ id, value }) => id === 'absent' && value === BALLOT_BEFOREHAND))
+  const left = handbook.organization.boardRun ? Object.values(handbook.policies).filter((policy) => has(policy) && !isFixed(handbook, { kind: 'policies', id: policy.id })) : []
+  lookOver(handbook, left.map(({ id }) => id), {
+    id: BALLOTS_OF_A_BOARD,
+    title: 'Voting before a meeting',
+    question: 'Only the directors vote now, and a director votes by being at the meeting. Should a ballot that was sent in beforehand still count for somebody?',
   })
 }
 
@@ -170,6 +203,9 @@ export const notAsked = (organization: Pick<Organization, 'boardRun' | 'leads'>,
  * on it was asked with that, and is not asked again of the people on it.
  */
 export const answersHere = ({ organization }: Pick<Handbook, 'organization'>, basic: Pick<Basic, 'id'>, answers: Answers): Answers => {
+  // Nor does a director vote without being there: said of the members there were before, it is said of nobody now.
+  if (organization.boardRun && basic.id === ELSEWHERE)
+    return { ...answers, choice: (id) => (id === 'absent' && answers.choice(id) === BALLOT_BEFOREHAND ? 'no' : answers.choice(id)), several: (id) => (id === 'matters' ? [] : answers.several(id)) }
   if (organization.boardRun && basic.id === 'leading') return { ...answers, choice: (id) => (id === 'leads' ? 'executive' : answers.choice(id)) }
   if (basic.id === COMMITTEES && !boardBeside(organization)) return { ...answers, choice: (id) => (id === 'board-committees' ? 'no' : answers.choice(id)) }
   if (basic.id !== DIRECTORS) return answers
@@ -231,7 +267,8 @@ const again = (handbook: Handbook, basic: Basic, { changed, gone }: Theirs): Id[
 /** What is noted where a rule the group changed by hand was let be, or went, because of something said elsewhere. */
 const OF_ANOTHER_BOARD = { acting: 'who-acts-beside-the-board', directors: 'the-directors-of-another-board', none: 'the-directors-of-no-board' } as const
 const OF_AN_ORGANIZATION = 'what-an-organization-does-itself'
-const LET_BE: readonly Id[] = [OF_ANOTHER_BOARD.acting, OF_ANOTHER_BOARD.directors, OF_AN_ORGANIZATION]
+const BALLOTS_OF_A_BOARD = 'ballots-beforehand-of-a-board'
+const LET_BE: readonly Id[] = [OF_ANOTHER_BOARD.acting, OF_ANOTHER_BOARD.directors, OF_AN_ORGANIZATION, BALLOTS_OF_A_BOARD]
 
 type Note = Omit<Inconsistency, 'policies'>
 
@@ -407,7 +444,8 @@ export const buildBasic = (handbook: Handbook, basic: Basic, given: Answers): vo
   const [board, senders] = [boardAs(handbook), handbook.organization.sends?.one]
   const ofSenders = built.voters && built.voters.sends?.one !== senders ? BASICS.filter(({ id }) => FROM_SENDERS.includes(id)).map((other) => [other, theirsIn(handbook, other)] as const) : []
   const acting = built.voters?.boardRun && hasBoard(handbook.organization) ? theirsIn(handbook, basicOf(LEADING)) : NOTHING
-  const deciding = built.voters && Boolean(built.voters.boardRun) !== Boolean(handbook.organization.boardRun) ? theirsIn(handbook, basicOf(DECIDING)) : undefined
+  const others = built.voters && Boolean(built.voters.boardRun) !== Boolean(handbook.organization.boardRun)
+  const [deciding, elsewhere] = others ? [DECIDING, ELSEWHERE].map((id) => theirsIn(handbook, basicOf(id))) : []
   const [before, asked] = [saidFor(handbook, basic.id), saidNow(handbook, basic.id, basic.questions)]
   without(handbook, basic.id)
   remember(handbook, basic.id, basic.questions, answers)
@@ -428,6 +466,7 @@ export const buildBasic = (handbook: Handbook, basic: Basic, given: Answers): vo
     if (built.voters.boardRun) withoutSecondBoard(handbook, acting)
     // By as many as there are on a board, or in a group.
     if (deciding) again(handbook, basicOf(DECIDING), deciding)
+    if (elsewhere) ballotsAsVoted(handbook, elsewhere)
     // What is so of an organization in a federation is so of a member anywhere else, and the other way around.
     const letBe = ofSenders.flatMap(([other, theirs]) => again(handbook, other, theirs))
     const { sends } = handbook.organization
@@ -444,7 +483,7 @@ export const buildBasic = (handbook: Handbook, basic: Basic, given: Answers): vo
     seatOfficers(handbook)
   }
   directorsAsLed(handbook, board)
-  const { article: title, sections: own, chapter: name, changes, positions = [], seats, ...made } = inTheirWords(handbook, built)
+  const { article: title, sections: own, chapter: name, ofLead, changes, positions = [], seats, ...made } = inTheirWords(handbook, built)
   // A rule of the group's own for the same thing is written over in its place, words and all left as they are: see `takenOver`.
   // Not how the bylaws change, which is kept with them too, and in step with them.
   const { written: taken, renamed } = basic.id === CHANGING
@@ -503,7 +542,8 @@ export const buildBasic = (handbook: Handbook, basic: Basic, given: Answers): vo
   lookedOver(handbook, [...basic.policies, ...(basic.more ?? []), ...policies.map(({ id }) => id)])
   if (basic.id === DIRECTORS) settleInconsistency(handbook, OF_ANOTHER_BOARD.none)
   if (loose.length + fresh.length === 0) return
-  const into = handbook.pnp.chapters.find((chapter) => chapter.title === (name ?? title)) ?? addChapter(handbook, name ?? title)
+  const called = ofLead ? titleOfLeads(handbook, name ?? title) : (name ?? title)
+  const into = handbook.pnp.chapters.find((chapter) => chapter.title === called && !isFixed(handbook, { kind: 'chapters', id: chapter.id })) ?? addChapter(handbook, called)
   for (const { id } of fresh) into.procedures.push(id)
   for (const { id } of loose) placePolicy(handbook, id, { place: 'pnp', chapter: into.id })
 }

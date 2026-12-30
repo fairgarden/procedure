@@ -11,16 +11,19 @@
 package org.fairgarden.accounts.policies.verifying
 
 import data.org.fairgarden.accounts.policies.checkers
+import data.org.fairgarden.authorities.nearest
 import data.org.fairgarden.authorities.policies.roles
 import rego.v1
+
+# What the organization's own rule says, where another that it is a part of has one as well.
+default own := {}
+
+own := nearest.own(checkers.decision)
 
 # Whoever may: an officer, and whoever the documents leave it to.
 may contains "officers"
 
-# One role, or any of several.
-may contains object.get(checkers.decision, "authority", null)
-
-may contains role if some role in object.get(checkers.decision, "any_of", [])
+may contains role if some role in nearest.named(own)
 
 told_detail if is_string(input.facts["which-detail"])
 

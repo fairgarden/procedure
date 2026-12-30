@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react'
+import { redirect } from 'next/navigation'
 import { Button } from '@fairgarden/design/actions/button'
-import { Alert } from '@fairgarden/design/feedback/alert'
-import { checklistNow } from '@fairgarden/procedure/lib/checklist-page'
-import { changesUnderway, progressOf } from '@fairgarden/procedure/lib/drafts'
+import type from '@fairgarden/design/utils/type.module.css'
+import { checklistNow, countFound } from '@fairgarden/procedure/lib/checklist-page'
+import { changesUnderway, dayCame, progressOf, type Draft } from '@fairgarden/procedure/lib/drafts'
 import { isOpen } from '@fairgarden/procedure/lib/handbook/checklist'
 import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import { leftToNobody } from '@fairgarden/procedure/lib/handbook/left-to'
@@ -10,13 +10,13 @@ import { colorsOfNobody, saidOtherwise } from '@fairgarden/procedure/lib/handboo
 import { changedInFile, testsToChange } from '@fairgarden/procedure/lib/handbook/pages'
 import { titledAlike } from '@fairgarden/procedure/lib/handbook/positions'
 import { onDues, type OnDues } from '@fairgarden/procedure/lib/handbook/structure'
-import { signInHref, type Place } from '@fairgarden/procedure/lib/href'
+import { signInHref, withQuery, type Place } from '@fairgarden/procedure/lib/href'
 import { Link } from '@fairgarden/procedure/lib/link'
+import { tellVotesOn } from '@fairgarden/procedure/lib/meeting-decisions'
 import { followedBy } from '@fairgarden/procedure/lib/parents'
 import { Checklist } from '@fairgarden/procedure/lib/ui/Checklist'
-import { ClashList } from '@fairgarden/procedure/lib/ui/Clashes'
 import { ColorOtherwise } from '@fairgarden/procedure/lib/ui/ColorOtherwise'
-import { DisagreementList, InconsistencyList } from '@fairgarden/procedure/lib/ui/Inconsistencies'
+import { FoundList, InconsistencyList } from '@fairgarden/procedure/lib/ui/Inconsistencies'
 import { KeepAll, SuggestionList } from '@fairgarden/procedure/lib/ui/Suggestions'
 import { Folded } from '@fairgarden/procedure/lib/ui/Folds'
 import { Item, Items } from '@fairgarden/procedure/lib/ui/Items'
@@ -28,19 +28,16 @@ import { Note, Page, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
 import { ToSign, WaitingNotice } from '@fairgarden/procedure/lib/ui/Waiting'
 import { Row, Rows } from '@fairgarden/procedure/lib/ui/Rows'
 import { MembersOnly } from '@fairgarden/procedure/lib/ui/MembersOnly'
+import { NotSignedIn, SignInFailed } from '@fairgarden/procedure/lib/ui/SignInFailed'
 import { viewerOf, type PageProps } from '@fairgarden/procedure/lib/viewer'
 import { Locale } from './_locales'
+import { ItsDay } from './drafts/_ui/ItsDay'
 
-/** What `?error=` says, by its code. */
-const ERRORS: Record<string, ReactNode> = {
-  access_denied: <Locale.ErrorAccessDenied />,
-  expired: <Locale.ErrorExpired />,
-  ended_meanwhile: <Locale.ErrorEndedMeanwhile />,
-  sign_in_failed: <Locale.ErrorSignInFailed />,
-}
-
-/** As many drafts in review as are looked at for whether one waits for whoever is reading: more than that at once, and the page of drafts has them. */
+/** As many drafts in review as are looked at for whether one waits for whoever is reading, with those whose day has come before the others: more than that at once, and the page of drafts has them. */
 const WAITING = 10
+
+/** What each of those waits for. */
+const WAITS = { 'to-adopt': Locale.WaitingToAdopt, 'to-review': Locale.WaitingToReview, 'for-more': Locale.WaitingForMore }
 
 /** As many as are in view of a list of things to look over; the rest are a press away. */
 const FEW = 3
@@ -75,17 +72,13 @@ function DuesOne({ code, what = '', own, file, tests }: Pick<OnDues, 'code' | 'w
   }
 }
 
-/** What is in force and what is on its way; or, for someone not signed in, the way in; or, for someone who is no member, how to be one. */
+/** What is in force and what is on its way; or, for somebody who is no member, how to be one; or, for one who could not sign in, why. */
 export default async function Home({ params, searchParams }: PageProps & { searchParams: Promise<{ error?: string }> }) {
   const { tenant, locale } = await params
   const place: Place = { tenant, locale }
   const { site, session, standing, outsider } = await viewerOf(tenant)
-  const { error } = await searchParams
-  const failed = error ? (
-    <Alert status="warning" statusLabel={<Locale.StatusWarning />} title={<Locale.ErrorTitle />}>
-      {ERRORS[error] ?? <Locale.ErrorUnknown />}
-    </Alert>
-  ) : null
+  const { error, ...query } = await searchParams
+  const failed = <SignInFailed error={error} />
 
   if (outsider) {
     return (
@@ -96,40 +89,45 @@ export default async function Home({ params, searchParams }: PageProps & { searc
   }
 
   if (!session || !standing) {
-    return (
-      <Page title={<Locale.Welcome />} lede={<Locale.WelcomeLede />}>
-        {failed}
-        <Stack row>
-          <Button variant="solid" size="lg" render={<a href={signInHref(place, '/')} />} nativeButton={false}>
-            <Locale.SignIn />
-          </Button>
-        </Stack>
-      </Page>
-    )
+    // Only where it did not work are they here for longer: this never sends anybody on by itself.
+    if (!error) redirect(signInHref(place, withQuery('/', query)))
+    return <NotSignedIn site={site} place={place} error={error} />
   }
 
-  const { adoption, handbook, drafts, listed, inconsistencies, disagreements, clashes, suggestions, writing, about } = await checklistNow(site, standing)
+  const { adoption, handbook, drafts, listed, inconsistencies, found, suggestions, writing, about } = await checklistNow(site, standing)
   const followed = await followedBy(site)
   const due = adoption && standing.drafts ? await worthLookingOver(site.tenant, handbook) : []
   const changing = due.length > 0 ? await changesUnderway(site.tenant) : new Map<string, never[]>()
   const { organization, bylaws, procedures, policies } = handbook
 
-  // What waits for this person: a draft that others sent, which still takes an approval that is theirs to give; and, for an officer, one that has everything it takes.
+  // What waits for this person: a draft that others sent, which still takes an approval that is theirs to give; and, for an officer, one that has everything it takes, or whose day has come, whatever it still takes.
   // Not the first draft of a group with nothing yet: that one leads the page already.
-  const sent = standing.drafts ? drafts.filter(({ id, state }) => state === 'review' && id !== writing?.id).slice(0, WAITING) : []
+  const dayOfIts = (draft: Draft) => dayCame(draft, organization)?.on ?? '9999'
+  const sent = standing.drafts
+    ? drafts
+        .filter(({ id, state }) => state === 'review' && id !== writing?.id)
+        .toSorted((one, other) => dayOfIts(one).localeCompare(dayOfIts(other)))
+        .slice(0, WAITING)
+    : []
   const waiting = (
     await Promise.all(
       sent.map(async (draft) => {
-        const { ready, reviews, needs } = await progressOf(draft)
+        const isDue = standing.officer && dayCame(draft, organization) !== undefined
+        // A vote that they decided it by counts from that day, and is told by nobody else then.
+        if (isDue) await tellVotesOn(site.tenant, draft.id)
+        const { ready, reviews, needs, changed } = await progressOf(draft)
         const said = reviews.some(({ person, verdict, commit }) => person === standing.sub && verdict !== 'comment' && commit === draft.head)
         const toAdopt = ready && standing.officer
         // A vote of the members, or the days of notice, wait for nobody in particular; and an approval, only for those whose own counts.
         const asked = needs.some((need) => need.kind === 'approvals' && !need.met && need.by.includes(standing.sub))
         const toReview = !ready && !said && asked
-        return toAdopt || toReview ? [{ draft, toAdopt }] : []
+        // With nothing left in it, there is nothing of it to put into force.
+        return toAdopt || toReview || (isDue && changed.length > 0) ? [{ draft, waits: toAdopt ? ('to-adopt' as const) : toReview ? ('to-review' as const) : ('for-more' as const) }] : []
       })
     )
   ).flat()
+  // What they can do themselves, before what only waits for something.
+  const first = waiting.find(({ waits }) => waits !== 'for-more') ?? waiting.at(0)
 
   // A group with nothing yet has one thing to do, and not twenty-five.
   const start =
@@ -190,31 +188,36 @@ export default async function Home({ params, searchParams }: PageProps & { searc
     </Section>
   )
 
-  // Where the documents disagree with themselves: something to settle, so beside what there is to do.
+  // Where the documents disagree with themselves: something to settle, so beside what there is to do. What somebody noted, and what the checks found.
+  const byComparing = countFound(found)
+  const toResolve = inconsistencies.length + byComparing
   const disagreeing =
-    inconsistencies.length + disagreements.length > 0 ? (
-      <Section title={<Locale.InconsistenciesCount count={inconsistencies.length + disagreements.length} />}>
-        <p>
-          <Locale.InconsistenciesAbout />
-        </p>
-        {inconsistencies.length > 0 ? <InconsistencyList listed={inconsistencies} /> : null}
-        {disagreements.length > 0 ? <DisagreementList disagreements={disagreements} handbook={handbook} hrefOf={(id) => `/policies/${id}`} /> : null}
+    toResolve > 0 ? (
+      <Section title={<Locale.InconsistenciesCount count={toResolve} />}>
+        {inconsistencies.length > 0 ? (
+          <>
+            <p>
+              <Locale.InconsistenciesAbout />
+            </p>
+            <InconsistencyList listed={inconsistencies} />
+          </>
+        ) : null}
+        {byComparing > 0 ? (
+          <Stack tight>
+            <h3 className={type.typeSubhead}>
+              <Locale.DisagreementsTitle />
+            </h3>
+            <p>
+              <Locale.DisagreementsNote />
+            </p>
+            <FoundList found={found} handbook={handbook} draft={writing?.id} />
+          </Stack>
+        ) : null}
         <Stack row>
           <Button render={<Link href={writing ? `/drafts/${writing.id}/inconsistencies` : '/inconsistencies'} />} nativeButton={false}>
             <Locale.InconsistenciesSeeAll />
           </Button>
         </Stack>
-      </Section>
-    ) : null
-
-  // A regular meeting that some of the people at it have to be at another during, or on the same evening as.
-  const clashing =
-    clashes.length > 0 ? (
-      <Section title={<Locale.ClashesTitle count={clashes.length} />}>
-        <p>
-          <Locale.ClashesAbout />
-        </p>
-        <ClashList clashes={clashes} href={({ ours }) => (writing ? `/drafts/${writing.id}/policies/${ours.policy}` : `/policies/${ours.policy}`)} />
       </Section>
     ) : null
 
@@ -342,16 +345,30 @@ export default async function Home({ params, searchParams }: PageProps & { searc
       ) : null}
       {standing.drafts ? followed.organizations.map((parent) => <WaitingNotice key={parent.id} parent={parent} organization={organization} now={new Date()} />) : null}
       <ToSign handbook={handbook} followed={followed} session={session} standing={standing} place={place} />
-      {waiting.length > 0 ? (
+      {first ? (
         <Section title={<Locale.WaitingForYou />}>
           <Rows>
-            {waiting.map(({ draft, toAdopt }) => (
-              <Row key={draft.id} level={3} href={`/drafts/${draft.id}`} title={draft.title} meta={toAdopt ? <Locale.WaitingToAdopt /> : <Locale.WaitingToReview />} />
-            ))}
+            {waiting.map(({ draft, waits }) => {
+              const Waits = WAITS[waits]
+              return (
+                <Row
+                  key={draft.id}
+                  level={3}
+                  href={`/drafts/${draft.id}`}
+                  title={draft.title}
+                  meta={
+                    <>
+                      <ItsDay draft={draft} organization={organization} />
+                      <Waits />
+                    </>
+                  }
+                />
+              )
+            })}
           </Rows>
           <Stack row>
-            <Button variant="solid" icon="arrow_forward" render={<Link href={`/drafts/${waiting[0].draft.id}`} />} nativeButton={false}>
-              {waiting[0].toAdopt ? <Locale.WaitingAdopt title={waiting[0].draft.title} /> : <Locale.WaitingReview title={waiting[0].draft.title} />}
+            <Button variant="solid" icon="arrow_forward" render={<Link href={`/drafts/${first.draft.id}`} />} nativeButton={false}>
+              {first.waits === 'to-adopt' ? <Locale.WaitingAdopt title={first.draft.title} /> : first.waits === 'to-review' ? <Locale.WaitingReview title={first.draft.title} /> : <Locale.WaitingMore title={first.draft.title} />}
             </Button>
           </Stack>
         </Section>
@@ -377,7 +394,6 @@ export default async function Home({ params, searchParams }: PageProps & { searc
       {miscolored}
       {sharing}
       {paying}
-      {clashing}
       {suggesting}
       {adoption ? (
         <Section title={<Locale.NavInForce />}>
@@ -410,7 +426,7 @@ export default async function Home({ params, searchParams }: PageProps & { searc
               level={3}
               href="/inconsistencies"
               title={<Locale.InconsistenciesRow />}
-              meta={inconsistencies.length + disagreements.length > 0 ? <Locale.InconsistenciesCount count={inconsistencies.length + disagreements.length} /> : <Locale.InconsistenciesRowNone />}
+              meta={toResolve > 0 ? <Locale.InconsistenciesCount count={toResolve} /> : <Locale.InconsistenciesRowNone />}
             />
           </Rows>
         </Section>

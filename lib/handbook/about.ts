@@ -128,5 +128,9 @@ export const MEMBERS_ONLY: ReadonlySet<Id> = new Set(['mentorship-program', 'doi
 /** Whether an example could be this group's, whatever it says it does. */
 export const starterFits = ({ organization }: Pick<Handbook, 'organization'>, id: Id): boolean => !((organization.boardRun || organization.sends) && MEMBERS_ONLY.has(id))
 
+/** Those for an organization that others are a part of, as a sponsor's are. */
+export const SPONSORS_ONLY: ReadonlySet<Id> = new Set(['reports-from-those-we-sponsor'])
+
 /** Whether an example is for a group like this one. */
-export const starterIsFor = (handbook: Pick<Handbook, 'checklist' | 'organization'>, id: Id): boolean => starterFits(handbook, id) && isFor(handbook, { for: STARTERS_FOR[id] })
+export const starterIsFor = (handbook: Pick<Handbook, 'checklist' | 'organization' | 'affiliations' | 'affiliates'>, id: Id): boolean =>
+  starterFits(handbook, id) && isFor(handbook, { for: STARTERS_FOR[id] }) && !(SPONSORS_ONLY.has(id) && Object.keys({ ...handbook.affiliations, ...handbook.affiliates }).length === 0)

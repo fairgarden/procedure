@@ -4,6 +4,7 @@ import type { Handbook, Organization } from '@fairgarden/procedure/lib/handbook/
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_locales'
 import { GroupName } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Groups'
+import { ItsDay } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/ItsDay'
 import { adHocGroupsOf, namesOf } from '@fairgarden/procedure/lib/people'
 import { BY_REPOSITORY } from '@fairgarden/procedure/lib/repository'
 import type { Draft } from '@fairgarden/procedure/lib/schema'
@@ -29,7 +30,8 @@ export function DraftRows({ drafts, names, known, organization, level }: { draft
           title={draft.title}
           meta={
             <>
-              <DraftState state={draft.state} /> <LocaleDrafts.ByAuthor name={names.get(draft.author) ?? draft.author} /> ·{' '}
+              <DraftState state={draft.state} /> <ItsDay draft={draft} organization={organization} />
+              <LocaleDrafts.ByAuthor name={names.get(draft.author) ?? draft.author} /> ·{' '}
               {draft.groups.map((group) => (
                 <span key={group}>
                   <GroupName group={group} known={known} /> ·{' '}

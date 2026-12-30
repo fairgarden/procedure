@@ -113,6 +113,55 @@
       "when": 1798241935954,
       "tag": "0015_revocations",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798496618308,
+      "tag": "0016_votes_told",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798499828481,
+      "tag": "0017_decisions",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798512234538,
+      "tag": "0018_corrections",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798528066675,
+      "tag": "0019_votes_by_consent",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798551251412,
+      "tag": "0020_votes_taken_back",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798555878597,
+      "tag": "0021_votes_on_words",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798560056280,
+      "tag": "0022_which_meeting",
+      "breakpoints": true
     }
   ]
 }

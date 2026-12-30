@@ -73,6 +73,7 @@ interface BylawsChanges {
   quorum?: { numerator: number; denominator: number } // of those entitled to vote
   withoutNotice?: { numerator: number; denominator: number } // more than this share of everyone, and no notice is needed
   consent?: string // another organization that has to agree in writing as well, by its name
+  atMeeting?: 'as-sent' | 'within' // whether a change is voted on in the words it was sent out in, or can still be changed at the meeting as long as that goes no further. Left out where nobody has said: then do not add it unasked
   setIn?: SetIn // the section that says so, where the bylaws have one: then the app prints no article of its own for it
 }
 // Where in the documents something is set: the heading whose words set it, as "bylaws/officers/president"
@@ -290,6 +291,8 @@ type Term =
       type: 'schedule'
       value: { every: number; unit: 'day' | 'week' | 'month' | 'year'; months?: Month[] }
       by?: string // "the Grounds Committee"
+      // What it brings before a meeting by itself, each time its month comes. Without it, it is work that somebody does, and no meeting's.
+      agenda?: AgendaLine[]
     }
   // A line of a budget the members adopt, in the organization's currency. Its label names it: "The spring fair".
   // {spring-fair} reads "The spring fair, for events: $400, which the Events Committee may spend." and its reason.
@@ -306,8 +309,12 @@ type Term =
   // The fiscal year something is for, as a budget is, by its first day: "2024-05-01". It starts where the
   // organization's fiscal year does. {fiscal-year} reads "from May 1, 2024 to April 30, 2025".
   | { id: Id; label: string; type: 'fiscal-year'; value: string }
-  // A time of day, on a 24-hour clock: "18:30". {starts} reads "6:30 pm".
+  // A time of day, on a 24-hour clock: "18:30". {starts} reads "6:30 p.m."
   | { id: Id; label: string; type: 'time'; value: string }
+  // The months something is in, all of them, from the first of its season: those the members meet in, as in
+  // "when-the-members-meet", beside its terms "often", "week", "day", "starts" and "ends". Leave it out where they
+  // meet all year. {months} reads "from March to October".
+  | { id: Id; label: string; type: 'months'; value: Month[] }
   // A question of a form somebody fills in, as an application to join. A form is a statement whose text is the
   // form from top to bottom: each {question} on a line of its own that starts with "- ", and a line by itself
   // with nothing at its end is a heading. Nobody is asked their name or email address: they have an account.
@@ -321,6 +328,24 @@ type Term =
       options?: { id: Id; label: string }[] // for 'one' and 'several'
       when?: { question: Id; is: Id[] } // asked only where an earlier one was answered so: an option's id, or 'yes' or 'no'
     }
+// One thing on a meeting's agenda, as the members' in September: {"id": "nominations", "title": "Nominations for the
+// officers", "as": "nominations", "body": "membership"}. One routine can bring several.
+interface AgendaLine {
+  id: Id // its own within the routine
+  title: string // as an agenda has it: "The fall planting"
+  // What the meeting does with it. A task is work that no meeting does, as raking the leaves: it is only sent to a
+  // committee, at a meeting before the months it is done in, which are the routine's.
+  as: 'motion' | 'report' | 'election' | 'nominations' | 'discussion' | 'task'
+  body: 'membership' | 'board' | 'executive' | \`committee:\${string}\` // whose meeting
+  from?: \`position:\${string}\` | \`committee:\${string}\` // who brings it
+  motion?: string // of a motion or a task, what they vote on, where it is the same every year
+  to?: \`committee:\${string}\` // of a task: the committee it is for
+  // Its own, of the routine's months, where another line has the rest. Leave it out where it is in all of them. The
+  // words can say them by the line's id: {money-between} reads "in January", and {money} then has the others.
+  months?: Month[]
+  // Of what the executive committee has only because the members don't meet then. They are told of it when they do.
+  for?: 'membership'
+}
 type Month = 'january' | 'february' | 'march' | 'april' | 'may' | 'june' | 'july' | 'august' | 'september' | 'october' | 'november' | 'december'
 
 // positions/{id}.json: a part in running the group. Never who has it: people change, and another service keeps that.
@@ -345,8 +370,19 @@ interface Committee {
   handles?: string[] // a line for each thing it does
   head?: Id // the position on it that chairs its meetings, and keeps its minutes unless it has a secretary
   secretary?: Id // another position on it, which a large committee names to keep its minutes
+  joining?: 'open' | 'head' | 'vote' // how somebody joins it, where the words say: by themselves, by asking its head, or by its vote. Who may be on one at all is a policy of its own
+  meets?: MeetsOn // its regular meeting, where the words name a day. Leave it out where they do not: it can meet all the same
   setIn?: SetIn // the words that make it
 }
+
+// The day a committee meets on, the same every time. Every other month starts in January, quarterly is January, April,
+// July, and October, and yearly is January. Where it meets in some months alone, "months" has every one of them, and
+// goes before that. The times are on a 24-hour clock: "18:30".
+type MeetsOn = (
+  | { often: 'weekly' }
+  | { often: 'twice-a-month'; week: 'first-and-third' | 'second-and-fourth' }
+  | { often: 'monthly' | 'every-two-months' | 'quarterly' | 'yearly'; week: 'first' | 'second' | 'third' | 'fourth' | 'last' }
+) & { day: 'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday'; months?: Month[]; starts?: string; ends?: string }
 
 // affiliations/{id}.json: what another organization can be to this one, where others are affiliated with it, as a land
 // trust's gardens are. Each is made so by words in these documents.

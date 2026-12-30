@@ -14,8 +14,8 @@ export async function generateMetadata(): Promise<Metadata> {
  * P&P, to move or keep where it is: in what is in force, or in the draft
  * somebody is writing while nothing is.
  */
-export default async function SuggestionsPage({ params }: PageProps) {
-  const { site, place, standing } = await readerOf(params, '/suggestions')
+export default async function SuggestionsPage({ params, searchParams }: PageProps) {
+  const { site, place, standing } = await readerOf({ params, searchParams }, '/suggestions')
   const { suggestions, writing } = await checklistNow(site, standing)
   const draft = writing?.id ?? null
   return (

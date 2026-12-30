@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { LocaleDrafts as Words } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
+import { wordsOf } from '@fairgarden/procedure/lib/handbook/consistent'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import type { Problem, Subject } from '@fairgarden/procedure/lib/handbook/structure'
 import { Link } from '@fairgarden/procedure/lib/link'
@@ -14,7 +15,7 @@ export function DuesWhole({ code, what }: { code: 'dues-whole-to-vote' | 'dues-w
 }
 
 /** What is wrong, in words. */
-function Said({ problem: { code, what = '', disagrees, before = '', own, color = 'green', said }, problem }: { problem: Problem }): ReactNode {
+function Said({ problem: { code, what = '', disagrees, finding, before = '', own, color = 'green', said }, problem, handbook }: { problem: Problem; handbook: Handbook }): ReactNode {
   switch (code) {
     case 'organization-unnamed':
       return <Words.ProblemOrganizationUnnamed />
@@ -118,6 +119,20 @@ function Said({ problem: { code, what = '', disagrees, before = '', own, color =
       return <Words.ProblemRoutineWithoutProcedure what={what} />
     case 'carries-out-unknown':
       return <Words.ProblemCarriesOutUnknown what={what} />
+    case 'agenda-body-unknown':
+      return <Words.ProblemAgendaBodyUnknown what={what} />
+    case 'agenda-from-unknown':
+      return <Words.ProblemAgendaFromUnknown what={what} />
+    case 'agenda-to-unknown':
+      return <Words.ProblemAgendaToUnknown what={what} />
+    case 'agenda-line-twice':
+      return <Words.ProblemAgendaLineTwice what={what} />
+    case 'agenda-without-month':
+      return <Words.ProblemAgendaWithoutMonth what={what} />
+    case 'agenda-month-not-its':
+      return <Words.ProblemAgendaMonthNotIts what={what} />
+    case 'policies-inconsistent':
+      return finding ? <Words.ProblemPoliciesInconsistent what={what} says={Object.values(wordsOf(handbook, finding)).join(' ')} /> : null
     case 'dues-paid-otherwise':
       return <Words.ProblemDuesPaidOtherwise what={what} />
     case 'dues-collected-otherwise':
@@ -296,7 +311,7 @@ export function Problems({ problems, handbook, draft, named = false }: { problem
                 {draft ? <Link href={subject.href}>{subject.title || <Untitled about={problem.about} />}</Link> : <strong>{subject.title || <Untitled about={problem.about} />}</strong>}{' '}
               </>
             ) : null}
-            <Said problem={problem} />
+            <Said problem={problem} handbook={handbook} />
           </li>
         )
       })}

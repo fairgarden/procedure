@@ -17,20 +17,21 @@ import { Item, Items } from '@fairgarden/procedure/lib/ui/Items'
 import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
 import { Note, Page, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
 import { Prose } from '@fairgarden/procedure/lib/ui/PolicyText'
+import type { PageProps } from '@fairgarden/procedure/lib/viewer'
 import { LocaleDrafts as LocaleDraft } from '../../_locales'
 
-type Props = { params: Promise<DraftParams & { program: string }> }
+type Props = PageProps<DraftParams & { program: string }>
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { program } = await params
-  const { handbook } = await editorOf(params, `/programs/${encodeURIComponent(program)}`)
+  const { handbook } = await editorOf({ params, searchParams }, `/programs/${encodeURIComponent(program)}`)
   return { title: handbook.pnp.chapters.find(({ id }) => id === program)?.title || (await Locale.Programs.text()) }
 }
 
 /** One program in a draft: its questions to answer again, each thing it runs by, who runs it, and ending it. */
-export default async function DraftProgramPage({ params }: Props) {
+export default async function DraftProgramPage({ params, searchParams }: Props) {
   const { program: id } = await params
-  const { place, draft, handbook } = await editorOf(params, `/programs/${encodeURIComponent(id)}`)
+  const { place, draft, handbook } = await editorOf({ params, searchParams }, `/programs/${encodeURIComponent(id)}`)
   const chapter = handbook.pnp.chapters.find((candidate) => candidate.id === id && candidate.program)
   if (!chapter || isFixed(handbook, { kind: 'chapters', id })) notFound()
   const at = `/drafts/${draft.id}`

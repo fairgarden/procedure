@@ -10,23 +10,24 @@
 #   may.
 package org.fairgarden.membership.policies["member-list"]
 
+import data.org.fairgarden.authorities.nearest
 import data.org.fairgarden.authorities.policies.roles
 import data.org.fairgarden.membership.policies["list-readers"] as readers
 import rego.v1
 
-# Whoever the documents name: one role, or any of several.
-named contains role if {
-	role := object.get(readers.decision, "authority", null)
-	role != null
-}
+# What the organization's own rule says, where another that it is a part of has one as well.
+default own := {}
 
-named contains role if some role in object.get(readers.decision, "any_of", [])
+own := nearest.own(readers.decision)
+
+# Whoever the documents name.
+named := nearest.named(own)
 
 # What the answer stands for by its id, unless its words name somebody, or are
 # not those of the id any more: `any_of` is there, and empty, where they are not.
-stands_for := object.get(readers.decision, "outcome", null) if {
+stands_for := object.get(own, "outcome", null) if {
 	count(named) == 0
-	object.get(readers.decision, "any_of", null) == null
+	object.get(own, "any_of", null) == null
 }
 
 # Whom it is for, as the documents have it: every member, those who are members in full, or whoever is named.
@@ -78,7 +79,7 @@ reasons["not-theirs"] := or_somebody_named if {
 
 default or_somebody_named := "They are an officer."
 
-or_somebody_named := $"They are an officer, or somebody else it is for: {readers.decision.label}." if {
+or_somebody_named := $"They are an officer, or somebody else it is for: {own.label}." if {
 	count(named - {"officers"}) > 0
 }
 

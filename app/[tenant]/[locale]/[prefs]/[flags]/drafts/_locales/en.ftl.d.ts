@@ -345,6 +345,18 @@ export interface Messages {
   }>
   /**
    * ```ftl
+   * rows-no-committee = Say which committee.
+   * ```
+   */
+  RowsNoCommittee: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * rows-no-body = There is none any more. Say whose meeting it is for now.
+   * ```
+   */
+  RowsNoBody: Message<Record<never, never>>
+  /**
+   * ```ftl
    * roberts-rules = Robert's Rules
    * ```
    */
@@ -619,6 +631,31 @@ export interface Messages {
     whole: string | number | NumberValue | Date | DateValue
   }>
   /**
+   * Beside how long before something is due a reminder goes out, where that is longer than there is: “that” is what is due, as in the question over it.
+   *
+   * ```ftl
+   * reminder-shortened = That is due in { $due } days, so the reminder goes out { $days ->
+   *     [one] 1 day
+   *    *[other] { $days } days
+   * } before it.
+   * ```
+   */
+  ReminderShortened: Message<{
+    days: number | NumberValue
+    due: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * reminder-none = { $due ->
+   *     [one] That is due in 1 day, so nobody is reminded.
+   *    *[other] That is due in { $due } days, so nobody is reminded.
+   * }
+   * ```
+   */
+  ReminderNone: Message<{
+    due: number | NumberValue
+  }>
+  /**
    * ```ftl
    * left-out-status = Something of yours would be left out
    * ```
@@ -683,6 +720,16 @@ export interface Messages {
    */
   ItemWritten: Message<Record<never, never>>
   /**
+   * Of one beside what the bylaws say. { $chapter } is the title of the chapter it is in.
+   *
+   * ```ftl
+   * item-in-chapter = This is in your policies and procedures, under “{ $chapter }”.
+   * ```
+   */
+  ItemInChapter: Message<{
+    chapter: string | number | NumberValue | Date | DateValue
+  }>
+  /**
    * ```ftl
    * item-again = Change your answers
    * ```
@@ -712,6 +759,118 @@ export interface Messages {
    * ```
    */
   ItemInRepository: Message<Record<never, never>>
+  /**
+   * Opens it. The same whatever is in it.
+   *
+   * ```ftl
+   * free-title = See when people are free
+   * ```
+   */
+  FreeTitle: Message<Record<never, never>>
+  /**
+   * Over the best few times there are. Touching one puts its day and time in the answers under it.
+   *
+   * ```ftl
+   * free-best = Take one of the best times
+   * ```
+   */
+  FreeBest: Message<Record<never, never>>
+  /**
+   * { $free } is how many of the { $answered } people who have said when they are free could come.
+   *
+   * ```ftl
+   * free-suggestion = { DATETIME($date, weekday: "long", timeZone: "UTC") }, { $starts } to { $ends }: { $free } of { $answered } are free
+   * ```
+   */
+  FreeSuggestion: Message<{
+    answered: string | number | NumberValue | Date | DateValue
+    date: Date | number | DateValue
+    ends: string | number | NumberValue | Date | DateValue
+    free: string | number | NumberValue | Date | DateValue
+    starts: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * free-caption = How many people are free
+   * ```
+   */
+  FreeCaption: Message<Record<never, never>>
+  /**
+   * The first column: the time a meeting would start at.
+   *
+   * ```ftl
+   * free-starts = Starts
+   * ```
+   */
+  FreeStarts: Message<Record<never, never>>
+  /**
+   * The name of a day, over a narrow column.
+   *
+   * ```ftl
+   * free-day = { DATETIME($date, weekday: "short", timeZone: "UTC") }
+   * ```
+   */
+  FreeDay: Message<{
+    date: Date | number | DateValue
+  }>
+  /**
+   * Under the table. { $length } is how long the meeting is planned for: an hour.
+   *
+   * ```ftl
+   * free-note = { $answered } of { $of } have said when they are free. Each number is how many of those { $answered } are free for a meeting of { $length } that starts then. Nobody is told who.
+   * ```
+   */
+  FreeNote: Message<{
+    answered: string | number | NumberValue | Date | DateValue
+    length: string | number | NumberValue | Date | DateValue
+    of: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * free-scroll = Scroll for the other days
+   * ```
+   */
+  FreeScroll: Message<Record<never, never>>
+  /**
+   * After why there are no counts, or under them: to the page where each person says so.
+   *
+   * ```ftl
+   * free-say = Say when you are free
+   * ```
+   */
+  FreeSay: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * free-too-few = Fewer than three people have said when they are free. There is something to see here once three have.
+   * ```
+   */
+  FreeTooFew: Message<Record<never, never>>
+  /**
+   * The count would tell when somebody is free who was not in the last one.
+   *
+   * ```ftl
+   * free-too-alike = There is nothing to see here for a few days: next to the last count, a new one would give away when somebody is free.
+   * ```
+   */
+  FreeTooAlike: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * free-not-asked = When people are free could not be looked up just now. You can pick a day without it.
+   * ```
+   */
+  FreeNotAsked: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * free-coming = Looking up when people are free
+   * ```
+   */
+  FreeComing: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * free-no-script = When people are free is only shown with JavaScript on. You can pick a day without it.
+   * ```
+   */
+  FreeNoScript: Message<Record<never, never>>
   /**
    * ```ftl
    * item-committees = { $count ->
@@ -929,6 +1088,19 @@ export interface Messages {
    */
   ChecklistAsked: Message<{
     name: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * Over regular meetings on the same day as another that some of the same people go to.
+   *
+   * ```ftl
+   * clashes-title = { $count ->
+   *     [one] A meeting to move to another day
+   *    *[other] { $count } meetings to move to another day
+   * }
+   * ```
+   */
+  ClashesTitle: Message<{
+    count: number | NumberValue
   }>
 }
 

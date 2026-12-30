@@ -67,7 +67,8 @@ function Texts({ boxes, stands, about, submit, meanwhile, submitTexts, done, not
     setTyped(({ [at]: _before, ...others }) => (asItWas ? others : { ...others, [at]: value }))
   }
   return (
-    <Settled done={isDone}>
+    // While the button they press is still there, whoever pressed it is where they were.
+    <Settled now={isDone ? 'done' : stands === 'nothing' ? 'nothing' : 'to-do'}>
       {left.length > 0 ? (
         <div>
           <LocaleDrafts.DueSoFarLeft />
