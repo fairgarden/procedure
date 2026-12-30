@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fieldsOf, intentOf } from '@fairgarden/procedure/lib/forms/fields'
+import { ONCE } from '@fairgarden/procedure/lib/forms/once'
 import { addArticle, addChapter, addCommittee, addPolicy, addProcedure, movePolicy, readBylaws, readOutline, readProcedure, readStructure, removePolicy, wantedPolicy } from '@fairgarden/procedure/lib/forms/outline'
 import { newPolicy, putExample, readExample, readPolicy } from '@fairgarden/procedure/lib/forms/policy'
 import { emptyHandbook, Policy, type ChoicePolicy, type DecidingPolicy, type PermissionPolicy } from '@fairgarden/procedure/lib/handbook/model'
@@ -151,6 +152,11 @@ describe('the policy editor', () => {
 })
 
 describe('a form', () => {
+  it('has one answer from a list and what stands in for it, where it says so', () => {
+    const data = form({ 'meets.day': ['wednesday', 'monday'], ways: ['yearly', 'monthly'], [ONCE]: ['meets.day', 'meets.week'] })
+    expect(fieldsOf(data)).toEqual({ meets: { day: 'wednesday' }, ways: ['yearly', 'monthly'] })
+  })
+
   it('is nested by its names, and no name reaches further than that', () => {
     expect(fieldsOf(form({ 'a.1.b': 'second', 'a.0.b': 'first', c: ['x', 'y'], $ACTION: 'react' }))).toEqual({ a: [{ b: 'first' }, { b: 'second' }], c: ['x', 'y'] })
     fieldsOf(form({ '__proto__.polluted': 'yes', 'constructor.prototype.polluted': 'yes' }))

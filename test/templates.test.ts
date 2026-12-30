@@ -30,7 +30,8 @@ const built = (starter: Starter, given: Given = {}, handbook = emptyHandbook('Te
 
 /** What somebody sees at once, and what is folded away. */
 const asksLittle = (questions: readonly Question[], what: string) => {
-  const inView = questions.filter(({ more, when }) => !more && !when)
+  // What becomes of something in a month without a meeting is asked of that month alone.
+  const inView = questions.filter((question) => !question.more && !question.when && !(question.kind === 'choice' && question.unheld))
   expect(inView.length, what).toBeGreaterThan(0)
   expect(inView.length, what).toBeLessThanOrEqual(8)
   expect(new Set(questions.map(({ id }) => id)).size, what).toBe(questions.length)
@@ -47,6 +48,9 @@ describe('every list of questions', () => {
     asksLittle(FIRST_QUESTIONS, 'the first draft')
   })
 })
+
+/** What is advised of an example by what it is, and rightly: rules that others go by, or something every year that nobody said a month for. */
+const allowedOf = ({ id, shares }: Starter) => new Set([...ALLOWED_ADVICE, ...(shares ? ['policy-unused'] : []), ...(id === 'what-the-year-brings' ? ['agenda-without-month'] : [])])
 
 // Each compiles what it wrote, in a process of its own, so several can at once.
 describe('an example, written from answers', () => {
@@ -67,14 +71,14 @@ describe('an example, written from answers', () => {
       for (const value of variations(question)) {
         // Over what was answered before, as somebody who changes their mind does it.
         const what = `${starter.id}.${question.id} = ${JSON.stringify(value)}`
-        await adoptable(built(starter, { [question.id]: value }, built(starter)), what, starter.shares ? new Set([...ALLOWED_ADVICE, 'policy-unused']) : undefined)
+        await adoptable(built(starter, { [question.id]: value }, built(starter)), what, allowedOf(starter))
         // And on a fresh draft, where it writes its rules in the bylaws too, from this answer.
-        await adoptable(built(starter, { [question.id]: value }), `${what}, fresh`, starter.shares ? new Set([...ALLOWED_ADVICE, 'policy-unused']) : undefined)
+        await adoptable(built(starter, { [question.id]: value }), `${what}, fresh`, allowedOf(starter))
       }
       // A number counted in another unit, at its least and its most.
       for (const unit of question.kind === 'number' && question.units ? question.units.options.map(({ value }) => value) : []) {
         for (const value of variations(question)) {
-          await adoptable(built(starter, { [question.id]: value, [unitKey(question.id)]: unit }, built(starter)), `${starter.id}.${question.id} = ${String(value)} ${unit}`, starter.shares ? new Set([...ALLOWED_ADVICE, 'policy-unused']) : undefined)
+          await adoptable(built(starter, { [question.id]: value, [unitKey(question.id)]: unit }, built(starter)), `${starter.id}.${question.id} = ${String(value)} ${unit}`, allowedOf(starter))
         }
       }
     }
@@ -204,12 +208,22 @@ describe('a first draft', () => {
     expect(handbook.organization).toMatchObject({ name: 'Maple Street Garden', timeZone: 'America/New_York' })
     expect(handbook.bylaws.changes).toMatchObject({ noticeDays: 14, votes: { numerator: 2, denominator: 3 } })
     // Nothing that was not asked: no hours, no age, no limit on terms. What the bylaws cannot do without, and Robert's Rules has no answer to, is asked.
-    for (const id of ['meeting-notice', 'special', 'dues-set-by', 'vacancy', 'executive-meets', 'change-notice', 'change-votes']) {
+    for (const id of ['meeting-notice', 'special', 'dues-set-by', 'vacancy', 'executive-meets', 'change-notice', 'change-votes', 'change-at-meeting']) {
       expect(FIRST_QUESTIONS.find((question) => question.id === id), id).toMatchObject({ more: true })
     }
     const { 'becoming-a-member': joining, 'member-in-good-standing': standing, 'who-may-serve': serving } = handbook.policies
     expect([joining, standing, serving].map((policy) => (policy.kind === 'permission' ? policy.requirements.map(({ id }) => id) : []))).toEqual([['welcomed'], ['dues'], ['good-standing', 'one-office']])
     await adoptable(handbook, 'a first draft')
+  })
+
+  it('has the words of a change to the bylaws changed at the meeting only where that is what was answered', () => {
+    const said = (given: Record<string, unknown> = {}) => {
+      const handbook = emptyHandbook()
+      writeFirst(handbook, answering(FIRST_QUESTIONS, { ...enough, ...given }))
+      return handbook.bylaws.changes.atMeeting
+    }
+    expect(said()).toBe('as-sent')
+    expect(said({ 'change-at-meeting': 'within' })).toBe('within')
   })
 
   it('holds whatever is answered', async () => {

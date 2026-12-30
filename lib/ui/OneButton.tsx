@@ -6,6 +6,7 @@ import { AlertDialog, AlertDialogActions, AlertDialogBody, AlertDialogCancel, Al
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import type { EditorAction } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
 import { EditorForm, IntentButton } from './EditorForm'
+import { KeptForm } from './KeptAnswer'
 import styles from './editor.module.css'
 
 /** What somebody is asked before a button does something that cannot be taken back, or that everybody is held to. */
@@ -88,9 +89,16 @@ export function OneButton({
   small = false,
   icon,
   confirm,
+  apart = false,
+  fields,
   children,
 }: {
-  action: EditorAction
+  /** Left out on a page that keeps what its buttons are answered, for one that can be gone by then: see `KeepAnswer`. */
+  action?: EditorAction
+  /** Of one like that: it is not where the page says what comes next, so why it was refused is said over it. */
+  apart?: boolean
+  /** Of one like that: what goes with it. */
+  fields?: ComponentProps<typeof KeptForm>['fields']
   intent: string
   solid?: boolean
   destructive?: boolean
@@ -106,20 +114,27 @@ export function OneButton({
   children: ReactNode
 }) {
   const look = { variant: solid ? ('solid' as const) : quiet ? ('text' as const) : undefined, destructive, size: small ? ('sm' as const) : ('md' as const), icon }
-  return (
+  const row = (
+    <div className={styles.buttons}>
+      {confirm ? (
+        <AskFirst intent={intent} confirm={confirm} {...look}>
+          {children}
+        </AskFirst>
+      ) : (
+        <IntentButton intent={intent} {...look}>
+          {children}
+        </IntentButton>
+      )}
+      {beside}
+    </div>
+  )
+  return action ? (
     <EditorForm action={action} quiet>
-      <div className={styles.buttons}>
-        {confirm ? (
-          <AskFirst intent={intent} confirm={confirm} {...look}>
-            {children}
-          </AskFirst>
-        ) : (
-          <IntentButton intent={intent} {...look}>
-            {children}
-          </IntentButton>
-        )}
-        {beside}
-      </div>
+      {row}
     </EditorForm>
+  ) : (
+    <KeptForm asks={apart ? [intent] : undefined} fields={fields}>
+      {row}
+    </KeptForm>
   )
 }

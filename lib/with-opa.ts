@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import type { NextConfig } from 'next'
-import { buildFolder, organizationOf } from './built.ts'
+import { buildFolder, buildRules, organizationOf } from './built.ts'
 import { bringOpa } from './handbook/opa.ts'
 
 /**
@@ -13,7 +13,8 @@ import { bringOpa } from './handbook/opa.ts'
  *
  * The documents an organization keeps in its repository are read and compiled
  * then too, with that opa, into `.handbook/`: see `built.ts`. Every function
- * can read them, as any page may put them in force, and run what is.
+ * can read them, as any page may put them in force, and run what is. So are
+ * procedure's own checks of whether policies agree with one another.
  *
  * Goes outermost, as it returns a function of the phase.
  */
@@ -73,9 +74,16 @@ export const withOpa =
   async (phase, context) => {
     const config = (await nextConfig(phase, context)) as NextConfig & { [MONOLITH_PLUGINS]?: MonolithPlugin[] }
     // Once, by the build itself: a worker it starts reads the config again, and the monolith's CLI only to learn which apps there are.
-    if (phase === 'phase-production-build' && process.env.IS_NEXT_WORKER !== 'true' && process.env.FG_MONOLITH_SKIP_LINK !== '1') {
+    const isFirst = process.env.IS_NEXT_WORKER !== 'true' && process.env.FG_MONOLITH_SKIP_LINK !== '1'
+    // While developing, only procedure's own checks: the documents are read as they are asked for.
+    if (phase === 'phase-development-server' && isFirst) {
+      // Nothing is stopped by what they find, so the app isn't by their not being there.
+      await buildRules(process.cwd()).catch((error: unknown) => console.warn('Whether policies agree with one another is not checked: the checks could not be compiled.', error))
+    }
+    if (phase === 'phase-production-build' && isFirst) {
       await bringOpa(process.cwd())
       const built = await buildFolder(process.cwd())
+      await buildRules(process.cwd())
       const names = built.organizations.map(({ handbook, follows }) => [handbook.organization.name, ...follows.map(({ name }) => `following ${name}`)].join(', '))
       if (built.folder) console.log(`Compiled the documents in ${path.relative(process.cwd(), built.folder)}: ${names.join('; ')}`)
       const tenant = process.env.FG_TENANT?.trim()

@@ -5,7 +5,7 @@ import { href, type Place } from '@fairgarden/procedure/lib/href'
 import { asTheyAre } from '@fairgarden/procedure/lib/kept'
 import { worksOn, type Standing } from '@fairgarden/procedure/lib/people'
 import type { Site } from '@fairgarden/procedure/lib/site'
-import { readerOf } from '@fairgarden/procedure/lib/viewer'
+import { readerOf, type Asked } from '@fairgarden/procedure/lib/viewer'
 
 export interface DraftParams {
   tenant: string
@@ -23,9 +23,9 @@ export interface DraftPage {
 }
 
 /** The draft a page is about. Any member may read one; someone who may not change it is sent from an editor to where they can. */
-export const draftOf = async (params: Promise<DraftParams>, page = '', { editing = false } = {}): Promise<DraftPage> => {
-  const { draft: id } = await params
-  const { site, place, standing } = await readerOf(params, `/drafts/${id}${page}`)
+export const draftOf = async (asked: Asked<DraftParams>, page = '', { editing = false } = {}): Promise<DraftPage> => {
+  const { draft: id } = await asked.params
+  const { site, place, standing } = await readerOf(asked, `/drafts/${id}${page}`)
   const draft = await findDraft(site.tenant, id)
   if (!draft) notFound()
   const editable = !isFinished(draft) && worksOn(standing, draft)
@@ -34,7 +34,7 @@ export const draftOf = async (params: Promise<DraftParams>, page = '', { editing
 }
 
 /** The same, with its documents, for an editor: and what the group last said it does, which what is asked goes by. */
-export const editorOf = async (params: Promise<DraftParams>, page: string): Promise<DraftPage & { handbook: Handbook }> => {
-  const found = await draftOf(params, page, { editing: true })
+export const editorOf = async (asked: Asked<DraftParams>, page: string): Promise<DraftPage & { handbook: Handbook }> => {
+  const found = await draftOf(asked, page, { editing: true })
   return { ...found, handbook: await asTheyAre(found.site, await draftHandbook(found.draft)) }
 }

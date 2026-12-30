@@ -170,7 +170,7 @@ dues-there-tests = Do the same in its tests, in “{ $tests }” beside it.
 dues-there-words = The words in the “page.md” beside it are as your group adopted them. If those say it another way, change them once your group has agreed to that.
 inconsistencies-title = Inconsistencies to resolve
 inconsistencies-lede = Places where your documents disagree with themselves, or say too little to be applied the same way twice. Until one is resolved, your policies keep to the reading noted under it. To resolve one, change the words in a draft so that they agree: only a draft your group agrees to changes what is in force.
-inconsistencies-none = Nothing to resolve. Nobody has noted anywhere your documents disagree with themselves.
+inconsistencies-none = Nothing to resolve. Nobody has noted anywhere your documents disagree with themselves, and the checks found nothing.
 inconsistencies-reading-note = An officer, or anyone on a committee or in another group, can resolve these in a draft.
 inconsistencies-count = { $count ->
     [one] One inconsistency to resolve
@@ -194,21 +194,76 @@ disagreement-title = { $policy } and { $other }
 disagreement-says = In “{ $example }”, { $policy } has { $says } decide, and { $other } has { $otherSays }.
 disagreement-other = The other:
 # A regular meeting on the same day as another that some of the same people go to.
-clashes-title = { $count ->
-    [one] A meeting to move to another day
-   *[other] { $count } meetings to move to another day
-}
 clashes-about = Somebody who has to be at both would have to choose. Pick another day, or ask for the other to move.
 clash-ours = Yours is on { $when }.
 # Variables:
 #   $name (String) - An organization this one is a part of.
 #   $who (String) - Whose meeting it is there: members, or its board.
-#   $when (String) - "the first Tuesday of every month, from 6:30 pm to 7:30 pm"
+#   $when (String) - "the first Tuesday of every month, from 6:30 p.m. to 7:30 p.m", as the end of a sentence: the point after it is both of theirs.
 clash-theirs = { $who ->
     [board] At { $name }, the board meets on { $when }.
    *[members] At { $name }, the members meet on { $when }.
 }
 clash-own = “{ $title }” says it is on { $when }.
+# To the questions that the year was written from.
+unmet-answers = Change Your Answers
+# Over a policy’s year: what comes round in each month, and before whose meeting.
+year-by-month = The year, month by month
+year-by-month-lede = Whoever keeps the agenda of a meeting is offered what is for that meeting when its month comes.
+# In place of a month, over what comes round in every one of them; and over what no month is set for.
+year-every-month = All year
+year-no-month = No month is set
+# Under each thing. { $who } is whose meeting: “the members”, “the Repairs Committee”.
+year-brings = { $as ->
+    [motion] Voted on by { $who }.
+    [report] A report to { $who }.
+    [election] An election, held by { $who }.
+    [nominations] Nominations, taken by { $who }.
+   *[discussion] Discussed by { $who }.
+}
+# Work that a meeting sends to a committee: { $to } is the one it is for, and { $month } the month of that meeting, the last before the work is done.
+year-task = Work for { $to }, sent there by { $who }.
+year-task-in = Work for { $to }, sent there by { $who } in { $month }.
+year-task-open = Work for a committee, chosen by { $who }.
+year-task-open-in = Work for a committee, chosen by { $who } in { $month }.
+year-task-standing = Work that { $to } has already, so no meeting sends it there.
+# { $from } is “the Treasurer”, or “the Events Committee”.
+year-from = Brought by { $from }.
+year-no-meeting = At no meeting.
+# Of what another body has only because { $who } don't meet then: "the members".
+year-told = This is because { $who } don’t meet then. They are told of it at their next meeting.
+# Under "All year", of something that is in some of its months alone.
+year-only-in = Only in { $months }.
+# How something stands that a meeting decided. { $date } is the day of that meeting, and { $on } the day of the one that put its minutes right.
+stands-decided = Decided on { DATETIME($date, dateStyle: "long", timeZone: "UTC") }.
+stands-unapproved = The minutes that have it are not approved yet.
+stands-approved = The minutes that have it were approved on { DATETIME($date, dateStyle: "long", timeZone: "UTC") }.
+stands-corrected = Corrected with the minutes of { DATETIME($date, dateStyle: "long", timeZone: "UTC") }, approved on { DATETIME($on, dateStyle: "long", timeZone: "UTC") }.
+stands-correcting = Corrected on { DATETIME($on, dateStyle: "long", timeZone: "UTC") }, with the minutes of { DATETIME($date, dateStyle: "long", timeZone: "UTC") }. Those are not approved yet.
+# Before a link to the version that has it as it was put right to.
+stands-since = The minutes put it right in
+stands-since-version = version { $number }
+stands-minutes = Read the Minutes
+# Where the minutes were put right with another day for it to take effect, and it was in force before that: { $on } is the day of the meeting that did.
+stands-day = The minutes were put right on { DATETIME($on, dateStyle: "long", timeZone: "UTC") }: it was to take effect on { DATETIME($date, dateStyle: "long", timeZone: "UTC") }.
+stands-at-once = The minutes were put right on { DATETIME($on, dateStyle: "long", timeZone: "UTC") }: it was to take effect as soon as it was adopted.
+# Of a version that isn't what a meeting decided. { $date } is the day of that meeting.
+stands-otherwise = A meeting decided something else on { DATETIME($date, dateStyle: "long", timeZone: "UTC") }. This was adopted instead, by whoever can change it by themselves.
+# To where what was decided is beside what was adopted.
+stands-both = See Both
+# Over some of those, where what was in force stayed as it was.
+otherwise-kept = Somebody chose to keep some of what was in force over what was decided.
+# Under either, where the two are one text with what differs marked.
+otherwise-marks = What was decided is crossed out, and what was adopted instead is underlined.
+# Over either, where the day it takes effect is another than was decided: first what was decided, and then what the draft says, or that it was adopted sooner.
+otherwise-day = What was decided takes effect on { DATETIME($date, dateStyle: "long", timeZone: "UTC") }.
+otherwise-at-once = What was decided takes effect as soon as it is adopted.
+otherwise-day-says = This draft takes effect on { DATETIME($date, dateStyle: "long", timeZone: "UTC") }.
+otherwise-at-once-says = This draft takes effect as soon as it is adopted.
+otherwise-day-early = It was adopted before that.
+# What each side of that is called.
+as-decided = As decided
+as-adopted = As adopted
 # Keeping a policy up to date: when it changed, and when somebody last read it and said that it is right.
 upkeep-title = Keeping it up to date
 upkeep-changed = It was last changed on { DATETIME($date, dateStyle: "long") }, in version { $number }: “{ $title }”.
@@ -243,7 +298,8 @@ suggestion-move = Move It to the P&P
 suggestion-aside = Keep It in the Bylaws
 suggestion-draft-title = Moving “{ $title }” to the P&P
 disagreements-title = Found by comparing your policies
-disagreements-note = The checks asked two of your policies the same thing, and they have somebody different decide. Change one of them in a draft, or note it as an inconsistency to resolve later.
+# Over what was found by holding the policies against one another, and the days of meetings.
+disagreements-note = These don’t go together. Nothing is stopped by it. Change one side in a draft, or note it there, to resolve later.
 update-untouched = Nobody here has changed it since it was written.
 update-edited = Your group has changed it since it was written. Using the new one undoes that change.
 update-maybe-edited = It may have been changed here since it was written. Using the new one undoes any such change.
@@ -262,8 +318,11 @@ nav-versions = Past versions
 
 ## Signing in
 
-welcome = How your group does things, written down
-welcome-lede = Your bylaws, and how you do things. Answer a few questions, and it writes them with you. It is for members: sign in to read yours, or to start.
+# The page somebody sees who could not be signed in. Under it is one of the lines
+# below that say why, and a button to try again.
+not-signed-in = You're not signed in
+try-again = Try Again
+# The same button for somebody who was signed out.
 sign-in = Sign In
 # In place of any page that could not be made: most often since it cannot be
 # looked up whether whoever is looking is still signed in.
@@ -292,12 +351,19 @@ check-again = Check Again
 # Where the site has no list of members at all.
 members-only-none = Nothing here says who the members are yet, so nobody can come in. Whoever looks after this site sets that up.
 
+# Over the same lines for somebody who is signed in all the same.
 error-title = That didn't work.
 error-access-denied = You cancelled signing in.
-error-expired = Signing in took too long. Try again.
+error-expired = Signing in took too long.
 # They were signed out everywhere, or what they are to the organization changed, just as they signed in.
-error-ended-meanwhile = You were signed out while you were signing in. Sign in again.
-error-sign-in-failed = Signing in did not work. Try again.
+error-ended-meanwhile = You were signed out while you were signing in.
+error-not-kept = Your browser didn't keep the sign-in. Allow cookies for this site, or open it in another browser.
+error-sign-in-failed = Signing in did not work.
+# They sent a form once their session was over.
+error-signed-out = Nothing was changed, since you were signed out by then.
+# They signed out, and their account is signed in to other services as well.
+error-signed-out-here = You are signed out here. You may still be signed in to your account, which can't be reached right now.
+error-unreachable = Your account can't be reached right now. Try again in a few minutes.
 error-unanswered = Their site did not take the signature, so nothing is signed. Try again in a while.
 error-unknown-key = Their site does not know the key that this one signs with now. An officer of each meets, and they confirm each other: see “Confirm Each Other in Person”.
 error-signs-there = They have a site of their own, and sign there. Nobody writes it down for them here.
@@ -322,6 +388,15 @@ error-unsaved = Save a version first.
 error-checks-failed = Something in it has to be put right first.
 error-conflicts = Something was changed here and in what is in force. Choose which to keep first.
 error-not-in-review = It is not in review.
+# Somebody writes down by hand how a vote went, that the app the meeting was held in has told already.
+error-as-sent = Your bylaws have a change voted on as it was sent. If its words change, its notice starts over.
+error-vote-told = The app the meeting was held in has written down a later vote. If something in it is wrong, put it right there. A vote of an earlier day would decide nothing any more.
+# The same, of the very day. “It is another vote” is a box in the form.
+error-vote-that-day = The app the meeting was held in has written down a vote of that day. If something in it is wrong, put it right there. If there was another one after it that day, check “It is another vote”, and save it again.
+# Where somebody adopts a draft that they still see as voted for. The page they have by then says which vote, under “The vote”.
+error-vote-taken-back = The vote on it was taken back in the app the meeting was held in, so it can’t be adopted on that. See “The vote” for what there is now.
+# Where somebody writes down by hand how a vote went, of a day whose vote was taken back.
+error-another-vote = The vote of that day was taken back in the app the meeting was held in. If there was another one that day, check “It is another vote”, and save it again.
 error-in-review = It is in review, and this is a part of what people are agreeing to. Take it back first.
 error-needs-not-met = It does not have everything it takes yet.
 error-session-ended = You have been signed out, and this is not saved yet. Sign in again in another tab, then come back and press the button again.
@@ -333,6 +408,8 @@ error-held = That is another organization's to change. You can add a rule of you
 error-in-repository = That is kept in the repository, and is changed there. You can add a rule of your own beside it.
 error-on-its-way = This has been agreed to, and is on its way. It cannot be changed any more.
 error-incomplete = Fill in everything it asks for.
+# Where somebody writes a policy with the words of a motion, and picked no chapter for it.
+error-no-chapter = Choose a chapter for it first.
 error-address = Nothing has been changed: one of the addresses is not one. It looks like https://maple.example/procedure.
 error-numbers = Nothing has been changed: these need a number it can read.
 error-number-whole = “{ $label }”: a whole number from { $min } to { $max }.
@@ -392,9 +469,15 @@ checklist-see-all = See the Whole Checklist
 waiting-for-you = Waiting for you
 waiting-to-review = Sent for review: it needs your approval
 waiting-to-adopt = Ready: it has everything it takes
+# Of one whose day has come, to an officer.
+waiting-for-more = Something is still missing before you can adopt it
+# Of a draft in review, on the day that was decided for it, and after that. What else there is to say of it comes after either.
+takes-effect-today = It takes effect today
+took-no-effect = It was to take effect on { DATETIME($date, dateStyle: "long", timeZone: "UTC") }
 # { $title } is a draft's.
 waiting-review = Review “{ $title }”
 waiting-adopt = Look Over “{ $title }” to Adopt It
+waiting-more = See What “{ $title }” Still Takes
 not-written-yet = Not written yet
 # Before anything is in force: the quick way to a first draft, and the way back to it.
 first-title = Write your first bylaws
@@ -618,6 +701,8 @@ in-the-apps-everybody = every { $one }
 in-the-apps-in-full = every { $one } whose trial is over
 in-the-apps-theirs = nobody but whoever it is about
 in-the-apps-nobody = nobody
+# Of who books the place when a committee meets: whoever heads the one that does.
+in-the-apps-its-head = the head of the committee that meets
 # Under the policy that says what color name tags are: whose each one is, as the apps read its words.
 in-the-apps-tags = On a name tag, by what somebody is here:
 # { $who } is a list: “the Treasurer and everybody on the Finance Committee”.
@@ -653,12 +738,18 @@ bylaws-change-present-at-least = It is adopted when at least { $share } of those
 bylaws-change-quorum = The vote counts when at least { $share } of those entitled to vote take part.
 bylaws-change-unannounced = Without that notice, it is adopted when more than { $share } of all those entitled to vote are for it.
 bylaws-change-consent = { $by } has to agree to it as well, in writing.
+bylaws-change-as-sent = It is voted on word for word as it was sent out.
+bylaws-change-within = At the meeting its words can still be changed, as long as that goes no further than what was sent out.
 bylaws-change-abstain = Someone who abstains takes part, and is neither for nor against.
 pnp-change-approvals = { $count ->
     [one] A change takes the approval of { $count } person who looks after each part it touches, and did not write it.
    *[other] A change takes the approval of { $count } people who look after each part it touches, and did not write it.
   }
 pnp-referred-decide = Where a committee refers a change to another one, that one's approval is what it takes, in place of its own.
+# { $voters } is what they are called: “members”.
+pnp-change-voted = What the { $voters } decide at a meeting takes nobody else’s approval.
+# { $board } is what theirs is called: “board of directors”.
+pnp-change-voted-board = What the { $voters } decide at a meeting takes nobody else’s approval, but for a chapter that the { $board } adopts itself.
 pnp-under-bylaws = Where this document and the bylaws disagree, the bylaws are followed.
 pnp-affiliates-within = { $days ->
     [one] An affiliated organization looks over a change to these documents, and goes by it, within { $days } day.
@@ -726,7 +817,7 @@ change-changed = Changed
 change-removed = Removed
 deleted = Taken out
 inserted = Put in
-the-organization = The organization's name and currency
+the-organization = The organization's name, and who decides in it
 the-bylaws-title = The title of the bylaws
 the-articles = The articles of the bylaws
 the-bylaws-changes = How the bylaws change

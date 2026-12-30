@@ -1,9 +1,13 @@
 import { inWords, options, permission, phrase, type Part } from '../basics/write.ts'
-import { idFrom, type ChoicePolicy, type StatementPolicy } from '../model.ts'
+import { dayAnswered, WHEN_IT_MEETS, WHICH_MONTHS } from '../basics/meetings.ts'
+import { idFrom, MONTHS, type ChoicePolicy, type Month, type StatementPolicy } from '../model.ts'
+import type { Question } from '../questions.ts'
+import { monthsFrom } from '../regular-days.ts'
 import type { Starter } from '../starters.ts'
 import { asked } from './asked.ts'
 import { AGREEMENT_SIGNED, CAME_TO_A_MEETING, FEE_PAID, FORM_COMPLETED, JOINED_A_COMMITTEE, MEMBERS_VOTED } from './facts.ts'
 import { all, answer, any, answeredBy, atLeast, atMost, count, duration, fails, holds, yesNo } from './helpers.ts'
+import { dayTerms } from './meeting.ts'
 import { listOf, routine, words } from './terms.ts'
 
 /**
@@ -434,10 +438,27 @@ const LEADERS: Starter = asked({
   chapter: 'Officers',
   questions: [
     { id: 'often', kind: 'number', unit: 'months', label: 'Every how many months does the executive meet?', min: 1, max: 12, value: 2 },
+    ...WHICH_MONTHS({ more: true }),
+    {
+      id: 'same-day',
+      quiet: true,
+      more: true,
+      kind: 'choice',
+      label: 'Always on the same day?',
+      options: options({ no: ['No, as it suits', 'Whoever is on it finds a day each time.'], yes: ['Yes', 'Everybody keeps it free, and the members know when it meets.'] }),
+      value: 'no',
+    },
+    ...WHEN_IT_MEETS({ week: 'third', day: 'tuesday' }).map((question): Question => ({ ...question, more: true, when: { question: 'same-day', is: ['yes'] } })),
     { id: 'spread', kind: 'text', label: 'How are the members spread across the committees?', value: 'evenly, among those not on the executive', more: true },
   ],
   fill(answers) {
     const often = answers.number('often')
+    // From one month to another, as often as that; and every so many months of a year that has no end, without them.
+    const season = answers.choice('year') === 'some' ? monthsFrom(answers.choice('first-month') as Month, answers.choice('last-month') as Month) : MONTHS
+    const { terms: day, words: onTheDay } =
+      answers.choice('same-day') === 'yes'
+        ? { terms: dayTerms('the executive meets', dayAnswered(answers, 'monthly')).filter(({ id }) => id !== 'often' && id !== 'months'), words: ', on the {week} {day}, from {starts} to {ends}' }
+        : { terms: [], words: '' }
     return {
       procedures: [
         {
@@ -458,8 +479,8 @@ const LEADERS: Starter = asked({
           'The executive’s meetings',
           'meetings',
           'The executive meets in the open, and plans the year with everyone welcome.',
-          'The executive meets {meets}, and as needed out of season. Once a year, beside the annual meeting, it reviews the past season and sets the next year’s priorities and budget. Every member may come.',
-          { terms: [routine('meets', 'How often the executive meets', { every: often, unit: 'month' })] }
+          `The executive meets {meets}${onTheDay}, and as needed out of season. Once a year, beside the annual meeting, it reviews the past season and sets the next year’s priorities and budget. Every member may come.`,
+          { terms: [routine('meets', 'How often the executive meets', { every: often, unit: 'month', ...(season.length === MONTHS.length ? {} : { months: [...season] }) }), ...day] }
         ),
         permission(
           { id: 'filling-an-office-for-now', title: 'Filling an office for now', topic: 'officers', purpose: 'No office stands empty until the next election.', subject: 'Someone', action: 'fill an empty office until the next election' },
@@ -496,10 +517,11 @@ const LEADERS: Starter = asked({
           { terms: [words('spread', 'How the members are spread across the committees', phrase(answers.text('spread')))] }
         ),
       ],
+      // When it meets is for the executive to say, and to change, and stands among its own.
+      ofLead: true,
       bylaws: {
         article: 'Officers',
         sections: [
-          { id: 'the-executives-meetings', title: 'The executive’s meetings', policy: 'the-executives-meetings' },
           { id: 'filling-an-office-for-now', title: 'Filling an office for now', policy: 'filling-an-office-for-now' },
           { id: 'settling-a-conflict-at-a-meeting', title: 'Settling a conflict at a meeting', policy: 'settling-a-conflict-at-a-meeting' },
         ],

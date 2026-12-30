@@ -1,13 +1,14 @@
 import type { Answers, Basic, Question } from '../basics.ts'
-import type { ChoicePolicy, PermissionPolicy, StatementPolicy } from '../model.ts'
+import { MONTHS, type ChoicePolicy, type Id, type Month, type PermissionPolicy, type StatementPolicy } from '../model.ts'
 import { MEMBERS_PRESENT, VOTES_AGAINST, VOTES_CAST, VOTES_FOR, VOTING_MEMBERS } from '../library/facts.ts'
-import { all, answer, fails, holds, moreThanFact, share } from '../library/helpers.ts'
-import { DECIDING_AT_A_BOARD_MEETING, DECIDING_AT_A_MEETING, DECIDING_WITH_FEWER, DECIDING_WITH_THE_COMMITTEE, LENGTHS, USUAL_LENGTH, USUAL_START, WEEKDAYS, whenTheMembersMeet, type MeetingDay, type RegularDay } from '../library/meeting.ts'
+import { all, among, answer, choice, fails, holds, moreThanFact, share } from '../library/helpers.ts'
+import { DECIDING_AT_A_BOARD_MEETING, DECIDING_AT_A_MEETING, DECIDING_WITH_FEWER, DECIDING_WITH_THE_COMMITTEE, whenTheMembersMeet, type MeetingDay, type RegularDay } from '../library/meeting.ts'
 import { TAKING_PART_IN_A_DECISION } from '../library/officers.ts'
 import { CHANGING_A_DECISION } from '../library/order.ts'
 import { either, oneOf } from '../library/terms.ts'
-import { capitalize, days, enough, factIn, options, permission, phrase, shareTest, type Part, type ShareName } from './write.ts'
+import { capitalize, days, enough, factIn, listInEnglish, MONTH_NAMES, options, orAlways, permission, phrase, shareTest, type Part, type ShareName } from './write.ts'
 import { wholeFor } from '../numbers.ts'
+import { LENGTHS, monthsFrom, OFTEN_PICKED, stepOf, USUAL_LENGTH, USUAL_SEASON, USUAL_START, WEEK_PICKED, WEEKDAYS } from '../regular-days.ts'
 
 /** Of a board that decides alone, more have to ask for a special meeting than of many members: 10% of nine directors is one of them. */
 export const BOARD_SPECIAL = 20
@@ -24,7 +25,7 @@ export const WHEN_IT_MEETS = (day: { week: RegularDay['week']; day: RegularDay['
     kind: 'choice',
     label: 'In which week of the month?',
     note: 'A fixed weekday, like “the first Tuesday”, is easy to remember. A date like the 2nd falls on a different day every month, and “the second or third Tuesday” leaves people guessing.',
-    options: options({ first: 'The first', second: 'The second', third: 'The third', fourth: 'The fourth', last: 'The last' }),
+    options: options(WEEK_PICKED),
     value: day.week,
   },
   { id: 'day', kind: 'choice', label: 'On which day of the week?', options: options(WEEKDAYS), value: day.day },
@@ -32,9 +33,43 @@ export const WHEN_IT_MEETS = (day: { week: RegularDay['week']; day: RegularDay['
   { id: 'lasts', more: true, kind: 'choice', label: 'How long is it planned for?', note: 'It can go on longer when whoever is there votes to.', options: Object.entries(LENGTHS).map(([value, label]) => ({ value, label })), value: String(USUAL_LENGTH) },
 ]
 
+/** What is in no season: see `isInASeason`. A meeting that is called when there is something to decide has no months at all. */
+const OF_ITS_OWN_MONTHS = ['quarterly', 'yearly', 'called']
+
+/**
+ * Whether something is all year or in a season, after how often it is: one
+ * question for the members, a board and an executive committee alike, which
+ * asks for the first and the last month where it is a season.
+ */
+export const WHICH_MONTHS = ({ often = 'often', ...asked }: Pick<Question, 'when' | 'more'> & { /** What asks how often. */ often?: Id } = {}): Question[] => [
+  {
+    id: 'year',
+    // Most meet all year, as everybody did who answered before this was asked.
+    quiet: true,
+    ...asked,
+    kind: 'choice',
+    label: 'Do you meet all year?',
+    options: options({ all: 'All year', some: ['Only in some months', 'From the first to the last you pick, as often as you said.'] }),
+    unless: { question: often, is: OF_ITS_OWN_MONTHS },
+    value: 'all',
+  },
+  { id: 'first-month', ...(asked.more ? { more: true } : {}), kind: 'choice', label: 'From which month?', when: { question: 'year', is: ['some'] }, options: options(MONTH_NAMES), value: USUAL_SEASON[0] },
+  { id: 'last-month', ...(asked.more ? { more: true } : {}), kind: 'choice', label: 'To which month?', when: { question: 'year', is: ['some'] }, options: options(MONTH_NAMES), value: USUAL_SEASON[1] },
+]
+
+/** The months something is in, as those were answered: none, where it is all year. */
+export const monthsAnswered = (answers: Answers, often: string): Month[] | undefined => {
+  if (OF_ITS_OWN_MONTHS.includes(often) || answers.choice('year') !== 'some') return undefined
+  const months = monthsFrom(answers.choice('first-month') as Month, answers.choice('last-month') as Month, stepOf(often as RegularDay['often']))
+  return months.length === MONTHS.length ? undefined : months
+}
+
+const inMonths = (months: Month[] | undefined) => (months ? { months } : {})
+
 /** A regular day, as those were answered. */
 export const dayAnswered = (answers: Answers, often: RegularDay['often']): RegularDay => ({
   often,
+  ...inMonths(monthsAnswered(answers, often)),
   week: answers.choice('week') as RegularDay['week'],
   day: answers.choice('day') as RegularDay['day'],
   starts: answers.time('starts'),
@@ -51,9 +86,10 @@ export const MEETINGS_BASIC: Basic = {
       id: 'often',
       kind: 'choice',
       label: 'How often do the members meet?',
-      options: options({ monthly: 'Every month', 'every-two-months': 'Every two months', quarterly: 'Four times a year', yearly: 'Once a year' }),
+      options: options(OFTEN_PICKED),
       value: 'monthly',
     },
+    ...WHICH_MONTHS(),
     ...WHEN_IT_MEETS({ week: 'first', day: 'tuesday' }),
     {
       id: 'notice',
@@ -95,7 +131,7 @@ export const MEETINGS_BASIC: Basic = {
   },
   policies: ['monthly-meeting-day'],
   prompts: [
-    'How often the members meet, on a fixed weekday, and from when to when',
+    'How often the members meet, on a fixed weekday, and from when to when; and in which months, where that is not all year',
     'How much notice members get, and of what',
     'Who can call a special meeting',
     'Who runs the meetings, and who takes the minutes',
@@ -281,6 +317,53 @@ export const DECIDING_BASIC: Basic = {
   ],
 }
 
+/** The answer that lets a member send in a ballot before a meeting: nothing a board alone has a use for, whose directors decide by being there. */
+export const BALLOT_BEFOREHAND = 'beforehand'
+
+/** What can be voted on beforehand, by what a program calls it: as somebody is asked, and as the bylaws say it. */
+const MATTERS = {
+  'bylaws-amendment': { asked: ['A change to the bylaws', 'Its words are sent out before the meeting, so everybody votes on the same ones.'], said: 'a change to the bylaws' },
+  election: { asked: 'An election', said: 'an election' },
+  other: { asked: ['Any other motion that was sent out with the notice', 'Most motions are changed while they are talked about, and a ballot no longer counts then.'], said: 'another motion that was sent out with the notice' },
+} as const satisfies Record<string, { asked: string | readonly [string, string]; said: string }>
+type Matter = keyof typeof MATTERS
+
+/** What each is called among those that are picked: a change to the bylaws is a motion too, and is said not to be one of them where it is not. */
+const saidOf = (matter: Matter, matters: readonly Matter[]): string =>
+  matter === 'other' && !matters.includes('bylaws-amendment') ? 'a motion that was sent out with the notice and does not change the bylaws' : MATTERS[matter].said
+
+/** Who can vote before a meeting, by what is voted on: Robert's Rules has nobody do so unless the bylaws say. */
+const votingBeforehand = (matters: readonly Matter[]): PermissionPolicy => {
+  const never = (Object.keys(MATTERS) as Matter[]).filter((matter) => !matters.includes(matter))
+  const what = choice('matter', 'what is voted on', Object.fromEntries((Object.keys(MATTERS) as Matter[]).map((matter) => [matter, saidOf(matter, matters)])))
+  const shown = { 'bylaws-amendment': 'A new rule on the quorum', election: 'Electing a treasurer', other: 'Buying a wheelbarrow' }
+  return orAlways(
+    permission(
+      {
+        id: 'voting-before-a-meeting',
+        title: 'Voting before a meeting',
+        topic: 'voting',
+        purpose: 'Somebody who has to work that evening still has a say in what changes most, and nobody can doubt afterwards that their vote counts.',
+        notes: 'A ballot is for the words that were sent out. If the meeting changes them, it does not count, and only those who are there vote. Nor does it count for somebody who comes to the meeting after all, and votes there. The law may say how the members of a group like this can vote. Check what applies where you are.',
+        subject: 'A member who cannot come to a meeting',
+        action: 'vote by a ballot sent in before it',
+      },
+      never.length > 0
+        ? [
+            {
+              requirement: { id: 'on-such-a-matter', condition: all(among('matter', ...matters)), reason: 'The bylaws have the members vote on this at the meeting only.' },
+              facts: [what],
+              met: { matter: matters[0] },
+              yes: matters.slice(1).map((matter) => ({ id: matter, title: shown[matter], facts: { matter } })),
+              no: never.map((matter) => ({ id: matter, title: shown[matter], facts: { matter } })),
+            },
+          ]
+        : [],
+      { id: matters[0], title: shown[matters[0]] }
+    )
+  )
+}
+
 export const FROM_ELSEWHERE_BASIC: Basic = {
   id: 'from-elsewhere',
   title: 'Online meetings and absent members',
@@ -314,14 +397,25 @@ export const FROM_ELSEWHERE_BASIC: Basic = {
       id: 'absent',
       kind: 'choice',
       label: 'Can a member vote without being at the meeting?',
+      note: 'By Robert’s Rules nobody can, unless the bylaws say so.',
       options: options(
         {
           no: ['No', 'Whoever votes should have heard what was said first.'],
           ballot: ['On an election or a change to the bylaws, if the members decide to hold it by mail or online', 'Everyone then votes that way. It is never mixed with votes at a meeting.'],
+          [BALLOT_BEFOREHAND]: ['Yes, by a ballot sent in before the meeting', 'For somebody who cannot come. Robert’s Rules advises against it, since they have not heard what was said, so you choose what it is for.'],
         },
         'no'
       ),
       value: 'no',
+    },
+    {
+      id: 'matters',
+      kind: 'several',
+      label: 'What can they vote on that way?',
+      note: 'A ballot counts only as long as the words voted on are the ones that were sent out. With none of these, nobody votes without being there. If your bylaws say elsewhere that a member votes in person only, change that as well.',
+      when: { question: 'absent', is: [BALLOT_BEFOREHAND] },
+      options: options(Object.fromEntries(Object.entries(MATTERS).map(([id, { asked }]) => [id, typeof asked === 'string' ? asked : [...asked]])) as Record<Matter, string | [string, string]>),
+      value: ['bylaws-amendment'],
     },
     {
       id: 'proxies',
@@ -343,6 +437,9 @@ export const FROM_ELSEWHERE_BASIC: Basic = {
   ],
   build(answers) {
     const members = answers.choice('members') as 'in-person' | 'online' | 'joining'
+    const beforehand = answers.choice('absent') === BALLOT_BEFOREHAND ? (answers.several('matters') as Matter[]) : []
+    // A ballot that is good for nothing is none at all.
+    const absent = answers.choice('absent') === BALLOT_BEFOREHAND && beforehand.length === 0 ? 'no' : (answers.choice('absent') as 'no' | 'ballot' | typeof BALLOT_BEFOREHAND)
     const hear = 'as long as everyone taking part can hear each other at the same time'
     const policy: StatementPolicy = {
       id: 'meeting-from-elsewhere',
@@ -363,11 +460,17 @@ export const FROM_ELSEWHERE_BASIC: Basic = {
           'in-person': 'The executive committee, the committees and any other body meet in person.',
           online: `The executive committee, the committees and any other body can meet by video or phone, ${hear}.`,
         }),
-        oneOf('absent', 'Whether a member can vote without being at the meeting', answers.choice('absent') as 'no' | 'ballot', {
+        oneOf('absent', 'Whether a member can vote without being at the meeting', absent, {
           no: 'A member has to be at the meeting to vote.',
           ballot:
             'A member votes by being at the meeting, except that the members can decide to hold an election, or a vote on changing these bylaws, by mail or online. Every vote on it is then given that way, and none at a meeting.',
-        }),
+          // Only for a group that lets somebody: the words of the others are the same as they always were.
+          ...(absent === BALLOT_BEFOREHAND
+            ? {
+                [BALLOT_BEFOREHAND]: `A member votes by being at the meeting. One who cannot come can send in a ballot before it instead, but only for ${listInEnglish(beforehand.map((matter) => saidOf(matter, beforehand)), 'or')}. It counts only for the words that were sent out: where the meeting changes them, it does not.`,
+              }
+            : {}),
+        } as Record<typeof absent, string>),
         either('proxies', 'Whether somebody can cast a vote for someone else', answers.choice('proxies') === 'yes', 'A member can give their vote to another member to cast, in writing, for one meeting.', 'Nobody casts a vote for someone else.'),
         oneOf('email', 'How notices are sent', answers.choice('email') as 'agreed' | 'post', {
           agreed: 'A notice can go by email to a member who has agreed to that, and goes by post or by hand to anyone else.',
@@ -375,13 +478,15 @@ export const FROM_ELSEWHERE_BASIC: Basic = {
         }),
       ],
     }
+    const ballots = beforehand.length > 0 ? [votingBeforehand(beforehand)] : []
     return {
       article: 'Meetings',
-      sections: [{ id: policy.id, title: policy.title, policy: policy.id }],
-      policies: [policy],
+      sections: [policy, ...ballots].map(({ id, title }) => ({ id, title, policy: id })),
+      policies: [policy, ...ballots],
     }
   },
   policies: ['meeting-from-elsewhere'],
+  more: ['voting-before-a-meeting'],
   prompts: [
     'Whether the members can meet by video or phone, and how',
     'Whether the board and the committees can',

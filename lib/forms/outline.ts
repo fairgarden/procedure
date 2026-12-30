@@ -1,17 +1,22 @@
 import {
+  JOINING,
   BodyRef,
   CHOSEN,
+  CommitteeDay,
   Day,
   decides,
   Id,
   idFrom,
   isTimeZone,
+  MONTHS,
   policiesHeld,
   policiesIn,
+  TimeOfDay,
   type Article,
   type Chapter,
   type Committee,
   type Handbook,
+  type Month,
   type Policy,
   type PolicyKind,
   type Position,
@@ -29,9 +34,11 @@ import { headingTitles } from '../handbook/headings.ts'
 import { headAsWas, headTitle, listOf, LISTS_OF, madeByOn, onList } from '../handbook/committee-names.ts'
 import { BOARD_ADOPTS, LONGEST_NAME, MEMBERS_ADOPT, ON_LIST } from '../handbook/limits.ts'
 import { sessionOf } from '../handbook/library/our-programs.ts'
+import { startingDay } from '../handbook/meeting-days.ts'
 import { everywhere } from '../handbook/naming.ts'
 import { chapterOf, homesOf, type Place } from '../handbook/placement.ts'
 import { carried } from '../handbook/passages.ts'
+import { isInASeason, minutesOn, monthsFrom, OFTEN_PICKED, OFTENER_PICKED, stepOf, USUAL_SEASON } from '../handbook/regular-days.ts'
 import { inRepository, isFixed } from '../handbook/repository.ts'
 import { list, nextId, number, optional, rearrange, row, rows, text, type Fields, type Intent, readShare } from './fields.ts'
 import { newPolicy } from './policy.ts'
@@ -305,6 +312,7 @@ export const wantedPolicy = (fields: Fields, { verb, path }: Intent): { step: nu
 
 const A_TENTH = { numerator: 1, denominator: 10 }
 const HALF = { numerator: 1, denominator: 2 }
+const AT_MEETING = new Set(['as-sent', 'within'])
 
 export const readBylaws = (before: Handbook['bylaws'], fields: Fields, { verb, path }: Intent): Handbook['bylaws'] => {
   const changes = row(fields.changes)
@@ -346,6 +354,8 @@ export const readBylaws = (before: Handbook['bylaws'], fields: Fields, { verb, p
       ...(text(changes.unannounced) === 'yes' ? { withoutNotice: readShare(row(changes.withoutNotice), before.changes.withoutNotice ?? HALF) ?? before.changes.withoutNotice ?? HALF } : {}),
       // Which of their sections sets it is not on the form either.
       ...(before.changes.setIn ? { setIn: before.changes.setIn } : {}),
+      // Left as it is, where nobody has answered it, and nothing is said for them.
+      ...(AT_MEETING.has(text(changes.atMeeting)) ? { atMeeting: text(changes.atMeeting) as 'as-sent' | 'within' } : before.changes.atMeeting ? { atMeeting: before.changes.atMeeting } : {}),
       ...(optional(changes.consent) ? { consent: optional(changes.consent)!.replace(/\s+/g, ' ').slice(0, LONGEST_NAME).trim() } : {}),
     },
   }
@@ -510,6 +520,34 @@ const passSeats = (handbook: Handbook, before: ReturnType<typeof headsOf>): void
   }
 }
 
+const OFTEN = Object.keys({ ...OFTENER_PICKED, ...OFTEN_PICKED }) as CommitteeDay['often'][]
+
+/** The months a committee meets in, as the form says them: none, where it is all year. Those it has stay where the form says nothing of them, or that they were picked by hand. */
+const readMonths = (fields: Fields, often: CommitteeDay['often'], now: CommitteeDay['months']): Month[] | undefined => {
+  if (fields.year === 'all') return undefined
+  if (fields.year !== 'some' || !isInASeason(often)) return now
+  const [first, last] = [fields['first-month'], fields['last-month']].map((month) => MONTHS.find((each) => each === month))
+  // Which two are asked once it is said that there are some: with the next save, starting from the usual ones.
+  const months = monthsFrom(first ?? USUAL_SEASON[0], last ?? USUAL_SEASON[1], stepOf(often))
+  return months.length === MONTHS.length ? undefined : months
+}
+
+/**
+ * When a committee meets, as the form says it: on no regular day, or as often
+ * as was picked. The day comes with the next save, once there is one: it
+ * starts from what was typed, or else from a day that is free.
+ */
+const readMeets = (handbook: Handbook, fields: Fields, was: Committee['meets']): Committee['meets'] => {
+  const often = OFTEN.find((each) => each === fields.often)
+  if (!often) return undefined
+  if (fields.day === undefined) return startingDay(handbook, often, was)
+  const [starts, lasts] = [text(fields.starts), Number(text(fields.lasts))]
+  const typed = { ...(was ?? { often }), week: fields.week, day: fields.day, starts: starts || undefined, ends: TimeOfDay.safeParse(starts).success && lasts > 0 ? minutesOn(starts, lasts) : undefined }
+  const { months: now, ...day } = startingDay(handbook, often, CommitteeDay.safeParse(typed).data ?? was)
+  const months = readMonths(fields, often, now)
+  return months ? { ...day, months } : day
+}
+
 /** Changes `handbook`: the positions there are and what each sits on, and the committees. Who holds one is nowhere in it. */
 export const readStructure = (handbook: Handbook, fields: Fields, { verb, path }: Intent): void => {
   // Those the repository has are not on the form, and stay as they are.
@@ -548,6 +586,8 @@ export const readStructure = (handbook: Handbook, fields: Fields, { verb, path }
                 handles: handles.length > 0 ? handles : undefined,
                 head,
                 secretary: secretary === head ? undefined : secretary,
+                joining: committee.joining === undefined ? was.joining : JOINING.find((way) => way === committee.joining),
+                meets: committee.meets === undefined ? was.meets : readMeets(handbook, row(committee.meets), was.meets),
               },
             ],
           ]

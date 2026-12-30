@@ -1,6 +1,7 @@
 import { notesInEnglish, policyText } from './english.ts'
 import { decides, ownPoliciesIn, partsOf, type Handbook, type Id, type Passage, type Policy, type Procedure, type Section, type Topic } from './model.ts'
 import { numberOf } from './passages.ts'
+import { EXECUTIVE_MEETS, STANDARDS } from './standards.ts'
 
 /**
  * Where each policy is, and where it ought to be.
@@ -42,11 +43,16 @@ export interface Advice {
   word?: string
 }
 
+/** When the executive committee meets is its own to say, and to change: in its own documents, or in the bylaws where those say it. */
+const saysWhenItMeets = ({ id, standard }: Policy): boolean => (standard ?? STANDARDS.find(({ usual }) => usual === id)?.name) === EXECUTIVE_MEETS
+
 /** Where a policy ought to be, when that is not where it is. */
 export const adviceFor = (policy: Policy, place: Place): Advice | undefined => {
+  if (saysWhenItMeets(policy)) return undefined
   const governs = GOVERNING.has(policy.topic)
   if (place === 'pnp') {
-    if (governs) return { place: 'bylaws', because: 'topic' }
+    // What comes before a meeting every year is on its agenda, and changes nothing of how the meeting is held.
+    if (governs && !policy.terms?.some((term) => term.type === 'schedule' && term.agenda)) return { place: 'bylaws', because: 'topic' }
     const word = GOVERNING_WORDS.exec(wordsOf(policy))?.[0]
     return word ? { place: 'bylaws', because: 'word', word: word.toLowerCase() } : undefined
   }

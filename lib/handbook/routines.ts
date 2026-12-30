@@ -1,6 +1,6 @@
 import { saysHowDuesArePaid } from './dues-ways.ts'
 import { monthName } from './english.ts'
-import { MONTHS, type ChoicePolicy, type Handbook, type Id, type Policy, type Procedure, type Schedule, type Term, type Test } from './model.ts'
+import { MONTHS, type AgendaLine, type ChoicePolicy, type Handbook, type Id, type Month, type Policy, type Procedure, type Schedule, type Term, type Test } from './model.ts'
 
 /**
  * Routines: what is done again and again, as watering the beds every day from
@@ -39,6 +39,8 @@ export interface Routine {
   by?: string
   /** The procedures that carry it out. */
   procedures: Id[]
+  /** What it brings before a meeting: see `the-year.ts`. */
+  agenda: AgendaLine[]
 }
 
 /** What a policy settles that is a routine: not the ways there are to pay the dues, which nobody carries out. */
@@ -56,12 +58,26 @@ export const routinesOf = (handbook: Pick<Handbook, 'policies' | 'procedures'>):
       procedures: Object.values(handbook.procedures)
         .filter(({ carriesOut }) => carriesOut?.policy === policy.id && carriesOut.term === term.id)
         .map(({ id }) => id),
+      agenda: term.agenda ?? [],
     }))
   )
 
 /** How many days a schedule's every is: a month is taken as thirty, a year as 365. */
 const DAYS = { day: 1, week: 7, month: 30, year: 365 } as const
 export const intervalOf = (schedule: Schedule): number => schedule.every * DAYS[schedule.unit]
+
+/**
+ * The months a schedule has something in, from the first of them: each it
+ * names, or every so many from the first of those; all of them, where it is
+ * every month or more often. Undefined where nothing says which, as of what is
+ * done "every year": January would be a guess.
+ */
+export const monthsDue = ({ every, unit, months }: Schedule): Month[] | undefined => {
+  const named = months ?? (unit !== 'year' && (unit !== 'month' || every === 1) ? MONTHS : undefined)
+  if (!named || unit !== 'month' || every === 1) return named && [...new Set(named)]
+  const first = MONTHS.indexOf(named[0])
+  return [...new Set(named)].filter((month) => ((MONTHS.indexOf(month) - first + MONTHS.length) % MONTHS.length) % every === 0)
+}
 
 /** The schedule a procedure carries out, where it carries one out that the documents have. */
 export const scheduleOf = (handbook: Pick<Handbook, 'policies'>, procedure: Pick<Procedure, 'carriesOut'>): { term: ScheduleTerm; policy: Id } | undefined => {

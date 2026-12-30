@@ -163,6 +163,16 @@ export function BylawsEditor({
             />
             <ShareField name="changes.withoutNotice" label={<LocaleDrafts.UnannouncedShare />} value={changes.withoutNotice ?? { numerator: 1, denominator: 2 }} />
           </div>
+          <RadioField
+            name="changes.atMeeting"
+            label={<LocaleDrafts.AtMeeting />}
+            note={<LocaleDrafts.AtMeetingNote />}
+            items={[
+              { value: 'as-sent', label: <LocaleDrafts.AtMeetingAsSent /> },
+              { value: 'within', label: <LocaleDrafts.AtMeetingWithin /> },
+            ]}
+            defaultValue={changes.atMeeting}
+          />
           <TextField name="changes.consent" most={LONGEST_NAME} label={<LocaleDrafts.ChangesConsent />} note={<LocaleDrafts.ChangesConsentNote />} optional defaultValue={changes.consent} />
         </Part>
       ) : null}

@@ -228,6 +228,10 @@ Object.assign(commands, {
     for (const { code, about } of errors) console.log(`${about.kind} ${'id' in about ? about.id : ''}: ${code}`)
     for (const { policy, example, difference } of failed) console.log(`${policy}, example ${example}: ${difference ?? 'another answer'}`)
     if (report.compiler) console.log(`The rules would not compile: ${report.compiler.message}`)
+    // What does not go together is for the group to settle, and stops nothing: it is said, and what this ends with is the same.
+    const { findingInEnglish } = await import('./handbook/consistent.ts')
+    const inconsistent = report.problems.flatMap(({ finding }) => finding ?? [])
+    for (const finding of inconsistent) console.log(`${finding.policies.join(' and ')}: ${findingInEnglish(handbook, finding)}`)
     const policies = Object.keys(handbook.policies).length
     if (stale.length + errors.length + failed.length > 0 || report.compiler) process.exit(1)
     console.log(`${policies} policies, ${report.examples.length} examples: all as they should be.`)

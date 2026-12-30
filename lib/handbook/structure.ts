@@ -3,12 +3,13 @@ import { AMENDING, changesSaidBy, numbersIn, sameChanges } from './amending.ts'
 import { bindingsIn, boundIn, factOfTerm, misfitTerms, policiesAt, policiesBoundBy } from './bindings.ts'
 import { isList } from './committee-names.ts'
 import { conditionsOf, factsIn } from './conditions.ts'
+import type { Finding } from './consistent.ts'
 import { authorityIn, committeeRoles } from './authority.ts'
 import { budgetsOf, fiscalYearOf, startsFiscalYear } from './budget.ts'
 import { bodyExists } from './bodies.ts'
 import { withArticle } from './calling.ts'
 import { collectedOtherwise, paidOtherwise, wholeOnlyThough } from './dues-ways.ts'
-import { placedIn } from './english.ts'
+import { placedInPolicy, placesIn } from './english.ts'
 import { isForm, isQuestion, partsOfForm, unplacedIn, type FormPolicy } from './form.ts'
 import { seatsAppointedIn } from './library/directors.ts'
 import type { Affiliate, Condition, DecidingPolicy, Fact, Handbook, Id, Policy, Procedure, Section } from './model.ts'
@@ -19,10 +20,11 @@ import { changedInRepository, inRepository, type KeptThing } from './repository.
 import { adviceFor, homesOf, usesOf, votesOutsideMeeting } from './placement.ts'
 import { namesFounders } from './readers.ts'
 import { routinesOf, scheduleOf } from './routines.ts'
+import { agendaProblems } from './the-year.ts'
 import { leftToIn, leftToNobody } from './left-to.ts'
 import { colorsOfNobody, nameTagsIn, saidOtherwise } from './name-tags.ts'
 import { titledAlike } from './positions.ts'
-import { agreementNamed, DUES_KEPT, LOOKED_AFTER, standardNamed, STANDARDS, standardsIn, untoldIn } from './standards.ts'
+import { AGENDA_KEPT, agreementNamed, DUES_KEPT, LOOKED_AFTER, PLACE_BOOKED, POSITIONS_KEPT, standardNamed, STANDARDS, standardsIn, untoldIn } from './standards.ts'
 import type { TagGround } from './tag-colors.ts'
 
 /**
@@ -98,6 +100,12 @@ export const PROBLEMS = {
   'routine-twice': 'error',
   'routine-without-procedure': 'advice',
   'carries-out-unknown': 'error',
+  'agenda-body-unknown': 'error',
+  'agenda-from-unknown': 'error',
+  'agenda-to-unknown': 'error',
+  'agenda-line-twice': 'error',
+  'agenda-without-month': 'advice',
+  'agenda-month-not-its': 'error',
   'dues-paid-otherwise': 'advice',
   'dues-collected-otherwise': 'advice',
   'dues-whole-to-vote': 'advice',
@@ -155,6 +163,7 @@ export const PROBLEMS = {
   'inconsistency-twice': 'error',
   'inconsistency-unknown-policy': 'advice',
   'policies-disagree': 'advice',
+  'policies-inconsistent': 'advice',
 } as const satisfies Record<string, 'error' | 'advice'>
 
 export type ProblemCode = keyof typeof PROBLEMS
@@ -167,6 +176,8 @@ export interface Problem {
   what?: string
   /** For two policies that disagree: who this one has decide, and who the other, by its title, does. See `overlaps.ts`. */
   disagrees?: { says: string; other: string; otherSays: string }
+  /** For what a policy says that cannot be so beside another: what each of them has. See `consistent.ts`. */
+  finding?: Finding
   /** What an answer said before its words were changed. */
   before?: string
   /** What does not go with the rest is in words of the group's own, which its questions would write over. */
@@ -289,8 +300,8 @@ const questionProblems = (policy: FormPolicy): Found[] => {
 export const policyProblems = (policy: Policy): Problem[] => {
   const found = [...ruleProblems(policy)]
   // Read as `{notice}`, by everybody.
-  const called = new Set((policy.terms ?? []).map(({ id }) => id))
-  const empty = [...new Set([...placedIn(policy.kind === 'statement' ? policy.text : undefined), ...placedIn(policy.notes)])].filter((id) => !called.has(id))
+  const called = placesIn(policy.terms)
+  const empty = [...placedInPolicy(policy)].filter((id) => !called.has(id))
   if (empty.length > 0) found.push({ code: 'value-missing', what: empty.map((id) => `{${id}}`).join(', ') })
   if (isForm(policy)) found.push(...questionProblems(policy))
   if (decides(policy)) {
@@ -385,9 +396,11 @@ export const problemsIn = (handbook: Handbook): Problem[] => {
   // Nor does a step say who looks after an app: the app asks.
   const looked = standardsIn(handbook).get(LOOKED_AFTER)
   if (looked) goneBy.add(looked.id)
-  // Nor who keeps the record of dues, where no steps collect them.
-  const keeping = standardsIn(handbook).get(DUES_KEPT)
-  if (keeping) goneBy.add(keeping.id)
+  // Nor who keeps the record of dues, where no steps collect them; who keeps the agenda and who books the place, which Meetings asks; nor who writes down who holds which position, which id does.
+  for (const kept of [DUES_KEPT, AGENDA_KEPT, PLACE_BOOKED, POSITIONS_KEPT]) {
+    const keeping = standardsIn(handbook).get(kept)
+    if (keeping) goneBy.add(keeping.id)
+  }
   // Whom something is left to can be the board, and that says nothing of the board.
   const left = new Set(leftToIn(handbook).keys())
   // Nor does whose name tags are which color.
@@ -580,8 +593,10 @@ export const problemsIn = (handbook: Handbook): Problem[] => {
     const about: Subject = { kind: 'policy', id: routine.policy }
     if (routineAt.has(routine.id)) add(about, [{ code: 'routine-twice', what: routine.id }])
     routineAt.set(routine.id, routine.policy)
-    if (routine.procedures.length === 0) add(about, [{ code: 'routine-without-procedure', what: routine.label }])
+    // What a meeting takes up needs no steps of its own, beside those of the meeting.
+    if (routine.procedures.length === 0 && routine.agenda.length === 0) add(about, [{ code: 'routine-without-procedure', what: routine.label }])
   }
+  for (const { policy, ...problem } of agendaProblems(handbook)) add({ kind: 'policy', id: policy }, [problem])
   for (const { policy, ...problem } of onDues(handbook)) add({ kind: 'policy', id: policy }, [problem])
   // Each budget is for one fiscal year, as the organization's starts, and no other is; two are kept at most. A line given to somebody is given to a role there is.
   const budgets = budgetsOf(handbook)

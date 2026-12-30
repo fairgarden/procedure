@@ -9,17 +9,20 @@
 #   officer: so where the documents do not say, the officers do.
 package org.fairgarden.membership.policies["dues-keeping"]
 
+import data.org.fairgarden.authorities.nearest
 import data.org.fairgarden.authorities.policies.roles
 import data.org.fairgarden.membership.policies["dues-keepers"] as keepers
 import rego.v1
 
+# What the organization's own rule says, where another that it is a part of has one as well.
+default own := {}
+
+own := nearest.own(keepers.decision)
+
 # Whoever may: an officer, and whoever the documents leave it to.
 may contains "officers"
 
-# One role, or any of several.
-may contains object.get(keepers.decision, "authority", null)
-
-may contains role if some role in object.get(keepers.decision, "any_of", [])
+may contains role if some role in nearest.named(own)
 
 missing contains "roles" if not roles.told_roles
 

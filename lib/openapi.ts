@@ -1,7 +1,13 @@
 import { z } from 'zod'
+import { SentVote } from './amendments.ts'
+import { AmendedText } from './handbook/amended.ts'
 import { API_VERSION, PolicyReview } from './api.ts'
 import { SentDraft } from './apps.ts'
-import { Handbook, Policy, Procedure } from './handbook/model.ts'
+import { Approved, Meeting, SentApproval, SentDecision } from './decision-spec.ts'
+import { CommitteeDay, Handbook, JOINING, Policy, Procedure } from './handbook/model.ts'
+import { SETTING_KINDS } from './handbook/settings.ts'
+import { WholeChange } from './handbook/whole-change.ts'
+import { DECISION_STATES, Otherwise } from './meeting-decisions.ts'
 import type { Site } from './site.ts'
 
 /**
@@ -16,13 +22,19 @@ const schemaOf = (schema: z.ZodType) => {
   return rest
 }
 
+/** What is sent, which may leave out whatever goes without saying. */
+const sentAs = (schema: z.ZodType) => {
+  const { $schema: _draft, ...rest } = z.toJSONSchema(schema, { io: 'input' })
+  return rest
+}
+
 const object = (kind: string, spec: unknown, status?: unknown) => ({
   type: 'object',
   properties: {
     apiVersion: { const: API_VERSION },
     kind: { const: kind },
     metadata: { type: 'object', properties: { name: { type: 'string' } } },
-    spec,
+    ...(spec ? { spec } : {}),
     ...(status ? { status: { type: 'object', readOnly: true, properties: status } } : {}),
   },
 })
@@ -121,6 +133,151 @@ export const openApiFor = ({ url, issuer }: Pick<Site, 'url' | 'issuer'>) => {
       },
     },
   }
+  // Said of a draft, of a setting, and of what is only asked about.
+  const wordsAsked = {
+    bylaws: { type: 'boolean', description: 'Whether it changes the bylaws, which take their own notice and vote.' },
+    wordForWord: { type: 'boolean', description: 'Whether everybody who votes has to have its exact words before the meeting: the bylaws, and whatever else the documents would not have pass without that. No minutes put it right either.' },
+    within: { type: 'boolean', description: 'Where it takes its exact words: whether those can still be changed at the meeting, as long as that goes no further than what was sent. Otherwise it is voted on as it was sent, or sent again.' },
+  }
+  const effectiveOn = { type: 'string', format: 'date', description: 'The day it takes effect, where it says one. Everything else can be settled before that, and an officer puts it into force from that day on.' }
+  const meeting = { ...schemaOf(Meeting), description: 'Which meeting it was, by the id that Meetings has for it, and when it was called to order. Of two meetings, whichever started later is the later, also on one day.' }
+  const amendment = {
+    title: { type: 'string', description: 'What the draft is called.' },
+    state: { enum: ['open', 'review', 'approved', 'adopted', 'closed'], description: 'It is voted on in `review`, which is when everybody has it in front of them.' },
+    version: { type: 'string', description: 'Which change it is: another for any other, by all of the data it changes and not only by its words, and by the day it takes effect. A vote names the one it was on.' },
+    effectiveOn,
+    ...wordsAsked,
+    approvals: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['from', 'name', 'met'],
+        properties: {
+          from: { type: 'string', description: '`committee:` and its id, `executive`, or `board`.' },
+          name: { type: 'string', description: 'As it is called in a sentence: “the Tool Committee”.' },
+          met: { type: 'boolean', description: 'Whether as many of them have approved this `version` as it takes. An approval of other words does not count.' },
+        },
+      },
+      description: 'Whose approval it takes before it goes on the members’ agenda, and whether that is there. Empty, where it takes nobody’s: for a change to the bylaws, for what the members adopt themselves, and where nobody but whoever wrote it could approve it. It is only for the agenda: once the members have adopted the draft, none of these is asked for any more, but for the board’s own.',
+    },
+    editUrl: { type: 'string', format: 'uri', description: 'Where whoever writes it goes on with it.' },
+  }
+  const sentVote = sentAs(SentVote) as { properties: Record<string, unknown> }
+  const vote = {
+    ...sentVote,
+    properties: {
+      ...sentVote.properties,
+      status: {
+        type: 'object',
+        readOnly: true,
+        properties: {
+          counts: { type: 'boolean', description: 'Whether it decides what it was about: enough were there, enough were for it, everybody had notice, and it is theirs to decide.' },
+          ready: { type: 'boolean', description: 'Whether an officer can put the draft into force now.' },
+          missing: { type: 'array', items: { type: 'string' }, description: 'What the draft still takes, each a sentence to read to a meeting. Before those, why this vote is not the one that counts, where another is or the draft says something else by now. Where somebody wrote down a vote of the same day by hand, it says that an officer has to say which of the two counts.' },
+          instead: {
+            type: 'object',
+            required: ['heldOn'],
+            description: 'The vote that counts on the draft, where that is another meeting’s: of a later one, or of whichever is left where this one was taken back.',
+            properties: { heldOn: { type: 'string', format: 'date' }, meeting: { ...meeting, description: 'Which meeting it was. Not there of one that somebody wrote down by hand.' }, minutes: { type: 'string', description: 'Where its minutes are, or what an officer wrote of that.' } },
+          },
+        },
+      },
+    },
+  }
+  const inForce = {
+    state: {
+      enum: [...DECISION_STATES],
+      description: 'Of one that was told. `to-write`: nobody has written what carries it out. `waiting`: `missing` says for what; without a `draft`, the documents say it already, and it gets one as soon as something is adopted that has them say something else. `ready`: an officer can put it into force, and `missing` can still say what was decided since about the same thing. `in-force`: it is, since `since`, and stays so while it is being put right; without a `draft`, the documents said so already, and nothing was still to come before it. `something-else`: whoever can change it by themselves adopted something else since then, which is in force as their own change, and `differs` has both. `given-up`: its draft was, or it was not adopted after all, or somebody chose what is in force over all of it, which `missing` says; also where somebody’s own draft is still open, with nothing left in it.',
+    },
+    since: { type: 'string', format: 'date-time' },
+    replaced: {
+      type: 'object',
+      required: ['since', 'title'],
+      properties: {
+        since: { type: 'string', format: 'date-time', description: 'Since when that is as it is now.' },
+        title: { type: 'string', description: 'What the draft was called that did.' },
+        partly: { const: true, description: 'Where some of what was decided is in the documents still, so that is in force, and something adopted later changed the rest. Without this, nothing that it said is left.' },
+      },
+      description: 'Of one that was in force, where something adopted later changed what it had changed: the same number, answer or paragraph. Whatever else was written in the same policy since is no reason for it.',
+    },
+    effectiveOn: { ...effectiveOn, description: 'The day it takes effect, where one was decided. It is `waiting` until then, once it has everything else, also where the documents say it already, and `missing` says the day.' },
+  }
+  const differs = {
+    type: 'array',
+    items: schemaOf(Otherwise),
+    description: 'Each text that says something else than was decided, in the draft or in force: `decided` is how it should read, and `says` how it does. Null, where the one or the other has no such text. The day it takes effect is among them, as a text of its own. Not there where nothing does, or where nobody had said in words what was decided.',
+  }
+  const carrying = {
+    type: 'object',
+    properties: { name: { type: 'string', description: 'The `metadata.name` of the amendment that it is.' }, title: amendment.title, state: amendment.state, version: amendment.version, editUrl: amendment.editUrl },
+    description: 'The draft that carries it out.',
+  }
+  const approved = { ...schemaOf(Approved), description: 'The minutes that have it, once they are approved. What a meeting changes after that is a decision of its own.' }
+  const { properties: whole } = schemaOf(WholeChange) as { properties: Record<string, unknown> }
+  const change = (kind: string, properties: Record<string, unknown>) => ({
+    type: 'object',
+    properties: {
+      apiVersion: { const: 'procedure.fairgarden.org/v1alpha1' },
+      kind: { const: kind },
+      metadata: { type: 'object', properties: { name: { type: 'string' } } },
+      status: { type: 'object', readOnly: true, properties: { ...properties, ...whole } },
+    },
+  })
+  const amendmentChange = change('AmendmentChange', { version: amendment.version, effectiveOn })
+  const sentDecision = sentAs(SentDecision) as { properties: Record<string, unknown> }
+  const howVoted = (sentDecision.properties.spec as { properties: { vote: unknown } }).properties.vote
+  const correction = { revision: { type: 'integer', description: 'The telling of the decision that put it right.' }, heldOn: { type: 'string', format: 'date', description: 'The day of the meeting that did.' }, meeting }
+  const decidedSince = {
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: { uid: { type: 'string' }, title: { type: 'string' }, heldOn: { type: 'string', format: 'date' }, effectiveOn: { type: 'string', format: 'date', description: 'The day it takes effect, where it has one.' }, meeting, minutes: { type: 'string', format: 'uri' } },
+    },
+    description: 'What later meetings decided about the same thing, the first of them first; and what an earlier one did, where that is in force from a later day than this was to be. Which of them counts is for the chair to say. `missing` has a sentence for each. Not there where nothing was.',
+  }
+  const decisionChange = change('DecisionChange', {
+    ...inForce,
+    corrections: { type: 'array', items: { type: 'object', properties: { ...correction, ...inForce, ...whole } }, description: 'The same of each time that minutes put it right, from first to last: `before` is then what was in force, and `after` what they should have said.' },
+  })
+  const approval = sentAs(SentApproval)
+  const decision = {
+    ...sentDecision,
+    properties: {
+      ...sentDecision.properties,
+      metadata: { type: 'object', readOnly: true, properties: { name: { type: 'string', description: '`spec.uid`. Left out of what is only asked.' } } },
+      status: {
+        type: 'object',
+        readOnly: true,
+        properties: {
+          ...inForce,
+          missing: { type: 'array', items: { type: 'string' }, description: 'What it still takes, each a sentence: of one that is being put right, what that takes. Where nobody objected, and too few were there for that to count, it says how many were, and of how many.' },
+          decidedSince,
+          differs,
+          draft: carrying,
+          corrections: {
+            type: 'array',
+            items: { type: 'object', properties: { ...correction, minutes: { type: 'string', format: 'uri' }, vote: { ...(howVoted as object), description: 'How it was voted on, as it was told.' }, ...inForce, missing: { type: 'array', items: { type: 'string' } }, decidedSince, differs, draft: carrying } },
+            description: 'Each time that minutes put it right once it was in force, from first to last. `draft` and `since` beside this are of the last that is in force.',
+          },
+          approved,
+          url: { type: 'string', format: 'uri', description: 'What it changed, in the documents in force.' },
+          version: { type: 'string', description: 'Of what is only asked: the version of the change it would be.' },
+          texts: { type: 'array', items: schemaOf(AmendedText), description: 'Of what is only asked: each text it would change, as an amendment has them.' },
+          ...wordsAsked,
+          against: {
+            type: 'array',
+            items: { type: 'object', properties: { policy: { type: 'string' }, title: { type: 'string' }, says: { type: 'string' } } },
+            description: 'Of what is only asked: what in force it would go against, and how, in a sentence. It is not put into force before that is settled.',
+          },
+          related: {
+            type: 'array',
+            items: { type: 'object', properties: { policy: { type: 'string' }, title: { type: 'string' }, url: { type: 'string', format: 'uri' } } },
+            description: 'Of `words` that are only asked about: what in force is about the same, to read beside them. No program can tell whether they go against it.',
+          },
+        },
+      },
+    },
+  }
   const errors = { default: { description: 'An error', content: { 'application/json': { schema: statusSchema } } } }
   const security = [{ service: [] }, { session: [] }]
   const read = (operationId: string, summary: string, schema: unknown, named = false, asked: unknown[] = []) => ({
@@ -162,6 +319,124 @@ export const openApiFor = ({ url, issuer }: Pick<Site, 'url' | 'issuer'>) => {
           security,
           parameters: [{ name: 'name', in: 'path', required: true, schema: { type: 'string' } }],
           responses: { 200: { description: 'The bundle', content: { 'application/gzip': {} } }, ...errors },
+        },
+      },
+      '/api/v1alpha1/amendments': {
+        get: {
+          operationId: 'listAmendments',
+          summary: 'The changes there are to vote on',
+          description: 'For the meetings service alone. The drafts that are being written or are in review and have something saved in them, those last worked on first, without `status.texts`.',
+          security: [{ meetings: [] }],
+          responses: { 200: { description: 'The drafts', content: { 'application/json': { schema: listOf('Amendment') } } }, ...errors },
+          'x-kubernetes-action': 'list',
+          'x-kubernetes-group-version-kind': { group: 'procedure.fairgarden.org', version: 'v1alpha1', kind: 'Amendment' },
+        },
+      },
+      '/api/v1alpha1/amendments/{name}': {
+        get: {
+          operationId: 'readAmendment',
+          summary: 'One of them, with every text it changes',
+          description: 'For the meetings service alone, by the id of the draft. Everything it changes is in `status.texts`, as it was last saved: words, and in a sentence each what is kept with them, as who votes. What there are no words for is there by its title, and says that something else about it changed. One that is in force says what it changed.',
+          security: [{ meetings: [] }],
+          parameters: [{ name: 'name', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: { 200: { description: 'The draft', content: { 'application/json': { schema: ref('Amendment') } } }, ...errors },
+          'x-kubernetes-action': 'get',
+          'x-kubernetes-group-version-kind': { group: 'procedure.fairgarden.org', version: 'v1alpha1', kind: 'Amendment' },
+        },
+      },
+      '/api/v1alpha1/amendments/{name}/change': {
+        get: {
+          operationId: 'readAmendmentChange',
+          summary: 'All that one of them changes, to be read as a whole',
+          description: 'For the meetings service alone, by the id of the draft. Each text it touches is whole, before and after, and not only what differs in it. Each rule is there in words, with what it comes to in a few cases, answered by the rule itself, and as the Rego that the apps go by.',
+          security: [{ meetings: [] }],
+          parameters: [{ name: 'name', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: { 200: { description: 'The change', content: { 'application/json': { schema: amendmentChange } } }, ...errors },
+          'x-kubernetes-action': 'get',
+          'x-kubernetes-group-version-kind': { group: 'procedure.fairgarden.org', version: 'v1alpha1', kind: 'AmendmentChange' },
+        },
+      },
+      '/api/v1alpha1/amendments/{name}/votes': {
+        post: {
+          operationId: 'createAmendmentVote',
+          summary: 'How they voted on it, at a meeting',
+          description:
+            'For the meetings service alone, as each vote is taken and not at the end of the meeting: something else that is adopted meanwhile can make it another version. It is a vote of whoever adopts the document, and is held to what the documents in force say, as one that an officer writes down is. One that does not count is written down as well, and `status.missing` says why. Putting the draft into force stays with an officer. A correction has a higher `spec.revision`, and takes the place of what was told, also where the vote of a later meeting is the one that counts. The same revision again, or a lower one, changes nothing: the answer has the vote as it is written down, and how that stands now. Refused with `Conflict` where the draft changes something else by now than `spec.version`; with `AnotherBody` where it was not a meeting of everybody who votes; with `NotInReview` where nobody has been sent it; and with `Finished` where it is in force, given up, or on its way into force. The vote of the meeting that started last counts, whichever was told first, and the answer to any other has that one in `status.instead`. Where an officer wrote down a vote of the same day by hand, neither counts until an officer has said which of the two does. Where there was no vote after all, `spec.taken` is `false` in a telling with a higher revision: the draft is then where it was before that vote, with the one of an earlier meeting where there was one, and the answer has `spec.taken` as `false` and `status.counts` as `false`. That is taken of a draft in any state, but for one that is in force, or that the repository has already, which is refused with `Finished`. A draft that everybody had agreed to goes back in review where it lacks a vote without this one.',
+          security: [{ meetings: [] }],
+          parameters: [{ name: 'name', in: 'path', required: true, schema: { type: 'string' } }],
+          requestBody: { required: true, content: { 'application/json': { schema: vote } } },
+          responses: {
+            200: { description: 'Known already: as it is written down', content: { 'application/json': { schema: vote } } },
+            201: { description: 'Written down', content: { 'application/json': { schema: vote } } },
+            ...errors,
+          },
+          'x-kubernetes-action': 'create',
+          'x-kubernetes-group-version-kind': { group: 'procedure.fairgarden.org', version: 'v1alpha1', kind: 'AmendmentVote' },
+        },
+      },
+      '/api/v1alpha1/settings': {
+        get: {
+          operationId: 'listSettings',
+          summary: 'What a motion can change by a value alone',
+          description: 'For the meetings service alone. Each number, amount, time, choice, or yes or no in the documents in force that can become another without anything being written, with what it is now. In the order of the documents.',
+          security: [{ meetings: [] }],
+          responses: { 200: { description: 'The settings', content: { 'application/json': { schema: listOf('Setting') } } }, ...errors },
+          'x-kubernetes-action': 'list',
+          'x-kubernetes-group-version-kind': { group: 'procedure.fairgarden.org', version: 'v1alpha1', kind: 'Setting' },
+        },
+      },
+      '/api/v1alpha1/decisions': {
+        post: {
+          operationId: 'createDecision',
+          summary: 'What a meeting decided, to be carried out; or what it would change',
+          description:
+            'For the meetings service alone. A motion as it was adopted, and what it does to the documents: it changes a setting, or it is carried out by a draft, one that exists or a new one to write in. What a meeting decides once, as a purchase, a project, an event, or something in the motion’s own words, is kept in Meetings: it can only be asked here what that would go against. This service writes the draft and sends it for review, and nothing about what it takes is easier for it: the documents in force say that, a vote of everybody who votes is written down where they ask for one, and an officer puts it into force. Where nobody counted the votes, that is enough only where a majority is. With a higher `spec.revision` it takes the place of what was told before; with the same one, or a lower, nothing changes. Once it is in force, only `spec.corrected` changes what it did: the minutes put right at a later meeting, in a draft of its own, which takes no objection, or the votes that the change itself took, and changes nothing that the decision did not. Without `spec.vote` nothing is kept, and the answer is what it would change. The same goes for minutes that put it right before it is in force. Where the chair asked whether anybody objects and nobody did, everybody who was there counts as for it, and as many have to have been there as for any vote. Refused with `KeptInMeetings`; `WordForWord` where minutes would put right what is voted on in the words that were sent; `AnotherChange` where they would change something else; `MinutesApproved` where they were approved before, and this is of something else than they say; `NotInForce` where they were not approved, and nothing is in force that stays as it is; `NoSuchBody`, `UnknownSetting`, `Unfit` where the setting cannot have that value, `NothingInForce`, `KeptElsewhere` where it is kept in the organization’s repository, `Finished` where the draft is over or on its way, `NotFound` where there is no such draft, and `Conflict` where something changed at the same moment.',
+          security: [{ meetings: [] }],
+          requestBody: { required: true, content: { 'application/json': { schema: decision } } },
+          responses: {
+            200: { description: 'Known already: as it stands. Or, without a vote, what it would change', content: { 'application/json': { schema: decision } } },
+            201: { description: 'Taken, with its draft', content: { 'application/json': { schema: decision } } },
+            ...errors,
+          },
+          'x-kubernetes-action': 'create',
+          'x-kubernetes-group-version-kind': { group: 'procedure.fairgarden.org', version: 'v1alpha1', kind: 'Decision' },
+        },
+      },
+      '/api/v1alpha1/decisions/{uid}': {
+        get: {
+          operationId: 'readDecision',
+          summary: 'How a decision stands now',
+          description: 'For the meetings service alone, by the `spec.uid` it was told with.',
+          security: [{ meetings: [] }],
+          parameters: [{ name: 'uid', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: { 200: { description: 'The decision', content: { 'application/json': { schema: decision } } }, ...errors },
+          'x-kubernetes-action': 'get',
+          'x-kubernetes-group-version-kind': { group: 'procedure.fairgarden.org', version: 'v1alpha1', kind: 'Decision' },
+        },
+      },
+      '/api/v1alpha1/decisions/{uid}/change': {
+        get: {
+          operationId: 'readDecisionChange',
+          summary: 'All that a decision changed, or would, to be read as a whole',
+          description: 'For the meetings service alone, for whoever is asked to approve the minutes: is this what you decided? The same as of an amendment, and of each time that minutes put it right since. Nothing is in it where nobody has written what carries it out.',
+          security: [{ meetings: [] }],
+          parameters: [{ name: 'uid', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: { 200: { description: 'The change', content: { 'application/json': { schema: decisionChange } } }, ...errors },
+          'x-kubernetes-action': 'get',
+          'x-kubernetes-group-version-kind': { group: 'procedure.fairgarden.org', version: 'v1alpha1', kind: 'DecisionChange' },
+        },
+      },
+      '/api/v1alpha1/decisions/{uid}/approval': {
+        post: {
+          operationId: 'createDecisionApproval',
+          summary: 'The minutes that have a decision were approved',
+          description: 'For the meetings service alone, once for each decision in the minutes. Until then the pages say that they are not approved yet, and a later meeting can put it right with them. Told again, the one with the highest `spec.revision` counts, whenever it comes. Refused with `Invalid` where it is of no later meeting than the decision, or of one that is more than a day ahead.',
+          security: [{ meetings: [] }],
+          parameters: [{ name: 'uid', in: 'path', required: true, schema: { type: 'string' } }],
+          requestBody: { required: true, content: { 'application/json': { schema: approval } } },
+          responses: { 200: { description: 'The decision, as it stands', content: { 'application/json': { schema: decision } } }, ...errors },
+          'x-kubernetes-action': 'create',
+          'x-kubernetes-group-version-kind': { group: 'procedure.fairgarden.org', version: 'v1alpha1', kind: 'DecisionApproval' },
         },
       },
       '/api/v1alpha1/policyreviews': {
@@ -291,6 +566,7 @@ export const openApiFor = ({ url, issuer }: Pick<Site, 'url' | 'issuer'>) => {
         delivery: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'The token this service sent with a PolicyDelivery, for five minutes.' },
         app: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'A token that one of the group’s services signs for this one, with a key it publishes: for one person and one policy, for a few minutes.' },
         affiliate: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'A token an affiliated organization’s service signs for this one, with a key it publishes, for a few minutes.' },
+        meetings: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'A token of type `fg-amendment+jwt` for amendments, and `fg-decision+jwt` for settings and decisions, that the site’s meetings service signs for this one, with a key it publishes, for two minutes. Its `digest` is the SHA-256 of the body, or where there is none, of what comes after `/api/v1alpha1/` in the address.' },
         operator: {
           type: 'http',
           scheme: 'bearer',
@@ -331,13 +607,32 @@ export const openApiFor = ({ url, issuer }: Pick<Site, 'url' | 'issuer'>) => {
             signs: { type: 'boolean', description: 'Signs for the organization.' },
           },
         }),
-        Committee: object('Committee', { type: 'object', properties: { title: { type: 'string' }, of: { enum: ['organization', 'member', 'board'] }, taskForce: { type: 'boolean' }, reportsBy: { type: 'string', format: 'date' }, purpose: { type: 'string' }, handles: { type: 'array', items: { type: 'string' } } } }, {
+        Committee: object('Committee', { type: 'object', properties: { title: { type: 'string' }, of: { enum: ['organization', 'member', 'board'] }, taskForce: { type: 'boolean' }, reportsBy: { type: 'string', format: 'date' }, purpose: { type: 'string' }, handles: { type: 'array', items: { type: 'string' } }, joining: { enum: [...JOINING], description: 'How somebody joins it: by themselves, by asking its head, or by its vote. Left out where the documents don’t say.' }, meets: { ...schemaOf(CommitteeDay), description: 'Its regular meeting, which whoever is on it comes to: every other month starts in January, `quarterly` is January, April, July, and October, and `yearly` is January. With `months`, it meets in those, whatever `often` says. Left out where the documents name no day.' } } }, {
           positions: { type: 'array', items: { type: 'string' } },
           chapters: { type: 'array', items: { type: 'string' } },
         }),
         Revision: object('Revision', {
           type: 'object',
           properties: { version: { type: 'integer' }, sha256: { type: 'string' } },
+        }),
+        Amendment: object('Amendment', undefined, {
+          ...amendment,
+          texts: { type: 'array', items: schemaOf(AmendedText), description: 'Every text it changes, as it reads. `before` is null for one that is new, and `after` for one that goes.' },
+        }),
+        Setting: object('Setting', undefined, {
+          policy: { type: 'string', description: 'The policy it is in.' },
+          title: { type: 'string', description: 'What that is called.' },
+          label: { type: 'string', description: 'Which of its values it is, in words.' },
+          type: { enum: [...SETTING_KINDS] },
+          value: { type: ['number', 'string', 'boolean'], description: 'What it is now: of a choice its id, and of a time as `18:30`.' },
+          unit: { type: 'string', description: 'What a number is of.' },
+          choices: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, label: { type: 'string' } } } },
+          least: { type: 'number' },
+          most: { type: 'number' },
+          whole: { type: 'boolean', description: 'Only a whole number will do.' },
+          line: { enum: ['income', 'expense'], description: 'Of a line of a budget: which way its money goes.' },
+          ...wordsAsked,
+          url: { type: 'string', format: 'uri' },
         }),
         PolicyReview: object('PolicyReview', schemaOf(PolicyReview.shape.spec), {
           allow: { type: 'boolean' },

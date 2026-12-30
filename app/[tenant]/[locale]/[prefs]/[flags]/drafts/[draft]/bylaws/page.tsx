@@ -11,14 +11,15 @@ import { BylawsEditor } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs
 import { BylawsDocument } from '@fairgarden/procedure/lib/ui/Documents'
 import { Note, Page } from '@fairgarden/procedure/lib/ui/Page'
 import { Reads } from '@fairgarden/procedure/lib/ui/Reads'
+import type { PageProps } from '@fairgarden/procedure/lib/viewer'
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: await LocaleDrafts.EditBylawsTitle.text() }
 }
 
 /** Writing the bylaws, with how they will read beside them. */
-export default async function BylawsEditorPage({ params }: { params: Promise<DraftParams> }) {
-  const { place, draft, handbook } = await editorOf(params, '/bylaws')
+export default async function BylawsEditorPage({ params, searchParams }: PageProps<DraftParams>) {
+  const { place, draft, handbook } = await editorOf({ params, searchParams }, '/bylaws')
   const ours = handbook.bylaws.articles.filter(({ id }) => !isFixed(handbook, { kind: 'articles', id }))
   return (
     <Page wide trail={trailOf(draft)} title={<LocaleDrafts.EditBylawsTitle />} lede={<LocaleDrafts.EditBylawsLede />}>

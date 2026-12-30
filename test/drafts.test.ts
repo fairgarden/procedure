@@ -380,11 +380,22 @@ describe('notice of a change to the bylaws', () => {
 
     await expect(drafts.ruleWithinNotice(TENANT, id, 'lee', second.id)).rejects.toEqual(refused('not_allowed'))
     await expect(drafts.ruleWithinNotice(TENANT, id, 'sam', first.id)).rejects.toEqual(refused('changed_meanwhile'))
+    // Only where the bylaws in force have it so. Where they say nothing of it, or that a change is voted on as it was sent, its notice has started over.
+    const say = async (atMeeting: 'as-sent' | 'within') => {
+      const { id: other } = await drafts.createDraft(TENANT, 'ana', { title: 'At the meeting' })
+      await drafts.editDraft(TENANT, other, 'ana', (handbook) => void (handbook.bylaws.changes.atMeeting = atMeeting))
+      await drafts.promote(TENANT, other, 'ana')
+    }
+    await expect(drafts.ruleWithinNotice(TENANT, id, 'sam', second.id)).rejects.toEqual(refused('as_sent'))
+    await say('as-sent')
+    await expect(drafts.ruleWithinNotice(TENANT, id, 'sam', second.id)).rejects.toEqual(refused('as_sent'))
+    await say('within')
     await drafts.ruleWithinNotice(TENANT, id, 'sam', second.id)
     expect(await draftNow(id)).toMatchObject({ announcedAt: told, scopeBy: 'sam' })
 
     // Taken back and put in front of them again unchanged, it is what they were told of.
     await drafts.setState(TENANT, id, 'ana', 'open')
+    await drafts.runChecks(TENANT, id)
     await drafts.askForReview(TENANT, id, 'ana')
     expect(await draftNow(id)).toMatchObject({ announcedAt: told, scopeBy: 'sam' })
     // Changed again, it is for somebody to say again.

@@ -1,5 +1,6 @@
+import type { Deciding } from './bodies.ts'
 import { factsIn } from './conditions.ts'
-import { reasonFor } from './english.ts'
+import { reasonFor, termInEnglish } from './english.ts'
 import { conditionHolds } from './examples.ts'
 import type { Condition, Fact, FactValue, Handbook, Id, PermissionPolicy } from './model.ts'
 import { standardsIn } from './standards.ts'
@@ -29,6 +30,36 @@ export interface Counted {
   entitled: number
 }
 
+/** A vote that nobody may have counted: with how many were there instead. */
+export interface Announced extends Counted {
+  present?: number | null
+  /** The chair asked whether anybody objects, and nobody did. */
+  consent?: boolean | null
+}
+
+/**
+ * How a vote can have gone that nobody counted: by voice, or by a show of
+ * hands, where the chair announced that it carried. All that is known of it is
+ * how many were there, and that more were for it than against it. So it is
+ * whatever each of these is: one for it and nobody else voting; everybody for
+ * it; and as close as it can be. What holds for all three holds for anything
+ * between them, and what does not is for a count to show.
+ *
+ * Where nobody objected, it is as if everybody who was there had voted for it,
+ * and nobody else: so there have to be as many there as for any vote.
+ */
+export const couldBe = <V extends Announced>(vote: V): V[] => {
+  const { present, consent } = vote
+  if (present === undefined || present === null) return [vote]
+  if (present === 0 || consent) return [{ ...vote, inFavor: present, against: 0, abstained: 0 }]
+  const less = Math.floor((present - 1) / 2)
+  return [
+    { ...vote, inFavor: present, against: 0, abstained: 0 },
+    { ...vote, inFavor: 1, against: 0, abstained: present - 1 },
+    { ...vote, inFavor: less + 1, against: less, abstained: present - 2 * less - 1 },
+  ]
+}
+
 export interface Decided {
   /** The rules it was held to, in the order they are asked: none, where the documents have none. */
   rules: Id[]
@@ -41,10 +72,10 @@ export interface Decided {
   passed: boolean
 }
 
-type Known = Record<Id, FactValue>
+export type Known = Record<Id, FactValue>
 
 /** Undefined where it turns on something nobody said. */
-const holds = (condition: Condition, known: Known): boolean | undefined => {
+export const holds = (condition: Condition, known: Known): boolean | undefined => {
   const tests = condition.tests.map((test) => {
     const one: Condition = { match: 'all', tests: [test] }
     return factsIn(one).every((id) => Object.hasOwn(known, id)) ? conditionHolds(one, known) : undefined
@@ -54,7 +85,8 @@ const holds = (condition: Condition, known: Known): boolean | undefined => {
   return tests.includes(undefined) ? undefined : !settles
 }
 
-const read = ({ organization }: Pick<Handbook, 'organization'>, policy: PermissionPolicy, known: Known): { because: string[]; unsaid: boolean } => {
+/** What a rule asks that is not so, in its own words; and whether it asks something nobody said. */
+export const unmetOf = ({ organization }: Pick<Handbook, 'organization'>, policy: PermissionPolicy, known: Known): { because: string[]; unsaid: boolean } => {
   const because: string[] = []
   let unsaid = false
   for (const requirement of policy.requirements) {
@@ -94,14 +126,14 @@ export const decidedBy = (handbook: Pick<Handbook, 'organization' | 'policies'>,
       if (fact.type !== 'yes-no' || Object.hasOwn(known, fact.id)) return
       const by = fact.policy ? handbook.policies[fact.policy] : fact.id === 'quorum-present' ? standardsIn(handbook).get(QUORUM) : undefined
       if (by?.kind !== 'permission' || by === policy || asking.includes(by.id)) return
-      const { because, unsaid } = read(handbook, by, knownTo(by, [...asking, policy.id]))
+      const { because, unsaid } = unmetOf(handbook, by, knownTo(by, [...asking, policy.id]))
       if (because.length > 0) known[fact.id] = false
       else if (!unsaid) known[fact.id] = true
     }
     policy.facts.forEach(answer)
     return known
   }
-  const answers = rules.map((policy) => ({ policy, ...read(handbook, policy, knownTo(policy)) }))
+  const answers = rules.map((policy) => ({ policy, ...unmetOf(handbook, policy, knownTo(policy)) }))
   // Whatever a rule asks, nothing passes that more were against than for.
   const lost = inFavor <= against
   const because = [...new Set(answers.flatMap((answer) => answer.because))]
@@ -112,4 +144,32 @@ export const decidedBy = (handbook: Pick<Handbook, 'organization' | 'policies'>,
     alsoAsk: answers.flatMap(({ policy, unsaid }) => (unsaid ? [policy.id] : [])),
     passed: !lost && because.length === 0,
   }
+}
+
+/** The same of a vote that nobody may have counted: `uncounted` where all it lacks is a count, since a rule asks for a share of the votes, or for so many of them. */
+export const decidedOn = (handbook: Pick<Handbook, 'organization' | 'policies'>, vote: Announced, how: { again: boolean; told: boolean }): Decided & { uncounted: boolean } => {
+  // Everybody for it first: what is in the way of that is in the way of it however it went.
+  const [best, ...others] = couldBe(vote).map((counted) => decidedBy(handbook, counted, how))
+  const uncounted = best.passed && others.some(({ passed }) => !passed)
+  return { ...best, passed: best.passed && !uncounted, uncounted }
+}
+
+/** The standard that says how many of a board, or of an executive committee, are enough. */
+const OF_THE_BOARD = 'meetings.fairgarden.org/policies/board-quorum'
+/** The policies that say in words how many of a body have to be there, as the templates write them, each with that as a value called `quorum`. */
+const SAYS_HOW_MANY = { committee: 'what-committees-decide', lead: 'acting-between-meetings' } as const
+
+/** Whether too few of a board or a committee were there for it to decide anything, by what the documents say of that: why, in words. Nothing, where they say nothing of it. */
+export const tooFewOf = (handbook: Pick<Handbook, 'organization' | 'policies'>, body: Exclude<Deciding, 'membership'>, vote: Announced): string[] => {
+  const [{ inFavor, against, abstained, entitled }] = couldBe(vote)
+  const there = inFavor + against + abstained
+  const ofBoard = body.startsWith('committee:') ? undefined : standardsIn(handbook).get(OF_THE_BOARD)
+  if (ofBoard?.kind === 'permission') return unmetOf(handbook, ofBoard, { present: there, 'entire-body': entitled }).because
+  const id = SAYS_HOW_MANY[body.startsWith('committee:') ? 'committee' : 'lead']
+  const said = Object.hasOwn(handbook.policies, id) ? handbook.policies[id] : undefined
+  const enough = said?.terms?.find((term) => term.id === 'quorum')
+  if (enough?.type !== 'share') return []
+  const { numerator, denominator, atLeast } = enough.value
+  const [is, asked] = [there * denominator, entitled * numerator]
+  return (atLeast ? is >= asked : is > asked) ? [] : [`To decide anything, it takes ${termInEnglish(enough, { currency: handbook.organization.currency })} of the people on it being there.`]
 }

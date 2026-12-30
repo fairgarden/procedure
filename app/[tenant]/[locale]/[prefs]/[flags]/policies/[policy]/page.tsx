@@ -11,25 +11,28 @@ import { standardsIn } from '@fairgarden/procedure/lib/handbook/standards'
 import { simulationOf } from '@fairgarden/procedure/lib/handbook/simulation'
 import { href } from '@fairgarden/procedure/lib/href'
 import { Link } from '@fairgarden/procedure/lib/link'
+import { isAsDecided, minutesBehind } from '@fairgarden/procedure/lib/minutes'
 import { followedBy } from '@fairgarden/procedure/lib/parents'
 import { titledAs } from '@fairgarden/procedure/lib/page-title'
 import { AgreesTo, OurBinding } from '@fairgarden/procedure/lib/ui/BindingSections'
 import { RepositoryBadge } from '@fairgarden/procedure/lib/ui/InRepository'
+import { OnMinutes } from '@fairgarden/procedure/lib/ui/OnMinutes'
 import { Stack } from '@fairgarden/procedure/lib/ui/Page'
 import { PolicyDetails } from '@fairgarden/procedure/lib/ui/PolicyDetails'
 import { TakenOut } from '@fairgarden/procedure/lib/ui/TakenOut'
 import { UpkeepSection } from '@fairgarden/procedure/lib/ui/Upkeep'
-import { readerOf } from '@fairgarden/procedure/lib/viewer'
+import { upkeepOf } from '@fairgarden/procedure/lib/upkeep'
+import { readerOf, type PageProps } from '@fairgarden/procedure/lib/viewer'
 import { askPolicy } from '../actions'
 
-type Props = { params: Promise<{ tenant: string; locale: string; policy: string }> }
+type Props = PageProps<{ policy: string }>
 
 export const generateMetadata = async ({ params }: Pick<Props, 'params'>): Promise<Metadata> => titledAs(params, 'policies', (await params).policy)
 
 /** One policy in force, and how it is kept up to date. */
-export default async function PolicyPage({ params }: Props) {
+export default async function PolicyPage({ params, searchParams }: Props) {
   const { policy: id } = await params
-  const { site, place, session, standing } = await readerOf(params, `/policies/${encodeURIComponent(id)}`)
+  const { site, place, session, standing } = await readerOf({ params, searchParams }, `/policies/${encodeURIComponent(id)}`)
   const { handbook } = await inForce(site.tenant)
   const simulation = simulationOf(handbook, id)
   // A link to one outlives it: said to be out of force, with what it was, rather than to be missing.
@@ -40,6 +43,8 @@ export default async function PolicyPage({ params }: Props) {
   const standard = [...standardsIn(handbook)].find(([, filling]) => filling.id === id)?.[0]
   const app = standard === undefined || isFixed(handbook, thing) ? undefined : (await appsOf(site)).find(({ writes }) => writes.includes(standard))
   const inApp = app && isTheirs(standing, (await whoLooksAfter(site.tenant, app.name))?.authority) ? app : undefined
+  const last = (await upkeepOf(site.tenant, 'policies', id)).changes[0]?.draft
+  const rests = last === undefined ? undefined : (await minutesBehind(site.tenant, [last])).get(last)
   return (
     <PolicyDetails
       handbook={handbook}
@@ -48,6 +53,8 @@ export default async function PolicyPage({ params }: Props) {
       locale={place.locale}
       marks={inRepository(handbook, thing) ? <RepositoryBadge handbook={handbook} /> : null}
       action={askPolicy.bind(null, place, id)}
+      // Not where it was changed beside what they decided, or says something else than that.
+      rests={rests && isAsDecided(rests, `policies/${id}.json`) ? <OnMinutes rests={rests} /> : undefined}
       bundle={href('/api/v1alpha1/revisions/current/bundle', place)}
       binding={
         isBinding(policy) ? (

@@ -1,16 +1,21 @@
 import { aboutOf, isFor, starterIsFor } from './about.ts'
-import { inTheirWords } from './bodies.ts'
+import { boardName, hasBoard, hasExecutive, inTheirWords } from './bodies.ts'
 import { IncompleteError } from '../forms/fields.ts'
 import { addArticle, addChapter, addProcedure } from '../forms/outline.ts'
 import { BASICS, boardOf, buildBasic, builtHere, notAsked, standingIn, usualAnswers, without, type Basic, type Standing } from './basics.ts'
 import { KIND_OF_ORGANIZATION, kindOf } from './basics/kind.ts'
 import { LEADING_BASIC } from './basics/board.ts'
-import { BOARD_SPECIAL, MEETINGS_BASIC } from './basics/meetings.ts'
+import { BALLOT_BEFOREHAND, BOARD_SPECIAL, FROM_ELSEWHERE_BASIC, MEETINGS_BASIC } from './basics/meetings.ts'
+import { capitalize, phrase } from './basics/write.ts'
 import { BLANKS } from './blanks.ts'
+import { fiscalYearOf } from './budget.ts'
+import { unheldIn, WAYS_OUT, type Acting, type MeetsBy } from './coming-up.ts'
 import { committeesForm, describe, seatedIn } from './committees.ts'
-import { yearsDues } from './dues-ways.ts'
+import { paidYearlyIn, yearsDues } from './dues-ways.ts'
+import { lowerFirst, monthName } from './english.ts'
 import { canonical } from './files.ts'
 import { holderOf } from './inherit.ts'
+import { isKnown } from './left-to.ts'
 import { YOUR_COMMITTEES, YOUR_PROGRAMS } from './limits.ts'
 import { askedBy, BYLAWS_MILESTONE, BYLAWS_MILESTONES, isMilestone, type MilestoneId, type Stage } from './milestones.ts'
 import { programsForm, programsIn, suiting } from './programs.ts'
@@ -24,10 +29,12 @@ import { FOUNDING_AGREEMENT } from './library/founding.ts'
 import { likelyIn } from './name-tags.ts'
 import { everywhere } from './naming.ts'
 import { homesOf, inOrder, type Place } from './placement.ts'
-import { answeredAs, forThem, saidFor, saidNow, type Answers, type Question } from './questions.ts'
+import { answeredAs, forThem, saidFor, saidNow, type Answers, type Option, type Question } from './questions.ts'
 import { readBack } from './readback.ts'
+import { reportDatesAbove, reportDatesInEnglish } from './report-dates.ts'
 import { buildStarter, isAdded, readersWritten, saidAs, STARTERS, writtenByStarter, type Starter } from './starters.ts'
 import { STANDARDS, standardsIn } from './standards.ts'
+import { actingFor, awayIn, budgetIsTheMembers, electionInBylaws, lookingAfter, meetsIn, meetsOf } from './between-meetings.ts'
 import type { Candidate } from './suggest.ts'
 
 /**
@@ -90,7 +97,7 @@ export interface Form {
   build(handbook: Handbook, answers: Answers): void
 }
 
-const formOf = (basic: Basic): Form => ({ questions: basic.questions, saidAs: basic.id, build: (handbook, answers) => buildBasic(handbook, basic, answers) })
+const formOf = (basic: Basic): Form => ({ questions: basic.questions, saidAs: basic.id, ...(basic.reads ? { reads: basic.reads } : {}), build: (handbook, answers) => buildBasic(handbook, basic, answers) })
 
 /** An example's questions, where it has some. Answers that leave too little to write from are refused, as an empty answer to one that is needed is. */
 export const formFor = (example: Starter): Form | undefined =>
@@ -100,7 +107,10 @@ export const formFor = (example: Starter): Form | undefined =>
     ...(example.reads ? { reads: example.reads } : {}),
     ...(example.has ? { has: example.has } : {}),
     build: (handbook, answers) => {
-      if (example.lacks?.(answers, handbook)) throw new IncompleteError()
+      const lacks = example.lacks?.(answers, handbook) ?? false
+      // Of one that is as it was, that is for whoever answers it again to say.
+      const lacking = typeof lacks === 'boolean' ? [] : lacks.filter(({ question }) => !answers.isUntouched?.(question))
+      if (lacks === true || lacking.length > 0) throw new IncompleteError(lacking)
       buildStarter(handbook, example, answers)
     },
   }
@@ -114,12 +124,12 @@ export const formFor = (example: Starter): Form | undefined =>
 const asAsked = (handbook: Handbook, { questions: usual, saidAs, build, reads, has }: Form): Question[] => {
   const read = reads?.(handbook) ?? {}
   const besides = has?.(handbook) ?? {}
-  const questions = fitting(handbook, usual).map((question): Question => {
+  const said = saidNow(handbook, saidAs, usual)
+  const questions = fitting(handbook, usual, said).map((question): Question => {
     // One that nobody has to answer is only not answered.
     if (question.kind === 'text' && !question.optional && read[question.id] === '') return { ...question, value: '', unread: true }
     return question.kind === 'several' && besides[question.id]?.length ? { ...question, besides: besides[question.id] } : question
   })
-  const said = saidNow(handbook, saidAs, usual)
   if (said) return answeredAs(questions, { ...said, ...read })
   const { numbers, units, choices, several } = readBack(handbook, questions, build)
   return questions.map((question): Question => {
@@ -144,18 +154,18 @@ const theirNameIn = (handbook: Handbook): string => {
   return parents.length === 1 ? parents[0].name : ''
 }
 
-/** What a policy that fills a standard says, where it always says the same. */
+/** What a policy that fills a standard says, where it always says the same: but for an answer that is nobody by name, as a committee's own head, which is asked by itself. */
 const saidIn = (handbook: Handbook, standard: string): string | undefined => {
   const policy = standardsIn(handbook).get(standard)
-  return policy?.kind === 'choice' && policy.cases.length === 0 ? policy.outcomes.find(({ id }) => id === policy.otherwise)?.label.trim() : undefined
+  return policy?.kind === 'choice' && policy.cases.every(({ outcome }) => isKnown(standard, outcome)) ? policy.outcomes.find(({ id }) => id === policy.otherwise)?.label.trim() : undefined
 }
 
 /** With the usual answers of a group like this one: its own name where that is asked for, and nothing about growing for one that says it grows nothing. */
-const fitting = (handbook: Handbook, questions: readonly Question[]): Question[] => {
+const fitting = (handbook: Handbook, questions: readonly Question[], said?: Said): Question[] => {
   const about = aboutOf(handbook)
   const { name } = handbook.organization
   const whole = yearsDues(handbook)
-  return suiting(handbook, forThem(handbook, questions)).map((question): Question => {
+  return suiting(handbook, forThem(handbook, questions), said).map((question): Question => {
     if (question.kind === 'number' && question.comesTo) return { ...question, comesTo: { ...question.comesTo, ...(whole === undefined ? {} : { whole }) } }
     if (question.kind === 'text' && question.named) return name ? { ...question, value: name } : question
     const already = question.kind === 'text' && question.saidBy ? saidIn(handbook, question.saidBy) : undefined
@@ -178,6 +188,81 @@ const offering = (handbook: Handbook, questions: readonly Question[]): Question[
   })
 }
 
+/** What whoever acts for the members does with something in a month they don't meet in, by the name of the first there is. */
+const takingIt = ([first, second]: readonly Acting[]): string | undefined =>
+  first && `${first.who} ${first.many ? 'take' : 'takes'} it in that month${second ? `, or ${lowerFirst(second.who)}, where ${first.many ? 'they don’t' : 'it doesn’t'} meet then either` : ''}`
+
+type Picked = Extract<Question, { kind: 'choice' }>
+type Listed = Extract<Question, { kind: 'rows' }>
+
+/** The month of one, with when whoever it is for meets, who has it in their place now, and what the bylaws say of it. */
+const inItsMonth = (handbook: Handbook, meets: MeetsBy, question: Picked & Required<Pick<Picked, 'comesUp'>>, then: string | undefined): Picked => {
+  const { before, is, title } = question.comesUp
+  const away = before === 'membership' ? awayIn(handbook, title, then === 'kept') : []
+  // Where they meet in every month as well, once another body has it for them.
+  const theirs = meets[before === 'acting' ? lookingAfter(handbook) : before] ?? (away.length > 0 ? meetsOf(handbook, 'membership', true) : undefined)
+  const set = is === 'election' ? electionInBylaws(handbook) : undefined
+  const year = is === 'budget' ? fiscalYearOf(handbook) : undefined
+  const paid = is === 'dues' ? paidYearlyIn(handbook) : undefined
+  const { organization } = handbook
+  const note = [
+    // Whoever looks after it, by the same name as in what is written from it.
+    is === 'insurance' && hasBoard(organization) && hasExecutive(organization) ? `The ${boardName(organization)} votes on it, before it runs out.` : question.note,
+    set && `Your bylaws hold it in ${monthName(set)}.`,
+    year && `Yours begins in ${monthName(year.month)}.`,
+    paid && `Yours are paid in ${monthName(paid)}.`,
+  ]
+  return {
+    ...question,
+    note: note.filter(Boolean).join(' '),
+    comesUp: { ...question.comesUp, ...(theirs ? { meets: theirs } : {}), ...(away.length > 0 ? { away } : {}), ...(set ? { set } : {}), ...(is === 'budget' && budgetIsTheMembers(handbook) ? { theirs: true } : {}) },
+  }
+}
+
+/** Each of a list, with when everybody meets, and what others have in place of the members now. */
+const inTheirMonths = (handbook: Handbook, meets: MeetsBy, question: Listed): Listed => {
+  const away = Object.fromEntries(
+    question.value.flatMap(({ what, before, then }) => {
+      const its = before === 'membership' && what ? awayIn(handbook, capitalize(phrase(what)), then === 'kept') : []
+      return its.length > 0 ? [[what, its] as const] : []
+    })
+  )
+  const members = Object.keys(away).length > 0 ? meetsOf(handbook, 'membership', true) : undefined
+  return { ...question, meets: { ...meets, ...(members ? { membership: members } : {}) }, ...(members ? { away } : {}) }
+}
+
+/** Each question about the month in which something comes before a meeting, with whose meetings are not in every month, so that what becomes of it in the others can be asked. */
+const knowingWhenTheyMeet = (handbook: Handbook, questions: readonly Question[]): Question[] => {
+  const isAbout = (question: Question) => (question.kind === 'choice' ? question.comesUp !== undefined || question.unheld !== undefined : question.kind === 'rows' && question.columns.some(({ unheld }) => unheld))
+  if (!questions.some(isAbout)) return [...questions]
+  const [meets, taking] = [meetsIn(handbook), takingIt(actingFor(handbook))]
+  const named = (options: readonly Option[] = []) => options.map((option) => (option.value === 'taken' && taking ? { ...option, label: taking } : option))
+  const thenOf = (id: Id) => questions.find((other): other is Picked => other.kind === 'choice' && other.unheld?.of === id)
+  const known = questions.map((question): Question => {
+    if (question.kind === 'rows' && isAbout(question)) return inTheirMonths(handbook, meets, { ...question, columns: question.columns.map((column) => (column.unheld ? { ...column, options: named(column.options) } : column)) })
+    return question.kind === 'choice' && question.comesUp ? inItsMonth(handbook, meets, { ...question, comesUp: question.comesUp }, thenOf(question.id)?.value) : question
+  })
+  return known.map((question): Question => {
+    if (question.kind !== 'choice' || !question.unheld) return question
+    const month = known.find((other): other is Picked => other.kind === 'choice' && other.id === question.unheld!.of)
+    const unheld = month?.comesUp && unheldIn({ ...month.comesUp, month: month.value, ways: WAYS_OUT.filter((way) => question.options.some(({ value }) => value === way)) })
+    // To give something back is only an answer once somebody else has it, and they meet.
+    const options = question.options.filter(({ value, again }) => !again || unheld?.again || value === question.value)
+    return { ...question, options: named(options) }
+  })
+}
+
+/** The question about the treasurer's report, with why it starts from the month it does, where a sponsor wants one by a date. */
+const knowingWhoWantsReports = (handbook: Handbook, questions: readonly Question[]): Question[] => {
+  const wanted = reportDatesAbove(handbook)
+  if (wanted.length === 0) return [...questions]
+  return questions.map((question): Question =>
+    question.kind === 'choice' && question.comesUp?.is === 'money'
+      ? { ...question, note: [question.note, ...wanted.map(({ of, ...dates }) => `${of.name} wants a report ${reportDatesInEnglish(dates)}.`)].filter(Boolean).join(' ') }
+      : question
+  )
+}
+
 /**
  * The same, in this group's own words for whoever votes, and acts, in it. When
  * it meets starts from a day that nothing else is on, and says which are
@@ -186,13 +271,14 @@ const offering = (handbook: Handbook, questions: readonly Question[]): Question[
 export const questionsIn = (handbook: Handbook, form: Form): Question[] => {
   const usual = asAsked(handbook, form)
   // What they have of their own is said in their words already.
-  const asked = offering(
+  const theirs = offering(
     handbook,
     inTheirWords(handbook, usual).map((question, at): Question => {
       const { besides } = usual[at] as { besides?: readonly string[] }
       return question.kind === 'several' && besides ? { ...question, besides } : question
     })
   )
+  const asked = knowingWhoWantsReports(handbook, knowingWhenTheyMeet(handbook, theirs))
   if (form.saidAs !== MEETINGS_BASIC.id && form.saidAs !== LEADING_BASIC.id) return asked
   // What they said already is theirs to say again.
   const answered = saidFor(handbook, form.saidAs)?.day !== undefined
@@ -212,7 +298,9 @@ const starter = (id: Id): Starter[] => STARTERS.filter((candidate) => candidate.
 /** The procedures nearly every group comes to need, in the order it does. */
 const PROCEDURES: readonly ({ starter: Id; milestone: MilestoneId } & Pick<Item, 'id' | 'title' | 'asks' | 'why' | 'prompts' | 'for' | 'known' | 'members' | 'kinds' | 'starting' | 'beside'>)[] = [
   { id: FOUNDING_AGREEMENT, milestone: 'starting', title: 'Your founding agreement', asks: 'What are you starting, and who are its first members?', why: 'Articles of incorporation name the people who start a corporation. Every new group needs that said, whether or not it ever files any: until it is, nobody can tell who may vote on the bylaws.', starter: FOUNDING_AGREEMENT, prompts: ['What is it called, and what is it for?', 'Who starts it, and which of them takes an office?', 'Is it, or will it be, a corporation?'], starting: true },
-  { id: 'holding-a-meeting', milestone: 'sharing', title: 'Holding a meeting', asks: 'What happens, from the notice to the minutes?', starter: 'monthly-meeting', prompts: ['Who sends the notice, and when?', 'How is something put on the agenda?', 'How are votes counted, and who writes them down?', 'Who gets the minutes?'] },
+  { id: 'holding-a-meeting', milestone: 'sharing', title: 'Holding a meeting', asks: 'What happens, from booking the place to the minutes?', starter: 'monthly-meeting', prompts: ['Who books the place?', 'Who sends the notice, and when?', 'How is something put on the agenda?', 'How are votes counted, and who writes them down?', 'Who gets the minutes?'] },
+  { id: 'setting-the-agenda', beside: 'holding-a-meeting', milestone: 'sharing', title: 'Setting the agenda', asks: 'How does something get on the agenda, and by when?', why: 'Without it, a meeting decides things that nobody had time to think about, and what somebody wanted to bring up is found out on the day.', starter: 'setting-the-agenda', prompts: ['How long before the meeting can something be added?', 'Whom do you ask?', 'What about something that cannot wait?'] },
+  { id: 'the-year', milestone: 'sharing', title: 'The year', asks: 'What comes up every year, and in which month?', why: 'The budget, the election, and the insurance come round whether or not anybody remembers. Written down once, each is on the agenda of the right meeting when its month comes, whoever is in office by then.', starter: 'what-the-year-brings', prompts: ['When is the budget voted on, and the officers elected?', 'How often does the treasurer report on the money?', 'What runs out unless somebody renews it?', 'What work comes back every year, and which committee does it?'], known: true },
   { id: 'welcoming-a-member', milestone: 'sharing', title: 'Welcoming a new member', asks: 'What happens between somebody asking to join and being a member?', starter: 'who-belongs', prompts: ['Who answers somebody who asks?', 'What do they do first?', 'Who decides, and when?', 'What happens on their first day?'] },
   { id: MEMBERSHIP_APPLICATION, milestone: 'growing', title: 'Your membership application', asks: 'What do you ask somebody who wants to join, and what do they agree to?', why: 'Without one, everybody is asked something else, and nobody is told what is expected of them until they are in.', starter: WRITING_THE_APPLICATION, prompts: ['What do you want to know about them?', 'What do they have to agree to?', 'What about somebody who cannot agree to all of it?'], members: true },
   { id: 'looking-over-applicants', milestone: 'growing', title: 'Somebody asks to join', asks: 'Who looks over somebody who asks, and what are they at first?', starter: 'looking-over-applicants', prompts: ['Who answers them, and says when they are in?', 'Are they a member in full at once, or on trial?'], members: true, known: true },
@@ -254,7 +342,7 @@ const PROCEDURES: readonly ({ starter: Id; milestone: MilestoneId } & Pick<Item,
   { id: 'animals-staying', milestone: 'doing', title: 'Looking after an animal for a while', asks: 'Who can have one at home until it has a home of its own?', starter: 'fostering-an-animal', prompts: ['How many at once?', 'Who pays for what?'], for: ['animals'], known: true },
   { id: 'what-comes-round-again', milestone: 'lasting', title: 'What comes round again', asks: 'What has to be done every week, month or year, and who sees that it is?', starter: 'what-comes-round', prompts: ['What has to be filed, renewed, cleaned or checked?', 'How often is each?', 'Who sees that it is done?'], known: true },
   { id: 'signing-contracts', milestone: 'outside', title: 'Signing a contract', asks: 'Who can sign the group up to something, for how much and how long?', starter: 'signing-a-contract', prompts: ['Who can sign alone, and up to how much?', 'Who reads it first?', 'How may it be sent to the other side?'], known: true },
-  { id: 'looking-after-our-apps', milestone: 'lasting', title: 'Who looks after our apps', asks: 'Who can change how people join, sign in, or read these documents?', starter: 'looking-after-our-apps', prompts: ['Who looks after each?', 'Who agrees to a change?'], known: true },
+  { id: 'looking-after-our-apps', milestone: 'lasting', title: 'Who looks after our apps', asks: 'Who can change how people join, sign in, or read these documents?', starter: 'looking-after-our-apps', prompts: ['Who looks after each?', 'Who agrees to a change?', 'Who writes down who holds which position?'], known: true },
   { id: 'accounts-on-our-site', milestone: 'lasting', title: 'Accounts on our site', asks: 'Who may have an account, and what may another service be given from it?', starter: 'accounts-on-our-site', prompts: ['From what age?', 'What may another service be given, once somebody agrees?', 'How long is it kept what an account did?', 'How soon is one closed, and by whom?'], known: true },
   { id: 'writing-to-people', milestone: 'lasting', title: 'Writing to people', asks: 'Who may send people email and mail, and who reads what they write back?', starter: 'writing-to-people', prompts: ['Which services may write to people?', 'What goes by certified mail?', 'Who reads the answers, and looks at what did not arrive?'], known: true },
   { id: 'speaking-up', milestone: 'caring', title: 'Reporting something serious', asks: 'Who is told when money is missing, or the law is being broken?', starter: 'something-serious', prompts: ['Who do they tell?', 'And if it is about that person?'], known: true },
@@ -364,6 +452,13 @@ const asSaid = (handbook: Handbook, item: Item): Item => {
   if (item.form && item.id === 'leading' && organization.boardRun) {
     // Its board is who meets already.
     const questions = item.form.questions.map((question) => (question.kind === 'choice' && question.id === 'leads' ? { ...question, options: question.options.filter(({ value }) => value === 'executive'), value: 'executive' } : question))
+    return { ...item, form: { ...item.form, questions } }
+  }
+  if (item.form && item.id === FROM_ELSEWHERE_BASIC.id && organization.boardRun) {
+    // A director decides by being there: no other member of a board sends in a ballot.
+    const questions = item.form.questions.flatMap((question) =>
+      question.kind === 'choice' && question.id === 'absent' ? [{ ...question, options: question.options.filter(({ value }) => value !== BALLOT_BEFOREHAND) }] : question.id === 'matters' ? [] : [question]
+    )
     return { ...item, form: { ...item.form, questions } }
   }
   if (item.form && item.id === 'ending-or-dividing' && organization.boardRun) {
@@ -670,6 +765,21 @@ export const writtenFor = (handbook: Handbook, item: Item): Written => {
 
 /** The policies a procedure goes by: what its steps turn on, and what it carries out. */
 export const goesBy = ({ carriesOut, steps }: Procedure): Id[] => [...new Set([...(carriesOut ? [carriesOut.policy] : []), ...steps.flatMap((step) => step.policies.map(({ policy }) => policy))])]
+
+/** What the items of the bylaws are for. */
+const OF_BASICS: ReadonlySet<Id> = new Set(BASICS.flatMap(({ policies, more = [] }) => [...policies, ...more]))
+
+/**
+ * The rules an item shows after what settles it: those its steps turn on, and
+ * what its answers wrote besides, as the open hours are with opening and
+ * closing. Not what another item is for, which is shown with that: the officers
+ * are written with an election as well.
+ */
+export const shownWith = (handbook: Handbook, item: Item, { sections, procedures, policies }: Written): Id[] => {
+  const above = new Set([...sections.flatMap(({ section }) => policiesIn(section)), ...policies.map(({ policy }) => policy.id)])
+  const besides = item.starters.flatMap((starter) => writtenByStarter(handbook, starter)).filter((id) => !OF_BASICS.has(id))
+  return [...new Set([...procedures.flatMap(({ procedure }) => goesBy(procedure)), ...besides])].filter((id) => !above.has(id) && Object.hasOwn(handbook.policies, id))
+}
 
 /** All an item says, with the rules its sections and steps turn on, to compare. */
 const inFull = (handbook: Handbook, item: Item) => {

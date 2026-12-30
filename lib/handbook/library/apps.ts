@@ -1,6 +1,7 @@
 import { capitalize, days, options, orAlways, permission, phrase } from '../basics/write.ts'
 import { formFrom, type GivenPart, type GivenQuestion } from '../form.ts'
-import { idFrom, type ChoicePolicy, type Fact, type StatementPolicy } from '../model.ts'
+import { idFrom, type ChoicePolicy, type Fact, type Id, type StatementPolicy } from '../model.ts'
+import { POSITIONS_KEPT } from '../standards.ts'
 import type { Starter } from '../starters.ts'
 import { asked } from './asked.ts'
 import { all, among, answer, choice, holds, yesNo } from './helpers.ts'
@@ -17,18 +18,49 @@ import { must, procedure, step } from './rule.ts'
 const APPS = { members: 'Members, where people join', id: 'the accounts, where people sign in', procedure: 'these documents', delivery: 'Delivery, where email and mail go out' } as const
 const WHICH_APP: Fact = { id: 'which-app', type: 'choice', label: 'the app', choices: [...Object.entries(APPS).map(([id, label]) => ({ id, label })), { id: 'another', label: 'something else' }] }
 
+const WHO_WRITES_POSITIONS: Id = 'who-writes-down-who-holds-a-position'
+
+/** Who writes down in the accounts who was elected, appointed or came forward, where no meeting tells it there: see policies/position-keeping.rego. */
+const keeperOfPositions = (who: string): ChoicePolicy => ({
+  id: WHO_WRITES_POSITIONS,
+  title: 'Who writes down who holds which position',
+  topic: 'records',
+  kind: 'choice',
+  purpose: 'What somebody can do in our apps goes by the position they hold, so it is written down as soon as that changes.',
+  notes: 'They write down who was elected, appointed or came forward, and who has left. What a meeting decides is written down from there, where it was held in Meetings. An officer can do it as well.',
+  lead: 'Who holds which position is written down by',
+  facts: [],
+  outcomes: [{ id: 'whoever', label: phrase(who) }],
+  cases: [],
+  otherwise: 'whoever',
+  examples: [answer('a-new-treasurer', 'The members elect a new treasurer', 'whoever', {})],
+})
+
 const LOOKED_AFTER: Starter = asked({
   id: 'looking-after-our-apps',
   stage: 'running',
   title: 'Who looks after our apps',
-  description: 'Which committee, or which officer, looks after each app the group uses. Whoever does can change what it goes by from the app itself, and the change is agreed to like any other.',
+  description: 'Which committee, or which officer, looks after each app the group uses. Whoever does can change what it goes by from the app itself, and the change is agreed to like any other. And who writes down who holds which position.',
   topic: 'other',
   chapter: 'These documents',
+  // A group that took this up before it said who does that has all of it still.
+  besides: [WHO_WRITES_POSITIONS],
   questions: [
     { id: 'members', kind: 'text', who: true, label: 'Who looks after Members, where people join?', note: 'A membership committee, where there is one. An officer always can as well.', value: 'the secretary' },
     { id: 'id', kind: 'text', who: true, label: 'Who looks after the accounts, where people sign in?', value: 'the secretary' },
     { id: 'procedure', kind: 'text', who: true, label: 'Who looks after these documents?', value: 'the secretary' },
     { id: 'delivery', kind: 'text', who: true, label: 'Who looks after Delivery, where email and mail go out?', note: 'They print what goes by mail, and read what people write back. A delivery committee, where there is one.', value: 'the secretary' },
+    {
+      id: 'positions',
+      kind: 'text',
+      who: true,
+      some: true,
+      saidBy: POSITIONS_KEPT,
+      held: ['Secretary'],
+      label: 'Who writes down who holds which position?',
+      note: 'In the accounts, once somebody is elected, appointed or comes forward. Where a meeting is held in Meetings, it does that by itself. An officer always can as well.',
+      value: 'the secretary',
+    },
     { id: 'another', kind: 'text', who: true, more: true, label: 'Who looks after any other app?', value: 'the secretary' },
   ],
   fill(answers) {
@@ -68,6 +100,7 @@ const LOOKED_AFTER: Starter = asked({
               ? [...own, { app: 'another', outcome: otherwise }].map(({ app, outcome }) => ({ id: `looking-after-${app}`, title: APPS[app as keyof typeof APPS] ?? 'Any other app', facts: { [WHICH_APP.id]: app }, expect: { outcome } }))
               : [{ id: 'any-app', title: 'Any app', facts: {}, expect: { outcome: otherwise } }],
         },
+        keeperOfPositions(answers.text('positions')),
       ],
     }
   },

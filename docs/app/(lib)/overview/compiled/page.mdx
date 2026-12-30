@@ -224,6 +224,106 @@ after, as in “the heads of the Finance Committee and the Garden Committee”. 
 both, and where words that were changed by hand say another color than the apps go by, in
 English. Where the documents do not say, there is no answer, and every tag is white.
 
+### What a meeting goes by
+
+Whoever holds meetings, and whoever keeps who holds which position, ask these. Four are
+settled by the documents, and the checklist asks for them:
+
+| Standard | Told | What it says |
+| --- | --- | --- |
+| `meetings…/meeting-from-elsewhere` | | The bylaws' words on being at a meeting from elsewhere: `members`, `bodies`, `absent`, `proxies`, `email` |
+| `meetings…/absentee-voting` | `matter` | Whether somebody may vote before a meeting on that: `election`, `bylaws-amendment` or `other`. Nobody may where no document says so |
+| `meetings…/minutes` | | `draft-due`, how many days after a meeting its minutes go out as a draft; `remind`, how many days before that somebody is reminded, and missing where nobody is; `list-names`, whether they say who was there |
+| `meetings…/next-agenda` | | `at-the-meeting`: whether the end of one starts the agenda of the next. No answer is no |
+
+And nine are worked out from who does what, from how the officers are elected, from what comes
+round every year, and from whom the documents leave something to:
+
+| Standard | Told | What it says |
+| --- | --- | --- |
+| `authorities…/seats` | `roles` | The `bodies` somebody is on, those whose meetings they run, as `chairs`, and those whose minutes they keep, as `keeps-minutes` |
+| `authorities…/bodies` | | Every body that meets: its `id`, its `name`, the titles of its `chair` and of whoever `keeps-minutes`, and how somebody [joins a committee](/overview/groups#joining-a-committee), as `joining`; and the day of its regular meeting, as `meets`, where the documents name one |
+| `authorities…/positions` | | Every position: its `id`, its `title`, what it is `on`, whether it is `elected`; and `term`, in years, and `seats`, only where the documents say |
+| `authorities…/position-keeping` | `position`, `elected`, `roles` | Whether somebody may write down by hand who holds one |
+| `meetings…/holding-elections` | `position` | How somebody is elected to it: `seconded`, `runoff`, `declared`, `method`, `candidates-days`, `begins`, `term`, `in-a-row` and `two-offices`, each only where [the documents say](#how-an-election-is-held) |
+| `meetings…/recurring-business` | `body`, `month` | [What comes before a meeting by itself](#what-comes-before-a-meeting-by-itself): of that body in that month, or in the whole year where no month is told |
+| `meetings…/ordering-the-agenda` | `roles`, `body` | Whether somebody may put the agenda of a body's meeting in order |
+| `meetings…/place-keepers` | | Whose task it is to book the place for a meeting: their titles, as `positions`, and `committee-heads`, whether each committee's own head does it for that committee |
+| `meetings…/booking-the-place` | `roles`, `body` | Whether somebody may book the place for a body's meeting, and write down that it is booked |
+
+A body is called the same by every service: `membership`, `board`, `executive`, or
+`committee:` with a committee's id.
+
+The last four go by whom the documents leave something to as well: `accounts…/position-keepers`,
+which the item *Who looks after our apps* asks, `meetings…/agenda-keepers`, and
+`meetings…/place-bookers`. An officer may always write down who holds a position. The agenda of
+a meeting is for whoever runs it, whoever keeps its minutes, and, of the members' meeting,
+whoever the documents leave it to. For a committee with nobody to run it yet, it is for whoever
+is on it.
+
+Who books the place is a question of *Holding a meeting*. `meetings…/place-bookers` is told
+`committee-meeting`, whether it is a committee that meets, and answers with a position or a
+committee, or with `its-head`, the head of the committee that meets. Whoever is named may book for any meeting, a
+committee's head for its own where the documents leave it to the heads, and any officer besides.
+Documents that don't say have no answer to either of the two, and whoever asks goes by a rule
+of its own.
+
+The day in `meets` is in the words that the documents have for it, with the times on a 24-hour
+clock, in the organization's own time zone. For the members and the board it is what the policies
+on when they meet settle, or, where those name no day, the ones on their regular meetings. For the
+executive committee it is what the policy on its meetings says, where that names a day, and
+[for a committee](/overview/groups#when-a-committee-meets) what is said of that one:
+
+```json
+{
+  "id": "committee:tools",
+  "name": "Tool Committee",
+  "joining": "open",
+  "meets": {"often": "monthly", "week": "first", "day": "monday", "starts": "18:30", "ends": "19:30"}
+}
+```
+
+Without `meets`, the documents name no regular day. The body may meet all the same. Where there are
+`months`, those are the ones it meets in, all of them, whatever `often` says by itself:
+
+```json
+{"often": "monthly", "week": "third", "day": "thursday", "months": ["may", "june", "july", "august", "september"]}
+```
+
+Where the documents say nothing of how somebody comes to a position, an officer and a director
+are elected, as *Robert's Rules* have it, and nobody else is. The positions are those of the
+organization's own documents: a parent's are for the parent to say.
+
+### How an election is held
+
+`meetings…/holding-elections` is told a `position`, by its `id` in `authorities…/positions`, and
+puts together what the bylaws were asked about electing officers, how long an officer or a
+director serves, and what the procedure *Electing officers* says:
+
+| Term | What it says |
+| --- | --- |
+| `seconded` | Whether somebody who is nominated needs a second |
+| `runoff` | Who is voted on again where nobody has won: `everyone`, the `two-most`, or only those who are `tied`, where whoever has the most votes wins |
+| `declared` | Whether somebody who stands alone is elected without a vote |
+| `method` | `ballot`, or `hands`, with a ballot where anybody asks for one |
+| `candidates-days` | How many days before it everybody has the list of candidates |
+| `begins` | When whoever is elected starts: at the `close` of the meeting, or at `once` |
+| `term` | How many years they serve |
+| `in-a-row` | How many terms in a row |
+| `two-offices` | Whether somebody can hold two |
+
+What the documents don't say is left out. It is never filled in with the usual answer, so
+whoever asks goes by *Robert's Rules* there and can say so. A director who is no officer is
+elected like one only where the policy on the directors says that the members do it that way:
+otherwise there are only `term` and `in-a-row`. The group's own documents count before a
+parent's. Where the days for the list were put into other words in the procedure, there are none
+to tell.
+
+`meetings…/elections`, which says who won, is also told `most-votes`, whether somebody has more
+votes than anybody else, and `candidate-membership`, how long they have been a member in months.
+
+### A detail there was none of before
+
 `sharing` is asked about a `legal-name` apart from the `profile`, which has the name
 somebody goes by. Documents that say which details are given, and were written before it was
 one of them, answer that `which-detail` is missing: it is given to nobody until the
@@ -408,6 +508,123 @@ somebody to do it:
 
 The checks refuse a routine two policies set, or a procedure that carries out
 one there is not, and advise where nothing says how one is done.
+
+### What comes before a meeting by itself
+
+Some of what comes round is for a meeting: the budget to vote on, the officers
+to elect, the treasurer's report. The routine says so in its `agenda`, a line for
+each, since one routine can bring several, and its words stay as they are:
+
+```yaml
+terms:
+  - id: "budget"
+    label: "The budget for the coming year"
+    type: "schedule"
+    value: {every: 1, unit: "year", months: ["november"]}
+    agenda:
+      - id: "budget"
+        title: "The budget for the coming year"
+        as: "motion"
+        body: "membership"
+        from: "position:treasurer"
+        motion: "That the budget for the coming year be adopted as presented."
+```
+
+| | |
+| --- | --- |
+| `title` | As an agenda has it |
+| `as` | What is done with it: `motion`, `report`, `election`, `nominations`, `discussion`, or `task` |
+| `body` | Whose meeting it is for: `membership`, `board`, `executive`, or `committee:` with a committee's id |
+| `from` | Who brings it, a position or a committee, where somebody does |
+| `motion` | What they vote on, where that is the same every year |
+| `to` | Of a `task`, the committee it is for |
+| `months` | The months it comes up in, where those are only some of the routine's |
+| `for` | `membership`, on a line of another body, which has it because the members don't meet in those months |
+
+A routine with no `agenda` is work that somebody does, and comes before no meeting.
+Work that has to be done, and that nobody has been given, is a `task`: a meeting
+only sends it to a committee. Its months are when the work is done, so it is
+wanted at a meeting before them.
+
+Something can come before the members in most of its months, and before whoever
+acts between their meetings in the others. That is one routine with two lines.
+Its words name the second by its `id`, as `{money-between}`, and the routine's own
+name then stands for the months of the first:
+
+```yaml
+text: "The treasurer's report: {money}, reported on at the members' meeting, and {money-between} to the executive committee"
+terms:
+  - id: "money"
+    label: "The treasurer's report"
+    type: "schedule"
+    value: {every: 1, unit: "year", months: ["january", "april", "july", "october"]}
+    agenda:
+      - {id: "money", title: "The treasurer's report", as: "report", body: "membership", months: ["april", "july", "october"]}
+      - {id: "money-between", title: "The treasurer's report", as: "report", body: "executive", for: "membership", months: ["january"]}
+```
+
+A service asks `meetings.fairgarden.org/policies/recurring-business`, which
+`org.fairgarden.meetings.policies["recurring-business"]` answers from every policy
+of the organization's own. What a parent's documents bring before its own
+members is not in it. Told `body` and `month`:
+
+```json
+{
+  "body": "membership",
+  "known": true,
+  "meets": true,
+  "months": ["march", "april", "may", "june", "july", "august", "september", "october", "november"],
+  "business": [
+    {
+      "routine": "budget",
+      "id": "budget",
+      "title": "The budget for the coming year",
+      "as": "motion",
+      "from": "position:treasurer",
+      "motion": "That the budget for the coming year be adopted as presented.",
+      "every": 1,
+      "unit": "year",
+      "months": ["november"],
+      "policy": {"id": "the-year", "title": "The year", "path": "/policies/the-year"}
+    }
+  ]
+}
+```
+
+`routine` and `id` together name a line, and stay as they are. One with `for` is
+there in place of the members, who are to hear of it at their next meeting. Where a group has both a board and
+an executive committee, it is the board's in a month that the board meets in, and the executive committee's
+in a month without a meeting of either. `known` is whether
+the documents say in which months that body meets, and `meets` whether it does in
+this one: where it doesn't, what the month brings is for the next meeting there
+is. Told no month, the answer has the whole year, and only that one has each
+`task`, and what comes every year in no month that the documents name.
+
+A task that the documents have given to a committee already has `standing`, and is
+in the answer for that committee alone: nobody has to vote on it again. That is
+one whose routine the committee sees to, one that its own procedure carries out,
+and one that is on the committee's own agenda for itself.
+
+The page of a policy that brings anything before a meeting has the year month by
+month under its words. The checks refuse a line for a body, a position or a
+committee there is not, and for a month that its routine isn't in. They advise
+where a line has no month, or comes up in one in which that body doesn't meet.
+The dashboard says that too, with what to do about it: whoever acts can have it
+then, or it moves to a month with a meeting. The other way round it does as well: something that another
+body has only while the members don't meet, in a month in which they do by now. Both are among
+[what does not go together](/overview/checklist#what-does-not-go-together).
+
+### When reports are due
+
+An organization that sponsors others most often wants a report on their money by a date.
+A statement that fills `finances.fairgarden.org/policies/report-dates` says when: `months`, the months
+in which one is due, and `due`, by which day, in words. The second can be left out. *Reports from
+those we sponsor*, among the examples, writes it from two questions. It is offered first to an
+organization that has [affiliates](/overview/following#who-is-affiliated).
+
+No service asks it. It is read from the documents of whoever a group follows, where the group's own
+year starts from it: see [What the year brings](/overview/checklist#what-the-year-brings). What a group's
+own documents say there is for those that it sponsors itself.
 
 ## How the dues are paid
 

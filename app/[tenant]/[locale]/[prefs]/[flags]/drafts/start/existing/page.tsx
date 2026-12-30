@@ -15,8 +15,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** A first draft for a group whose bylaws are somewhere else: with an AI agent, which makes rules of them, or as the words they are. */
-export default async function ExistingPage({ params }: PageProps) {
-  const { site, place, standing } = await readerOf(params, '/drafts/start/existing')
+export default async function ExistingPage({ params, searchParams }: PageProps) {
+  const { site, place, standing } = await readerOf({ params, searchParams }, '/drafts/start/existing')
   if ((await inForce(site.tenant)).adoption) redirect(href('/drafts', place))
   const title = await LocaleDrafts.FirstDraftTitle.text()
   return (

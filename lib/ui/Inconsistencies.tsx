@@ -2,14 +2,16 @@ import type { ReactNode } from 'react'
 import { Link as TextLink } from '@fairgarden/design/actions/link'
 import type from '@fairgarden/design/utils/type.module.css'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
-import type { ListedInconsistency } from '@fairgarden/procedure/lib/checklist-page'
+import { countFound, whereAnswered, type FoundByComparing, type ListedInconsistency } from '@fairgarden/procedure/lib/checklist-page'
+import { keyOf, wordsOf, type Finding } from '@fairgarden/procedure/lib/handbook/consistent'
 import type { Disagreement } from '@fairgarden/procedure/lib/handbook/overlaps'
 import { policiesNamed } from '@fairgarden/procedure/lib/handbook/inconsistencies'
 import type { Handbook, Id, Inconsistency } from '@fairgarden/procedure/lib/handbook/model'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { Citation } from './Citation'
+import { ClashItem, clashKey } from './Clashes'
 import { Item, Items } from './Items'
-import { Section, Stack } from './Page'
+import { Note, Section, Stack } from './Page'
 import { Prose } from './PolicyText'
 
 /** Where the documents disagree with themselves, in short: each with what is to be decided, and the draft deciding it, where one is. */
@@ -80,30 +82,91 @@ export function InconsistencyDetails({
   )
 }
 
-/**
- * Where two policies have somebody different decide the same thing, as the
- * checks found by asking both: each with the example they part on, and the
- * two policies, each where it is read or changed.
- */
-export function DisagreementList({ disagreements, handbook, hrefOf }: { disagreements: readonly Disagreement[]; handbook: Handbook; hrefOf: (policy: Id) => string }) {
+/** Two policies that have somebody different decide the same thing: the example they part on, and the two, each where it is read or changed. */
+function DisagreementItem({ of: { policy, example, says, other, otherSays }, handbook, hrefOf }: { of: Disagreement; handbook: Handbook; hrefOf: (policy: Id) => string }) {
+  const [title, otherTitle] = [handbook.policies[policy]?.title || policy, handbook.policies[other]?.title || other]
+  return (
+    <Item
+      href={hrefOf(policy)}
+      title={<Locale.DisagreementTitle policy={title} other={otherTitle} />}
+      meta={
+        <>
+          <Locale.DisagreementOther />{' '}
+          <Citation handbook={handbook} kind="policies" id={other} href={hrefOf(other)}>
+            {otherTitle}
+          </Citation>
+        </>
+      }
+    >
+      <Locale.DisagreementSays example={example.title} policy={title} says={says} other={otherTitle} otherSays={otherSays} />
+    </Item>
+  )
+}
+
+/** Something that does not go with the rest of the documents: what each side says, and what can be done. */
+function FindingItem({ finding, handbook, href, action }: { finding: Finding; handbook: Handbook; href?: string; action?: ReactNode }) {
+  const { what, todo } = wordsOf(handbook, finding)
+  return (
+    <Item href={href} title={finding.title} action={action}>
+      {what} {todo}
+    </Item>
+  )
+}
+
+/** Those of one policy, or of what an item wrote, on the page where they are put right. */
+export function FindingList({ findings, handbook }: { findings: readonly Finding[]; handbook: Handbook }) {
   return (
     <Items>
-      {disagreements.map(({ policy, example, says, other, otherSays }) => {
-        const [title, otherTitle] = [handbook.policies[policy]?.title || policy, handbook.policies[other]?.title || other]
-        return (
-          <Item key={`${policy} ${example.id}`} href={hrefOf(policy)} title={<Locale.DisagreementTitle policy={title} other={otherTitle} />} meta={
-              <>
-                <Locale.DisagreementOther />{' '}
-                <Citation handbook={handbook} kind="policies" id={other} href={hrefOf(other)}>
-                  {otherTitle}
-                </Citation>
-              </>
-            }
-          >
-            <Locale.DisagreementSays example={example.title} policy={title} says={says} other={otherTitle} otherSays={otherSays} />
-          </Item>
-        )
-      })}
+      {findings.map((finding) => (
+        <FindingItem key={keyOf(finding)} finding={finding} handbook={handbook} />
+      ))}
     </Items>
+  )
+}
+
+/**
+ * Everything that was found by holding the policies against one another, each
+ * with the way to where it is put right: in `draft`, or from what is in force.
+ * With `note`, what there is beside one that a group can't settle now.
+ */
+export function FoundList({
+  found: { disagreements, findings, clashes },
+  handbook,
+  draft,
+  note,
+}: {
+  found: FoundByComparing
+  handbook: Handbook
+  draft?: string
+  note?: (finding: Finding) => ReactNode
+}) {
+  const at = draft ? `/drafts/${draft}` : ''
+  return (
+    <Items>
+      {findings.map((finding) => (
+        <FindingItem key={keyOf(finding)} finding={finding} handbook={handbook} href={whereAnswered(handbook, finding.in, draft)} action={note?.(finding)} />
+      ))}
+      {disagreements.map((one) => (
+        <DisagreementItem key={`${one.policy} ${one.example.id}`} of={one} handbook={handbook} hrefOf={(id) => `${at}/policies/${id}`} />
+      ))}
+      {clashes.map((clash) => (
+        <ClashItem key={clashKey(clash)} clash={clash} href={`${at}${'policy' in clash.ours ? `/policies/${clash.ours.policy}` : '/structure'}`}>
+          <Locale.ClashesAbout />
+        </ClashItem>
+      ))}
+    </Items>
+  )
+}
+
+/** The same as a part of a page about something else. Nothing, where nothing was found. */
+export function FoundSection({ found, handbook, draft }: { found: FoundByComparing; handbook: Handbook; draft?: string }) {
+  if (countFound(found) === 0) return null
+  return (
+    <Section title={<Locale.DisagreementsTitle />}>
+      <Note>
+        <Locale.DisagreementsNote />
+      </Note>
+      <FoundList found={found} handbook={handbook} draft={draft} />
+    </Section>
   )
 }

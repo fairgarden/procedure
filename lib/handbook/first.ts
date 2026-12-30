@@ -29,7 +29,7 @@ const JUST_STARTING = { question: 'starting', is: ['new'] }
 
 const OFFICERS = {
   president: { title: 'President', duties: 'Runs the meetings, and speaks for the group.' },
-  'vice-president': { title: 'Vice President', duties: 'Runs the meetings when the president is away, and becomes president if that office empties.' },
+  'vice-president': { title: 'Vice President', duties: 'Books the place for meetings, runs the meetings when the president is away, and becomes president if that office empties.' },
   secretary: { title: 'Secretary', duties: 'Keeps the list of members and the minutes, and sends out notices.' },
   treasurer: { title: 'Treasurer', duties: 'Looks after the money, keeps the accounts, and pays the bills.' },
 } as const
@@ -141,7 +141,8 @@ export const FIRST_QUESTIONS: readonly Question[] = [
   { ...questionOf('good-standing', 'dues-set-by'), more: true, when: { question: 'dues', is: ['yes'] } },
   // From here on, asked of a board as much as of members.
   { ...questionOf('meetings', 'often'), label: 'How often do they meet?' },
-  { ...questionOf('meetings', 'day'), note: 'In the first week of the month, from 6:30 pm to 7:30 pm, unless you say otherwise under the other choices.' },
+  ...['year', 'first-month', 'last-month'].map((id) => ({ ...questionOf('meetings', id), more: true as const })),
+  { ...questionOf('meetings', 'day'), note: 'In the first week of the month, from 6:30 p.m. to 7:30 p.m., unless you say otherwise under the other choices.' },
   { ...questionOf('meetings', 'week'), more: true },
   { ...questionOf('meetings', 'starts'), more: true },
   { ...questionOf('meetings', 'lasts'), more: true },
@@ -182,6 +183,7 @@ export const FIRST_QUESTIONS: readonly Question[] = [
   { ...questionOf('directors', 'term'), id: 'director-term', more: true, when: { question: 'votes', is: ['board', 'supporting', 'elect'] } },
   { ...questionOf('changing-the-bylaws', 'notice'), id: 'change-notice', more: true, label: 'How long before the meeting do they see a change to the bylaws, word for word?' },
   { ...questionOf('changing-the-bylaws', 'votes'), id: 'change-votes', more: true, label: 'How many of the votes does a change to the bylaws take?' },
+  { ...questionOf('changing-the-bylaws', 'at-meeting'), id: 'change-at-meeting', more: true, label: 'Can the words of a change to the bylaws still be changed at the meeting?' },
 ]
 
 /** The same, for a group that is a part of another organization: starting from days when that one's own board or members do not meet. */
@@ -232,7 +234,7 @@ const answersFrom = (answers: Answers): Record<Id, Said> => {
       'in-a-row': '0',
     },
     electing: { month: answers.choice('month'), vacancy: answers.choice('vacancy') },
-    meetings: { often: answers.choice('often'), week: answers.choice('week'), day: answers.choice('day'), starts: answers.time('starts'), lasts: answers.choice('lasts'), notice: String(answers.number('meeting-notice')), special: String(answers.number(alone ? 'board-special' : 'special')) },
+    meetings: { often: answers.choice('often'), year: answers.choice('year'), 'first-month': answers.choice('first-month'), 'last-month': answers.choice('last-month'), week: answers.choice('week'), day: answers.choice('day'), starts: answers.time('starts'), lasts: answers.choice('lasts'), notice: String(answers.number('meeting-notice')), special: String(answers.number(alone ? 'board-special' : 'special')) },
     deciding: { rule: answers.choice('quorum') },
     leading: elected ? { leads: 'board', directors: String(answers.number('directors')), meets: answers.choice('board-meets'), week: answers.choice('board-week'), day: answers.choice('board-day'), starts: answers.time('board-starts'), lasts: answers.choice('board-lasts') } : { seated: [], meets: answers.choice('executive-meets') },
     // Only where there is a board: what was asked, and no rule on what was not.
@@ -240,7 +242,7 @@ const answersFrom = (answers: Answers): Record<Id, Said> => {
       ? { directors: { fewest: String(answers.number('fewest')), most: String(answers.number('most')), term: String(answers.number('director-term')), staggered: 'yes', 'in-a-row': '0' } }
       : {}),
     'rules-of-order': {},
-    'changing-the-bylaws': { notice: String(answers.number('change-notice')), votes: answers.choice('change-votes') },
+    'changing-the-bylaws': { notice: String(answers.number('change-notice')), votes: answers.choice('change-votes'), 'at-meeting': answers.choice('change-at-meeting') },
   }
 }
 

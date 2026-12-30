@@ -2,15 +2,21 @@ import { describe, expect, it } from 'vitest'
 import { setTerms, unreadIn } from '../lib/handbook/adjust.ts'
 import { withAsks } from '../lib/handbook/asks.ts'
 import { itemIn, questionsIn } from '../lib/handbook/checklist.ts'
-import { timeInEnglish } from '../lib/handbook/english.ts'
+import { bylawsText, proceduresText } from '../lib/handbook/document.ts'
+import { fillIn, timeInEnglish } from '../lib/handbook/english.ts'
+import { filesOf, handbookOf } from '../lib/handbook/files.ts'
+import { timeOf } from '../lib/handbook/library/terms.ts'
+import { wholeTimes } from '../lib/ui/whole-times.ts'
 import { FIRST_QUESTIONS, firstQuestions, writeFirst } from '../lib/handbook/first.ts'
 import { follow } from '../lib/handbook/inherit.ts'
-import { minutesOn } from '../lib/handbook/library/meeting.ts'
 import { clashesIn, freeDay, onTheSameDay, regularMeetingsOf } from '../lib/handbook/meeting-days.ts'
-import { emptyHandbook, Handbook as HandbookSchema, type Handbook, type RegularMeeting } from '../lib/handbook/model.ts'
+import { emptyHandbook, Handbook as HandbookSchema, termValue, type Handbook, type RegularMeeting } from '../lib/handbook/model.ts'
 import { readAnswers, type Question } from '../lib/handbook/questions.ts'
+import { minutesOn } from '../lib/handbook/regular-days.ts'
 import { standardsIn } from '../lib/handbook/standards.ts'
 import { textOf } from '../lib/handbook/text.ts'
+import { takeUpdate, updatesIn } from '../lib/handbook/updates.ts'
+import { digestOfThing } from '../lib/handbook/written.ts'
 import { adoptable, answering, type Given } from './helpers/answering.ts'
 
 const NAMED = { name: 'Maple Street Garden', purpose: 'To look after a garden' }
@@ -32,9 +38,9 @@ const above = (parent: Handbook, handbook = emptyHandbook()) =>
   withAsks(handbook, [{ id: 'maple.trust', name: TRUST, asks: [], meetings: regularMeetingsOf(parent), handbook: parent }])
 
 describe('when a group meets', () => {
-  it('is said with a time, from 6:30 pm to 7:30 pm where nobody says otherwise', async () => {
+  it('is said with a time, from 6:30 p.m. to 7:30 p.m. where nobody says otherwise', async () => {
     const handbook = first()
-    expect(said(handbook, 'monthly-meeting-day')).toContain('meet on the first Tuesday of every month, from 6:30 pm to 7:30 pm, at a place the last meeting chose')
+    expect(said(handbook, 'monthly-meeting-day')).toContain('meet on the first Tuesday of every month, from 6:30 p.m. to 7:30 p.m., at the place that the notice gives')
     expect(regularMeetingsOf(handbook)).toEqual([{ who: 'members', policy: 'monthly-meeting-day', often: 'monthly', week: 'first', day: 'tuesday', starts: '18:30', ends: '19:30' }])
     expect(standardsIn(handbook).get('meetings.fairgarden.org/policies/when-the-members-meet')?.id).toBe('monthly-meeting-day')
     await adoptable(handbook, 'as usually answered')
@@ -42,21 +48,21 @@ describe('when a group meets', () => {
 
   it('is said with the time and the length they gave', () => {
     const handbook = first({ often: 'quarterly', week: 'last', day: 'saturday', starts: '09:00', lasts: '90' })
-    expect(said(handbook, 'monthly-meeting-day')).toContain('on the last Saturday of January, April, July and October, from 9 am to 10:30 am')
+    expect(said(handbook, 'monthly-meeting-day')).toContain('on the last Saturday of January, April, July, and October, from 9 a.m. to 10:30 a.m.')
     // One that is no time leaves the usual one.
-    expect(said(first({ starts: 'half past six' }), 'monthly-meeting-day')).toContain('from 6:30 pm')
+    expect(said(first({ starts: 'half past six' }), 'monthly-meeting-day')).toContain('from 6:30 p.m.')
   })
 
   it('is the board’s own, in a group its board directs', async () => {
     const handbook = first({ votes: 'board' })
-    expect(said(handbook, 'monthly-meeting-day')).toContain('The directors meet on the first Tuesday of every month, from 6:30 pm to 7:30 pm')
+    expect(said(handbook, 'monthly-meeting-day')).toContain('The directors meet on the first Tuesday of every month, from 6:30 p.m. to 7:30 p.m.')
     expect(regularMeetingsOf(handbook)).toMatchObject([{ who: 'board', week: 'first', day: 'tuesday' }])
     await adoptable(handbook, 'directed by its board')
   })
 
   it('is said of a board that members elect as well, in a section of its own', async () => {
     const handbook = trust()
-    expect(said(handbook, 'when-the-board-meets')).toContain('has its regular meeting on the third Tuesday of every month, from 6:30 pm to 7:30 pm')
+    expect(said(handbook, 'when-the-board-meets')).toContain('has its regular meeting on the third Tuesday of every month, from 6:30 p.m. to 7:30 p.m.')
     expect(said(handbook, 'acting-between-meetings')).toContain('It meets on its regular day, and whenever two of the people on it')
     expect(handbook.bylaws.articles.flatMap(({ sections }) => sections).map(({ policy }) => policy)).toContain('when-the-board-meets')
     expect(regularMeetingsOf(handbook).map(({ who, week }) => [who, week])).toEqual([['members', 'first'], ['board', 'third']])
@@ -77,10 +83,17 @@ describe('when a group meets', () => {
   })
 
   it('reads as a time does', () => {
-    expect(['00:00', '00:15', '09:00', '12:00', '12:30', '18:30', '23:45'].map(timeInEnglish)).toEqual(['midnight', '12:15 am', '9 am', 'noon', '12:30 pm', '6:30 pm', '11:45 pm'])
+    expect(['00:00', '00:15', '09:00', '12:00', '12:30', '18:30', '23:45'].map(timeInEnglish)).toEqual(['midnight', '12:15 a.m.', '9 a.m.', 'noon', '12:30 p.m.', '6:30 p.m.', '11:45 p.m.'])
     expect([minutesOn('18:30', 60), minutesOn('09:45', 30), minutesOn('23:30', 60)]).toEqual(['19:30', '10:15', '00:30'])
     const [question] = [{ id: 'at', kind: 'time', label: 'When?', value: '18:30' }] as const
     expect(['07:05', '7:05', '24:00', undefined].map((at) => readAnswers([question], () => at).time('at'))).toEqual(['07:05', '18:30', '18:30', '18:30'])
+  })
+
+  it('ends a sentence in one point, and stays on one line where it is shown', () => {
+    const ends = timeOf('ends', 'When it ends', '19:30')
+    expect(fillIn('It is over by {ends}. A meeting ends at {ends}, or before.', [ends], { currency: 'USD' })).toBe('It is over by 7:30 p.m. A meeting ends at 7:30 p.m., or before.')
+    // Somebody's own words are theirs, however they write one: only the space in it is another.
+    expect(wholeTimes(['From 6:30 p.m. to 8 pm', 'at 9 AM', 'plot 9 among 12', undefined])).toEqual(['From 6:30\u00a0p.m. to 8\u00a0pm', 'at 9\u00a0AM', 'plot 9 among 12', undefined])
   })
 })
 
@@ -90,7 +103,7 @@ describe('a group that is a part of another organization', () => {
     const handbook = above(trust())
     const questions = asked(handbook, 'meetings')
     expect([valueOf(questions, 'week'), valueOf(questions, 'day')]).toEqual(['second', 'tuesday'])
-    expect(noteOf(questions, 'day')).toContain(`At ${TRUST}, its board meets on the third Tuesday of every month, from 6:30 pm to 7:30 pm.`)
+    expect(noteOf(questions, 'day')).toContain(`At ${TRUST}, its board meets on the third Tuesday of every month, from 6:30 p.m. to 7:30 p.m.`)
     expect(noteOf(questions, 'day')).toContain(`At ${TRUST}, its members meet on the first Tuesday of every month`)
     // On its own, it starts from the usual day, and is told nothing.
     expect(valueOf(asked(emptyHandbook(), 'meetings'), 'week')).toBe('first')
@@ -131,6 +144,45 @@ describe('a group that is a part of another organization', () => {
     expect(valueOf(asked(handbook, 'meetings'), 'week')).toBe('second')
     const { origins } = handbook
     expect(clashesIn({ ...first({ week: 'third' }), origins })).toHaveLength(1)
+  })
+})
+
+describe('a document from before the place was said in the notice', () => {
+  const BEFORE = { members: 'at a place the last meeting chose', board: 'at a place it chose at the last one' }
+  const NOW = 'at the place that the notice gives'
+  /** As the release before wrote both, and as it noted that it had. */
+  const adopted = (): Handbook => {
+    const handbook = trust()
+    for (const [id, words] of [['monthly-meeting-day', BEFORE.members], ['when-the-board-meets', BEFORE.board]] as const) {
+      const policy = handbook.policies[id]
+      if (policy.kind !== 'statement') throw new Error(id)
+      expect(policy.text).toContain(NOW)
+      policy.text = policy.text.replace(NOW, words)
+      const path = `policies/${id}.json`
+      handbook.written = { ...handbook.written, [path]: { by: handbook.written![path].by, digest: digestOfThing(policy), of: 'an earlier release' } }
+    }
+    return handbookOf(filesOf(handbook))
+  }
+
+  it('keeps its words, and its rules answer as they did', async () => {
+    const [handbook, today] = [adopted(), trust()]
+    expect(said(handbook, 'monthly-meeting-day')).toContain(`from 6:30 p.m. to 7:30 p.m., ${BEFORE.members}.`)
+    expect(said(handbook, 'when-the-board-meets')).toContain(`from 6:30 p.m. to 7:30 p.m., ${BEFORE.board}.`)
+    expect(`${bylawsText(handbook)}${proceduresText(handbook)}`).not.toContain(NOW)
+    expect(regularMeetingsOf(handbook)).toEqual(regularMeetingsOf(today))
+    const [before, now] = [handbook, today].map((each) => ['monthly-meeting-day', 'when-the-board-meets'].map((id) => each.policies[id].terms?.map((term) => [term.id, termValue(term)])))
+    expect(before).toEqual(now)
+    await adoptable(handbook, 'from before')
+  })
+
+  it('is offered the new words, and has them only once it takes them', () => {
+    const handbook = adopted()
+    const offered = updatesIn(handbook).flatMap(({ things }) => things)
+    expect(offered.map(({ id, edited }) => [id, edited]).sort()).toEqual([['monthly-meeting-day', 'no'], ['when-the-board-meets', 'no']])
+    expect(said(handbook, 'monthly-meeting-day')).toContain(BEFORE.members)
+    takeUpdate(handbook, offered.find(({ id }) => id === 'monthly-meeting-day')!.path)
+    expect(said(handbook, 'monthly-meeting-day')).toContain(NOW)
+    expect(said(handbook, 'when-the-board-meets')).toContain(BEFORE.board)
   })
 })
 

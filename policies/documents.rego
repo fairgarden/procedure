@@ -2,9 +2,9 @@
 # title: What the documents here keep
 # description: >-
 #   What every organization's documents keep beside their words, by its
-#   namespace: what each policy settles, whose each responsibility is, who does
-#   each step, what each procedure carries out, each position, and what each affiliate is and
-#   is bound to. For procedure's own
+#   namespace: what each policy settles and puts before a meeting, whose each
+#   responsibility is, who does each step, what each procedure carries out, each
+#   position, and what each affiliate is and is bound to. For procedure's own
 #   policies, which look through all of it for whatever they are asked about.
 #   Each is collected here and nowhere else: opa compiles whatever follows a
 #   look through every policy once for each of them, so a rule that looked for
@@ -44,6 +44,12 @@ responsibilities[namespace].policies[record] := given if {
 responsibilities[namespace].procedures[record] := given if {
 	some namespace, record
 	given := data.handbook[namespace].procedures[record].responsibilities
+}
+
+# What each policy puts before a meeting by itself, with what the policy is called.
+agendas[namespace][policy] := agenda if {
+	some namespace, policy
+	agenda := data.handbook[namespace].policies[policy].agenda
 }
 
 # Who does each step of each procedure.

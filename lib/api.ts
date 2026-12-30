@@ -177,7 +177,7 @@ const committeeObject = (current: InForce, committee: Committee) => ({
   apiVersion: API_VERSION,
   kind: 'Committee',
   metadata: { name: committee.id, ...versionMeta(current) },
-  spec: { title: committee.name, of: committeeKind(current.handbook.organization, committee), taskForce: committee.taskForce ?? false, reportsBy: committee.reportsBy, purpose: committee.purpose, handles: committee.handles },
+  spec: { title: committee.name, of: committeeKind(current.handbook.organization, committee), taskForce: committee.taskForce ?? false, reportsBy: committee.reportsBy, purpose: committee.purpose, handles: committee.handles, joining: committee.joining, meets: committee.meets },
   status: {
     positions: positionsOn(current.handbook, `committee:${committee.id}`).map(({ id }) => id),
     chapters: current.handbook.pnp.chapters.filter(({ owner }) => owner === committee.id).map(({ title }) => title),

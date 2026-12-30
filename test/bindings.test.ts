@@ -15,6 +15,7 @@ import { sha256Of } from '@fairgarden/procedure/lib/handbook/files'
 import { agreedChanges, agreedDigest, agreedPieces, signedOnto, toSign, waitsFor } from '@fairgarden/procedure/lib/handbook/agreed'
 import { bindingsOn, bindingsTo, inEffect, isBinding, policiesBoundBy, settledFor, signatoriesOf, signedAsIn, type BindingPolicy } from '@fairgarden/procedure/lib/handbook/bindings'
 import { check } from '@fairgarden/procedure/lib/handbook/checks'
+import { memoryFor } from '@fairgarden/procedure/lib/handbook/evaluate'
 import { FIRST_QUESTIONS, writeFirst } from '@fairgarden/procedure/lib/handbook/first'
 import { folderOf, handbookFromFolder, staleIn } from '@fairgarden/procedure/lib/handbook/folder'
 import { emptyHandbook, type Handbook, type PermissionPolicy, type Policy, type Signing, type Term } from '@fairgarden/procedure/lib/handbook/model'
@@ -418,7 +419,7 @@ describe('any service', () => {
       const opa = await opaPath()
       execFileSync(opa, ['build', '-t', 'wasm', '-e', asked, '-o', 'bundle.tar.gz', 'policies', 'procedure'], { cwd: root, stdio: 'pipe' })
       const { wasm } = await readBundle(readFileSync(path.join(root, 'bundle.tar.gz')), { allowUnsigned: true })
-      const policy = await loadPolicy(wasm, undefined, BUILTINS)
+      const policy = await loadPolicy(wasm, memoryFor(wasm), BUILTINS)
       const answer = (affiliate: string) => (policy.evaluate({ facts: { affiliate, policy: 'spending-alone' } }, asked) as { result: Record<string, unknown> }[])[0].result
       expect(answer('serenity')).toEqual({ allow: true, reasons: {}, missing: [], terms: { threshold: 500 }, bindings: [id] })
       expect(answer('carver')).toMatchObject({ allow: false, reasons: { 'not-in-effect': expect.any(String) }, terms: {} })

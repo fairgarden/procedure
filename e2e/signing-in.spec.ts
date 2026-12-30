@@ -5,9 +5,9 @@ import pg from 'pg'
 import { letIn, MOCK_ID, signInOn } from './sign-in.ts'
 
 /**
- * What ends a session before its time, and what somebody is called once they
- * are called something else, on the pages people have open; and that nobody is
- * told a word of a draft who is not signed in to read it.
+ * Signing in, which is with the id service at once; what ends a session before its time, and what somebody is called once
+ * they are called something else, on the pages people have open; and that nobody
+ * is told a word of a draft who is not signed in to read it.
  */
 
 /** What a page threw while anybody was on it. */
@@ -20,10 +20,10 @@ const signIn = async (browser: Browser, email: string, heading?: string): Promis
   page.on('pageerror', (error) => thrown.push(`${new URL(page.url()).pathname}: ${error.message}`))
   return signInOn(page, email, heading)
 }
-/** Somebody who took this service's cookies out of that browser, and has them in another. */
+/** Somebody who took this service's cookies out of that browser, and has them in another: all but the one that says they came back from signing in a moment ago. */
 const copyOf = async (browser: Browser, page: Page, options: BrowserContextOptions = {}) => {
   const { cookies } = await page.context().storageState()
-  return (await browser.newContext({ ...options, storageState: { cookies: cookies.filter(({ name }) => name.startsWith('fg_procedure')), origins: [] } })).newPage()
+  return (await browser.newContext({ ...options, storageState: { cookies: cookies.filter(({ name }) => name.startsWith('fg_procedure') && name !== 'fg_procedure_came'), origins: [] } })).newPage()
 }
 /** The id service, saying what happened to somebody. */
 const tell = async (request: APIRequestContext, event: { sub: string; kind: string; claims?: Record<string, string | null> }) => {
@@ -47,11 +47,152 @@ const begin = async (page: Page, title: string): Promise<string> => {
   await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible()
   return new URL(page.url()).pathname
 }
-const isGuest = async (page: Page) => {
+const title = (page: Page, name: string) => expect(page.getByRole('heading', { name, level: 1 })).toBeVisible()
+const NOT_IN = "You're not signed in"
+/** Whose session was over as soon as it began, as far as a browser can tell that is back from signing in a moment ago. */
+const isOut = async (page: Page) => {
   await page.goto('/')
-  await expect(page.getByRole('link', { name: 'Sign In' })).toBeVisible()
+  await title(page, NOT_IN)
+  await expect(page.getByText('You were signed out while you were signing in.')).toBeVisible()
   await expect(account(page)).toHaveCount(0)
 }
+const atId = (page: Page) => expect(page).toHaveURL(new RegExp(`^${MOCK_ID}/`))
+const SIDEWAYS = () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+
+test('signing in is with the id service at once, for whoever opens a page that is for somebody', async ({ playwright, baseURL }) => {
+  const request = await playwright.request.newContext({ baseURL })
+  for (const page of ['/', '/?welcome=1', '/bylaws', '/drafts?page=2', '/drafts/finished', '/procedures', '/versions?page=2', '/print/bylaws?version=1', '/ask?policy=the-board', '/drafts/any/policies/one?from=changes', '/policies/any/signed/1/pdf']) {
+    // A file is had from the page it is on.
+    const back = page.replace(/\/pdf$/, '')
+    const answer = await request.get(page, { maxRedirects: 0 })
+    const to = new URL(answer.headers().location, baseURL)
+    expect([answer.status(), to.pathname, to.searchParams.get('returnTo')], page).toEqual([307, '/auth/login', back])
+    const on = await request.get(to.href, { maxRedirects: 0 })
+    expect([on.status(), on.headers().location.startsWith(`${MOCK_ID}/auth?`)], page).toEqual([303, true])
+  }
+  // Nothing else begins one: not a script, nor a page the browser has ready in case, nor a form.
+  for (const [name, value] of [['sec-fetch-mode', 'cors'], ['sec-purpose', 'prefetch']]) {
+    const answer = await request.get('/auth/login?returnTo=/drafts', { maxRedirects: 0, headers: { [name]: value } })
+    expect([answer.status(), answer.headers()['set-cookie']], name).toEqual([204, undefined])
+  }
+  const sent = await request.post('/auth/login?returnTo=/drafts', { maxRedirects: 0 })
+  expect([sent.status(), sent.headers().location]).toEqual([303, `${baseURL}/?error=signed_out`])
+  // Nor does a file that somebody keeps here: the page it is on is told, or the browser that sent it without one.
+  const paper = { paper: { name: 'signed.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7') } }
+  for (const [mode, status, location] of [['cors', 401, undefined], ['navigate', 303, '/?error=signed_out']] as const) {
+    const kept = await request.post('/policies/any/signed/next/paper/us', { maxRedirects: 0, headers: { 'sec-fetch-mode': mode }, multipart: paper })
+    expect([kept.status(), kept.headers().location], mode).toEqual([status, location])
+  }
+  // What is for anybody, or for another service, answers as ever; and what is for a program refuses, and sends nobody anywhere.
+  for (const [address, status] of [['/auth/jwks', 200], ['/api/v1alpha1', 200], ['/api/openapi/v3', 200], ['/nothing-here', 404], ['/api/v1alpha1/policies', 401], ['/ask/prompt', 401]] as const) {
+    expect((await request.get(address, { maxRedirects: 0 })).status(), address).toBe(status)
+  }
+})
+
+for (const javaScriptEnabled of [true, false]) {
+  const how = javaScriptEnabled ? 'with JavaScript' : 'without it'
+
+  test(`it is back to the page somebody came for, and tried again where it did not work, ${how}`, async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled, viewport: { width: 320, height: 640 } })
+    const page = await context.newPage()
+    await page.goto('/drafts?page=1')
+    await page.getByRole('link', { name: /Cancel/ }).click()
+    await title(page, NOT_IN)
+    await expect(page.getByText('You cancelled signing in.')).toBeVisible()
+    await expect(page).toHaveURL('/?error=access_denied')
+    // Nothing of anybody's to somebody who has not signed in, and nothing that sends them on by itself.
+    await expect(page.getByRole('navigation', { name: 'Procedures' })).toHaveCount(0)
+    expect(await page.evaluate(SIDEWAYS)).toBeLessThanOrEqual(0)
+    await page.reload()
+    await title(page, NOT_IN)
+    await page.getByRole('link', { name: 'Try Again' }).click()
+    await letIn(page, 'kim-again@example.com', 'Drafts')
+    await expect(page).toHaveURL('/drafts?page=1')
+    await context.close()
+  })
+
+  test(`a form begins none that is sent once somebody is signed out, ${how}`, async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled })
+    const page = await signInOn(await context.newPage(), 'kim-form@example.com')
+    await page.goto('/drafts')
+    await page.getByLabel('What is it about?').fill('A better tool shed')
+    await page.keyboard.press('Tab')
+    await context.clearCookies({ name: /^fg_procedure_/ })
+    await startIt(page)
+    if (javaScriptEnabled) {
+      // What they wrote is still there.
+      await expect(page.getByRole('main').getByText(SIGNED_OUT)).toBeVisible()
+      await expect(page.getByLabel('What is it about?')).toHaveValue('A better tool shed')
+    } else {
+      await title(page, NOT_IN)
+      await expect(page.getByText('Nothing was changed, since you were signed out by then.')).toBeVisible()
+      // The id service still knows them, so they are in at once, and on the same page.
+      await page.getByRole('link', { name: 'Sign In' }).click()
+      await title(page, 'Drafts')
+    }
+    await context.close()
+  })
+}
+
+test('it does not go round in circles where the browser keeps no session', async ({ page }) => {
+  await page.goto('/versions')
+  await letIn(page, 'kim-round@example.com', 'Past versions')
+  await page.context().clearCookies({ name: 'fg_procedure_session' })
+  await page.goto('/versions')
+  await title(page, NOT_IN)
+  await expect(page.getByText("Your browser didn't keep the sign-in.")).toBeVisible()
+  await page.getByRole('link', { name: 'Try Again' }).click()
+  await title(page, 'Past versions')
+  // And a browser that keeps nothing at all comes back to be told the same.
+  await page.context().clearCookies()
+  await page.goto('/versions')
+  await page.context().clearCookies({ name: /^fg_procedure_/ })
+  await letIn(page, 'kim-round@example.com', NOT_IN)
+  await expect(page.getByText("Your browser didn't keep the sign-in.")).toBeVisible()
+})
+
+test('it says so where the id service cannot be reached, or it took too long', async ({ page }) => {
+  await page.goto('/versions?away')
+  await expect(page).toHaveURL('/?error=unreachable')
+  await title(page, NOT_IN)
+  await expect(page.getByText("Your account can't be reached right now.")).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Try Again' })).toHaveAttribute('href', /returnTo=%2Fversions%3Faway/)
+  await page.goto(`/auth/callback?code=any&state=00000000long-ago.${Buffer.from('/drafts').toString('base64url')}`)
+  await expect(page.getByText('Signing in took too long.')).toBeVisible()
+  await page.getByRole('link', { name: 'Try Again' }).click()
+  await letIn(page, 'kim-late@example.com', 'Drafts')
+})
+
+test('it takes each of several tabs to its own page', async ({ context }) => {
+  const [versions, drafts, checklist] = await Promise.all(['/versions', '/drafts', '/checklist'].map(async (path) => {
+    const tab = await context.newPage()
+    await tab.goto(path)
+    return tab
+  }))
+  await letIn(drafts, 'kim-tabs@example.com', 'Drafts')
+  // One whose own sign-in is not here any more goes to its page as well, and shows no error.
+  const flows = (await context.cookies()).filter(({ name }) => name.startsWith('fg_procedure_flow_'))
+  expect(flows).toHaveLength(2)
+  await context.clearCookies({ name: flows[0].name })
+  for (const [tab, heading, path] of [[versions, 'Past versions', '/versions'], [checklist, 'Checklist', '/checklist']] as const) {
+    await letIn(tab, 'kim-tabs@example.com', heading)
+    await expect(tab).toHaveURL(path)
+  }
+})
+
+test('somebody who signs out stays out, and is told where that is only here', async ({ page }) => {
+  await signInOn(page, 'kim-stays@example.com')
+  await account(page).click()
+  await page.getByRole('button', { name: 'Sign Out' }).click()
+  // The id service asks whether they are out of everything, and is where they stay.
+  await page.getByRole('button', { name: /Yes, sign me out/ }).click()
+  await expect(page).toHaveURL(new RegExp(`^${MOCK_ID}/session/end`))
+  await page.goto('/?error=signed_out_here')
+  await title(page, NOT_IN)
+  await expect(page.getByText('You are signed out here.')).toBeVisible()
+  await page.getByRole('link', { name: 'Sign In' }).click()
+  await letIn(page, 'kim-stays@example.com')
+})
 
 test('signing out ends every copy of the session, on a page that is open and for a file as well', async ({ browser }) => {
   const kim = await signIn(browser, 'kim-out@example.com')
@@ -60,13 +201,14 @@ test('signing out ends every copy of the session, on a page that is open and for
 
   await account(kim).click()
   await kim.getByRole('button', { name: 'Sign Out' }).click()
-  await expect(kim).toHaveURL(new RegExp(`^${MOCK_ID}/`))
+  await atId(kim)
 
   expect(await reads(another)).toBe(false)
   expect((await another.request.get('/ask/prompt')).status()).toBe(401)
-  await another.goto('/drafts')
-  await expect(another).toHaveURL(new RegExp(`^${MOCK_ID}/`))
-  await isGuest(another)
+  for (const page of ['/drafts', '/']) {
+    await another.goto(page)
+    await atId(another)
+  }
 
   // What was typed is still there; and they are told how to save it, which that does.
   await startIt(copy)
@@ -83,18 +225,20 @@ test('the id service ends one sign-in, and then all of them; and they sign in ag
   const first = await signIn(browser, sub)
   const second = await signIn(browser, sub)
   await tell(request, { sub, kind: 'sign-in-ended' })
-  await isGuest(second)
+  await isOut(second)
   await first.reload()
   await expect(first.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible()
 
   await tell(request, { sub, kind: 'sessions-ended' })
   const ended = Math.ceil(Date.now() / 1000) * 1000
-  await isGuest(first)
+  await isOut(first)
   // An ID token says no more than the second it is from: one from the same as that is over with the rest.
   await expect.poll(() => Date.now()).toBeGreaterThan(ended)
-  const again = await signIn(browser, sub)
-  expect(await reads(again)).toBe(true)
-  expect(await reads(first)).toBe(false)
+  // The id service still knows them, so they are in at once.
+  await first.getByRole('link', { name: 'Try Again' }).click()
+  await title(first, 'Overview')
+  expect(await reads(first)).toBe(true)
+  expect(await reads(second)).toBe(false)
 })
 
 test('a name that changes is changed everywhere, and stays where they share it no more', async ({ browser, request }) => {
@@ -138,7 +282,6 @@ test('somebody is taken for nobody where it cannot be looked up whether their se
         await expect(wrong(page)).toBeVisible()
         // Nor in the tab, over that.
         expect(await page.title()).not.toContain('Where the hose goes')
-        await expect(page.getByRole('link', { name: 'Sign In' })).toHaveCount(0)
         await expect(page).toHaveURL(new RegExp(`:3140${path}$`))
       }
     }
@@ -181,6 +324,9 @@ const STANDS_FOR: Record<string, string> = {
   party: 'land-trust',
   key: 'a-key',
   signing: '1',
+  uid: 'e2e-1',
+  who: 'membership',
+  minutes: '60',
   side: 'front',
   rest: 'nothing-here',
 }

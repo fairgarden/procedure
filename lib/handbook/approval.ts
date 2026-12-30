@@ -1,5 +1,7 @@
+import type { Against } from './against.ts'
+import type { Correcting } from './correcting.ts'
 import { dayOf } from './dates.ts'
-import { decidedBy, rulesForDeciding, type Decided } from './deciding.ts'
+import { couldBe, decidedOn, rulesForDeciding, tooFewOf, type Decided } from './deciding.ts'
 import type { BylawsChanges, Handbook, Id } from './model.ts'
 import type { Touched } from './changes.ts'
 
@@ -21,6 +23,12 @@ export interface Vote {
   against: number
   abstained: number
   entitled: number
+  /** How many were there, where nobody counted and the chair announced that it carried: there are no votes for or against it to go by then. See `couldBe`. */
+  present?: number | null
+  /** Nobody objected, so that everybody who was there counts as for it, and nobody else. */
+  consent?: boolean | null
+  /** The day everybody who votes was sent what they were to vote on, before the draft of it was there: for what the members adopt, and never for the bylaws. */
+  noticedOn?: string | null
   /** The day another organization agreed to it, where that is asked. */
   agreedOn?: string | null
 }
@@ -71,11 +79,15 @@ export type Need =
       vacant: boolean
     }
   | { kind: 'no_objections'; by: string[]; met: boolean }
+  /** What a meeting decided goes against a document in force: the one or the other is changed first. See `against.ts`. */
+  | { kind: 'settled'; against: readonly Against[]; met: false }
   | { kind: 'notice'; days: number; from: Date | null; until: Date | null; /** Enough of all the members voted for it that it takes none. */ waived: boolean; met: boolean }
   | { kind: 'effective'; on: string; met: boolean }
-  | { kind: 'vote'; rule: BylawsChanges; vote: Vote | null; /** The meeting is still to come. */ ahead: boolean; passed: boolean; quorate: boolean; afterNotice: boolean; met: boolean }
+  | { kind: 'vote'; rule: BylawsChanges; vote: Vote | null; /** The meeting is still to come. */ ahead: boolean; passed: boolean; /** Nobody counted, and what it takes is for a count to show. */ uncounted: boolean; quorate: boolean; afterNotice: boolean; /** Another of the same day is written down, and nobody has said which of the two counts. */ unsettled: boolean; met: boolean }
   /** A vote of the members for what they adopt, but for the bylaws: by their own rules for deciding at a meeting. */
-  | ({ kind: 'members'; vote: Vote | null; /** The meeting is still to come. */ ahead: boolean; /** More of those there were for it than against it, and it would be no nearer had they all been: what is in the way is how many there were, or when it was. */ carried: boolean; met: boolean } & Pick<Decided, 'rules' | 'because' | 'lost' | 'alsoAsk'>)
+  | ({ kind: 'members'; vote: Vote | null; /** The meeting is still to come. */ ahead: boolean; /** More of those there were for it than against it, and it would be no nearer had they all been: what is in the way is how many there were, or when it was. */ carried: boolean; /** Nobody counted, and what it takes is for a count to show. */ uncounted: boolean; /** Another of the same day is written down, and nobody has said which of the two counts. */ unsettled: boolean; met: boolean } & Pick<Decided, 'rules' | 'because' | 'lost' | 'alsoAsk'>)
+  /** What a meeting decided is put right with its minutes, and rests on the vote on those: see `correcting.ts`. */
+  | ({ kind: 'corrected'; /** The meeting is still to come. */ ahead: boolean; /** Enough were for it. */ passed: boolean; /** Nobody counted, and what it takes is for a count to show. */ uncounted: boolean; /** What was in the way, in the words of the rules it was held to. */ because: string[]; met: boolean } & Pick<Correcting, 'body' | 'heldOn' | 'vote' | 'same' | 'beyond'>)
   /** Another organization's agreement, in writing, by the name the bylaws have for it. */
   | { kind: 'consent'; by: string; on: string | null; met: boolean }
 
@@ -113,16 +125,100 @@ export const isQuorate = (vote: Vote, quorum: BylawsChanges['quorum']): boolean 
 export const doesWithoutNotice = ({ inFavor, entitled }: Vote, { withoutNotice }: BylawsChanges): boolean =>
   withoutNotice !== undefined && inFavor * withoutNotice.denominator > entitled * withoutNotice.numerator
 
-export const needsOf = ({
+/** Whether a body's vote is as good as an approval of these: it is their own, or they answer to it. */
+const speaksFor = (body: Correcting['body'], from: Approving): boolean =>
+  body === 'membership' || body === 'board' || (body === 'executive' ? from !== BOARD_APPROVES : body === `committee:${from}`)
+
+/** Which chapters of what a change touches each of these looks after, by their titles: why it is asked, whoever decided on it. Not those that the members adopt, which nobody approves for them. */
+export const lookedAfter = ({ pnp }: Handbook, { chapters }: Touched): Map<Approving, string[]> => {
+  const theirs = new Map<Approving, string[]>()
+  for (const { id, title, owner, adoptedBy } of pnp.chapters) {
+    if (!chapters.includes(id) || adoptedBy === 'membership' || !title.trim()) continue
+    const by = adoptedBy === 'board' ? BOARD_APPROVES : (owner ?? LEAD_APPROVES)
+    theirs.set(by, [...(theirs.get(by) ?? []), title])
+  }
+  return theirs
+}
+
+/** Whether the minutes were put right by as much as the change itself took: as many there, and as many for it. */
+const wasEnough = ({ body, adopted, vote, took }: Correcting): { passed: boolean; uncounted: boolean; because: string[] } => {
+  if (!adopted) return { passed: false, uncounted: false, because: [] }
+  if (body === 'membership') return decidedOn(took.documents, vote, took)
+  // More for it than against it, which is what the chair announced where nobody counted.
+  const because = tooFewOf(took.documents, body, vote)
+  return { passed: because.length === 0 && couldBe(vote).every(({ inFavor, against }) => inFavor > against), uncounted: false, because }
+}
+
+/** What it takes to put minutes right: enough of them, at a meeting that has been, for what was approved there and nothing more. */
+export const correctedNeed = (correction: Correcting, { organization }: Pick<Handbook, 'organization'>, now: Date): Extract<Need, { kind: 'corrected' }> => {
+  const { body, heldOn, vote, same, beyond } = correction
+  const [ahead, enough] = [heldOn > dayOf(organization, now), wasEnough(correction)]
+  return { kind: 'corrected', body, heldOn, vote, same, beyond, ahead, ...enough, met: enough.passed && !ahead && same && beyond.length === 0 }
+}
+
+/** What it takes, and whatever a vote came to that nobody has to hold for it: see `whatItTakes`. */
+export interface Takes {
+  needs: Need[]
+  /** A vote of the members that adopts nothing, on what it takes no vote for: what that lacked, for whoever reads it. It takes what it did before. */
+  voted?: MembersNeed
+}
+
+type MembersNeed = Extract<Need, { kind: 'members' }>
+
+/** What the members decided on a day of its own, of a draft that has all of that and changes more with it: how they voted, and what is left without it. */
+export interface Adopted {
+  vote: Vote
+  /** It went back on what they had decided before. */
+  again: boolean
+  beside: Touched
+}
+
+/** A vote of the members on something, held to their own rules for deciding at a meeting: `again` where it goes back on what they decided before. */
+const votedOn = (inForce: Handbook, vote: Vote | undefined, { again, unsettled, noticeFrom, now }: { again: boolean; unsettled: boolean; noticeFrom: Date | null; now: Date }): MembersNeed => {
+  const day = (at: Date) => dayOf(inForce.organization, at)
+  const ahead = Boolean(vote && vote.heldOn > day(now))
+  const told = vote && Boolean((noticeFrom && vote.heldOn > day(noticeFrom)) || (vote.noticedOn && vote.noticedOn < vote.heldOn))
+  const { passed, uncounted, rules, because, lost, alsoAsk } = vote
+    ? decidedOn(inForce, vote, { again, told: told === true })
+    : { passed: false, uncounted: false, rules: rulesForDeciding(inForce, { again }).map(({ id }) => id), because: [], lost: false, alsoAsk: [] }
+  // What was not told in time, or how few were there, would be in the way of it if every one of them had been for it.
+  const wanting = (counted: Vote) => decidedOn(inForce, counted, { again, told: true }).because
+  const announced = vote?.present !== undefined && vote.present !== null
+  const carried = Boolean(announced ? vote.present! > 0 : vote && vote.inFavor > vote.against && wanting(vote).every((reason) => wanting({ ...vote, inFavor: vote.inFavor + vote.against + vote.abstained, against: 0, abstained: 0 }).includes(reason)))
+  return { kind: 'members', vote: vote ?? null, ahead, carried, uncounted, rules, because, lost, alsoAsk, unsettled, met: passed && !ahead && !unsettled }
+}
+
+/** Whether the members have adopted what they voted on, but for the bylaws, which ask more of a vote. */
+export const adoptedBy = (inForce: Handbook, vote: Vote, how: { again: boolean; noticeFrom: Date | null; now: Date }): boolean => votedOn(inForce, vote, { ...how, unsettled: false }).met
+
+/** Of what the members have adopted, nothing is left to a committee or to whoever leads. */
+const THEIRS: Pick<Touched, 'committees' | 'lead'> = { committees: [], lead: false }
+
+export const needsOf = (asked: Parameters<typeof whatItTakes>[0]): Need[] => whatItTakes(asked).needs
+
+/**
+ * What it takes to adopt something. What the members have adopted at a meeting
+ * takes nobody else’s approval, neither a committee’s nor that of whoever
+ * leads, whoever looks after it: an approval is what a draft takes without
+ * that, or before it. So it is only for what they voted on. Whatever else is
+ * in the draft takes what it does by itself: a committee's approval, and
+ * another vote of the members only where that is theirs as well. So does all
+ * of it where that vote does not count.
+ */
+export const whatItTakes = ({
   inForce,
   touched,
   authors,
   roster,
   reviews,
   vote,
+  unsettled = false,
+  adopted,
   noticeFrom,
   referred = new Map(),
   effectiveOn,
+  against = [],
+  corrections = [],
   now,
 }: {
   inForce: Handbook
@@ -133,15 +229,26 @@ export const needsOf = ({
   /** Of the version that would be adopted, and no earlier one. */
   reviews: Reviewed[]
   vote: Vote | undefined
+  /** Another vote of the same day is written down, and nobody has said yet which of the two it is. */
+  unsettled?: boolean
+  /** What the members decided, where the draft has that and more besides, so that `vote` is not of that. */
+  adopted?: Adopted
   /** When that version was put in front of people. */
   noticeFrom: Date | null
   /** The committee each one has referred it to. */
   referred?: ReadonlyMap<Id, Id>
   /** The day it says it takes effect. */
   effectiveOn?: string | null
+  /** What it carries out that a meeting decided goes against. */
+  against?: readonly Against[]
+  /** What it puts right that a meeting decided, with the minutes of it. */
+  corrections?: readonly Correcting[]
   now: Date
-}): Need[] => {
-  const needs: Need[] = []
+}): Takes => {
+  const needs: Need[] = against.length > 0 ? [{ kind: 'settled', against, met: false }] : []
+  for (const correction of corrections) needs.push(correctedNeed(correction, inForce, now))
+  // It is within what they agreed to already, so whoever decided that is not asked again, nor anybody who answers to them.
+  const isTheirs = (is: (body: Correcting['body']) => boolean) => corrections.length > 0 && corrections.every(({ standing: inForceAlready, body }) => inForceAlready && is(body))
   const said = standing(reviews)
 
   const sitsOn = ({ lead, board, seats }: Seated, from: Approving) => (from === LEAD_APPROVES ? lead : from === BOARD_APPROVES ? board : seats.get(from)) ?? NOBODY
@@ -154,6 +261,7 @@ export const needsOf = ({
     return { eligible, others: [...eligible].filter((person) => !authors.has(person)) }
   }
   const approvals = (from: Approving, insteadOf: Id[] = []) => {
+    if (isTheirs((body) => speaksFor(body, from))) return
     const { eligible, others } = asked(from)
     const alone = others.length === 0
     const those = alone ? [...eligible] : others
@@ -164,57 +272,65 @@ export const needsOf = ({
     const needed = Math.max(1, Math.min(inForce.pnp.changes.approvals, those.length))
     needs.push({ kind: 'approvals', from, needed, given, by: counting, met: given.length >= needed, alone: alone && counting.length > 0, vacant: counting.length < needed, ...(insteadOf.length > 0 ? { insteadOf } : {}) })
   }
-  // Referred to another committee, it is that one's to approve, where the rule in force leaves it to them: and once, however many it answers for.
-  // Not where nobody is on that one but whoever wrote it: the first committee is asked then, or a change could be approved by its author for having been referred.
-  const left = new Map<Id, Id[]>()
-  for (const committee of touched.committees) {
-    const to = inForce.pnp.changes.referredDecide ? referred.get(committee) : undefined
-    const by = to !== undefined && Object.hasOwn(inForce.committees, to) && asked(to).others.length > 0 ? to : committee
-    left.set(by, [...(left.get(by) ?? []), ...(by === committee ? [] : [committee])])
-  }
-  for (const [committee, insteadOf] of left) approvals(committee, insteadOf)
-  if (touched.lead) approvals(LEAD_APPROVES)
-  if (touched.board) approvals(BOARD_APPROVES)
-
+  // What the bylaws ask of a vote that changes them.
+  const forBylaws: Need[] = []
   if (touched.bylaws) {
     const rule = inForce.bylaws.changes
     const until = noticeFrom && new Date(noticeFrom.getTime() + rule.noticeDays * DAY)
-    const waived = Boolean(vote && doesWithoutNotice(vote, rule))
+    const counts = vote ? couldBe(vote) : []
+    const waived = counts.length > 0 && counts.every((counted) => doesWithoutNotice(counted, rule))
     if (rule.noticeDays > 0) {
-      needs.push({ kind: 'notice', days: rule.noticeDays, from: noticeFrom, until, waived, met: waived || (until !== null && now >= until) })
+      forBylaws.push({ kind: 'notice', days: rule.noticeDays, from: noticeFrom, until, waived, met: waived || (until !== null && now >= until) })
     }
     // By the organization's own calendar, which is what its meetings are on; and a vote that is still to come is none.
     const day = (at: Date) => dayOf(inForce.organization, at)
     const afterNotice = Boolean(vote && vote.heldOn <= day(now) && (waived ? noticeFrom : until && vote.heldOn >= day(until)))
     const ahead = Boolean(vote && vote.heldOn > day(now))
-    const passed = Boolean(vote && (waived || carries(vote, rule.votes)))
-    const quorate = Boolean(vote && isQuorate(vote, rule.quorum))
-    needs.push({ kind: 'vote', rule, vote: vote ?? null, ahead, passed, quorate, afterNotice, met: passed && quorate && afterNotice })
+    const passed = counts.length > 0 && (waived || counts.every((counted) => carries(counted, rule.votes)))
+    const uncounted = !passed && counts.length > 1 && carries(counts[0], rule.votes)
+    // However it went, as many were there.
+    const quorate = counts.length > 0 && isQuorate(counts[0], rule.quorum)
+    forBylaws.push({ kind: 'vote', rule, vote: vote ?? null, ahead, passed, uncounted, quorate, afterNotice, unsettled, met: passed && quorate && afterNotice && !unsettled })
     // Not one to come: a day that is still ahead is a slip of somebody's pen.
-    if (rule.consent) needs.push({ kind: 'consent', by: rule.consent, on: vote?.agreedOn ?? null, met: Boolean(vote?.agreedOn && vote.agreedOn <= day(now)) })
+    if (rule.consent) forBylaws.push({ kind: 'consent', by: rule.consent, on: vote?.agreedOn ?? null, met: Boolean(vote?.agreedOn && vote.agreedOn <= day(now)) })
   }
 
-  if (touched.members) {
-    const again = touched.members === 'change'
-    const day = (at: Date) => dayOf(inForce.organization, at)
-    const ahead = Boolean(vote && vote.heldOn > day(now))
-    const { passed, rules, because, lost, alsoAsk } = vote
-      ? decidedBy(inForce, vote, { again, told: Boolean(noticeFrom && vote.heldOn > day(noticeFrom)) })
-      : { passed: false, rules: rulesForDeciding(inForce, { again }).map(({ id }) => id), because: [], lost: false, alsoAsk: [] }
-    // What was not told in time, or how few were there, would be in the way of it if every one of them had been for it.
-    const wanting = (counted: Vote) => decidedBy(inForce, counted, { again, told: true }).because
-    const carried = Boolean(vote && vote.inFavor > vote.against && wanting(vote).every((reason) => wanting({ ...vote, inFavor: vote.inFavor + vote.against + vote.abstained, against: 0, abstained: 0 }).includes(reason)))
-    // One vote is of all that a draft has. Where it changes the bylaws too, and nothing else says what a vote takes, that is said already.
-    if (!touched.bylaws || rules.length > 0) needs.push({ kind: 'members', vote: vote ?? null, ahead, carried, rules, because, lost, alsoAsk, met: passed && !ahead })
+  // What they decided already is not voted on again for what somebody put beside it.
+  const isAsked = (adopted?.beside ?? touched).members !== undefined && !isTheirs((body) => body === 'membership')
+  const voted = isAsked || vote ? votedOn(inForce, vote, { again: touched.members === 'change', unsettled, noticeFrom, now }) : undefined
+  // One vote is of all that a draft has. Where it changes the bylaws too, and nothing else says what a vote takes, that is said already.
+  const saysMore = voted !== undefined && (!touched.bylaws || voted.rules.length > 0)
+  const isAdopted = vote !== undefined && forBylaws.every(({ kind, met }) => met || kind === 'consent') && (!saysMore || voted.met)
+
+  // Referred to another committee, it is that one's to approve, where the rule in force leaves it to them: and once, however many it answers for.
+  // Not where nobody is on that one but whoever wrote it: the first committee is asked then, or a change could be approved by its author for having been referred.
+  const { committees, lead } = isAdopted ? THEIRS : (adopted?.beside ?? touched)
+  const left = new Map<Id, Id[]>()
+  for (const committee of committees) {
+    const to = inForce.pnp.changes.referredDecide ? referred.get(committee) : undefined
+    const by = to !== undefined && Object.hasOwn(inForce.committees, to) && asked(to).others.length > 0 ? to : committee
+    left.set(by, [...(left.get(by) ?? []), ...(by === committee ? [] : [committee])])
   }
+  for (const [committee, insteadOf] of left) approvals(committee, insteadOf)
+  if (lead) approvals(LEAD_APPROVES)
+  // What the board adopts itself is no committee's, and a vote of the members is not its own.
+  if (touched.board) approvals(BOARD_APPROVES)
+
+  needs.push(...forBylaws)
+  if (isAsked ? saysMore : !touched.bylaws && voted?.met) needs.push(voted!)
+  // What they decided is adopted, whatever else there is to approve: something says so.
+  else if (adopted && !isAsked && !touched.bylaws) needs.push(votedOn(inForce, adopted.vote, { again: adopted.again, unsettled: false, noticeFrom, now }))
 
   // Somebody entitled to approve asked for changes and has not taken it back.
-  const entitled = new Set([...roster.lead, ...[...roster.seats.values()].flatMap((seated) => [...seated])])
+  // Once the members have adopted it, that stops nothing any more, but for what is the board's own. Nor where they put their own minutes right.
+  const isPutRight = isTheirs((body) => body === 'membership') && needs.every(({ kind, met }) => kind !== 'corrected' || met)
+  const entitled = new Set(isPutRight ? [] : isAdopted ? (touched.board ? orLead((from) => sitsOn(roster, from), BOARD_APPROVES) : []) : [...roster.lead, ...[...roster.seats.values()].flatMap((seated) => [...seated])])
   const by = [...said].filter(([person, verdict]) => verdict === 'changes' && entitled.has(person)).map(([person]) => person)
   if (by.length > 0) needs.push({ kind: 'no_objections', by, met: false })
 
   // A thing can be agreed to now and count from later: "after the annual meeting".
   if (effectiveOn) needs.push({ kind: 'effective', on: effectiveOn, met: dayOf(inForce.organization, now) >= effectiveOn })
 
-  return needs
+  const wasFor = touched.committees.length > 0 || touched.lead
+  return { needs, ...(voted?.vote && !voted.met && wasFor && !needs.includes(voted) ? { voted } : {}) }
 }

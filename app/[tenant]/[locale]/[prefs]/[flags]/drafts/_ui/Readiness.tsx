@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { Link as TextLink } from '@fairgarden/design/actions/link'
 import type from '@fairgarden/design/utils/type.module.css'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
@@ -7,12 +7,15 @@ import { BOARD, committeeRef, groupName, type KnownGroups } from '@fairgarden/pr
 import { BOARD_APPROVES, LEAD_APPROVES, type Need } from '@fairgarden/procedure/lib/handbook/approval'
 import { leadOf } from '@fairgarden/procedure/lib/handbook/bodies'
 import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
+import { possessive, votersOf } from '@fairgarden/procedure/lib/handbook/calling'
 import { capitalize, listInEnglish } from '@fairgarden/procedure/lib/handbook/english'
 import type { Organization } from '@fairgarden/procedure/lib/handbook/model'
+import type { TakenBack } from '@fairgarden/procedure/lib/schema'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { Item, Items } from '@fairgarden/procedure/lib/ui/Items'
 import { groupInSentence } from './Groups'
-import { fellShort, type Row, type Waiting } from './readiness'
+import { VoteCount, WasTakenBack, WhyNot } from './Voted'
+import { fellShort, isUnsettled, type Row, type Waiting } from './readiness'
 import styles from './readiness.module.css'
 
 /** What the rows go by to name things: the groups there are, the people, and the organization's own calendar. */
@@ -20,10 +23,17 @@ export interface Naming {
   known: KnownGroups
   names: ReadonlyMap<string, string>
   organization: Organization
+  /** The parts of the documents that somebody looks after, by whose approval is asked for them: said where a meeting has decided it, and they are asked all the same. */
+  after?: ReadonlyMap<string, readonly string[]>
+  /** The vote there was, where that was none after all, and the app that told so. */
+  takenBack?: { vote: TakenBack; app: string }
 }
 
 /** The places on a draft's page a row leads to, those that are there. */
-export type Places = Partial<Record<'things' | 'errors' | 'behind' | 'words' | 'checks' | 'needed' | 'vote', string>>
+export type Places = Partial<Record<'things' | 'errors' | 'behind' | 'words' | 'checks' | 'needed' | 'vote' | 'decided', string>> & {
+  /** Where what it goes against is settled: a page of its own, for whoever can change the draft. */
+  against?: string
+}
 
 /** A place further down the page, or in another of its tabs: see `DraftTabs`. */
 export function Leads({ to, children }: { to: string | undefined; children: ReactNode }) {
@@ -46,32 +56,42 @@ const approving = ({ from }: Extract<Need, { kind: 'approvals' }>, { known, orga
 async function NeedRow({ need, naming, places }: { need: Asked; naming: Naming; places: Places }) {
   const { known, names, organization } = naming
   if (need.kind === 'approvals') {
-    const { needed, given, insteadOf, alone, vacant, met } = need
+    const { from, needed, given, insteadOf, alone, vacant, met } = need
+    const theirs = naming.after?.get(from) ?? []
+    // How many there are, and what there is to say of that, apart from each other.
+    const said = [
+      given.length > 0 ? given.map((person) => names.get(person) ?? person).join(', ') : vacant ? null : <LocaleDrafts.NeedApprovalsGiven given={0} needed={needed} />,
+      vacant ? <LocaleDrafts.NeedVacant group={await approving(need, naming)} /> : null,
+      insteadOf ? <LocaleDrafts.NeedInsteadOf committee={listInEnglish(insteadOf.map((id) => groupName(committeeRef(id), known) ?? id), 'and')} /> : null,
+      alone ? <LocaleDrafts.NeedAlone /> : null,
+      theirs.length > 0 ? <LocaleDrafts.NeedApprovalsWhy what={listInEnglish(theirs.map((title) => `“${title}”`), 'and')} count={theirs.length} group={await approving(need, naming)} needed={needed} /> : null,
+      // What the members adopt at a meeting takes it no more, so this is before that. The board's own is no matter for them.
+      met || from === BOARD_APPROVES ? null : <LocaleDrafts.NeedApprovalsBefore group={capitalize(await approving(need, naming))} voters={possessive(votersOf(organization).many)} />,
+    ].filter((each) => each !== null)
     return (
       <Item title={<Leads to={given.length > 0 ? places.words : undefined}><LocaleDrafts.NeedApprovals needed={needed} group={await approving(need, naming)} /></Leads>} {...(met || given.length === 0 ? boxOf(met) : { standing: 'started' as const })}>
-        {given.length > 0 ? given.map((person) => names.get(person) ?? person).join(', ') : vacant ? null : <LocaleDrafts.NeedApprovalsGiven given={0} needed={needed} />}
-        {vacant ? (
-          <>
-            {' '}
-            <LocaleDrafts.NeedVacant group={await approving(need, naming)} />
-          </>
-        ) : null}
-        {insteadOf ? (
-          <>
-            {' '}
-            <LocaleDrafts.NeedInsteadOf committee={listInEnglish(insteadOf.map((id) => groupName(committeeRef(id), known) ?? id), 'and')} />
-          </>
-        ) : null}
-        {alone ? (
-          <>
-            {' '}
-            <LocaleDrafts.NeedAlone />
-          </>
-        ) : null}
+        {said.map((each, index) => (
+          <Fragment key={index}>
+            {index > 0 ? ' · ' : null}
+            {each}
+          </Fragment>
+        ))}
       </Item>
     )
   }
   const box = boxOf(need.met)
+  if (need.kind === 'settled') {
+    const title = <LocaleDrafts.NeedSettled />
+    return (
+      <Item title={places.against ? <TextLink render={<Link href={places.against} />}>{title}</TextLink> : title} {...box}>
+        {need.against.map(({ policy, title: named, says }) => (
+          <Fragment key={policy}>
+            <LocaleDrafts.NeedSettledBy policy={named} says={says} />{' '}
+          </Fragment>
+        ))}
+      </Item>
+    )
+  }
   if (need.kind === 'notice') {
     return (
       <Item title={<LocaleDrafts.NeedNotice days={need.days} />} {...box}>
@@ -86,6 +106,16 @@ async function NeedRow({ need, naming, places }: { need: Asked; naming: Naming; 
       </Item>
     )
   }
+  if (need.kind === 'corrected') {
+    const { heldOn, vote, met, ahead, passed, uncounted, because, same, beyond } = need
+    return (
+      <Item title={<Leads to={same && beyond.length === 0 ? undefined : places.decided}><LocaleDrafts.NeedCorrected /></Leads>} {...boxOf(met, !ahead)}>
+        <LocaleDrafts.NeedCorrectedOn date={new Date(`${heldOn}T12:00:00Z`)} /> <VoteCount vote={vote} /> {ahead ? <LocaleDrafts.NeedMembersAhead /> : null}{' '}
+        {passed ? null : uncounted ? <LocaleDrafts.NeedVoteUncounted /> : vote.consent ? <LocaleDrafts.NeedCorrectedFew /> : <LocaleDrafts.NeedCorrectedLost />} {because.join(' ')} {same ? null : <LocaleDrafts.NeedCorrectedOtherwise />}{' '}
+        {beyond.length > 0 ? <LocaleDrafts.NeedCorrectedBeyond what={listInEnglish(beyond.map((title) => `“${title}”`), 'and')} /> : null}
+      </Item>
+    )
+  }
   if (need.kind === 'consent') {
     return (
       <Item title={<Leads to={places.vote}><LocaleDrafts.NeedConsent by={capitalize(need.by)} /></Leads>} {...box}>
@@ -95,17 +125,15 @@ async function NeedRow({ need, naming, places }: { need: Asked; naming: Naming; 
   }
   const { vote } = need
   return (
-    <Item title={<Leads to={places.vote}>{need.kind === 'members' ? <LocaleDrafts.NeedMembers /> : <LocaleDrafts.NeedVote />}</Leads>} {...boxOf(need.met, fellShort(need))}>
-      {vote ? <LocaleDrafts.NeedVoteCount inFavor={vote.inFavor} against={vote.against} abstained={vote.abstained} /> : <LocaleDrafts.NeedVoteNone />}{' '}
-      {!vote ? null : need.kind === 'members' ? (
-        <>
-          {need.ahead ? <LocaleDrafts.NeedMembersAhead /> : null} {need.lost ? <LocaleDrafts.NeedVoteLost /> : null} {need.because.join(' ')}
-        </>
+    <Item title={<Leads to={places.vote}>{need.kind === 'members' ? <LocaleDrafts.NeedMembers /> : <LocaleDrafts.NeedVote />}</Leads>} {...boxOf(need.met, fellShort(need) || isUnsettled(need))}>
+      {isUnsettled(need) ? <LocaleDrafts.NeedVoteUnsettled /> : vote ? <VoteCount vote={vote} /> : naming.takenBack ? <WasTakenBack {...naming.takenBack} /> : <LocaleDrafts.NeedVoteNone />}{' '}
+      {!vote || isUnsettled(need) ? null : need.kind === 'members' ? (
+        <WhyNot need={need} />
       ) : need.met ? null : need.ahead ? (
         <LocaleDrafts.NeedMembersAhead />
       ) : (
         <>
-          {need.passed ? null : <LocaleDrafts.NeedVoteLost />} {need.quorate ? null : <LocaleDrafts.NeedVoteInquorate />} {need.afterNotice ? null : <LocaleDrafts.NeedVoteEarly />}
+          {need.passed ? null : need.uncounted ? <LocaleDrafts.NeedVoteUncounted /> : <LocaleDrafts.NeedVoteLost />} {need.quorate ? null : <LocaleDrafts.NeedVoteInquorate />} {need.afterNotice ? null : <LocaleDrafts.NeedVoteEarly />}
         </>
       )}
     </Item>
@@ -148,6 +176,7 @@ function RowItem({ row, naming, places, asking }: { row: Row; naming: Naming; pl
 export async function Waits({ waits, naming, writer, toRepository, officer }: { waits: Waiting; naming: Naming; /** Who started it, by name. */ writer: string; /** What it changes is kept with the files the site is built from. */ toRepository: boolean; /** Whoever is looking is one, and can see that somebody is put on what nobody is on. */ officer: boolean }) {
   if (waits.for !== 'need') {
     if (waits.for === 'officer') return toRepository ? <LocaleDrafts.ReviewReadyRepository /> : <LocaleDrafts.ReviewReady />
+    if (waits.for === 'settle-votes') return <LocaleDrafts.WaitsSettleVotes />
     if (waits.for === 'vote-over') return <LocaleDrafts.WaitsVoteOver />
     if (waits.for === 'vote') return <LocaleDrafts.WaitsVoteAgain name={writer} />
     if (waits.for === 'writer') return <LocaleDrafts.WaitsWriter name={writer} />
@@ -168,6 +197,8 @@ export async function Waits({ waits, naming, writer, toRepository, officer }: { 
       </>
     )
   }
+  if (need.kind === 'settled') return <LocaleDrafts.WaitsSettled />
+  if (need.kind === 'corrected') return <LocaleDrafts.WaitsCorrected />
   if (need.kind === 'notice') return need.until ? <LocaleDrafts.WaitsNotice date={localTo(naming.organization, need.until)} /> : <LocaleDrafts.WaitsNothing />
   if (need.kind === 'effective') return <LocaleDrafts.WaitsDay date={new Date(`${need.on}T12:00:00Z`)} />
   if (need.kind === 'consent') return <LocaleDrafts.WaitsConsent by={capitalize(need.by)} />

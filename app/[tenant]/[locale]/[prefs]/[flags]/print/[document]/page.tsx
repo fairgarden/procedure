@@ -28,7 +28,7 @@ function TitleOf({ document, handbook }: { document: 'bylaws' | 'procedures'; ha
 /** The bylaws, the P&P, or both, those there are, for paper. */
 export default async function PrintDocumentPage({ params, searchParams }: Props) {
   const document = documentIn((await params).document)
-  const { handbook, standing, back } = await printedAt(params, searchParams, document)
+  const { handbook, standing, back } = await printedAt({ params, searchParams }, document)
   return (
     <PrintPage back={back}>
       {document === 'procedures' || (document === 'all' && handbook.bylaws.articles.length === 0) ? null : (

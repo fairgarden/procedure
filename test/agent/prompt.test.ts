@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { partsOf } from '../../lib/agent/parts.ts'
 import { askingPrompt, draftingPrompt } from '../../lib/agent/prompt.ts'
+import { proceduresText } from '../../lib/handbook/document.ts'
 import { FIRST_QUESTIONS, writeFirst } from '../../lib/handbook/first.ts'
 import { emptyHandbook, type Handbook } from '../../lib/handbook/model.ts'
 import { packageFor } from '../../lib/handbook/rego.ts'
@@ -36,6 +37,18 @@ describe('the prompt for drafting', () => {
     expect(within(prompt, 'about')).toContain('In force: version 2, since 2026-12-01.')
     expect(within(prompt, 'about')).toContain('Two families asked.')
     expect(within(prompt, 'checklist')).toContain('- keeping-records (P&P, written)')
+  })
+
+  it('says whose approval a change takes that everybody who votes has adopted, and that the board’s own is another matter', () => {
+    const handbook = written()
+    const about = (current: Handbook) => within(draftingPrompt(handbook, told, { draft, base: 'f00', current }), 'about')
+    expect(about(handbook)).toContain('What the members decide at a meeting takes nobody else’s approval.')
+    expect(proceduresText(handbook)).toContain('What the members decide at a meeting takes nobody else’s approval.')
+    const withBoard = { ...structuredClone(handbook), organization: { ...handbook.organization, leads: 'both' as const, board: 'board of trustees' } }
+    expect(about(withBoard)).toContain('takes nobody else’s approval.')
+    withBoard.pnp.chapters[0].adoptedBy = 'board'
+    const BUT = 'What the members decide at a meeting takes nobody else’s approval, but for a chapter that the board of trustees adopts itself.'
+    expect([about(withBoard), proceduresText(withBoard)]).toEqual([expect.stringContaining(BUT), expect.stringContaining(BUT)])
   })
 
   it('says what the draft changes already, and what is wanting in it', () => {

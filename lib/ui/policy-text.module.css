@@ -73,3 +73,8 @@
 .line {
   display: block;
 }
+
+/* (i), (ii), (iii), where a line has its own number in its words. */
+.inner {
+  padding-inline-start: 1.25em;
+}

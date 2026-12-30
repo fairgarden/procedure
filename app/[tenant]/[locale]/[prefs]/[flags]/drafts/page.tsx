@@ -3,6 +3,7 @@ import { Button } from '@fairgarden/design/actions/button'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { canPromote, draftCount, draftsOf, inForce, OVER } from '@fairgarden/procedure/lib/drafts'
 import { blankCandidates, candidatesIn, oursIn } from '@fairgarden/procedure/lib/handbook/checklist'
+import { dayOf } from '@fairgarden/procedure/lib/handbook/dates'
 import { asTheyAre } from '@fairgarden/procedure/lib/kept'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { pagesIn, pagingOf } from '@fairgarden/procedure/lib/paging'
@@ -25,14 +26,13 @@ const LATEST = 5
 
 /** Every draft underway, and the way to start one. */
 export default async function DraftsPage({ params, searchParams }: PageProps & { searchParams: Promise<{ page?: string }> }) {
-  const { site, place, standing } = await readerOf(params, '/drafts')
-  const underwayCount = await draftCount(site.tenant)
+  const { site, place, standing } = await readerOf({ params, searchParams }, '/drafts')
+  const [underwayCount, { adoption, handbook: now }] = await Promise.all([draftCount(site.tenant), inForce(site.tenant)])
   const paging = pagingOf(await searchParams, A_PAGE, underwayCount)
-  const [underway, finished, finishedCount, { adoption, handbook: now }] = await Promise.all([
-    draftsOf(site.tenant, undefined, paging),
+  const [underway, finished, finishedCount] = await Promise.all([
+    draftsOf(site.tenant, undefined, { ...paging, today: dayOf(now.organization, new Date()) }),
     draftsOf(site.tenant, OVER, { limit: LATEST }),
     draftCount(site.tenant, OVER),
-    inForce(site.tenant),
   ])
   const handbook = await asTheyAre(site, now)
   const { names, known } = await saidOf(site.tenant, handbook, [...underway, ...finished])

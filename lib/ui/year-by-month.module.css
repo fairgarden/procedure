@@ -1,0 +1,52 @@
+.year {
+  container-type: inline-size;
+  margin: 0;
+}
+
+.month {
+  display: grid;
+  gap: var(--size-px-2) var(--size-px-4);
+  padding-block: var(--size-px-3);
+  border-block-start: var(--border-size-1) solid var(--role-hairline);
+  break-inside: avoid;
+}
+
+.month > dt {
+  font-weight: var(--font-weight-6);
+}
+
+.month > dd {
+  margin: 0;
+}
+
+.month p {
+  margin: 0;
+}
+
+.things,
+.brings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* What one thing brings, where that is more than itself, is a little further in than it. */
+.brings {
+  margin-block-start: var(--size-px-2);
+  padding-inline-start: var(--size-px-4);
+  border-inline-start: var(--border-size-1) solid var(--role-hairline);
+}
+
+.month .about {
+  color: var(--role-muted);
+}
+
+/* The month beside what comes round in it, once there is room for both. */
+@container (width >= 480px) {
+  .month {
+    grid-template-columns: 8rem minmax(0, 1fr);
+  }
+}

@@ -8,6 +8,7 @@ import type { Outcome } from './left-to.ts'
 import { saysHowDuesArePaid } from './dues-ways.ts'
 import { colorsOf } from './name-tags.ts'
 import { agreementNamed, agreementsIn, answeredByProcedure, packageOfStandard, standardNamed, standardPackage, standardsIn } from './standards.ts'
+import { businessOf, type Business } from './the-year.ts'
 import { itemText, letterFor, policyText, reasonFor, situationInEnglish, type EnglishOptions } from './english.ts'
 import {
   COMPARISONS,
@@ -656,7 +657,7 @@ const holds = (set: string, id: string, condition: Condition): string[][] | null
 
 /** What a policy's package calls its own rules, and Rego its own words: no other policy can be imported under one of these. */
 const TAKEN = new Set([
-  ...['decision', 'allow', 'reasons', 'missing', 'facts', 'told', 'met', 'waived', 'terms', 'hundredths', 'told_fact', 'fact_pairs', 'failing', 'reason_words', 'responsibilities'],
+  ...['decision', 'allow', 'reasons', 'missing', 'facts', 'told', 'met', 'waived', 'terms', 'hundredths', 'told_fact', 'fact_pairs', 'failing', 'reason_words', 'responsibilities', 'agenda'],
   ...['outcome', 'label', 'authority', 'authorities', 'labels', 'first_fit', 'fits', 'statement', 'told_yes_no', 'any_of', 'each_of'],
   ...['input', 'data', 'rego', 'future', 'import', 'package', 'default', 'else', 'every', 'some', 'contains', 'if', 'in', 'not', 'with', 'as', 'true', 'false', 'null'],
 ])
@@ -689,6 +690,8 @@ export interface RegoOptions extends EnglishOptions {
   clauses?: ReadonlyMap<Id, Record<string, string[]>>
   /** Whose the task each policy makes somebody's is, by its id: kept in its package, for procedure's own policies to put together. */
   responsibilities?: ReadonlyMap<Id, Record<Id, Record<string, string>>>
+  /** What each policy puts before a meeting by itself, by its id: kept in its package in the same way. See `the-year.ts`. */
+  agendas?: ReadonlyMap<Id, readonly Business[]>
   /** Who a bundle of several organizations' documents asks these as, where it is one: their first tenant (see `Organization.tenants`). */
   tenant?: string
 }
@@ -1080,6 +1083,9 @@ export const policyToRego = (policy: Policy, options: RegoOptions): string => {
   // Whose the task it makes somebody's is, for procedure's own policies to put together with the rest.
   const responsible = options.responsibilities?.get(policy.id)
   if (responsible) blocks.push(dataRule('responsibilities', responsible, ['Whose the task it makes somebody’s is: see org.fairgarden.authorities.policies.responsibilities.']))
+  // And what it puts before a meeting by itself.
+  const agenda = options.agendas?.get(policy.id)
+  if (agenda) blocks.push(dataRule('agenda', { title: policy.title || policy.id, lines: agenda }, ['What it puts before a meeting by itself: see org.fairgarden.meetings.policies["recurring-business"].']))
   // Words are as long as they are: a form that asks much, and says much on the way. A rule that long is another matter.
   return policy.kind === 'statement' ? longAsItIs(render(blocks)) : render(blocks)
 }
@@ -1419,7 +1425,7 @@ export const handbookToRego = (handbook: Handbook, { inLayers = false }: { inLay
   const given = regoOptions({ organization: handbook.organization, policies, pnp: handbook.pnp })
   // Built in layers, whose something is is procedure's own policies' to answer, from what each layer keeps: never a policy's here.
   const standards = inLayers ? new Map([...(given.standards ?? [])].filter(([, standard]) => !answeredByProcedure(standard))) : given.standards
-  const options = { ...given, standards, own: handbook.policies, responsibilities }
+  const options = { ...given, standards, own: handbook.policies, responsibilities, agendas: businessOf(handbook) }
   for (const key of Object.keys(policies).sort()) {
     const policy = policies[key]
     if (policy.id !== key) throw new PolicyError(key, `It is kept as ${JSON.stringify(key)} but called ${JSON.stringify(String(policy.id))}.`)

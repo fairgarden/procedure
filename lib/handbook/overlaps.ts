@@ -72,7 +72,7 @@ const noted = (handbook: Handbook, a: Id, b: Id) => (handbook.inconsistencies ??
  * its compiled policies. Only where both name the role that decides: said so,
  * or read from the words as a step's are ("the Treasurer", "the members").
  */
-export const disagreementsIn = (handbook: Handbook, evaluator: Evaluator): Disagreement[] => {
+export const disagreementsIn = (handbook: Handbook, evaluator: Pick<Evaluator, 'evaluate'>): Disagreement[] => {
   const filled = standardsIn(handbook)
   const found: Disagreement[] = []
   for (const { broad, as, narrow, where } of OVERLAPS) {

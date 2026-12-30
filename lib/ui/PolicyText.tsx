@@ -3,11 +3,12 @@ import { notesInEnglish, policyInEnglish, type ConditionInEnglish } from '@fairg
 import type { Policy } from '@fairgarden/procedure/lib/handbook/model'
 import { withLines } from '@fairgarden/procedure/lib/handbook/line-ends'
 import styles from './policy-text.module.css'
+import { wholeTimes } from './whole-times'
 
 /** Words with a blank line between paragraphs, as paragraphs; and a list, as a list. */
 export function Prose({ children }: { children: string | undefined }) {
   if (!children) return null
-  return withLines(children).split(/\n\s*\n/).map((paragraph, index) => {
+  return wholeTimes(withLines(children)).split(/\n\s*\n/).map((paragraph, index) => {
     const { lead, items } = listIn(paragraph)
     return (
       <Fragment key={index}>
@@ -60,7 +61,7 @@ function Condition({ condition }: { condition: ConditionInEnglish }) {
  * `english.ts`'s to agree with rather than a translation's.
  */
 export function PolicyText({ policy, currency }: { policy: Policy; currency: string }) {
-  const said = policyInEnglish(policy, { currency })
+  const said = wholeTimes(policyInEnglish(policy, { currency }))
   let body: ReactNode
   if (said.kind === 'statement') body = <Prose>{said.text}</Prose>
   else if (said.items.length === 0) body = <p>{said.lead}</p>

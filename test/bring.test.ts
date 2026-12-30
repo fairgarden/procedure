@@ -8,6 +8,7 @@ import { emptyHandbook, type Handbook, type PermissionPolicy } from '../lib/hand
 import { addChapter } from '../lib/forms/outline.ts'
 import type { Site } from '../lib/site.ts'
 import { useDatabase } from './helpers/database.ts'
+import { meetingsOf } from './helpers/meetings'
 import { justNow } from './helpers/signing-in'
 
 /** A site with documents in its repository, opened after each deployment: against a real Postgres, the real compiler, and storage. */
@@ -288,5 +289,46 @@ describe('the documents a deployment brings', () => {
     const mine = structuredClone(handbook)
     copyTheirs(mine, itemIn(asked, 'who-has-keys')!, organizations[0].handbook)
     expect(mine.policies['having-a-key']).toMatchObject({ title: 'Having a key', covers: 'who-has-keys' })
+  })
+})
+
+describe('what a meeting decided for a later day, and the documents said already', () => {
+  const tenant = 'decided.example'
+  const { ask, minutes, there } = meetingsOf(tenant)
+  const quiet = (value: number) => (handbook: Handbook) => {
+    handbook.policies['quiet-hours'] = { id: 'quiet-hours', title: 'Quiet hours', topic: 'spaces', kind: 'statement', text: 'It is quiet for {hours} each night.', terms: [{ id: 'hours', type: 'number', label: 'For how long', value, unit: 'hours' }] }
+    const chapter = handbook.pnp.chapters.find(({ policies }) => policies.includes('quiet-hours')) ?? addChapter(handbook, 'House rules')
+    if (!chapter.policies.includes('quiet-hours')) chapter.policies.push('quiet-hours')
+  }
+
+  it('has no draft here where the repository has it by now, and says where it is changed', async () => {
+    const on = await deploy(garden())
+    there({ storage: false })
+    await on.repository.bringRepository(tenant)
+    await adoptHere(on, tenant, quiet(8))
+    const spec = {
+      uid: 'winter',
+      revision: 1,
+      body: 'membership',
+      heldOn: '2026-12-01',
+      motion: { title: 'Quiet for 8 in winter', text: 'That it be quiet for 8 hours each night in winter.' },
+      minutes,
+      vote: { method: 'counted', adopted: true, present: 12, entitled: 20, inFavor: 9, against: 2, abstained: 1 },
+      applies: { kind: 'setting', setting: 'quiet-hours/hours', value: 8 },
+      effectiveOn: '2099-03-01',
+    }
+    const told = await ask('decisions', { apiVersion: 'procedure.fairgarden.org/v1alpha1', kind: 'Decision', spec })
+    expect(told.body.status).toMatchObject({ state: 'waiting', missing: ['The documents say this already. It is looked at again on March 1, 2099.'] })
+
+    const theirs = garden()
+    quiet(12)(theirs)
+    const next = await deploy(theirs)
+    await next.repository.bringRepository(tenant)
+    const { handbook } = await next.documents.inForce(tenant)
+    expect(handbook.policies['quiet-hours']).toMatchObject({ terms: [{ value: 12 }] })
+    expect((await next.drafts.draftsOf(tenant)).filter(({ title }) => title === spec.motion.title)).toEqual([])
+    const { status } = (await ask('decisions/winter')).body
+    expect(status).toMatchObject({ state: 'waiting', missing: ['It is kept in the organization’s repository, and is changed there.'] })
+    expect(status).not.toHaveProperty('draft')
   })
 })

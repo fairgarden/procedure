@@ -2,7 +2,7 @@ import { authorityIn } from './authority.ts'
 import { calling, MEMBERS, votersOf } from './calling.ts'
 import type { Authority, ChoicePolicy, Handbook, Id } from './model.ts'
 import { holderOf } from './inherit.ts'
-import { CORRECTIONS, LIST_READERS, LOCKS } from './known-answers.ts'
+import { CORRECTIONS, LIST_READERS, LOCKS, PLACE_BOOKERS } from './known-answers.ts'
 import { standardsIn } from './standards.ts'
 
 /**
@@ -36,6 +36,9 @@ interface LeftTo {
 const LEFT_TO: ReadonlyMap<string, LeftTo> = new Map([
   ['membership.fairgarden.org/policies/list-readers', { known: LIST_READERS, who: true, everybody: true }],
   ['membership.fairgarden.org/policies/dues-keepers', { known: {}, who: true }],
+  ['meetings.fairgarden.org/policies/agenda-keepers', { known: {}, who: true }],
+  ['meetings.fairgarden.org/policies/place-bookers', { known: PLACE_BOOKERS, who: true }],
+  ['accounts.fairgarden.org/policies/position-keepers', { known: {}, who: true }],
   ['accounts.fairgarden.org/policies/checkers', { known: {}, who: true }],
   ['accounts.fairgarden.org/policies/corrections', { known: CORRECTIONS, who: true, theirs: true }],
   ['accounts.fairgarden.org/policies/locks', { known: LOCKS, who: false }],
@@ -139,6 +142,9 @@ export const whoeverIn = (handbook: Named, words: string, { everybody = false }:
   return { roles: unknown.length > 0 ? [] : [...new Set(names.flatMap(({ role }) => role ?? []))], unknown }
 }
 
+/** Whether an answer of the policy that fills a standard is one the rules know by its id. */
+export const isKnown = (standard: string, outcome: Id): boolean => Object.hasOwn(LEFT_TO.get(standard)?.known ?? {}, outcome)
+
 /** Whether an answer still says what its id stands for, in the group's own word for whoever belongs: which can be the same for one of them as for many, as "staff" is. */
 const saysStill = ({ organization }: Named, label: string, words: readonly string[]): boolean => {
   const same = (text: string) => text.toLowerCase().replace(/\bmembers?\b/g, 'members')
@@ -183,10 +189,10 @@ const [CHECKERS, LOCKED] = ['accounts.fairgarden.org/policies/checkers', 'accoun
 export interface LetIn {
   /** The answer, in its own words. */
   answer: string
-  who: readonly Authority[] | 'everybody' | 'in-full' | 'nobody'
+  who: readonly Authority[] | 'everybody' | 'in-full' | 'nobody' | 'its-head'
 }
 
-const COMES_TO: Readonly<Record<Id, LetIn['who']>> = { 'every-member': 'everybody', 'members-in-full': 'in-full', themselves: 'nobody' }
+const COMES_TO: Readonly<Record<Id, LetIn['who']>> = { 'every-member': 'everybody', 'members-in-full': 'in-full', themselves: 'nobody', 'its-head': 'its-head' }
 
 /**
  * Whom the apps let do what a policy says, for each of its answers, for

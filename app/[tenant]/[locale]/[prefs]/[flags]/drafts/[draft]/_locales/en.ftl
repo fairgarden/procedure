@@ -130,6 +130,7 @@ so-far-untitled = Without a title yet
 by-hand = Write by hand
 by-hand-note = A procedure step by step, the bylaws word for word, positions and committees, and chapters.
 checklist-all = The whole checklist
+checklist-see = See the Checklist
 checklist-all-note = Every milestone, and what each thing on it asks.
 for-this-draft = For “{ $title }”
 asked-before = This was written from a few questions.
@@ -290,6 +291,10 @@ row-in-force = This site has been updated with it
 # Before what is not in the way, each a link.
 worth-a-look = Worth a look:
 also-behind = Something has been adopted since
+also-since = Something was decided since about the same thing
+also-since-in-force = Something about the same thing is in force from a later day
+also-two-votes = Two votes of one day are written down: say which one counts
+also-two-votes-officer = Two votes of one day are written down, and an officer has to say which one counts
 # Under those lines, over the button that does it.
 next-fix-first = { $count ->
     [one] Put It Right
@@ -301,12 +306,17 @@ next-see-checks = See What Does Not Pass
 # Where somebody asked for changes, to whoever is writing it.
 next-answer = Read what was asked for, change it, and send it again.
 next-answer-go = See What Was Said
+# Where what a meeting decided goes against something in force, to whoever can change the draft.
+next-agree = Change the one or the other, so that they agree. Or it is decided once more, by whoever the policy leaves it to.
+next-agree-go = See What It Goes Against
 next-review = Read what it changes, and say what you think at the end of that.
 next-review-go = Give Your Review
 next-vote = Once the meeting has been held, write down how the vote went.
 next-vote-go = Write Down the Vote
 # Where the vote that was written down did not get enough votes for it.
 next-vote-again = The vote that was written down is not enough to adopt it. If it is voted on again, write down how that went.
+next-settle-votes = Say which of them counts. Until then neither does.
+next-settle-votes-go = See Both Votes
 next-vote-again-go = Write Down Another Vote
 # The same, before the button that takes it out of review: to an officer who also works on it, after the lines above.
 next-vote-again-change = Or change it first, and send it for review again.
@@ -325,9 +335,12 @@ waits-approval = There is nothing for you to do now. It waits for { $group }.
 waits-vacant = It waits for somebody to be on { $group }.
 waits-meeting = There is nothing for you to do now. It waits for the meeting, and for an officer to write down how the vote went.
 # The same.
-waits-vote-over = There is nothing for you to do now. It was not voted down, but that vote does not count, for the reason above. It waits to be voted on again, and for an officer to write down how that went.
+waits-settle-votes = There is nothing for you to do now. Two votes of one day are written down, and it waits for an officer to say which of them counts.
+waits-vote-over = There is nothing for you to do now. It was not voted down, but that vote does not count, for the reason above. It waits to be voted on again.
 # Where too few were for it in the vote that was written down. { $name } is who started it.
 waits-vote-again = There is nothing for you to do now. The vote that was held is not enough to adopt it. It waits for another vote, or for { $name }, or whoever is working on it, to change it.
+waits-settled = There is nothing for you to do now. It waits until what was decided agrees with what is in force.
+waits-corrected = There is nothing for you to do now. It waits for a meeting to approve the correction, for the reason above.
 waits-notice = There is nothing for you to do now. Everyone who votes has it in front of them until { DATETIME($date, dateStyle: "long") }.
 waits-consent = There is nothing for you to do now. It waits for { $by } to agree to it in writing.
 waits-day = There is nothing for you to do now. An officer can adopt it from { DATETIME($date, dateStyle: "long", timeZone: "UTC") }.
@@ -336,6 +349,13 @@ waits-writer = There is nothing for you to do now. It waits for { $name }, or wh
 waits-checks = There is nothing for you to do now. It waits for the checks to be run again.
 waits-nothing = There is nothing for you to do now.
 need-vote-count = { $inFavor } for, { $against } against, { $abstained } abstained.
+# The same, where the votes were not counted, as with a show of hands. { $present } is how many who could vote were there.
+need-vote-announced = The chair announced that it carried, with { $present } there. Nobody counted the votes.
+# The same, where the chair asked whether anybody objects. { $entitled } is how many could have voted.
+need-vote-consent = Nobody objected, and { $present } of { $entitled } { $present ->
+    [one] was there.
+   *[other] were there.
+  }
 # Over how the members voted, further down.
 the-vote = The vote
 # In review, before the button that takes in what was adopted since.
@@ -425,7 +445,17 @@ need-approvals = { $needed ->
    *[other] { $needed } approvals from { $group }
   }
 need-approvals-given = { $given } of { $needed }
+# Where that approval is still to come. { $voters } is whose agenda it is: “members’”.
+need-approvals-before = { $group } approves it before it goes on the { $voters } agenda.
 need-alone = There is nobody else to ask yet, so its author's counts.
+# Why somebody is asked for something that a meeting has decided already. { $what } is the chapters it is in: “Money”.
+need-approvals-why = { $count ->
+        [one] { $what } is looked after by { $group },
+       *[other] { $what } are looked after by { $group },
+    } so { $needed ->
+        [one] one of them approves it too.
+       *[other] { $needed } of them approve it too.
+    }
 # Where a committee took another name, and nobody has been put on it by that one. { $group } is "the Records Committee".
 need-vacant = Nobody is on { $group } by that name yet. Once somebody is, they can approve this.
 need-notice = { $days ->
@@ -440,6 +470,10 @@ need-effective-on = An officer can adopt it from { DATETIME($date, dateStyle: "l
 need-vote = A vote at a meeting, since it changes the bylaws
 need-vote-none = Not written down yet
 need-vote-lost = It did not get enough votes.
+# Where the app a meeting was held in told of a vote, and somebody wrote down one of the same day by hand.
+need-vote-unsettled = Two votes of one day are written down, and an officer has to say which of them counts.
+# Where nobody counted, and their rules ask for two thirds of the votes, say.
+need-vote-uncounted = Your rules ask for a share of the votes, or for so many of them, and only a count shows that.
 need-vote-inquorate = Too few took part.
 need-vote-early = It was held before everyone had their notice.
 # What everyone who votes adopted, such as a budget, or is to adopt.
@@ -452,6 +486,18 @@ need-members-also = That also asks something the count does not show, for whoeve
 need-consent = { $by } agrees to it, in writing
 need-consent-on = On { DATETIME($date, dateStyle: "long", timeZone: "UTC") }
 need-consent-none = Written down with the vote, once it has
+# In the way of a draft: what a meeting decided, and it carries out, says something else than a policy in force.
+need-settled = What was decided agrees with what is in force
+# Each that it does not agree with. { $says } is a sentence that says how.
+need-settled-by = It goes against “{ $policy }”. { $says }
+need-corrected = The correction was approved with the minutes
+need-corrected-on = On { DATETIME($date, dateStyle: "long", timeZone: "UTC") }.
+need-corrected-lost = It did not get as many votes as the change itself took.
+# The same where nobody objected, after how many were there.
+need-corrected-few = That is not as much as the change itself took.
+need-corrected-otherwise = This draft isn’t what was approved with the minutes.
+# { $what } is one name, or several: Dues, and The open hours.
+need-corrected-beyond = It changes more than what was decided: { $what }. That takes a decision of its own.
 need-objections = { $names } asked for changes
 your-review = Your review
 review-only-comment = Anyone can say what they think. Whose approval it takes is in the overview.
@@ -466,6 +512,12 @@ said = What people said
 did-approve = approved it
 did-changes = asked for changes
 did-comment = commented
+# { $date } is the day of the meeting, and how many voted each way is under it, with a link to the minutes. Before it is an officer's name, or that of the app the meeting was held in.
+did-vote = wrote down the vote at the meeting on { DATETIME($date, dateStyle: "long", timeZone: "UTC") }
+# The same, once it told that there was no vote after all. Under it is a link to the minutes.
+did-take-back = took back the vote at the meeting on { DATETIME($date, dateStyle: "long", timeZone: "UTC") }
+# Of one that an officer had written down by hand, once somebody said that it was the same vote as the one that was told.
+did-take-out = took out the vote written down by hand for the meeting on { DATETIME($date, dateStyle: "long", timeZone: "UTC") }, which was told as well
 did-approve-earlier = approved an earlier version
 did-changes-earlier = asked for changes to an earlier version
 did-comment-earlier = commented on an earlier version
@@ -473,6 +525,12 @@ did-comment-earlier = commented on an earlier version
 did-comment-on = commented on { $part }
 said-when = { DATETIME($date, dateStyle: "medium", timeStyle: "short") }
 record-vote = Write down how the vote went
+# The same, where the app the last meeting was held in has told how that went already; and under it.
+record-later-vote = Write down a later vote
+record-later-vote-note = If there was another vote on this after that one, at a meeting held without the app, write down how that went. If something about the vote above is wrong, put it right in the app.
+# The same, over a draft that committees approve, which takes no vote; and under it. { $voters } is what they are called: “members”.
+record-other-vote = The { $voters } voted on it
+record-other-vote-note = This takes no vote. But what the { $voters } adopt at a meeting takes no committee’s approval, so if they voted on it, write down how that went.
 vote-date = The meeting was on
 vote-for = For
 vote-against = Against
@@ -481,8 +539,122 @@ vote-entitled = Entitled to vote
 # Under how many voted each way.
 vote-turnout = { $voted } of the { $entitled } entitled to vote took part
 vote-minutes = Where the minutes are
+# How they voted on the draft at a meeting: what was moved, over all the rest of it.
+vote-motion = That this draft be adopted
+# What came of it. Passed: enough were for it, enough were there, and everybody had notice.
+vote-passed = Passed
+vote-lost = Did not pass
+# It was not voted down, but too few were there, or it was too soon, or it is not for them to adopt. The lines at the top of the page say which.
+vote-not-counted = Does not count
+# Under how a vote went that nobody had to hold, after why it adopts nothing.
+vote-in-vain = So it takes the approvals above, as it would without that vote.
+# Over two votes of one day, of which only one can count.
+vote-two = Two votes of { DATETIME($date, month: "long", day: "numeric", timeZone: "UTC") } are written down
+# Each before how it went. { $app } is the app that the meeting was held in, “Meetings”.
+vote-two-told = { $app } told of one:
+vote-two-by-hand = { $name } wrote down the other by hand:
+vote-two-about = They can be one vote that is written down twice, or a second one after the first.
+vote-two-say = If it was one vote, the one that was told counts, and the other is taken out. Neither counts until you have said.
+vote-two-officer = Neither counts until an officer has said which it was.
+# The day that was written down is still to come.
+vote-ahead = Still to come
+# The draft is in force.
+vote-adopted = Adopted
+# Where an app told how a vote went, and later that there was none after all. { $app } is that app, “Meetings”.
+vote-taken-back = The vote of { DATETIME($date, month: "long", day: "numeric", timeZone: "UTC") } was taken back in { $app }.
+# The same over what there is now, and a link to the minutes of that day.
+vote-taken-back-title = The vote of { DATETIME($date, month: "long", day: "numeric", timeZone: "UTC") } was taken back in { $app }
+vote-taken-back-none = There is no vote on it now.
+vote-taken-back-instead = The vote on it now is the one of { DATETIME($date, month: "long", day: "numeric", timeZone: "UTC") }.
+vote-taken-back-minutes = Read the Minutes of { DATETIME($date, month: "long", day: "numeric", timeZone: "UTC") }
+# In the form for how a vote went, under the day of the meeting. Before the second one is which vote was taken back.
+vote-another = Another vote on the same day?
+# Before that, where the app told of a vote that day.
+vote-told-that-day = { $app } told of a vote of { DATETIME($date, month: "long", day: "numeric", timeZone: "UTC") }.
+vote-another-about = To write down a vote of the same day, say that it is another one.
+vote-another-yes = It is another vote
+# Before the day of the meeting.
+vote-held = Voted on
+vote-held-on = { DATETIME($date, dateStyle: "long", timeZone: "UTC") }
+# Before an officer’s name, or that of the app the meeting was held in.
+vote-written-by = Written down by
+vote-minutes-at = Minutes
+# On a draft that carries out what a meeting decided, over the motion as it was adopted.
+what-was-decided = What was decided
+# Where there is more of it than fits over a draft: folded away.
+decided-words = The motion, word for word
+# Before the body whose meeting it was: “The members”.
+decided-by = Decided by
+decided-moved-by = Moved by
+# Over the day it takes effect, where they decided one.
+decided-from = Takes effect
+# How it was voted on, before the count, or that nobody counted.
+way-consent = By unanimous consent.
+way-voice = By voice.
+way-hands = By a show of hands.
+way-standing = By standing.
+way-counted = By a counted vote.
+way-roll-call = By roll call.
+way-ballot = By ballot.
+# What the draft has to do with it. A link to the policy comes after the first.
+decided-setting = This draft puts what they decided in:
+decided-draft = This draft carries it out. Read whether it says what was decided.
+decided-to-write = Nobody has written it yet. This draft is the place for it.
+decided-write-about = You can begin with the words of the motion, and make a rule of them that people can go by from now on.
+decided-chapter = Which chapter does it belong in?
+decided-chapter-note = Whoever looks after that chapter looks after the policy, and approves it.
+# In the list of chapters, until one is picked.
+decided-chapter-pick = Choose a chapter
+decided-new-chapter = A new chapter
+decided-write = Write It as a Policy
+decided-draft-words = They voted on the words that this draft had at the meeting.
+decided-corrects = This draft puts right what is in force, with the minutes of that meeting.
+# Under it, where the draft has more in it than that.
+decided-besides = This draft has all of what was decided, and changes more besides. That takes what any change takes.
+# Where the draft says something else, over both beside each other. The second is of a draft that puts minutes right.
+decided-otherwise = This draft says something else than what was decided
+decided-otherwise-about = Whoever can change this by themselves can adopt it as it is. It is their own change then, and not what the meeting decided.
+decided-otherwise-approved = This draft isn’t what was approved with the minutes
+decided-otherwise-approved-about = It has to say all of what was approved, and nothing else, before anybody can adopt it.
+# Under any of these, where the two are one text with what differs marked. The second is of a draft that was over since somebody chose what is in force.
+decided-marks = What was decided is crossed out, and what this draft says instead is underlined.
+decided-marks-kept = What was decided is crossed out, and what is in force is underlined.
+# Over what later meetings decided that changes what the draft changes.
+since-title = Decided since about the same thing
+since-about = { $count ->
+    [one] It was decided at a later meeting than what is in this draft. The minutes, or the chair, can say whether it takes the place of this, or each holds in its turn.
+   *[other] These were decided at later meetings than what is in this draft. The minutes, or the chair, can say whether one takes the place of this, or each holds in its turn.
+}
+# The same over what is in force from a later day than this was to be, though it was decided before it.
+since-in-force-title = In force about the same thing, from a later day
+since-in-force-about = { $count ->
+    [one] It was decided at an earlier meeting than what is in this draft, for a later day, and is in force. The chair can say which of the two counts.
+   *[other] These were decided at earlier meetings than what is in this draft, for later days, and are in force. The chair can say which count.
+}
+# Beside the button that adopts it, before a link to the minutes. { $title } is what the later decision goes by.
+since-in-force = In force about the same thing, from { DATETIME($from, dateStyle: "long", timeZone: "UTC") }: “{ $title }”, decided on { DATETIME($date, dateStyle: "long", timeZone: "UTC") }.
+since-on = Decided since about the same thing, on { DATETIME($date, dateStyle: "long", timeZone: "UTC") }: “{ $title }”.
+# Where the meeting voted on words that the draft has had in none of its versions.
+decided-otherwise-words = The meeting voted on other words than this draft has had in any version that is kept.
+# The same of one that is in force.
+decided-adopted-otherwise = Something else was adopted than what was decided
+decided-adopted-otherwise-about = Whoever can change this by themselves did. It is in force, and it is their own change, not what the meeting decided.
+put-back = Put Back What Was Decided
+put-back-ask = Put back what was decided?
+put-back-about = What this draft says instead is gone from it then. You can read it over before you send it.
+put-back-leave = Leave It
+next-put-back = Put that back, and send it again.
+# Over the day of the meeting that put the minutes right.
+decided-corrected = Corrected
+# Who works on a draft that a service of the site began, where no group was given it.
+an-officer = an officer
+# Before that the chair announced it, where nobody counted.
+vote-how = How it went
+read-minutes = Read the Minutes
 vote-agreed-on = The day { $by } agreed to it, in writing
 vote-agreed-on-note = Left empty until it has.
+# The button under that day, where nothing else is asked with it.
+save-agreed = Save the Day
 save-vote = Save the Vote
 adopt = Adopt It
 # { $title } is the draft's.
@@ -492,6 +664,8 @@ adopt-about-repository = It goes to where this site is built from. It is in forc
 adopt-not-yet = Not Yet
 scope = Does it still say what was announced?
 scope-note = Everyone was told of this on { DATETIME($date, dateStyle: "long") }, and it has been changed since. If the change goes no further than what they were told, their notice still counts: dues that were to go up by $10 can go up by $5, and not by $20. Otherwise notice starts over with this version.
+# Where the bylaws have a change voted on as it was sent, so nobody can say that it stays within that.
+scope-as-sent = Everyone was sent this on { DATETIME($date, dateStyle: "long") }, and it has been changed since. Your bylaws have a change voted on in the words that were sent out, so its notice has started over with these.
 scope-see = See What Changed Since
 scope-within = It Stays Within What Was Announced
 scope-ruled = { $name } said that the changes stay within what was announced on { DATETIME($date, dateStyle: "long") }, so the notice still counts from then.
@@ -509,10 +683,25 @@ adopted-sign = Sign “{ $title }”
 adopted-see-agreement = See “{ $title }”
 adopted-see = See What It Changed
 closed-title = This draft was given up
+# Of a draft with nothing left in it, where somebody chose what is in force over all of it.
+closed-kept-title = What is in force stays as it is
+closed-kept = { $name } chose it over what this draft had in it, on { DATETIME($date, dateStyle: "long") }. Nothing is left for the draft to change.
+# The same of either, where that came to say it by another way.
+closed-said-title = What it says is in force already
+closed-said = Something else that was adopted says it. Nothing was left for this draft to change on { DATETIME($date, dateStyle: "long") }.
+# Under either of the two titles over this, of a draft that is still open: whoever can give it up, and whoever can't.
+over-said = Something else that was adopted says it. Nothing is left for the draft to change.
+over-give-up = There is nothing more to do with it, and you can give it up.
+over-others = There is nothing more to do with it. Whoever started it can give it up, or an officer.
+# In place of either, where what a meeting decided is for a later day, or something else is to come before it. { $title } is the other draft's.
+over-coming-on = What was decided is for { DATETIME($date, dateStyle: "long", timeZone: "UTC") }, so it is looked at again then.
+over-coming-after = “{ $title }” is on its way and changes the same thing, so this is looked at again once that is in force, or given up.
 changes-nothing = Nothing yet.
 # Over everything a draft in review changes, for whoever has gone on changing it since.
 changes-unsent = This is what was sent for review. What you have changed since is here once you send that too.
 after = In this draft
+# The same side of a draft that was over since somebody chose what is in force.
+kept-in-force = In force
 # The same side, where it is what the members were told of rather than what is in force.
 as-announced = As announced
 
@@ -910,6 +1099,10 @@ quorum-share = Of those entitled to vote
 unannounced = Can it be done without that notice?
 unannounced-yes = Yes, with the votes of more than
 unannounced-share = Of everyone entitled to vote
+at-meeting = Can the words of a change still be changed at the meeting?
+at-meeting-as-sent = No, it is voted on as it was sent
+at-meeting-within = Yes, as long as it goes no further than what was sent
+at-meeting-note = Dues that were to go up by $10 can then go up by $5 there, and not by $20. With neither picked, what the bylaws say in words counts, and where they say nothing, it is no.
 changes-consent = Another organization that has to agree as well
 changes-consent-note = Such as the one yours supports, or is a part of. Left empty, nobody else has to.
 
@@ -1079,6 +1272,32 @@ committee-head-retitle = Call It “{ $title }”
 committee-secretary = Does it have its own secretary?
 committee-secretary-note = A large committee can name one to keep its minutes, so its head only chairs.
 committee-secretary-none = No: its head keeps the minutes
+committee-joining = How does somebody join it?
+committee-joining-note = Who may be on a committee at all is a policy of its own.
+committee-joining-unsaid = The documents don't say
+committee-joining-open = By themselves: it is open
+committee-joining-head = They ask its head
+committee-joining-vote = The committee votes on it
+committee-meets = When does it meet?
+committee-meets-note = Whoever joins it comes to its meetings, and sees the day before they join.
+committee-meets-none = No regular day
+committee-meets-year = Does it meet all year?
+committee-meets-all-year = All year
+committee-meets-some-months = Only in some months
+# { $months } are ones that somebody picked by hand: “May, July, and October”.
+committee-meets-these-months = Only in { $months }
+committee-meets-first-month = From which month?
+committee-meets-last-month = To which month?
+committee-meets-week = In which week of the month?
+committee-meets-day = On which day of the week?
+committee-meets-starts = At what time does it start?
+committee-meets-lasts = How long is it planned for?
+# In place of a length, where nobody says one.
+committee-meets-open = As long as it takes
+# A length that is none of those to pick from, as somebody wrote it by hand.
+committee-meets-minutes = { $minutes } minutes
+# { $title } is what the documents call the policy on that meeting: “When the members meet”.
+committee-meets-clash = “{ $title }” says it is on { $when }: whoever is on the committee cannot be at both.
 new-committee = New committee
 new-committee-example = Membership Committee
 add-committee = Add a Committee
@@ -1165,7 +1384,14 @@ problem-votes-outside-meeting = It has people voting outside of a meeting, where
 draft-updates = What has been improved
 draft-updates-lede = Some of what this draft was written from would be written differently now. Use what is better, and keep what is not. Using one changes this draft, like any other change.
 draft-inconsistencies = Inconsistencies to resolve
+# Under “Found by comparing your policies”, and beside each of those.
+found-note = These don’t go together. Nothing is stopped by it. Change one side here, or note it, to resolve later.
+found-note-for-later = Note It for Later
 draft-inconsistencies-lede = Change the words so that they agree: each policy it is about is linked. Then mark it resolved, and it comes off the list.
+# Over each policy that what a meeting decided goes against, where a draft carries that out.
+decision-against = What was decided goes against “{ $policy }”
+decision-against-note = It can’t be put into force like this. Change the policy in this draft, if it is what should give way. If it is not, whoever it leaves this to has to decide it, or the meeting decides something else.
+decision-against-change = Change the Policy
 inconsistency-settle = Mark It Resolved
 inconsistency-reopen = It Is Not Resolved
 inconsistencies-settled-here = { $count ->
@@ -1235,6 +1461,13 @@ problem-set-in-unknown = It says it is set in { $what }, which is no section of 
 problem-set-by-unknown = It says { $what } sets what it leaves open, which is no policy or procedure here.
 problem-routine-twice = Another policy has a routine called { $what } too. Give one of them another name.
 problem-routine-without-procedure = Nothing says how “{ $what }” is done yet. Whoever it is left to can adopt a procedure that carries it out.
+problem-agenda-body-unknown = “{ $what }” comes before somebody who has no meetings here. Pick whose meeting it is for.
+problem-agenda-from-unknown = Whoever brings “{ $what }” to the meeting is nobody here. Pick somebody else, or leave it open.
+problem-agenda-to-unknown = “{ $what }” is work for a committee that isn’t here. Pick another, or leave it to whoever keeps the agenda.
+problem-agenda-line-twice = “{ $what }” goes by the same name as something else that comes up with it. Give it a name of its own.
+problem-agenda-without-month = Nothing says in which month “{ $what }” comes up. Say which, so it is on the agenda when its time comes.
+problem-agenda-month-not-its = “{ $what }” is in a month that what it comes round with is not in. Pick one that it is in.
+problem-policies-inconsistent = “{ $what }”: { $says }
 problem-carries-out-unknown = It says it carries out { $what }, which is no routine a policy here sets.
 problem-question-unplaced = Nobody would be asked “{ $what }”: the words of the form have no place for it.
 problem-question-without-options = “{ $what }” has nothing to pick from.
@@ -1351,3 +1584,60 @@ refer-to = To which one?
 refer-button = Refer It
 # After who has approved: { $committee } is the committee, or committees, by name.
 need-instead-of = In place of the { $committee }, which referred it.
+
+# What a button on a draft came to, in a word for each, wherever whoever pressed it is looking.
+done-check = The checks were run
+done-review = It was sent for review
+done-reopen = It is out of review
+done-close = The draft was given up
+done-catch-up = It has caught up
+done-put-back = What was decided is back in the draft
+done-approve = You approved it
+done-changes = You asked for changes
+done-comment = Your comment is there for everybody who works on it
+done-vote = The vote is written down
+done-agreed = The day is written down
+done-counts = It is written down which of the two counts
+done-within = It is written down that the notice still counts
+done-also = These go to the repository as well
+# The same, where it was not done. Under each is why, and what somebody typed stays where it was.
+not-done-check = The checks were not run
+not-done-review = It was not sent for review
+not-done-reopen = It was not taken out of review
+not-done-close = The draft was not given up
+not-done-adopt = It was not adopted
+not-done-catch-up = It has not caught up
+not-done-put-back = Nothing was put back
+not-done-approve = Your approval was not counted
+not-done-changes = You have not asked for changes
+not-done-comment = Your comment was not posted
+not-done-vote = The vote was not written down
+not-done-agreed = The day was not written down
+not-done-counts = Neither vote was chosen
+not-done-within = It was not written down that the notice still counts
+not-done-also = None of these were sent along
+# Instead of that, where somebody else has done the very same: nothing is amiss.
+already-close = The draft was given up already
+already-adopt = It was adopted already
+# Under that: what became of the draft while somebody had an older page of it open.
+since-changed = Somebody sent it again after you opened this page, with something changed.
+since-open = Somebody took it out of review after you opened this page.
+since-review = Somebody sent it for review after you opened this page.
+since-approved = Everyone it takes has agreed to it since you opened this page, and it is on its way.
+since-adopted = It was adopted after you opened this page.
+since-closed = Somebody gave it up after you opened this page.
+# After the first, where somebody approved it, or wrote down a vote on it, for what they had in front of them.
+since-read-it = Read what changed first, since that is what this is about.
+see-since = See What Changed
+# Before what somebody typed into a form that is gone from the page by now.
+what-you-wrote = This is what you wrote:
+vote-you-wrote = You wrote down the meeting on { DATETIME($date, dateStyle: "long", timeZone: "UTC") }: { $inFavor } for, { $against } against and { $abstained } abstained.
+# The two buttons under two votes of one day.
+counts-told = The One That Was Told Counts
+counts-by-hand = The One Written Down by Hand Counts
+# Of what changed in a draft since somebody opened a page of it.
+as-you-saw-it = As you saw it
+changed-since-you-saw = What changed since you opened it
+# On the page of a draft's settings, once there is nothing left to do there: before a button to the draft.
+settings-none = There is nothing left to do here with this draft.
+settings-to-draft = Go to the Draft

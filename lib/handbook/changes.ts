@@ -1,6 +1,6 @@
 import { canonical, changedFiles, filesOf, treeOf, type ChangeKind } from './files.ts'
 import { isAgreeing, isBinding } from './bindings.ts'
-import { headsSit, isElected } from './bodies.ts'
+import { hasBoard, headsSit, isElected } from './bodies.ts'
 import { doneToList } from './committee-list.ts'
 import { committeesWithin, goesBackOn, meansOtherwise } from './budget-changes.ts'
 import { holderOf } from './inherit.ts'
@@ -98,6 +98,9 @@ const saysOtherwise = (before: Handbook, after: Handbook): boolean => {
     return now !== undefined && now.at === at && !now.words.includes(words) && !words.includes(now.words)
   })
 }
+
+/** Whether the board adopts some chapter itself, so that a vote of the members is not all that a change to it takes. */
+export const boardAdopts = (handbook: Handbook): boolean => hasBoard(handbook.organization) && handbook.pnp.chapters.some(({ id, adoptedBy }) => adoptedBy === 'board' && !holderOf(handbook, { kind: 'chapters', id }))
 
 /** The section of the bylaws something is set in, where that is a passage of it. Anywhere else, as it is. */
 const sectionOf = (where: string): string => (where.startsWith('bylaws/') ? where.split('/').slice(0, 3).join('/') : where)

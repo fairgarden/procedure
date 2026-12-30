@@ -11,6 +11,7 @@ import { CommentOnPage } from '@fairgarden/procedure/app/[tenant]/[locale]/[pref
 import { trailOf } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/trail'
 import { changedInWords } from '@fairgarden/procedure/lib/ui/Changes'
 import { Page } from '@fairgarden/procedure/lib/ui/Page'
+import type { PageProps } from '@fairgarden/procedure/lib/viewer'
 import { leaveComment } from '../../../actions'
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -21,9 +22,9 @@ export async function generateMetadata(): Promise<Metadata> {
 const isAnswer = async () => (await headers()).get('content-type')?.startsWith('multipart/form-data') === true
 
 /** To comment on one line of what a draft changes, for somebody whose JavaScript does not open the form under it. Where it has gone since, or there is nothing they may say, it is what the draft changes that they are shown: unless they have just written something, which they are not to lose for it. */
-export default async function CommentPage({ params }: { params: Promise<DraftParams & { line: string[] }> }) {
+export default async function CommentPage({ params, searchParams }: PageProps<DraftParams & { line: string[] }>) {
   const address = (await params).line.map(decodeURIComponent)
-  const { draft, place, standing } = await draftOf(params, `/changes/${address.join('/')}`)
+  const { draft, place, standing } = await draftOf({ params, searchParams }, `/changes/${address.join('/')}`)
   const at = mayComment(standing, draft) ? lineAt(await partsOf(draft), address) : undefined
   if (!at && !(await isAnswer())) redirect(href(`/drafts/${draft.id}#changes`, place))
   const path = at?.part.path ?? `${address.slice(0, -1).join('/')}.json`

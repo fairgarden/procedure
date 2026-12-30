@@ -13,7 +13,7 @@ type Props = PrintProps<{ chapter: string }>
 
 const chapterAt = async ({ params, searchParams }: Props) => {
   const { chapter: id } = await params
-  const { handbook, standing, back } = await printedAt(params, searchParams, `chapters/${encodeURIComponent(id)}`)
+  const { handbook, standing, back } = await printedAt({ params, searchParams }, `chapters/${encodeURIComponent(id)}`)
   const index = handbook.pnp.chapters.findIndex((chapter) => chapter.id === id)
   if (index < 0) notFound()
   return { handbook, standing, back, chapter: handbook.pnp.chapters[index], number: index + 1 }

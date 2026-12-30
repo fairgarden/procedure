@@ -8,15 +8,16 @@ import { titledAs } from '@fairgarden/procedure/lib/page-title'
 import { procedureTrail } from '@fairgarden/procedure/lib/ui/crumbs'
 import { ProcedureSteps, ProcedureReference } from '@fairgarden/procedure/lib/ui/Documents'
 import { Page } from '@fairgarden/procedure/lib/ui/Page'
+import type { PageProps } from '@fairgarden/procedure/lib/viewer'
 
-type Props = { params: Promise<{ tenant: string; locale: string; parent: string; procedure: string }> }
+type Props = PageProps<{ parent: string; procedure: string }>
 
 export const generateMetadata = async ({ params }: Pick<Props, 'params'>): Promise<Metadata> => titledAs(params, 'procedures', (await params).procedure)
 
 /** One procedure of an organization that this one follows. */
-export default async function ParentProcedurePage({ params }: Props) {
+export default async function ParentProcedurePage({ params, searchParams }: Props) {
   const { procedure: id } = await params
-  const { parent, from } = await followedOf(params, `/procedures/${encodeURIComponent(id)}`)
+  const { parent, from } = await followedOf({ params, searchParams }, `/procedures/${encodeURIComponent(id)}`)
   const { handbook, name } = parent
   if (!Object.hasOwn(handbook.procedures, id)) notFound()
   return (

@@ -7,15 +7,15 @@ import { Folded } from '@fairgarden/procedure/lib/ui/Folds'
 import { Note, Section } from '@fairgarden/procedure/lib/ui/Page'
 import { Row, Rows } from '@fairgarden/procedure/lib/ui/Rows'
 
-/** The ones that come with FairGarden have a name here; another has the one its deployment gives it. */
+/** What a deployment knows something by, `eleventh-street`, as a name. For an organization nobody has on record by name, too, until it says its own. */
+const titleOf = (name: string) => name.replaceAll('-', ' ').replace(/\b\p{L}/gu, (letter) => letter.toUpperCase())
+
+/** The two that everybody has have a name here; another, as Meetings, has the one its deployment gives it. */
 const nameOf = (name: string) => {
   if (name === 'id') return <LocaleVersions.ServiceId />
   if (name === 'members') return <LocaleVersions.ServiceMembers />
-  return name
+  return titleOf(name)
 }
-
-/** An organization nobody has on record by name, and that has yet to say: from what the deployment knows it by, `eleventh-street`. */
-const titleOf = (name: string) => name.replaceAll('-', ' ').replace(/\b\p{L}/gu, (letter) => letter.toUpperCase())
 
 function Standing({ state, version, problem }: Delivered, next: number) {
   if (state === 'has') return <LocaleVersions.HasVersion number={next} />

@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Understanding what is in force, with whatever AI agent somebody uses: they take it there, and nothing here talks to one. */
 export default async function AskPage({ params, searchParams }: PageProps & { searchParams: Promise<{ policy?: string }> }) {
   const { policy: about } = await searchParams
-  const { site, place } = await readerOf(params, about ? `/ask?policy=${encodeURIComponent(about)}` : '/ask')
+  const { site, place } = await readerOf({ params, searchParams }, '/ask')
   const { adoption, handbook } = await inForce(site.tenant)
   const policy = about && Object.hasOwn(handbook.policies, about) ? handbook.policies[about] : undefined
   if (!adoption) {

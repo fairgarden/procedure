@@ -1,5 +1,6 @@
 package org.fairgarden.membership.policies["member-list_test"]
 
+import data.org.fairgarden.authorities.nearest_test
 import data.org.fairgarden.membership.policies["member-list"] as list
 import rego.v1
 
@@ -121,4 +122,21 @@ test_what_it_has_to_know_is_missing if {
 		with data.org.fairgarden.membership.policies["list-readers"] as in_full
 		with input as {"facts": {}}
 	answer == {"allow": false, "reasons": {}, "missing": ["on-probation", "roles"]}
+}
+
+# An organization that this one is a part of has a rule on it as well.
+test_each_of_several_may_where_another_organization_has_a_rule if {
+	several := {
+		"outcome": "every-member",
+		"label": "the secretary or the Membership Committee",
+		"any_of": ["position:secretary", "committee:membership-committee"],
+		"missing": [],
+	}
+	rule := {"decision": nearest_test.together(several)}
+	list.decision.allow with data.handbook as handbook
+		with data.org.fairgarden.membership.policies["list-readers"] as rule
+		with input as asking(["Membership Committee"], false)
+	not list.decision.allow with data.handbook as handbook
+		with data.org.fairgarden.membership.policies["list-readers"] as rule
+		with input as asking(["Greeter"], false)
 }

@@ -26,7 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function AppPage({ params, searchParams }: Props) {
   const { app: name } = await params
   const { back } = await searchParams
-  const { site, place, standing } = await readerOf(params, `/apps/${encodeURIComponent(name)}${typeof back === 'string' ? `?${new URLSearchParams({ back })}` : ''}`)
+  const { site, place, standing } = await readerOf({ params, searchParams }, `/apps/${encodeURIComponent(name)}`)
   const found = (await appsOf(site)).find((one) => one.name === name && one.writes.length > 0) ?? notFound()
   const [grants, looksAfter, { handbook }] = await Promise.all([grantsOf(site.tenant, standing.sub), whoLooksAfter(site.tenant, name), inForce(site.tenant)])
   const grant = grants.get(name)

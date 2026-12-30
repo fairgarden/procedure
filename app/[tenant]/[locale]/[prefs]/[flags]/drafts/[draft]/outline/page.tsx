@@ -7,14 +7,15 @@ import { onlyThere, isFixed } from '@fairgarden/procedure/lib/handbook/repositor
 import { trailOf } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/trail'
 import { OutlineEditor } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/OutlineEditor'
 import { Note, Page } from '@fairgarden/procedure/lib/ui/Page'
+import type { PageProps } from '@fairgarden/procedure/lib/viewer'
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: await LocaleDrafts.Outline.text() }
 }
 
 /** How the P&P is laid out, and which committee looks after each part. */
-export default async function OutlinePage({ params }: { params: Promise<DraftParams> }) {
-  const { place, draft, handbook } = await editorOf(params, '/outline')
+export default async function OutlinePage({ params, searchParams }: PageProps<DraftParams>) {
+  const { place, draft, handbook } = await editorOf({ params, searchParams }, '/outline')
   return (
     <Page trail={trailOf(draft)} title={<LocaleDrafts.Outline />} lede={<LocaleDrafts.OutlineLede />}>
       {handbook.pnp.chapters.some(({ id }) => onlyThere(handbook, { kind: 'chapters', id })) ? (

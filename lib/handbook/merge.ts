@@ -9,7 +9,12 @@ import type { Handbook } from './model.ts'
  * Merged by meaning rather than by line: a list of steps, or requirements, or
  * sections by each one's id, so two people adding a step each both get theirs.
  * What only makes sense whole — a condition, a share of the vote — is never
- * put together out of two, which would be a rule nobody wrote.
+ * put together out of two, which would be a rule nobody wrote. Nor is a rule
+ * that they went against each other in: its limits, its answers and the
+ * examples that show them hold with each other, and with nobody else's. A
+ * number in a policy that decides nothing is one thing by itself, whatever
+ * else either changed in that policy; and of a rule written from questions,
+ * `answered-together.ts` knows more.
  */
 
 export interface Conflict {
@@ -96,30 +101,79 @@ const merge3 = (
   return settle({ at, mine, theirs }) === 'mine' ? mine : theirs
 }
 
+/** What a policy says about itself, beside its rule: each is chosen by itself. */
+export const BESIDE_THE_RULE: ReadonlySet<string> = new Set(['title', 'purpose', 'notes', 'topic'])
+
+/** One choice: what `at` is about, and all that goes with it. */
+export interface Together<Of> {
+  at: string
+  /** It is the rule of a policy, all of it. */
+  inRule: boolean
+  conflicts: Of[]
+}
+
+/**
+ * The choices there are to make. A rule is taken from one side: its parts, and
+ * the examples that show what it comes to, are no use from both.
+ */
+export const settledTogether = <Of extends { at: string }>(conflicts: readonly Of[]): Together<Of>[] => {
+  const choices = new Map<string, Together<Of>>()
+  for (const conflict of conflicts) {
+    const [folder, file, part] = conflict.at.split('/')
+    const inRule = folder === 'policies' && part !== undefined && !BESIDE_THE_RULE.has(part)
+    const at = inRule ? `${folder}/${file}` : conflict.at
+    const choice = choices.get(at) ?? { at, inRule, conflicts: [] }
+    choice.conflicts.push(conflict)
+    choices.set(at, choice)
+  }
+  return [...choices.values()]
+}
+
+/** Whether all that they went against each other in is what some terms come to, of a policy that no rule or example goes by. */
+const areValues = (conflicts: readonly Conflict[], ...sides: unknown[]): boolean =>
+  sides.every((side) => isObject(side) && side.kind === 'statement') && conflicts.every(({ at }) => /^policies\/[^/]+\/terms\/[^/]+\/value$/.test(at))
+
+/** A policy with its rule as it is on one side, all of it, and what it says about itself as it was merged. */
+export const withRuleOf = (side: Record<string, unknown>, merged: Record<string, unknown>): Record<string, unknown> => {
+  const from = (policy: Record<string, unknown>, isBesideIt: boolean) => Object.entries(policy).filter(([key]) => BESIDE_THE_RULE.has(key) === isBesideIt)
+  return Object.fromEntries([...from(merged, true), ...from(side, false)])
+}
+
 /**
  * Merge two versions that started from `base`. `settled` says which side to
  * take where they conflict; those it says nothing of are in `conflicts`, and
- * are mine in the result until somebody does.
+ * are mine in the result until somebody does. A rule is settled by an answer
+ * about all of it, the same for each part, and is then that side's as a whole:
+ * what only one of them changed in it too. `rules` has those, by their files,
+ * and the side that each is of.
  */
 export const mergeHandbooks = (
   base: Handbook,
   mine: Handbook,
   theirs: Handbook,
   settled: Readonly<Record<string, Side>> = {}
-): { handbook: Handbook; conflicts: Conflict[] } => {
+): { handbook: Handbook; conflicts: Conflict[]; rules: Record<string, Side> } => {
   const conflicts: Conflict[] = []
-  const settle = (conflict: Conflict): Side => {
-    // What they were answered from, and what wrote them, is settled with the rules themselves.
-    if (isBeside(conflict.at)) return 'mine'
-    const side = Object.hasOwn(settled, conflict.at) ? settled[conflict.at] : undefined
-    if (!side) conflicts.push(conflict)
-    return side ?? 'mine'
-  }
+  const rules: Record<string, Side> = {}
   const [under, ours, others] = [base, mine, theirs].map(filesOf) as [Files, Files, Files]
   const files: Files = {}
+  const said = ({ at }: Conflict): Side | undefined => (Object.hasOwn(settled, at) ? settled[at] : undefined)
   for (const path of [...new Set([...Object.keys(ours), ...Object.keys(others)])].sort()) {
-    const content = merge3(under[path], ours[path], others[path], path, settle)
+    const found: Conflict[] = []
+    let content = merge3(under[path], ours[path], others[path], path, (conflict) => {
+      // What they were answered from, and what wrote them, is settled with the rules themselves.
+      if (isBeside(conflict.at)) return 'mine'
+      found.push(conflict)
+      return said(conflict) ?? 'mine'
+    })
+    for (const { inRule, conflicts: together } of settledTogether(found)) {
+      const side = together.every((conflict) => said(conflict) === said(together[0])) ? said(together[0]) : undefined
+      if (!side) conflicts.push(...together)
+      if (!inRule || areValues(together, ours[path], others[path])) continue
+      rules[path] = side ?? 'mine'
+      content = withRuleOf((side === 'theirs' ? others : ours)[path] as Record<string, unknown>, content as Record<string, unknown>)
+    }
     if (content !== ABSENT) files[path] = content
   }
-  return { handbook: handbookOf(files), conflicts }
+  return { handbook: handbookOf(files), conflicts, rules }
 }

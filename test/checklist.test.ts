@@ -2,9 +2,9 @@ import { describe, expect, test } from 'vitest'
 import { readLocal } from '../lib/forms/local.ts'
 import { withAsks } from '../lib/handbook/asks.ts'
 import { buildBasic, setUnneeded, usualAnswers } from '../lib/handbook/basics.ts'
-import { candidatesIn, checklistOf, copyTheirs, couldSettle, draftedItems, everyItemOf, isOpen, itemIn, retitled, settledIn, settleWith, standingOfItem, titleFor, writeItem, writtenFor, type Item } from '../lib/handbook/checklist.ts'
+import { candidatesIn, checklistOf, copyTheirs, couldSettle, draftedItems, everyItemOf, isOpen, itemIn, retitled, settledIn, settleWith, shownWith, standingOfItem, titleFor, writeItem, writtenFor, type Item } from '../lib/handbook/checklist.ts'
 import { follow } from '../lib/handbook/inherit.ts'
-import { emptyHandbook, Handbook, type PermissionPolicy } from '../lib/handbook/model.ts'
+import { emptyHandbook, Handbook, policiesIn, type PermissionPolicy } from '../lib/handbook/model.ts'
 import { setLeads } from '../lib/handbook/bodies.ts'
 import { addStarter } from '../lib/handbook/starters.ts'
 import { problemsIn } from '../lib/handbook/structure.ts'
@@ -136,6 +136,36 @@ describe('the checklist', () => {
     expect(handbook.policies['filling-an-office']).toMatchObject({ outcomes: [{ label: 'the vice president' }, { label: 'the Board of Directors' }] })
     setLeads(handbook, { leads: 'both', board: 'Board of Trustees' })
     expect(handbook.policies['filling-an-office']).toMatchObject({ outcomes: [{ label: 'the vice president' }, { label: 'the executive committee' }] })
+  })
+})
+
+describe('what an item reads back', () => {
+  test('is every rule that its usual answers write, here or with the item it is for', () => {
+    const shownBy = (handbook: Handbook, item: Item) => {
+      const written = writtenFor(handbook, item)
+      return [...written.sections.flatMap(({ section }) => policiesIn(section)), ...written.policies.map(({ policy }) => policy.id), ...shownWith(handbook, item, written)]
+    }
+    for (const { id, form } of everyItemOf(emptyHandbook('Maple Street Garden'))) {
+      if (!form) continue
+      const handbook = emptyHandbook('Maple Street Garden')
+      form.build(handbook, usualAnswers(form.questions))
+      const here = new Set(shownBy(handbook, itemIn(handbook, id)!))
+      const rest = Object.keys(handbook.policies).filter((policy) => !here.has(policy))
+      const elsewhere = new Set(rest.length > 0 ? everyItemOf(handbook).flatMap((item) => shownBy(handbook, item)) : [])
+      expect(rest.filter((policy) => !elsewhere.has(policy)), id).toEqual([])
+    }
+  })
+
+  test('is what no step turns on as well, and not what another item is for', () => {
+    const handbook = emptyHandbook('Maple Street Garden')
+    for (const id of ['opening-and-closing', 'holding-an-election']) {
+      const { form } = itemIn(handbook, id)!
+      form!.build(handbook, usualAnswers(form!.questions))
+    }
+    const shown = (id: string) => shownWith(handbook, itemIn(handbook, id)!, writtenFor(handbook, itemIn(handbook, id)!))
+    expect(shown('opening-and-closing')).toContain('the-open-hours')
+    expect(Object.keys(handbook.policies)).toContain('the-officers')
+    expect(shown('holding-an-election')).not.toContain('the-officers')
   })
 })
 
@@ -332,8 +362,13 @@ describe('what a title is about', () => {
     ["Robert's Rules", /rules of order|robert/i],
     ['overturning a vote', /changing a decision/i],
     ['board of directors', /board/i],
+    ['booking a room for a birthday', /^booking a room or a space$/i],
   ])('%s', (typed, expected) => {
     expect(first(typed)).toMatch(expected)
+  })
+
+  test('booking a place offers both what it can be about: a meeting of the group’s, and somebody’s own use of its space', () => {
+    expect(suggest('who books the place for our meetings', offered, 2).map(({ title }) => title).sort()).toEqual(['Booking a room or a space', 'Holding a meeting'])
   })
 
   test('nothing typed is what comes next, and nonsense is nothing', () => {

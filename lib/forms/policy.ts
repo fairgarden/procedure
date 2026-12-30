@@ -1,4 +1,4 @@
-import { placedIn } from '../handbook/english.ts'
+import { isPlaced, placedIn } from '../handbook/english.ts'
 import {
   COMPARISONS,
   factOfQuantity,
@@ -292,7 +292,7 @@ export const readPolicy = (before: Policy, fields: Fields, intent: Intent): Poli
   }
   // A value that no words say any more is not settled any more: a program is told what people read.
   const placed = new Set([...placedIn(before.kind === 'statement' ? text(fields.text) : undefined), ...placedIn(described.notes)])
-  const terms = before.terms?.filter(({ id }) => placed.has(id))
+  const terms = before.terms?.filter((term) => isPlaced(term, placed))
   const settled = terms?.length ? { terms } : {}
   if (before.kind === 'statement') return { ...described, ...settled, kind: 'statement', text: text(fields.text), ...(before.binds ? { binds: before.binds } : {}) }
 

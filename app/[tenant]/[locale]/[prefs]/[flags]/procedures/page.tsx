@@ -21,8 +21,8 @@ export async function generateMetadata(): Promise<Metadata> {
 const FEW = 12
 
 /** The policies and procedures in force. */
-export default async function PoliciesAndProceduresPage({ params }: PageProps) {
-  const { site } = await readerOf(params, '/procedures')
+export default async function PoliciesAndProceduresPage({ params, searchParams }: PageProps) {
+  const { site } = await readerOf({ params, searchParams }, '/procedures')
   const [{ adoption, handbook }, followed] = await Promise.all([inForceHere(site.tenant), followedHere(site)])
   const theirs = <FollowedDocuments followed={followed} document="procedures" />
   if (!adoption || handbook.pnp.chapters.length === 0) {

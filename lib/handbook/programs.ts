@@ -6,9 +6,11 @@ import type { Form } from './checklist.ts'
 import { committeeNamed } from './committee-names.ts'
 import { YOUR_PROGRAMS } from './limits.ts'
 import { HOW_OFTEN } from './library/our-programs.ts'
-import type { Chapter, Handbook, Id } from './model.ts'
-import { readAnswers, usualAnswers, type Question } from './questions.ts'
+import { titleKey, type Chapter, type Handbook, type Id, type Said } from './model.ts'
+import { bodiesThere } from './library/the-year.ts'
+import { readAnswers, usualAnswers, type Option, type Question } from './questions.ts'
 import { buildStarter, STARTERS, writtenByStarter, type Starter } from './starters.ts'
+import { whoThereIs } from './who.ts'
 
 /**
  * Programs: what a group puts on for people, as live music, crafts, workdays
@@ -40,12 +42,24 @@ export const templateOf = (handbook: Pick<Handbook, 'written'>, chapter: Pick<Ch
 export const keeperOf = ({ organization, committees }: Pick<Handbook, 'organization' | 'committees'>, { owner }: Pick<Chapter, 'owner'>): string | undefined =>
   (owner && Object.hasOwn(committees, owner) ? committees[owner].name : undefined) ?? (hasBoard(organization) ? boardName(organization) : organization.executive)
 
-/** A template's questions, with the committee whose work it most often is, of those the group has, as who runs it; and an officer, where the group has nobody in the position it most often is. */
-export const suiting = (handbook: Pick<Handbook, 'committees' | 'positions'>, questions: readonly Question[]): Question[] =>
+/** A body that something was for while there was one. Not as "the" one that it was: whoever took its place would be called that. */
+const GONE: Readonly<Record<string, string>> = { board: 'A board’s: none any more', executive: 'An executive committee’s: none any more' }
+
+/** A template's questions, with the committee whose work it most often is, of those the group has, as who runs it; and the position that most often does it, of those it has, or else an officer. As `said`, whatever was for a body that is gone is still for that, until somebody says whose it is. */
+export const suiting = (handbook: Pick<Handbook, 'organization' | 'committees' | 'positions'>, questions: readonly Question[], said?: Said): Question[] =>
   questions.map((question): Question => {
     if (question.kind === 'text' && question.held) {
-      const titles = Object.values(handbook.positions).map(({ title }) => title.trim().toLowerCase())
-      return titles.length > 0 && !titles.includes(question.held.toLowerCase()) ? { ...question, value: 'an officer' } : question
+      const { positions } = whoThereIs(handbook)
+      if (positions.length === 0) return question
+      const called = question.held.map((title) => titleKey(`the ${title}`)).map((title) => positions.find((position) => titleKey(position) === title))
+      return { ...question, value: called.find((position) => position !== undefined) ?? 'an officer' }
+    }
+    // Whose meeting something comes before: no board's, where there is none.
+    if (question.kind === 'rows' && question.columns.some(({ bodies }) => bodies)) {
+      const rows = said?.[question.id]
+      const isFor = (column: Id, body: string) => Array.isArray(rows) && rows.some((row) => typeof row === 'object' && row[column] === body)
+      const offered = (column: Id, options: readonly Option[] = []) => options.flatMap((option) => (bodiesThere(handbook, option.value) ? [option] : isFor(column, option.value) ? [{ ...option, label: GONE[option.value], gone: true as const }] : []))
+      return { ...question, columns: question.columns.map((column) => (column.bodies ? { ...column, options: offered(column.id, column.options) } : column)) }
     }
     if (question.kind !== 'text' || !question.suits) return question
     const id = question.suits.map((name) => committeeNamed(handbook, name)).find((found) => found !== undefined)

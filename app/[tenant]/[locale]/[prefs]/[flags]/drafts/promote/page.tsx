@@ -15,9 +15,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** Drafts put into force with one button, to try things out locally. There is no such page anywhere else. */
-export default async function PromotePage({ params }: PageProps) {
+export default async function PromotePage({ params, searchParams }: PageProps) {
   if (!canPromote()) notFound()
-  const { site, place } = await readerOf(params, '/drafts/promote')
+  const { site, place } = await readerOf({ params, searchParams }, '/drafts/promote')
   const [drafts, adoptions] = await Promise.all([draftsOf(site.tenant), adoptionsOf(site.tenant, { limit: 10 })])
   return (
     <Page trail={[DRAFTS]} title={<LocaleDrafts.Promote />} lede={<LocaleDrafts.PromoteLede />}>

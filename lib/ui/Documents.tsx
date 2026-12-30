@@ -1,5 +1,6 @@
 import { boardName, hasBoard } from '@fairgarden/procedure/lib/handbook/bodies'
 import { votersOf } from '@fairgarden/procedure/lib/handbook/calling'
+import { boardAdopts } from '@fairgarden/procedure/lib/handbook/changes'
 import { capitalize, scheduleInEnglish, shareName } from '@fairgarden/procedure/lib/handbook/english'
 import type { ReactNode } from 'react'
 import type from '@fairgarden/design/utils/type.module.css'
@@ -18,6 +19,7 @@ import { RepositoryBadge } from './InRepository'
 import { PolicyText, Prose } from './PolicyText'
 import { Positions } from './Positions'
 import { ProcedureReference, Reference } from './Reference'
+import { wholeTimes } from './whole-times'
 import { Words } from './Words'
 import styles from './documents.module.css'
 
@@ -121,6 +123,7 @@ export function ChangesInWords({ changes }: { changes: BylawsChanges }) {
           <Locale.BylawsChangeConsent by={capitalize(changes.consent)} />{' '}
         </>
       ) : null}
+      {changes.atMeeting ? <>{changes.atMeeting === 'within' ? <Locale.BylawsChangeWithin /> : <Locale.BylawsChangeAsSent />} </> : null}
     </>
   )
 }
@@ -207,7 +210,7 @@ export function ProcedureSteps({ handbook, id, homes, hrefOf, theirs }: Document
         {procedure.steps.map((step) => (
           <li key={step.id}>
             <p className={styles.prose}>
-              <strong>{step.actor}</strong> {step.action}
+              <strong>{step.actor}</strong> {wholeTimes(step.action)}
             </p>
             <Prose>{step.details}</Prose>
             {step.policies.map(({ policy: policyId, otherwise, goTo }) => {
@@ -352,7 +355,7 @@ export function ProceduresDocument({ handbook, hrefOf, printOf, theirs }: Docume
           <Locale.HowPnpChanges />
         </h2>
         <p className={styles.prose}>
-          <Locale.PnpChangeApprovals count={changes.approvals} /> <Locale.PnpUnderBylaws />
+          <Locale.PnpChangeApprovals count={changes.approvals} /> {boardAdopts(handbook) ? <Locale.PnpChangeVotedBoard voters={votersOf(handbook.organization).many} board={boardName(handbook.organization)} /> : <Locale.PnpChangeVoted voters={votersOf(handbook.organization).many} />} <Locale.PnpUnderBylaws />
           {changes.referredDecide ? (
             <>
               {' '}

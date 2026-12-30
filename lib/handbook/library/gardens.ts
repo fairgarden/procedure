@@ -1,6 +1,9 @@
 import { capitalize, days, options, orAlways, permission, phrase } from '../basics/write.ts'
 import { LIST_CHAPTER } from '../limits.ts'
 import { idFrom, type ChoicePolicy, type Policy, type StatementPolicy } from '../model.ts'
+import { dayAnswered, WHEN_IT_MEETS, WHICH_MONTHS } from '../basics/meetings.ts'
+import type { Question } from '../questions.ts'
+import { OFTEN_PICKED } from '../regular-days.ts'
 import type { Starter } from '../starters.ts'
 import { asked } from './asked.ts'
 import { COLLECTING } from '../dues-ways.ts'
@@ -8,6 +11,8 @@ import { DUES_KEPT_BY, recordOfDues, WHO_KEEPS_IT } from './dues-kept.ts'
 import { HOUR, IN_SEASON, MEMBERS_PRESENT, MEMBERS_VOTED, MISSED_IN_A_ROW, VOTES_FOR, VOTING_MEMBERS } from './facts.ts'
 import { all, among, answer, answeredBy, atLeast, atMost, choice, count, duration, fails, holds, lessThan, share, yesNo } from './helpers.ts'
 import { duesSaid, HOW_THEY_ARE_PAID, howDuesArePaid, isWritten, kindsOf, onceIn, saidOnce, saysNoWay, takesAsking, waysBesides, waysFrom, WAYS_ASKED, whatDuesAre, YEAR_ASKED } from './paying-dues.ts'
+import { dayTerms, dayWords, type RegularDay } from './meeting.ts'
+import { daySaid, upFront } from './regular-day.ts'
 import { days as daysTerm, either, listOf, numberOf, sum, words } from './terms.ts'
 
 /**
@@ -288,6 +293,8 @@ const PARENT: Starter = asked({
 /** What a quorum is counted in: a percentage, or thirds, as two thirds is none. */
 const QUORUM_UNITS = options({ percent: '%', thirds: 'thirds' })
 
+const ON_THE_DAY = yesNo('on-the-set-day', 'it is on the regular day', 'it is on another day')
+
 // The regular meeting: when it is held, who may take part, who comes to which meetings, and its quorum.
 const REGULAR: Starter = asked({
   id: 'regular-meetings',
@@ -297,17 +304,18 @@ const REGULAR: Starter = asked({
   topic: 'meetings',
   chapter: 'Meetings',
   questions: [
-    { id: 'day', kind: 'text', label: 'When is the regular meeting?', value: 'the second Monday of the month' },
+    { id: 'often', kind: 'choice', label: 'How often is the regular meeting?', options: options(OFTEN_PICKED), value: 'monthly' },
+    ...upFront(WHICH_MONTHS()).map((question): Question => (question.kind === 'choice' && question.id === 'year' ? { ...question, value: 'some' } : question)),
+    ...WHEN_IT_MEETS({ week: 'second', day: 'monday' }),
     { id: 'fallback', kind: 'text', optional: true, label: 'When is it held if that day is inconvenient?', note: 'Leave it empty where there is no day to fall back on.', value: 'the following Sunday' },
-    { id: 'season', kind: 'text', optional: true, label: 'When in the year are the meetings held?', note: 'Leave it empty where they are held all year.', value: 'from March through October' },
     { id: 'quorum', kind: 'number', label: 'What share of the voting members makes a quorum?', note: 'In thirds, 2 is two thirds.', min: 1, max: 100, value: 30, units: { options: QUORUM_UNITS, value: 'percent' } },
     { id: 'executive', kind: 'number', more: true, label: 'How many of the executive committee must be among them?', min: 0, max: 20, value: 4 },
     { id: 'posted', kind: 'choice', more: true, label: 'Is notice of each one posted for the members?', options: options({ yes: 'Yes', no: 'No' }), value: 'yes' },
   ],
+  reads: (handbook) => daySaid(handbook, 'example-regular-meetings'),
   fill(answers) {
-    const day = phrase(answers.text('day'))
+    const regular = dayAnswered(answers, answers.choice('often') as RegularDay['often'])
     const fallback = phrase(answers.text('fallback'))
-    const season = phrase(answers.text('season'))
     const quorum = answers.number('quorum')
     // As a share: a percentage, or thirds, as two thirds is no percentage; never more than all of them.
     const [numerator, denominator] = answers.unit('quorum') === 'thirds' ? [Math.min(quorum, 3), 3] : [quorum, 100]
@@ -319,31 +327,42 @@ const REGULAR: Starter = asked({
       procedures: [],
       policies: [
         permission(
-          { id: 'holding-the-regular-meeting', title: 'Holding the regular meeting', topic: 'meetings', purpose: 'Everyone knows when the members meet, and hears of it in time.', subject: 'A regular meeting', verb: 'is', action: 'held as it should be' },
+          {
+            id: 'holding-the-regular-meeting',
+            title: 'Holding the regular meeting',
+            topic: 'meetings',
+            purpose: 'Everyone knows when the members meet, and hears of it in time.',
+            subject: 'A regular meeting',
+            verb: 'is',
+            action: 'held as it should be',
+            // Said here alone, so that moving it is one change.
+            notes: `The regular meeting is on ${dayWords(regular)}.`,
+            terms: dayTerms('the members meet', regular),
+          },
           [
-            ...(season
+            ...(regular.months
               ? [
                   {
-                    requirement: { id: 'season', condition: all(holds('in-season')), reason: `Regular meetings are held ${season}.` },
+                    requirement: { id: 'season', condition: all(holds('in-season')), reason: 'It is in one of the months that the regular meetings are in.' },
                     facts: [IN_SEASON],
                     met: { 'in-season': true },
-                    no: [{ id: 'winter', title: 'A meeting in January', facts: { 'in-season': false } }],
+                    no: [{ id: 'winter', title: 'A meeting out of season', facts: { 'in-season': false } }],
                   },
                 ]
               : []),
             fallback
               ? {
-                  requirement: { id: 'day', condition: { match: 'any' as const, tests: [holds('on-the-set-day'), holds('on-the-fallback-day')] }, reason: `On ${day}, or ${fallback} if that day is inconvenient.` },
-                  facts: [yesNo('on-the-set-day', `it is on ${day}`, `it is not on ${day}`), yesNo('on-the-fallback-day', `it is on ${fallback}, as that day was inconvenient`, `it is not on ${fallback}`)],
+                  requirement: { id: 'day', condition: { match: 'any' as const, tests: [holds('on-the-set-day'), holds('on-the-fallback-day')] }, reason: `It is on the regular day, or on ${fallback} if that day is inconvenient.` },
+                  facts: [ON_THE_DAY, yesNo('on-the-fallback-day', `it is on ${fallback}, as the regular day was inconvenient`, `it is not on ${fallback}`)],
                   met: { 'on-the-set-day': true, 'on-the-fallback-day': false },
                   yes: [{ id: 'moved', title: 'Moved, as the day fell on a holiday', facts: { 'on-the-set-day': false, 'on-the-fallback-day': true } }],
-                  no: [{ id: 'any-day', title: 'Called for a Wednesday', facts: { 'on-the-set-day': false } }],
+                  no: [{ id: 'any-day', title: 'Called for another day', facts: { 'on-the-set-day': false } }],
                 }
               : {
-                  requirement: { id: 'day', condition: all(holds('on-the-set-day')), reason: `On ${day}.` },
-                  facts: [yesNo('on-the-set-day', `it is on ${day}`, `it is not on ${day}`)],
+                  requirement: { id: 'day', condition: all(holds('on-the-set-day')), reason: 'It is on the regular day.' },
+                  facts: [ON_THE_DAY],
                   met: { 'on-the-set-day': true },
-                  no: [{ id: 'any-day', title: 'Called for a Wednesday', facts: { 'on-the-set-day': false } }],
+                  no: [{ id: 'any-day', title: 'Called for another day', facts: { 'on-the-set-day': false } }],
                 },
             ...(posted
               ? [
@@ -356,7 +375,7 @@ const REGULAR: Starter = asked({
                 ]
               : []),
           ],
-          { id: 'second-monday', title: posted ? 'The May meeting, on its day, notice posted' : 'The May meeting, on its day' }
+          { id: 'on-its-day', title: posted ? 'A meeting on its day, notice posted' : 'A meeting on its day' }
         ),
         permission(
           { id: 'taking-part-in-a-meeting', title: 'Taking part in a meeting', topic: 'meetings', purpose: 'The members’ meetings are open: anyone can come and be heard.', subject: 'A visitor', action: 'take part in a meeting' },

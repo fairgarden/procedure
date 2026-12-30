@@ -21,6 +21,7 @@ const called = ({ organization, positions, committees }: Handbook, role: Authori
 const whom = async (handbook: Handbook, who: LetIn['who'], locale: string | undefined): Promise<string> => {
   const { one } = votersOf(handbook.organization)
   if (who === 'nobody') return Locale.InTheAppsTheirs.text()
+  if (who === 'its-head') return new Intl.ListFormat(locale).format(await Promise.all([Locale.InTheAppsItsHead.text(), Locale.InTheAppsOfficer.text()]))
   if (who === 'everybody') return Locale.InTheAppsEverybody.text({ one })
   const named = who === 'in-full' ? [Locale.InTheAppsInFull.text({ one })] : who.filter((role) => role !== 'officers').map((role) => called(handbook, role))
   return new Intl.ListFormat(locale).format(await Promise.all([...named, Locale.InTheAppsOfficer.text()]))

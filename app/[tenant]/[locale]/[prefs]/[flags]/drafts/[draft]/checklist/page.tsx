@@ -8,14 +8,15 @@ import { aboutOf } from '@fairgarden/procedure/lib/handbook/about'
 import { Checklist } from '@fairgarden/procedure/lib/ui/Checklist'
 import { ChecklistAbout, ChecklistOthers } from '@fairgarden/procedure/lib/ui/ChecklistOthers'
 import { Page } from '@fairgarden/procedure/lib/ui/Page'
+import type { PageProps } from '@fairgarden/procedure/lib/viewer'
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: await Locale.Checklist.text() }
 }
 
 /** The checklist as a draft has it, with what each item asks. */
-export default async function DraftChecklistPage({ params }: { params: Promise<DraftParams> }) {
-  const { place, draft, handbook } = await editorOf(params, '/checklist')
+export default async function DraftChecklistPage({ params, searchParams }: PageProps<DraftParams>) {
+  const { place, draft, handbook } = await editorOf({ params, searchParams }, '/checklist')
   // What the draft settles and is not in force yet is still being drafted.
   const now = await inForce(draft.tenant)
   const listed = listedIn(handbook, draft.id, now.handbook)

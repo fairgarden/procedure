@@ -1,26 +1,21 @@
 import { capitalize, days, options, phrase } from '../basics/write.ts'
 import { quantityInEnglish } from '../english.ts'
-import type { PermissionPolicy, Procedure, Section, StatementPolicy, Term } from '../model.ts'
+import type { ChoicePolicy, Id, Month, PermissionPolicy, Procedure, Section, StatementPolicy, Term } from '../model.ts'
+import { PLACE_BOOKERS } from '../known-answers.ts'
+import { HOW_OFTEN, HOW_OFTEN_IN_SOME, minutesOn, USUAL_LENGTH, USUAL_START, WEEKDAYS, WEEKS } from '../regular-days.ts'
+import { daysBefore } from '../questions.ts'
+import { EXECUTIVE_MEETS, PLACE_BOOKED } from '../standards.ts'
 import type { Starter } from '../starters.ts'
 import { asked } from './asked.ts'
 import { MEMBERS_PRESENT, VOTES_AGAINST, VOTES_CAST, VOTES_FOR, VOTING_MEMBERS } from './facts.ts'
-import { all, count, moreThanFact, no, share, yes } from './helpers.ts'
+import { all, answer, count, holds, moreThanFact, no, share, yes, yesNo } from './helpers.ts'
 import { CHANGING_A_DECISION_STARTER } from './order.ts'
-import { days as daysTerm, numberOf, oneOf, timeOf, words } from './terms.ts'
+import { days as daysTerm, either, monthsOf, numberOf, oneOf, timeOf, words } from './terms.ts'
 
 /**
  * Meeting: how the members come together, and what it takes for them to
  * decide something there.
  */
-
-export const WEEKS = { first: 'first', second: 'second', third: 'third', fourth: 'fourth', last: 'last' } as const
-export const WEEKDAYS = { monday: 'Monday', tuesday: 'Tuesday', wednesday: 'Wednesday', thursday: 'Thursday', friday: 'Friday', saturday: 'Saturday', sunday: 'Sunday' } as const
-export const HOW_OFTEN = {
-  monthly: 'of every month',
-  'every-two-months': 'of every other month, starting in January',
-  quarterly: 'of January, April, July and October',
-  yearly: 'of January, once a year',
-} as const
 
 /** When a regular meeting is: the same day every time, and from when to when. */
 export interface RegularDay {
@@ -31,24 +26,26 @@ export interface RegularDay {
   starts: string
   /** In minutes. */
   lasts: number
+  /** All of those it is in, where that is not all year. */
+  months?: Month[]
 }
 
-/** After work, and over before anybody's evening is. */
-export const USUAL_START = '18:30'
-export const USUAL_LENGTH = 60
-/** How long a meeting can be planned for, by its minutes. */
-export const LENGTHS = { 30: 'Half an hour', 45: '45 minutes', 60: 'An hour', 90: 'An hour and a half', 120: 'Two hours', 180: 'Three hours' } as const
+/** How often, where it is in some months only: in one alone, it is once a year. */
+const oftenIn = ({ often, months }: Pick<RegularDay, 'often'> & { months: Month[] }): keyof typeof HOW_OFTEN => (months.length === 1 ? 'yearly' : often)
 
-/** So many minutes on from a time of day. */
-export const minutesOn = (time: string, minutes: number): string => {
-  const [hour, minute] = time.split(':').map(Number)
-  const on = (hour * 60 + minute + minutes) % (24 * 60)
-  return [Math.floor(on / 60), on % 60].map((part) => String(part).padStart(2, '0')).join(':')
+/** When it is, in the words of a policy, written with `dayTerms`: "the {week} {day} {often}". */
+export const dayWords = ({ often, months }: Pick<RegularDay, 'often' | 'months'>): string => {
+  const inSome = months && oftenIn({ often, months })
+  const rest = !inSome ? ' {often}' : inSome === 'monthly' || inSome === 'every-two-months' ? ' {often} {months}' : ', {often}, {months}'
+  return `the {week} {day}${rest}, from {starts} to {ends}`
 }
 
 /** What the words of a regular day are written with. */
-const dayTerms = (who: string, { often, week, day, starts, lasts }: RegularDay): Term[] => [
-  oneOf('often', `How often ${who}`, often, HOW_OFTEN),
+export const dayTerms = (who: string, { often, week, day, starts, lasts, months }: RegularDay): Term[] => [
+  // The months hang on how often it is, so there is only the one to pick beside them.
+  ...(months
+    ? [oneOf('often', `How often ${who}`, oftenIn({ often, months }) as string, { [oftenIn({ often, months })]: HOW_OFTEN_IN_SOME[oftenIn({ often, months })] }), monthsOf('months', 'In which months', months)]
+    : [oneOf('often', `How often ${who}`, often, HOW_OFTEN)]),
   oneOf('week', 'In which week of the month', week, WEEKS),
   oneOf('day', 'On which day of the week', day, WEEKDAYS),
   timeOf('starts', 'When it starts', starts),
@@ -71,7 +68,7 @@ export const whenTheMembersMeet = ({ notice, special, runs, minutes, ...regular 
   kind: 'statement',
   purpose: 'So nobody has to ask when the next meeting is, and everyone has time to come to the ones that matter to them.',
   text: [
-    'The members meet on the {week} {day} {often}, from {starts} to {ends}, at a place the last meeting chose. Every member may come and speak. A meeting goes on past {ends} only if the members there vote to.',
+    `The members meet on ${dayWords(regular)}, at the place that the notice gives. Every member may come and speak. A meeting goes on past {ends} only if the members there vote to.`,
     `Every member is told the time and the place${notice > 0 ? ' at least {notice} ahead' : ''}, with anything these bylaws say has to be announced first. Other business can come up at the meeting.`,
     `A special meeting can be called by {runs}${special > 0 ? ', or by {special} of the members together' : ''}. Every member is told of it in the same way, and what it is for, and it decides nothing else.`,
     'The meetings are run by {runs}; when they are away, by a vice president, or someone the members there choose. The minutes are taken by {minutes} and shared with every member, who approve them at the next meeting.',
@@ -94,10 +91,22 @@ export const whenTheBoardMeets = (board: string, regular: RegularDay): Statement
   kind: 'statement',
   purpose: 'So every director keeps the time free, and anybody with something to bring before the board knows when it meets.',
   text: [
-    `The ${board} has its regular meeting on the {week} {day} {often}, from {starts} to {ends}, at a place it chose at the last one.`,
+    `The ${board} has its regular meeting on ${dayWords(regular)}, at the place that the notice gives.`,
     'It can move its regular meetings to another day or time; every director and every member is told, and the change starts with the meeting after.',
   ].join(' '),
   terms: dayTerms('the board meets', regular),
+})
+
+/** The same of the executive committee, as `executive` is called: one that has a day of its own, and does not find one between them each time. */
+export const whenTheExecutiveMeets = (executive: string, regular: RegularDay): StatementPolicy => ({
+  id: 'when-the-executive-meets',
+  title: `When the ${executive} meets`,
+  topic: 'meetings',
+  kind: 'statement',
+  purpose: 'So everybody on it keeps the time free, and anybody with something to bring to it knows when it meets.',
+  text: `The ${executive} has its regular meeting on ${dayWords(regular)}. It can move its regular meetings to another day or time, and tells the members.`,
+  terms: dayTerms(`the ${executive} meets`, regular),
+  standard: EXECUTIVE_MEETS,
 })
 
 export const MONTHLY_MEETING_DAY = whenTheMembersMeet({ often: 'monthly', week: 'first', day: 'tuesday', starts: USUAL_START, lasts: USUAL_LENGTH, notice: 7, special: 10, runs: 'the president', minutes: 'the secretary' })
@@ -316,11 +325,14 @@ export interface HowMeetingsRun {
   /** How long somebody speaks for, and how soon the minutes go out. */
   minutes: number
   after: number
+  /** The agenda of the next one is started before anybody goes home. */
+  next: boolean
   chair: string
   secretary: string
+  booker: string
 }
 
-const holdingAMeeting = ({ ahead, manner, minutes, after, chair, secretary }: HowMeetingsRun): Procedure => {
+const holdingAMeeting = ({ ahead, manner, minutes, after, next, chair, secretary, booker }: HowMeetingsRun): Procedure => {
   const [runs, writes] = [capitalize(phrase(chair)), capitalize(phrase(secretary))]
   const motions = manner === 'motions'
   return {
@@ -330,6 +342,13 @@ const holdingAMeeting = ({ ahead, manner, minutes, after, chair, secretary }: Ho
     trigger: `${capitalize(days(ahead))} before a members’ meeting`,
     outcome: 'Every member has the minutes: what was proposed, and what was decided',
     steps: [
+      {
+        id: 'book-the-place',
+        actor: capitalize(phrase(booker)),
+        action: 'makes sure that a place is booked, before anybody is told of the meeting',
+        details: 'The notice says where it is, so a place that only might be free is not enough.',
+        policies: [{ policy: WHO_BOOKS_THE_PLACE }],
+      },
       {
         id: 'announce',
         actor: writes,
@@ -378,15 +397,80 @@ const holdingAMeeting = ({ ahead, manner, minutes, after, chair, secretary }: Ho
         details: 'Where nobody objects, something can be agreed without counting. Any member who doubts the result can ask for a count.',
         policies: [{ policy: 'deciding-at-a-meeting', otherwise: 'It does not pass. It can come back at a later meeting, as it was or changed.' }],
       },
+      ...(next ? [{ id: 'next-agenda', actor: runs, action: 'asks what has to be taken up at the next meeting, which starts its agenda', policies: [{ policy: THE_NEXT_AGENDA.id }] }] : []),
       {
         id: 'minutes',
         actor: writes,
         action: `sends every member the minutes within ${days(after)}`,
         details: 'Each proposal as it was voted on, who made it, and whether it passed, with the count if there was one. They say what was done, and not what was said.',
-        policies: [],
+        policies: [{ policy: 'the-minutes-of-a-meeting' }],
       },
     ],
   }
+}
+
+/** Whoever is reminded of the minutes, each named once: somebody can both run a meeting and take its minutes. */
+const remindedOf = (chair: string, secretary: string): string => {
+  const [runs, writes] = [phrase(chair), phrase(secretary)]
+  if (runs.toLowerCase() === writes.toLowerCase()) return runs
+  // One of two is not read as one of three.
+  return /,|\b(?:and|or)\b/i.test(`${runs} ${writes}`) ? `${runs}, and to ${writes}` : `${runs} and ${writes}`
+}
+
+/** What becomes of the minutes: how soon a draft goes out, to whom, who is reminded of that, and whether it says who was there. The members' first, and then every other body's, which has its own to run it and to write. */
+export const minutesOfAMeeting = ({ after, remind, names, chair, secretary }: { after: number; /** Days before a draft is due; 0 for no reminder. */ remind: number; names: boolean; chair: string; secretary: string }): StatementPolicy => ({
+  id: 'the-minutes-of-a-meeting',
+  title: 'The minutes of a meeting',
+  topic: 'records',
+  kind: 'statement',
+  purpose: 'What was decided is written down while people still remember it, and everybody can read it before the next meeting.',
+  text: [
+    `After a meeting of the members, every member is sent a draft of the minutes by ${phrase(secretary)} within {draft-due}.`,
+    ...(remind > 0 ? [`A reminder goes out {remind} before it is due, to ${remindedOf(chair, secretary)}.`] : []),
+    'It goes the same way in a smaller body, such as a committee: everybody on it is sent a draft by whoever took its minutes.',
+    'What is sent is a draft until the next meeting of the same body approves it.',
+    '{list-names}',
+  ].join(' '),
+  terms: [
+    daysTerm('draft-due', 'How soon after a meeting a draft of the minutes goes out', after),
+    ...(remind > 0 ? [daysTerm('remind', 'How long before it is due a reminder goes out', remind)] : []),
+    either('list-names', 'Whether the minutes list who was there', names, 'The minutes list everybody who was there, by name.', 'The minutes say that enough members were there to decide things, and do not list them by name.'),
+  ],
+})
+
+const WHO_BOOKS_THE_PLACE: Id = 'who-books-the-place'
+
+/** Whose task it is to book the place for a meeting, and a committee's own, which its head can see to: see policies/place-keepers.rego. */
+const bookerOfThePlace = (who: string, heads: boolean): ChoicePolicy => {
+  const own = 'committee-meeting'
+  return {
+    id: WHO_BOOKS_THE_PLACE,
+    title: 'Who books the place for a meeting',
+    topic: 'meetings',
+    kind: 'choice',
+    purpose: 'Everybody who is told of a meeting is told where it is, and finds a room there when they come.',
+    notes: 'They ask whether a place is free, and write down once it is booked. An officer can do it as well.',
+    lead: 'Before the notice of a meeting goes out, the place for it is booked by',
+    facts: heads ? [yesNo(own, 'a committee is meeting', 'it is no meeting of a committee')] : [],
+    outcomes: [...(heads ? [{ id: 'its-head', label: PLACE_BOOKERS['its-head'][0] }] : []), { id: 'whoever', label: phrase(who) }],
+    cases: heads ? [{ id: 'its-own', condition: all(holds(own)), outcome: 'its-head' }] : [],
+    otherwise: 'whoever',
+    examples: [
+      answer('the-members-in-march', 'The members meet in March', 'whoever', heads ? { [own]: false } : {}),
+      ...(heads ? [answer('the-tool-committee', 'The Tool Committee meets in the shed', 'its-head', { [own]: true })] : []),
+    ],
+  }
+}
+
+/** Whether a meeting ends by starting on the agenda of the next. */
+export const THE_NEXT_AGENDA: StatementPolicy = {
+  id: 'the-next-agenda',
+  title: 'The next meeting’s agenda',
+  topic: 'records',
+  kind: 'statement',
+  purpose: 'What was left for later is not forgotten, and everybody knows early what the next meeting is about.',
+  text: '{at-the-meeting} More can be added after that, in the way anything is.',
+  terms: [either('at-the-meeting', 'Whether the next agenda is started at the end of a meeting', true, 'Before a meeting closes, whoever is there says what the next one has to take up, and its agenda starts with that.', 'The agenda of the next meeting is put together after a meeting, and not at the end of it.')],
 }
 
 export const MEETING_STARTERS: Starter[] = [
@@ -413,28 +497,104 @@ export const MEETING_STARTERS: Starter[] = [
         value: 'motions',
       },
       { id: 'ahead', kind: 'number', label: 'How long beforehand is everyone told?', unit: 'days', min: 1, max: 60, value: 7 },
+      {
+        id: 'booker',
+        kind: 'text',
+        who: true,
+        some: true,
+        saidBy: PLACE_BOOKED,
+        held: ['Vice President', 'Vice Chair', 'Vice Chairperson', 'Secretary'],
+        label: 'Who books the place for a meeting?',
+        note: 'They see to it before the notice goes out, which says where the meeting is. An officer always can as well.',
+        value: 'the vice president',
+      },
       { id: 'after', kind: 'number', label: 'How soon afterwards do they get the minutes?', unit: 'days', min: 1, max: 60, value: 7 },
+      {
+        id: 'committees-place',
+        more: true,
+        kind: 'choice',
+        label: 'Who books the place when a committee meets?',
+        options: options({
+          heads: ['The head of that committee', 'They know who comes, and what they need there.'],
+          same: ['The same person', 'One person asks every place, so nothing is booked twice.'],
+        }),
+        value: 'heads',
+      },
+      {
+        id: 'remind',
+        more: true,
+        kind: 'number',
+        label: 'How long before that is a reminder sent?',
+        unit: 'days',
+        note: 'To whoever runs the meeting and whoever takes the minutes. With 0, nobody is reminded.',
+        remindsOf: 'after',
+        min: 0,
+        max: 30,
+        value: 2,
+      },
+      {
+        id: 'names',
+        more: true,
+        kind: 'choice',
+        label: 'Do the minutes list everybody who was there?',
+        options: options(
+          {
+            no: ['No, only that enough members were there', 'What Robert’s Rules goes by: it has them say who ran the meeting, and who took the minutes.'],
+            yes: ['Yes, by name', 'For a group where coming to the meetings counts for something. Everybody who gets the minutes can then see who was there.'],
+          },
+          'no'
+        ),
+        value: 'no',
+      },
+      {
+        id: 'next',
+        more: true,
+        kind: 'choice',
+        label: 'Is the agenda of the next meeting started before this one ends?',
+        options: options(
+          {
+            no: ['No, it is put together later', 'What Robert’s Rules goes by. What was left unfinished comes back by itself.'],
+            yes: ['Yes, everybody says what it has to take up', 'It takes a few minutes, while people still remember what was left.'],
+          },
+          'no'
+        ),
+        value: 'no',
+      },
       { id: 'minutes', more: true, kind: 'number', label: 'How long can someone speak at a time?', unit: 'minutes', note: 'Robert’s Rules has ten.', min: 1, max: 60, value: 10 },
       { id: 'chair', more: true, kind: 'text', who: true, label: 'Who runs it?', value: 'the president' },
       { id: 'secretary', more: true, kind: 'text', who: true, label: 'Who sends the notice, and takes the minutes?', value: 'the secretary' },
     ],
-    fill: (answers) => ({
-      procedures: [
-        holdingAMeeting({
-          ahead: answers.number('ahead'),
-          manner: answers.choice('manner') as HowMeetingsRun['manner'],
-          minutes: answers.number('minutes'),
-          after: answers.number('after'),
-          chair: answers.text('chair'),
-          secretary: answers.text('secretary'),
-        }),
-      ],
-      policies: [MONTHLY_MEETING_DAY, DECIDING_AT_A_MEETING],
-      bylaws: {
-        article: 'Meetings',
-        sections: [{ id: 'monthly-meeting-day', title: 'When the members meet', policy: 'monthly-meeting-day' }, DECIDING_SECTION],
-      },
-    }),
+    // A group that took this up before it asked about the minutes and the place has all of it still.
+    besides: ['the-minutes-of-a-meeting', 'the-next-agenda', WHO_BOOKS_THE_PLACE],
+    fill: (answers) => {
+      const [after, next, chair, secretary, booker] = [answers.number('after'), answers.choice('next') === 'yes', answers.text('chair'), answers.text('secretary'), answers.text('booker')]
+      return {
+        procedures: [
+          holdingAMeeting({
+            ahead: answers.number('ahead'),
+            manner: answers.choice('manner') as HowMeetingsRun['manner'],
+            minutes: answers.number('minutes'),
+            after,
+            next,
+            chair,
+            secretary,
+            booker,
+          }),
+        ],
+        policies: [
+          MONTHLY_MEETING_DAY,
+          DECIDING_AT_A_MEETING,
+          // Nobody is reminded of the minutes before there was a meeting.
+          minutesOfAMeeting({ after, remind: daysBefore(answers.number('remind'), after), names: answers.choice('names') === 'yes', chair, secretary }),
+          bookerOfThePlace(booker, answers.choice('committees-place') === 'heads'),
+          ...(next ? [THE_NEXT_AGENDA] : []),
+        ],
+        bylaws: {
+          article: 'Meetings',
+          sections: [{ id: 'monthly-meeting-day', title: 'When the members meet', policy: 'monthly-meeting-day' }, DECIDING_SECTION],
+        },
+      }
+    },
   }),
   {
     id: 'what-it-takes-to-decide',

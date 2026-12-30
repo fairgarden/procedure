@@ -33,6 +33,7 @@ import { Terms } from './Terms'
 import { TryPolicy } from './TryPolicy'
 import { Words } from './Words'
 import wordStyles from './words.module.css'
+import { YearByMonth } from './YearByMonth'
 
 /** The heading its words are under, as `headingTitles` names it: a passage has none that was adopted, only the one it is in. */
 const headingOf = ({ passage: _passage, ...home }: Home): string => placeName(home)
@@ -60,6 +61,7 @@ export async function PolicyDetails({
   action,
   bundle,
   binding,
+  rests,
   children,
 }: {
   handbook: Handbook
@@ -79,6 +81,8 @@ export async function PolicyDetails({
   bundle?: string
   /** Whom it binds, and who has signed it; or what it agrees to of another organization's. */
   binding?: ReactNode
+  /** The minutes it rests on, where a meeting decided what it says. */
+  rests?: ReactNode
   children?: ReactNode
 }) {
   const { policy, asking, titles } = simulation
@@ -119,6 +123,7 @@ export async function PolicyDetails({
       }
       title={policy.title}
     >
+      {rests ? <Note>{rests}</Note> : null}
       {/* What was adopted comes first, for whoever is pointed here to read it: how it is read is only said of it. */}
       {words && home ? (
         <>
@@ -142,6 +147,7 @@ export async function PolicyDetails({
       ) : (
         <PolicyText policy={policy} currency={currency} />
       )}
+      <YearByMonth handbook={handbook} policy={policy} />
       {/* Another organization's apps are not these. */}
       {theirs ? null : <InTheApps handbook={handbook} id={id} locale={locale} />}
       <InNumbers policy={policy} />

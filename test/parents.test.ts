@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Handbook, PermissionPolicy } from '@fairgarden/procedure/lib/handbook/model'
+import { addStarter } from '@fairgarden/procedure/lib/handbook/starters'
 import type { Site } from '@fairgarden/procedure/lib/site'
 import { useDatabase } from './helpers/database'
 import { justNow } from './helpers/signing-in'
@@ -255,6 +256,14 @@ describe('the documents of an organization that another follows', () => {
     expect(now.version).toBe(before.version)
   }, 60_000)
 
+  it('say when a sponsor wants reports, once that is what is gone by here', async () => {
+    const { number } = await adopt(TRUST, 'Reports', (handbook) => addStarter(handbook, 'reports-from-those-we-sponsor'))
+    await telling()
+    expect(await on.parents.askingOf(sites[GARDEN])).toEqual([])
+    expect(await on.parents.goByLatest(sites[GARDEN], 'trust', number, 'ana')).toBe(true)
+    expect(await on.parents.askingOf(sites[GARDEN])).toMatchObject([{ id: 'trust', asks: [], reports: { months: ['january', 'april', 'july', 'october'], due: 'the last day of the month' } }])
+  }, 60_000)
+
   it('are, as of a moment, the ones that were in force then, whatever has been adopted since', async () => {
     const { askingToken } = await import('@fairgarden/policy/delivery')
     const { signingKey } = await import('@fairgarden/procedure/lib/client-keys')
@@ -309,7 +318,7 @@ describe('the documents of an organization that another follows', () => {
     const late = await moment(trust.waiting!.adoptedAt)
     expect(policiesOf((await late.organizations())[0])).toEqual(['water'])
     await late.parents.bringMoments(sites[GARDEN])
-    expect(policiesOf((await late.organizations())[0])).toEqual(['gates', 'hours', 'keys', 'water'])
+    expect(policiesOf((await late.organizations())[0])).toEqual(['gates', 'hours', 'keys', 'water', 'when-reports-are-due'])
     expect((await late.organizations())[0].waiting).toBeUndefined()
     vi.mocked(process.cwd).mockRestore()
   }, 60_000)

@@ -32,7 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Writing a procedure, with how it will read beside it. */
 export default async function ProcedureEditorPage({ params, searchParams }: Props) {
   const { procedure: id } = await params
-  const { place, draft, handbook } = await editorOf(params, `/procedures/${encodeURIComponent(id)}`)
+  const { place, draft, handbook } = await editorOf({ params, searchParams }, `/procedures/${encodeURIComponent(id)}`)
   if (!Object.hasOwn(handbook.procedures, id)) notFound()
   const procedure = handbook.procedures[id]
   const problems = problemsIn(handbook).filter(({ about }) => about.kind === 'procedure' && about.id === id)

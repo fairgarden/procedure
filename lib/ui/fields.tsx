@@ -12,6 +12,7 @@ import { Select } from '@fairgarden/design/forms/select'
 import type from '@fairgarden/design/utils/type.module.css'
 import { useText } from '@fairgarden/localization/locale'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
+import { ONCE } from '@fairgarden/procedure/lib/forms/once'
 import type { Fact, FactValue } from '@fairgarden/procedure/lib/handbook/model'
 import { seek, type Who } from '@fairgarden/procedure/lib/handbook/who'
 import styles from './fields.module.css'
@@ -23,6 +24,8 @@ interface Named {
   name: string
   label: ReactNode
   note?: ReactNode
+  /** The form can say at this field why what was sent of it was not taken: see `wrong` of `EditorForm`. */
+  refusable?: boolean
 }
 
 /**
@@ -30,7 +33,7 @@ interface Named {
  * field already is an answer, and not what somebody is looking for: until they
  * type, all of them are there.
  */
-function WhoInput({ who, defaultValue, example, required }: { who: Who; defaultValue: string; example?: string; required: boolean }) {
+function WhoInput({ who, defaultValue, example, required, onType }: { who: Who; defaultValue: string; example?: string; required: boolean; onType?: (value: string) => void }) {
   const [value, setValue] = useState(defaultValue)
   const [sought, setSought] = useState('')
   const labels = { positions: useText(Locale.WhoPositions), groups: useText(Locale.WhoGroups), committees: useText(Locale.WhoCommittees), others: useText(Locale.WhoOthers) }
@@ -46,6 +49,7 @@ function WhoInput({ who, defaultValue, example, required }: { who: Who; defaultV
       value={value}
       onValueChange={(next, { reason }) => {
         setValue(next)
+        onType?.(next)
         setSought(reason === 'input-change' ? next : '')
       }}
       onOpenChange={(open) => (open ? undefined : setSought(''))}
@@ -79,6 +83,7 @@ export function TextField({
   who,
   first = false,
   onType,
+  refusable = false,
 }: Named & {
   example?: string
   defaultValue?: string | number
@@ -103,9 +108,10 @@ export function TextField({
   /** Of one line: told each time it is something else. */
   onType?: (value: string) => void
 }) {
-  const about = useId()
-  // The design system has the note read out with the box once its JavaScript is there; until then, and where there is none, this does.
-  const read = !useScripted() && note ? { 'aria-describedby': about } : {}
+  const [about, said] = [useId(), useId()]
+  // The design system has the note, and what is wrong with it, read out with the box once its JavaScript is there; until then, and where there is none, this does.
+  const by = [...(note ? [about] : []), ...(refusable ? [said] : [])]
+  const read = !useScripted() && by.length > 0 ? { 'aria-describedby': by.join(' ') } : {}
   return (
     <Field name={name}>
       <FieldLabel marker={optional ? <Locale.Optional /> : undefined}>{label}</FieldLabel>
@@ -113,7 +119,7 @@ export function TextField({
         <Input {...read} multiline rows={lines} required={required} maxLength={most} autoFocus={first || undefined} defaultValue={defaultValue ?? ''} placeholder={example} />
       ) : who ? (
         // Afresh once what is kept is something else.
-        <WhoInput key={defaultValue} who={who} defaultValue={String(defaultValue ?? '')} example={example} required={required} />
+        <WhoInput key={defaultValue} who={who} defaultValue={String(defaultValue ?? '')} example={example} required={required} onType={onType} />
       ) : (
         <Input
           {...read}
@@ -137,6 +143,7 @@ export function TextField({
           <Locale.FieldNeeded />
         </FieldError>
       ) : null}
+      {refusable ? <FieldError id={said} /> : null}
     </Field>
   )
 }
@@ -146,6 +153,7 @@ export interface Option {
   label: string
 }
 
+/** One of many, of which only the one that is picked is in view. */
 export function SelectField({
   name,
   label,
@@ -155,6 +163,7 @@ export function SelectField({
   placeholder,
   saves = false,
   onPick,
+  refusable = false,
 }: Named & {
   items: readonly Option[]
   defaultValue?: string
@@ -163,11 +172,26 @@ export function SelectField({
   saves?: boolean
   onPick?: (value: string) => void
 }) {
-  const root = useRef<HTMLDivElement>(null)
+  const [root, id, said] = [useRef<HTMLDivElement>(null), useId(), useId()]
   return (
     <Field name={name} ref={root}>
-      <FieldLabel nativeLabel={false}>{label}</FieldLabel>
+      <FieldLabel nativeLabel={false} id={id}>
+        {label}
+      </FieldLabel>
+      {/* The design system's list opens by script alone. Without one, the browser's own is in its place. Both are sent, this one first: see `ONCE`. */}
+      <noscript className={styles.plain}>
+        <input type="hidden" name={ONCE} value={name} />
+        <select name={name} aria-labelledby={id} aria-describedby={refusable ? said : undefined} defaultValue={defaultValue ?? ''}>
+          {items.some(({ value }) => value === (defaultValue ?? '')) ? null : <option value="">{placeholder}</option>}
+          {items.map((item) => (
+            <option key={item.value} value={item.value}>
+              {item.label}
+            </option>
+          ))}
+        </select>
+      </noscript>
       <Select
+        className={styles.list}
         items={items}
         defaultValue={defaultValue ?? null}
         placeholder={placeholder}
@@ -175,8 +199,16 @@ export function SelectField({
         onValueChange={saves ? () => setTimeout(() => root.current?.closest('form')?.requestSubmit()) : onPick && ((value) => onPick(String(value)))}
       />
       {note ? <FieldDescription>{note}</FieldDescription> : null}
+      {refusable ? <FieldError id={said} /> : null}
     </Field>
   )
+}
+
+/** One to pick or to tick, with what goes under it on a line of its own: what picking it means, where its label doesn't say. */
+export interface Choice {
+  value: string
+  label: ReactNode
+  note?: ReactNode
 }
 
 /** As long as an answer can be and still have another beside it on a phone. */
@@ -191,10 +223,10 @@ export function RadioField({
   defaultValue,
   beside,
   onPick,
-}: Named & { items: readonly { value: string; label: ReactNode }[]; defaultValue?: string; /** They are a word or two each, whatever is beside it, so as many go in a row as there is room for. */ beside?: boolean; onPick?: (value: string) => void }) {
+}: Named & { items: readonly Choice[]; defaultValue?: string; /** They are a word or two each, whatever is beside it, so as many go in a row as there is room for. */ beside?: boolean; onPick?: (value: string) => void }) {
   const id = useId()
   // Yes and No, and the like: beside each other at any width, as the design has them where there is more room than here.
-  const short = beside || (items.length <= 3 && items.every((item) => typeof item.label === 'string' && item.label.length <= SHORT))
+  const short = beside || (items.length <= 3 && items.every((item) => !item.note && typeof item.label === 'string' && item.label.length <= SHORT))
   return (
     <div className={styles.group}>
       <p id={id} className={type.typeFieldLabel}>
@@ -202,7 +234,7 @@ export function RadioField({
       </p>
       <RadioGroup className={short ? styles.beside : undefined} name={name} aria-labelledby={id} defaultValue={defaultValue} onValueChange={(value) => onPick?.(String(value))}>
         {items.map((item) => (
-          <Radio key={item.value} value={item.value}>
+          <Radio key={item.value} value={item.value} description={item.note}>
             {item.label}
           </Radio>
         ))}
@@ -228,7 +260,7 @@ export function ChecksField({
 }: Named & {
   /** What there is besides, which none of them says: read before they are. */
   over?: ReactNode
-  items: readonly { value: string; label: ReactNode }[]
+  items: readonly Choice[]
   defaultValue?: readonly string[]
   onPick?: (values: string[]) => void
 }) {
@@ -251,6 +283,7 @@ export function ChecksField({
             key={item.value}
             name={name}
             value={item.value}
+            description={item.note}
             defaultChecked={defaultValue.includes(item.value)}
             onCheckedChange={onPick && (() => onPick([...root.current!.querySelectorAll<HTMLInputElement>('input:checked')].map(({ value }) => value)))}
           >

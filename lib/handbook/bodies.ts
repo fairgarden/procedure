@@ -2,7 +2,7 @@ import { additionsSaid } from './additions.ts'
 import { apartFromTyped, calling, MEMBERS, votersOf, type Named } from './calling.ts'
 import { pathOf } from './files.ts'
 import { isFixed } from './repository.ts'
-import { decides, type Article, type BodyRef, type Handbook, type Inconsistency, type Organization, type Position, type Source } from './model.ts'
+import { BodyRef, decides, type Article, type Handbook, type Inconsistency, type Organization, type Position, type Source } from './model.ts'
 import { everywhere, rename, saying } from './naming.ts'
 import { saidFor, type Answers, type Question } from './questions.ts'
 import { usualWords, writtenBy } from './usual.ts'
@@ -50,6 +50,22 @@ export const bodyExists = ({ organization, committees }: Pick<Handbook, 'organiz
   return Object.hasOwn(committees, body.slice('committee:'.length))
 }
 
+/** Who decided something: everybody who votes, or another body of the organization's. */
+export type Deciding = 'membership' | BodyRef
+
+/** Whether there is such a body. */
+export const canDecide = (handbook: Pick<Handbook, 'organization' | 'committees'>, body: string): body is Deciding => body === 'membership' || (BodyRef.safeParse(body).success && bodyExists(handbook, body as BodyRef))
+
+/** What a body is called in a sentence: "the members", "the Board of Directors", "the Events Committee". */
+export const decidingName = ({ organization, committees }: Pick<Handbook, 'organization' | 'committees'>, body: Deciding): string => {
+  if (body === 'membership') return `the ${votersOf(organization).many}`
+  if (body === 'board') return `the ${boardName(organization)}`
+  if (body === 'executive') return `the ${executiveName(organization)}`
+  if (body === 'officers') return 'the officers'
+  const id = body.slice('committee:'.length)
+  return `the ${Object.hasOwn(committees, id) ? committees[id].name : id}`
+}
+
 const bare = (name: string | undefined): string | undefined => name?.trim().replace(/^the\s+/i, '') || undefined
 
 /**
@@ -58,28 +74,24 @@ const bare = (name: string | undefined): string | undefined => name?.trim().repl
  * one; a board starts with directors to sit on it, and one that is gone takes
  * with it whoever sat on nothing else.
  */
-export const setLeads = (handbook: Handbook, { leads, board, executive, officersApart }: { leads: Leads; board?: string; executive?: string; officersApart?: boolean }): void => {
+export const setLeads = (handbook: Handbook, { leads, board: named, executive, officersApart }: { leads: Leads; board?: string; executive?: string; officersApart?: boolean }): void => {
   const { organization } = handbook
-  const before = { acting: actingName(organization), board: hasBoard(organization) ? boardName(organization) : undefined }
+  const before = { acting: actingName(organization), board: hasBoard(organization) ? boardName(organization) : undefined, executive: hasExecutive(organization) ? executiveName(organization) : undefined }
   delete organization.leads
   delete organization.board
   delete organization.executive
   delete organization.officersApart
   if (leads !== 'executive') {
     organization.leads = leads
-    organization.board = bare(board) ?? USUAL_BOARD
+    organization.board = bare(named) ?? USUAL_BOARD
     if (officersApart) organization.officersApart = true
   }
   const called = bare(executive)
   if (leads !== 'board' && called && called.toLowerCase() !== USUAL_EXECUTIVE) organization.executive = called
 
-  rename(
-    handbook,
-    new Map([
-      ...(before.board && hasBoard(organization) ? [[before.board, boardName(organization)] as const] : []),
-      [before.acting, actingName(organization)],
-    ])
-  )
+  const board = before.board && hasBoard(organization) ? [[before.board, boardName(organization)] as const] : []
+  const itself = before.executive && hasExecutive(organization) ? [[before.executive, executiveName(organization)] as const] : []
+  rename(handbook, new Map([...board, [before.acting, actingName(organization)]]), new Map([...board, ...itself]))
 
   for (const position of Object.values(handbook.positions)) {
     const on = position.on.filter((body) => bodyExists(handbook, body))

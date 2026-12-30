@@ -4,6 +4,7 @@ import { ownPoliciesIn, type Handbook, type Id, type Passage } from '@fairgarden
 import { blocksOfWords, type WordBlock } from '@fairgarden/procedure/lib/handbook/word-blocks'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { Citation } from './Citation'
+import { wholeTimes } from './whole-times'
 import styles from './words.module.css'
 
 /**
@@ -59,17 +60,18 @@ interface Shown {
 
 /** A line, and the link to the page of the passage that ends with it: the line itself, where it is that passage's title. */
 function Line({ text, passage, rule }: { text: string; passage?: Passage; rule: Rule | undefined }): ReactNode {
-  if (!passage || !rule) return text
+  const shown = wholeTimes(text)
+  if (!passage || !rule) return shown
   if (text.trim() === passage.title) {
     return (
       <Link href={rule.href} className={styles.titleLink}>
-        {text}
+        {shown}
       </Link>
     )
   }
   return (
     <>
-      {text}{' '}
+      {shown}{' '}
       <span className={`${type.typeSmall} ${styles.passageLink}`}>
         <Citation {...rule} kind="policies" read muted>
           {passage.title}

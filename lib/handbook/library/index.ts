@@ -20,6 +20,7 @@ import { PROGRAM_STARTERS } from './programs.ts'
 import { RUNNING_STARTERS } from './running.ts'
 import { AGENDA_STARTERS, JOINING_STARTERS, SHARING_STARTERS } from './sharing.ts'
 import { STEWARDSHIP_STARTERS } from './stewardship.ts'
+import { YEAR_STARTERS } from './the-year.ts'
 
 /**
  * What other groups have written, in the order a group usually comes to need
@@ -30,6 +31,7 @@ export const STARTERS: readonly Starter[] = [
   ...MEETING_STARTERS,
   ...AGENDA_STARTERS,
   ...GARDEN_MEETING_STARTERS,
+  ...YEAR_STARTERS,
   ...BYLAWS_STARTERS,
   ...GARDEN_BYLAWS_STARTERS,
   ...BELONGING_BYLAWS_STARTERS,

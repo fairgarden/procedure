@@ -16,8 +16,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** Every app the group uses: who looks after it, and what whoever is looking lets it do for them. */
-export default async function AppsPage({ params }: PageProps) {
-  const { site, place, standing } = await readerOf(params, '/apps')
+export default async function AppsPage({ params, searchParams }: PageProps) {
+  const { site, place, standing } = await readerOf({ params, searchParams }, '/apps')
   const [apps, grants, { handbook }] = await Promise.all([appsOf(site), grantsOf(site.tenant, standing.sub), inForce(site.tenant)])
   const each = await Promise.all(apps.map(async (app) => ({ app, looksAfter: await whoLooksAfter(site.tenant, app.name) })))
   const policy = standardsIn(handbook).get(LOOKED_AFTER)

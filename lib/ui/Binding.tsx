@@ -14,6 +14,7 @@ import { Folded } from './Folds'
 import { Note, Stack } from './Page'
 import { Prose } from './PolicyText'
 import { Seal } from './Seal'
+import { wholeTimes } from './whole-times'
 import styles from './signatures.module.css'
 
 /** Whether a binding policy is in effect, or only agreed to. */
@@ -209,7 +210,7 @@ export function WhatChanged({ before, after }: { before: readonly AgreedPiece[];
   return agreedChanges(before, after).map(({ key, title, ...sides }) => (
     <div key={key} className={styles.piece}>
       <h3>{title}</h3>
-      <TextDiff {...sides} deletedLabel={<Locale.Deleted />} insertedLabel={<Locale.Inserted />} beforeLabel={<Locale.SigningBefore />} afterLabel={<Locale.SigningAfter />} />
+      <TextDiff {...wholeTimes(sides)} deletedLabel={<Locale.Deleted />} insertedLabel={<Locale.Inserted />} beforeLabel={<Locale.SigningBefore />} afterLabel={<Locale.SigningAfter />} />
       {sides.before === sides.after ? (
         <Note>
           <Locale.SigningSameWords />

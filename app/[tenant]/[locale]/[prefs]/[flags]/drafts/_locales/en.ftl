@@ -76,6 +76,8 @@ promoted-version = Version { $number }: { $title }
 
 ## One draft
 
+rows-no-committee = Say which committee.
+rows-no-body = There is none any more. Say whose meeting it is for now.
 roberts-rules = Robert's Rules
 roberts-rules-note = An answer marked “Robert's Rules” is the one in Robert's Rules of Order, the usual book on running meetings. Any other is yours to pick.
 # A button that opens the questions most groups can leave as they are.
@@ -147,6 +149,15 @@ parts-divided-about = { $parts ->
     [one] One part of about { $each }; the year is { $whole }.
    *[other] { $parts } parts of about { $each }; the year is { $whole }.
 }
+# Beside how long before something is due a reminder goes out, where that is longer than there is: “that” is what is due, as in the question over it.
+reminder-shortened = That is due in { $due } days, so the reminder goes out { $days ->
+    [one] 1 day
+   *[other] { $days } days
+} before it.
+reminder-none = { $due ->
+    [one] That is due in 1 day, so nobody is reminded.
+   *[other] That is due in { $due } days, so nobody is reminded.
+}
 left-out-status = Something of yours would be left out
 left-out-title = Your rule “{ $title }” goes by more than these questions ask
 left-out-note = Answered as they are, these questions write it again without what it also goes by. Change an answer that brings it back, put it back by hand afterwards, or keep yours as it is:
@@ -158,12 +169,39 @@ item-because = Why: { $because }
 item-take-up = Take It Up After All
 item-reads = What your bylaws say
 item-written = Written down
+# Of one beside what the bylaws say. { $chapter } is the title of the chapter it is in.
+item-in-chapter = This is in your policies and procedures, under “{ $chapter }”.
 item-again = Change your answers
 item-again-note = It is written again from these, over what it says now.
 # { $name } is the parent organization whose rule it is.
 item-from = From { $name }, and binding here too.
 # Beside what settles something on the checklist: it is one of the files that the site is built from.
 item-in-repository = Kept in the repository, and changed there.
+## When the people who meet are free, beside the question of which day they do
+
+# Opens it. The same whatever is in it.
+free-title = See when people are free
+# Over the best few times there are. Touching one puts its day and time in the answers under it.
+free-best = Take one of the best times
+# { $free } is how many of the { $answered } people who have said when they are free could come.
+free-suggestion = { DATETIME($date, weekday: "long", timeZone: "UTC") }, { $starts } to { $ends }: { $free } of { $answered } are free
+free-caption = How many people are free
+# The first column: the time a meeting would start at.
+free-starts = Starts
+# The name of a day, over a narrow column.
+free-day = { DATETIME($date, weekday: "short", timeZone: "UTC") }
+# Under the table. { $length } is how long the meeting is planned for: an hour.
+free-note = { $answered } of { $of } have said when they are free. Each number is how many of those { $answered } are free for a meeting of { $length } that starts then. Nobody is told who.
+free-scroll = Scroll for the other days
+# After why there are no counts, or under them: to the page where each person says so.
+free-say = Say when you are free
+free-too-few = Fewer than three people have said when they are free. There is something to see here once three have.
+# The count would tell when somebody is free who was not in the last one.
+free-too-alike = There is nothing to see here for a few days: next to the last count, a new one would give away when somebody is free.
+free-not-asked = When people are free could not be looked up just now. You can pick a day without it.
+free-coming = Looking up when people are free
+free-no-script = When people are free is only shown with JavaScript on. You can pick a day without it.
+
 ## The item that makes committees, once there are some
 
 item-committees = { $count ->
@@ -226,3 +264,8 @@ add-starter = Add It to the Draft
 question-new = New
 # Over an item of the checklist that an organization this one is a part of asks for.
 checklist-asked = Asked by { $name }
+# Over regular meetings on the same day as another that some of the same people go to.
+clashes-title = { $count ->
+    [one] A meeting to move to another day
+   *[other] { $count } meetings to move to another day
+}

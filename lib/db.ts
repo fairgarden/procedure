@@ -206,6 +206,42 @@ const isAlive = (pid: number): boolean => {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
+/** What the socket server asks of PGlite, that is seen to here. */
+interface Served {
+  isInTransaction(): boolean
+  exec(statement: string): Promise<unknown>
+  execProtocolRawStream(message: Uint8Array, options: unknown): Promise<void>
+}
+
+/** The messages of Postgres's protocol that a query is asked with, one after the other: parse, bind, describe, execute, close and flush. */
+const ASKS = new Set([...'PBDECH'].map((type) => type.charCodeAt(0)))
+/** That it is asked, and is over: sync, or a query that is one message. */
+const IS_OVER = new Set([...'SQ'].map((type) => type.charCodeAt(0)))
+
+/**
+ * One whole query at a time. The socket server takes the next message from
+ * whichever connection has waited longest, and stays with one only while that
+ * is in a transaction. Two that waited for the same transaction would so be
+ * served in turns, and each get what the other asked for: the app and the
+ * CLI beside it, or the browser tests. So a query under way counts as a
+ * transaction.
+ */
+const queryByQuery = <Lite extends Served>(pglite: Lite): Lite => {
+  let isUnderWay = false
+  const [isInTransaction, exec, run] = [pglite.isInTransaction.bind(pglite), pglite.exec.bind(pglite), pglite.execProtocolRawStream.bind(pglite)]
+  pglite.isInTransaction = () => isUnderWay || isInTransaction()
+  pglite.execProtocolRawStream = (message, options) => {
+    isUnderWay = ASKS.has(message[0]) || (isUnderWay && !IS_OVER.has(message[0]))
+    return run(message, options)
+  }
+  // The server rolls back what a connection left when it is gone.
+  pglite.exec = (statement) => {
+    isUnderWay = false
+    return exec(statement)
+  }
+  return pglite
+}
+
 /**
  * Serve the embedded database on a local port, or find it already served.
  *
@@ -257,7 +293,7 @@ const startEmbedded = async (dataDir: string, port: number): Promise<Embedded> =
       const { PGlite } = await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ pgliteSpecifier)
       const { PGLiteSocketServer } = await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ socketSpecifier)
       const pglite = await PGlite.create(dataDir)
-      const server = new PGLiteSocketServer({ db: pglite, port, host: '127.0.0.1', maxConnections: 16 })
+      const server = new PGLiteSocketServer({ db: queryByQuery(pglite), port, host: '127.0.0.1', maxConnections: 16 })
       await server.start()
       console.info(`[procedure] serving the embedded database in ${dataDir} on 127.0.0.1:${port}`)
       return {

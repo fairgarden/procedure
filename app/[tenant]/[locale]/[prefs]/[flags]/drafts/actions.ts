@@ -13,8 +13,10 @@ import { readBinding, startBinding as writeBinding } from '@fairgarden/procedure
 import { DraftError, type DraftErrorCode } from '@fairgarden/procedure/lib/drafts'
 import { readLocal } from '@fairgarden/procedure/lib/forms/local'
 import { MOST } from '@fairgarden/procedure/lib/forms/limits'
+import { titleOf } from '@fairgarden/procedure/lib/in-turn'
+import { tellVotesOn } from '@fairgarden/procedure/lib/meeting-decisions'
 import { refer, takeBack } from '@fairgarden/procedure/lib/referrals'
-import { IncompleteError, fieldsOf, intentOf, nextId, number, oneOf, optional, row, text } from '@fairgarden/procedure/lib/forms/fields'
+import { IncompleteError, askedOf, fieldsOf, intentOf, nextId, number, oneOf, optional, row, text, type Fields } from '@fairgarden/procedure/lib/forms/fields'
 import {
   addChapter,
   addPolicy,
@@ -33,10 +35,13 @@ import {
   wantedPolicy,
 } from '@fairgarden/procedure/lib/forms/outline'
 import { putExample, readExample, readPolicy } from '@fairgarden/procedure/lib/forms/policy'
+import { settledIn } from '@fairgarden/procedure/lib/forms/settle'
 import { agreedDigest } from '@fairgarden/procedure/lib/handbook/agreed'
 import { agreementSentence, agreementTitle, agreementTo, bindingsOnUs, isBinding } from '@fairgarden/procedure/lib/handbook/bindings'
 import { aYearAgo, dayOf } from '@fairgarden/procedure/lib/handbook/dates'
 import { pathOf } from '@fairgarden/procedure/lib/handbook/files'
+import { canDecide } from '@fairgarden/procedure/lib/handbook/bodies'
+import { writeMotion } from '@fairgarden/procedure/lib/handbook/from-a-motion'
 import { bylawsAsRule, ruleAsBylaws } from '@fairgarden/procedure/lib/handbook/in-step'
 import { keysToKeep, takeUpdate, updatesIn } from '@fairgarden/procedure/lib/handbook/updates'
 import { asTheyAre, keep, keepAbout, keptIn } from '@fairgarden/procedure/lib/kept'
@@ -53,14 +58,16 @@ import { withAsks, type Asking } from '@fairgarden/procedure/lib/handbook/asks'
 import { countSoFar, countsSoFar, MUST_SAY, textsOnDues, wholeOnlyThough } from '@fairgarden/procedure/lib/handbook/dues-ways'
 import { agree, setTerms, takeOut, turn, unreadIn } from '@fairgarden/procedure/lib/handbook/adjust'
 import { setUnneeded } from '@fairgarden/procedure/lib/handbook/basics'
-import { inconsistencyIn, reopenInconsistency, settleInconsistency as settleIt } from '@fairgarden/procedure/lib/handbook/inconsistencies'
+import { findingsIn, keyOf, noteOf } from '@fairgarden/procedure/lib/handbook/consistent'
+import { inconsistenciesOf, inconsistencyIn, reopenInconsistency, settleInconsistency as settleIt } from '@fairgarden/procedure/lib/handbook/inconsistencies'
 import { moveToPnp, suggestionsIn } from '@fairgarden/procedure/lib/handbook/suggestions'
 import { tellAgent } from '@fairgarden/procedure/lib/agent/findings'
 import { readReply, ReplyError } from '@fairgarden/procedure/lib/agent/reply'
 import { addBlank, BLANKS } from '@fairgarden/procedure/lib/handbook/blanks'
 import { askedFor, blankCandidates, candidatesIn, copyTheirs, formFor, itemIn, oursIn, readBy, settleWith, writeItem } from '@fairgarden/procedure/lib/handbook/checklist'
 import { firstQuestions, writeFirst } from '@fairgarden/procedure/lib/handbook/first'
-import { readAnswers, tooLong, unanswered, unreadable, wholeOnly, type Answers, type Question, type TooLong } from '@fairgarden/procedure/lib/handbook/questions'
+import { withTaken } from '@fairgarden/procedure/lib/free-times'
+import { readAnswers, tooLong, unanswered, unreadable, wholeOnly, type Answers, type Lacking, type Question, type TooLong } from '@fairgarden/procedure/lib/handbook/questions'
 import { tryOut } from '@fairgarden/procedure/lib/handbook/trial'
 import { follow, makeOwn, readPasted, readSent, stopFollowing, takeOver, UnreadableError } from '@fairgarden/procedure/lib/handbook/inherit'
 import { namesSomebody, setReaders } from '@fairgarden/procedure/lib/handbook/readers'
@@ -95,7 +102,7 @@ export interface Unread {
 }
 
 export interface ActionState {
-  error?: DraftErrorCode | 'session_ended' | 'incomplete' | 'address' | 'numbers' | 'too_long' | 'unreadable' | 'unfit' | 'held' | 'unanswered' | 'unknown'
+  error?: DraftErrorCode | 'session_ended' | 'incomplete' | 'no_chapter' | 'address' | 'numbers' | 'too_long' | 'unreadable' | 'unfit' | 'held' | 'unanswered' | 'unknown'
     /** Said in the browser: it never got here, or its answer never got back; or the page is of the site as it was before an update. */
     | 'not_sent'
     | 'outdated'
@@ -121,7 +128,18 @@ export interface ActionState {
   long?: TooLong[]
   /** What was typed in a form that was refused, by field, where that is given back: without JavaScript the page they get has new boxes. */
   typed?: Readonly<Record<string, string>>
+  /** The answers to a few questions that were refused, as they were sent: the same, for those. */
+  sent?: Fields
+  /** Where in a list of those something is missing. */
+  lacking?: readonly Lacking[]
+  /** Which button of a draft's own page it answers, by its `intent`. */
+  asked?: string
+  /** What has become of the draft since the page that it was pressed on was drawn, where that was refused. */
+  since?: SinceDrawn
 }
+
+/** Where a draft has got to since somebody's page of it was drawn; or `changed`, with the version that they had in front of them. */
+export type SinceDrawn = { now: drafts.Draft['state'] } | { now: 'changed'; seen: string }
 
 export type EditorAction = (state: ActionState, form: FormData) => Promise<ActionState>
 
@@ -156,7 +174,9 @@ const act = async (place: Place, work: (who: Who) => Promise<{ to?: string; adde
     if (error instanceof AddressError) return { error: 'address', at: Date.now() }
     if (error instanceof NumbersError) return { error: 'numbers', at: Date.now(), numbers: error.numbers }
     if (error instanceof LongError) return { error: 'too_long', at: Date.now(), long: error.long }
-    if (error instanceof IncompleteError || isRefusal(error)) return { error: 'incomplete', at: Date.now() }
+    if (error instanceof NoChapterError) return { error: 'no_chapter', at: Date.now() }
+    if (error instanceof IncompleteError) return { error: 'incomplete', at: Date.now(), ...(error.lacking.length > 0 ? { lacking: error.lacking } : {}) }
+    if (isRefusal(error)) return { error: 'incomplete', at: Date.now() }
     console.error('[procedure] an action failed', error)
     return { error: 'unknown', at: Date.now() }
   }
@@ -252,9 +272,12 @@ export async function startDraft(place: Place, _state: ActionState, form: FormDa
   })
 }
 
+/** What came of some answers, with those that were not taken: whoever sent them puts right what is wrong, and types nothing twice. */
+const withSent = (state: ActionState, form: FormData): ActionState => (state.error === 'incomplete' || state.error === 'numbers' || state.error === 'too_long' ? { ...state, sent: row(fieldsOf(form).answers) } : state)
+
 /** What a form answered to some questions. Throws for one there is nothing to write without. */
 const answersIn = (questions: readonly Question[], form: FormData): Answers => {
-  const given = row(fieldsOf(form).answers)
+  const given = withTaken(questions, row(fieldsOf(form).answers))
   const wrong = unreadable(questions, (question) => given[question])
   if (wrong.length > 0) throw new NumbersError(wrong.map((question) => ({ label: question.label, min: question.min, max: question.max, whole: wholeOnly(question) })))
   const long = tooLong(questions, (question) => given[question])
@@ -331,46 +354,126 @@ export async function saveVersion(place: Place, draft: string, _state: ActionSta
   })
 }
 
-/** Everything on a draft's page that is one button: the checks, review, and giving up. `sent` is what a version saved along the way is called, since only a page has words. */
-export async function moveDraft(place: Place, draft: string, sent: string, _state: ActionState, form: FormData): Promise<ActionState> {
-  return act(place, async ({ tenant, sub, site }) => {
-    const { verb, path } = intentOf(form)
-    if (verb === 'check') await drafts.runChecks(tenant, draft, sub)
-    if (verb === 'review') await sending(tenant, draft, () => drafts.sendForReview(tenant, draft, sub, sent))
-    if (verb === 'reopen') await drafts.setState(tenant, draft, sub, 'open')
-    if (verb === 'close') await drafts.setState(tenant, draft, sub, 'closed')
-    if (verb === 'adopt') {
-      // Every service that runs the policy is given it, which nobody waits for here; or, once a site is built with it, then.
-      if (await drafts.adopt(tenant, draft, sub)) after(() => deliver(site))
+/** One thing that a button on a draft's own page does. */
+type Does = (who: Who, draft: string, form: FormData) => Promise<{ to: string } | void>
+
+const leaving = (draft: string, form: FormData): { to: string } | undefined =>
+  // Pressed on the page of its settings, which has nothing more to say of it.
+  intentOf(form).path[0] === 'draft' ? { to: `/drafts/${draft}` } : undefined
+
+const saveReview: Does = async ({ tenant, sub }, draft, form) => {
+  const verdict = oneOf(intentOf(form).verb, VERDICTS, 'comment')
+  const body = text(String(form.get('body') ?? '')).slice(0, MOST.said) || null
+  if (verdict !== 'approve') needed(body ?? undefined)
+  await drafts.review(tenant, draft, sub, { verdict, body, seen: String(form.get('seen') ?? '') })
+}
+
+/** A day, as a date field sends one. */
+const isDay = (sent: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(sent) && !Number.isNaN(Date.parse(sent))
+
+/** The day another organization agreed. What was agreed to longer ago than a year was something else. */
+const agreedIn = async (tenant: string, fields: ReturnType<typeof fieldsOf>): Promise<string | null> => {
+  const agreedOn = optional(fields.agreedOn) ?? null
+  if (agreedOn && (!isDay(agreedOn) || agreedOn < aYearAgo((await drafts.inForce(tenant)).handbook.organization))) throw new IncompleteError()
+  return agreedOn
+}
+
+const saveVote: Does = async ({ tenant, sub }, draft, form) => {
+  const fields = fieldsOf(form)
+  const heldOn = text(fields.heldOn)
+  const count = (name: string) => {
+    const given = number(fields[name])
+    return given !== undefined && Number.isInteger(given) && given >= 0 && given < 10_000_000 ? given : undefined
+  }
+  const [inFavor, against, abstained, entitled] = ['inFavor', 'against', 'abstained', 'entitled'].map(count)
+  if (
+    !isDay(heldOn) ||
+    inFavor === undefined ||
+    against === undefined ||
+    abstained === undefined ||
+    entitled === undefined ||
+    // More votes than voters is a slip of somebody's pen.
+    inFavor + against + abstained > entitled
+  ) {
+    throw new IncompleteError()
+  }
+  const agreedOn = await agreedIn(tenant, fields)
+  const minutes = optional(fields.minutes)?.slice(0, MOST.note) ?? null
+  await drafts.recordVote(tenant, draft, sub, { heldOn, inFavor, against, abstained, entitled, minutes, agreedOn, seen: text(fields.seen), another: fields.another !== undefined })
+}
+
+const ON_DRAFT: Readonly<Record<string, Does>> = {
+  check: ({ tenant, sub }, draft) => drafts.runChecks(tenant, draft, sub).then(() => undefined),
+  reopen: async ({ tenant, sub }, draft, form) => {
+    await drafts.setState(tenant, draft, sub, 'open')
+    return leaving(draft, form)
+  },
+  close: async ({ tenant, sub }, draft, form) => {
+    await drafts.setState(tenant, draft, sub, 'closed')
+    return leaving(draft, form)
+  },
+  adopt: async ({ tenant, sub, site }, draft) => {
+    // Every service that runs the policy is given it, which nobody waits for here; or, once a site is built with it, then.
+    if (await drafts.adopt(tenant, draft, sub)) after(() => deliver(site))
+  },
+  'catch-up': ({ tenant, sub }, draft, form) => drafts.catchUp(tenant, draft, sub, settledIn(form)),
+  'put-back': ({ tenant, sub }, draft, form) => drafts.putBackDecided(tenant, draft, sub, String(form.get('uid') ?? '')),
+  approve: saveReview,
+  changes: saveReview,
+  comment: saveReview,
+  vote: saveVote,
+  // The day that another organization agreed, alone: under a vote that the app a meeting was held in told.
+  agreed: async ({ tenant, sub }, draft, form) => {
+    const fields = fieldsOf(form)
+    await drafts.recordAgreement(tenant, draft, sub, { agreedOn: await agreedIn(tenant, fields), seen: text(fields.seen) })
+  },
+  // Which of two votes of one day counts: the one that was told, or the one that somebody wrote down.
+  counts: ({ tenant, sub }, draft, form) => {
+    const { seen, meeting, revision } = fieldsOf(form)
+    return drafts.settleVotes(tenant, draft, sub, { seen: text(seen), beside: { meeting: text(meeting), revision: Number(revision) }, counts: intentOf(form).path[0] === 'told' ? 'told' : 'by-hand' })
+  },
+  // That it goes no further than what everybody was told.
+  within: ({ tenant, sub }, draft, form) => drafts.ruleWithinNotice(tenant, draft, sub, String(form.get('seen') ?? '')),
+  // Have these go to the repository too, since what the draft changes there does not hold without them: those that were shown.
+  also: ({ tenant, sub }, draft, form) => drafts.sendAlso(tenant, draft, sub, form.getAll('key').map(String)),
+}
+
+/** What goes with the form, and nobody typed. */
+const UNTYPED = new Set(['intent', 'seen', 'drawn', 'uid', 'key', 'meeting', 'revision'])
+const typedIn = (form: FormData): Record<string, string> =>
+  Object.fromEntries([...form].flatMap(([name, value]) => (typeof value === 'string' && value !== '' && !name.startsWith('$') && !UNTYPED.has(name) ? [[name, value.slice(0, MOST.said)]] : [])))
+
+/** What has become of a draft since a page of it was `drawn`, as that says: see `KeepAnswer`. */
+const sinceDrawn = async (place: Place, id: string, drawn: string): Promise<SinceDrawn | undefined> => {
+  const [state, seen] = drawn.split(' ')
+  const draft = drawn ? await drafts.findDraft((await siteOf(place.tenant)).tenant, id) : undefined
+  if (!draft) return undefined
+  if (draft.state !== state) return { now: draft.state }
+  return seen && draft.head !== seen ? { now: 'changed', seen } : undefined
+}
+
+/**
+ * What every button on a draft's own page does, by its `intent`: one action for
+ * all of them, so that what any is answered is kept by the page, whichever of
+ * them are on it by then. `sent` is what a version saved along the way is
+ * called, since only a page has words.
+ */
+export async function onDraft(place: Place, draft: string, sent: string, _state: ActionState, form: FormData): Promise<ActionState> {
+  const asked = askedOf(form)
+  const [verb] = asked.split(':')
+  const answer = await act(place, async (who) => {
+    if (verb === 'review') {
+      const { tenant, sub } = who
+      await sending(tenant, draft, () => drafts.sendForReview(tenant, draft, sub, sent))
+      // Where a meeting voted on these words before anybody was sent them, that is written down on it now.
+      return tellVotesOn(tenant, draft)
     }
-    // Pressed on the page of its settings, which has nothing more to say of it.
-    if (path[0] === 'draft') return { to: `/drafts/${draft}` }
+    if (!Object.hasOwn(ON_DRAFT, verb)) throw new IncompleteError()
+    return ON_DRAFT[verb](who, draft, form)
   })
-}
-
-/** Have what was adopted here go to the repository too, where what this draft changes there does not hold without it: those that were shown. */
-export async function sendAlso(place: Place, draft: string, keys: string[], _state: ActionState, _form: FormData): Promise<ActionState> {
-  return act(place, ({ tenant, sub }) => drafts.sendAlso(tenant, draft, sub, keys))
-}
-
-export async function catchUp(place: Place, draft: string, _state: ActionState, form: FormData): Promise<ActionState> {
-  return act(place, async ({ tenant, sub }) => {
-    const settled = Object.fromEntries(
-      [...form].flatMap(([name, value]) =>
-        name.startsWith('settle:') && (value === 'mine' || value === 'theirs') ? [[name.slice('settle:'.length), value] as const] : []
-      )
-    )
-    await drafts.catchUp(tenant, draft, sub, settled)
-  })
-}
-
-export async function saveReview(place: Place, draft: string, _state: ActionState, form: FormData): Promise<ActionState> {
-  return act(place, async ({ tenant, sub }) => {
-    const verdict = oneOf(intentOf(form).verb, VERDICTS, 'comment')
-    const body = text(String(form.get('body') ?? '')).slice(0, MOST.said) || null
-    if (verdict !== 'approve') needed(body ?? undefined)
-    await drafts.review(tenant, draft, sub, { verdict, body, seen: String(form.get('seen') ?? '') })
-  })
+  if (!answer.error) return { ...answer, asked }
+  const since = answer.error === 'session_ended' ? undefined : await sinceDrawn(place, draft, String(form.get('drawn') ?? ''))
+  return { ...answer, asked, typed: typedIn(form), ...(since ? { since } : {}) }
 }
 
 /**
@@ -420,44 +523,6 @@ export async function settleComment(place: Place, draft: string, comment: string
   return act(place, async ({ tenant, sub }) => {
     await comments.settleComment(tenant, draft, sub, comment, intentOf(form).verb !== 'open-again')
     return toComment(draft, comment, form)
-  })
-}
-
-/** Say that a change made since stays within what the members were told of: an officer's to say, which `ruleWithinNotice` sees to. */
-export async function saveScope(place: Place, draft: string, seen: string, _state: ActionState, _form: FormData): Promise<ActionState> {
-  return act(place, async ({ tenant, sub }) => {
-    await drafts.ruleWithinNotice(tenant, draft, sub, seen)
-  })
-}
-
-/** A day, as a date field sends one. */
-const isDay = (sent: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(sent) && !Number.isNaN(Date.parse(sent))
-
-export async function saveVote(place: Place, draft: string, _state: ActionState, form: FormData): Promise<ActionState> {
-  return act(place, async ({ tenant, sub }) => {
-    const fields = fieldsOf(form)
-    const heldOn = text(fields.heldOn)
-    const count = (name: string) => {
-      const given = number(fields[name])
-      return given !== undefined && Number.isInteger(given) && given >= 0 && given < 10_000_000 ? given : undefined
-    }
-    const [inFavor, against, abstained, entitled] = ['inFavor', 'against', 'abstained', 'entitled'].map(count)
-    if (
-      !isDay(heldOn) ||
-      inFavor === undefined ||
-      against === undefined ||
-      abstained === undefined ||
-      entitled === undefined ||
-      // More votes than voters is a slip of somebody's pen.
-      inFavor + against + abstained > entitled
-    ) {
-      throw new IncompleteError()
-    }
-    const agreedOn = optional(fields.agreedOn) ?? null
-    // What was agreed to longer ago than that was something else.
-    if (agreedOn && (!isDay(agreedOn) || agreedOn < aYearAgo((await drafts.inForce(tenant)).handbook.organization))) throw new IncompleteError()
-    const minutes = optional(fields.minutes)?.slice(0, MOST.note) ?? null
-    await drafts.recordVote(tenant, draft, sub, { heldOn, inFavor, against, abstained, entitled, minutes, agreedOn, seen: text(fields.seen) })
   })
 }
 
@@ -878,7 +943,7 @@ const settle = (handbook: Handbook, id: string, form: FormData, asking: readonly
  * for the item.
  */
 export async function settleItem(place: Place, draft: string | null, id: string, _state: ActionState, form: FormData): Promise<ActionState> {
-  return act(place, async ({ tenant, sub, site }) => {
+  const state = await act(place, async ({ tenant, sub, site }) => {
     const { verb } = intentOf(form)
     const asking = await askingOf(site)
     let into = draft
@@ -894,6 +959,7 @@ export async function settleItem(place: Place, draft: string | null, id: string,
     if (verb === 'skip') return { to: `/drafts/${into}/checklist` }
     return draft === null ? { to: `/drafts/${into}/checklist/${id}` } : undefined
   })
+  return withSent(state, form)
 }
 
 /**
@@ -924,6 +990,24 @@ export async function settleInconsistency(place: Place, draft: string | null, id
     if (!found) throw new DraftError('not_found')
     const base = await drafts.baseHandbook(found)
     await drafts.editDraft(tenant, draft, sub, (handbook) => reopenInconsistency(handbook, id, base))
+  })
+}
+
+/**
+ * Something the checks found in a draft that does not go together, noted as an
+ * inconsistency to resolve later: it is among those from then on, and is not
+ * found again. `key` is the finding's, as `keyOf` makes it.
+ */
+export async function noteFinding(place: Place, draft: string, key: string, _state: ActionState, _form: FormData): Promise<ActionState> {
+  return act(place, async ({ tenant, sub }) => {
+    const found = await drafts.findDraft(tenant, draft)
+    if (!found) throw new DraftError('not_found')
+    const seen = await drafts.draftHandbook(found)
+    const finding = (await findingsIn(seen)).find((one) => keyOf(one) === key)
+    if (!finding) throw new DraftError('changed_meanwhile')
+    await drafts.editDraft(tenant, draft, sub, (handbook) => {
+      handbook.inconsistencies = [...inconsistenciesOf(handbook), noteOf(handbook, finding)]
+    })
   })
 }
 
@@ -985,6 +1069,26 @@ export async function keepUp(place: Place, kind: KeptKind, thing: string, title:
     if (theirs) await drafts.catchUp(tenant, theirs.id, sub, {})
     const draft = theirs ?? (await drafts.createDraft(tenant, sub, { title: named }))
     return { to: `/drafts/${draft.id}/${askedFor(handbook, kept, id) ?? `${kept}/${id}`}` }
+  })
+}
+
+/** Nobody said which chapter it goes in. */
+class NoChapterError extends Error {}
+
+/** Begin a policy with the words of what a meeting decided, in the draft that is the place to write it. */
+export async function writeDecided(place: Place, draft: string, uid: string, _state: ActionState, form: FormData): Promise<ActionState> {
+  return act(place, async ({ tenant, sub }) => {
+    const decision = (await drafts.decidedIn({ tenant, id: draft })).find((one) => one.uid === uid)
+    if (!decision) throw new DraftError('not_found')
+    const { spec } = decision
+    const written = await drafts.editDraft(tenant, draft, sub, (handbook) => {
+      if (!canDecide(handbook, spec.body)) throw new IncompleteError()
+      const made = writeMotion(handbook, { title: titleOf(spec).slice(0, 200), text: spec.motion.text, body: spec.body, chapter: String(form.get('chapter') ?? '') })
+      // None was picked, or it is gone by now.
+      if (made === undefined) throw new NoChapterError()
+      return made
+    })
+    return { to: `/drafts/${draft}/policies/${written}` }
   })
 }
 
@@ -1180,7 +1284,7 @@ export async function takeStarter(place: Place, draft: string, _state: ActionSta
 
 /** Write an example the way a group does it, or fill in one of the blank ones. */
 export async function writeStarter(place: Place, draft: string, id: string, _state: ActionState, form: FormData): Promise<ActionState> {
-  return act(place, async ({ tenant, sub }) => {
+  const state = await act(place, async ({ tenant, sub }) => {
     const blank = BLANKS.find((candidate) => candidate.id === id)
     if (blank) {
       const answers = answersIn(blank.questions, form)
@@ -1191,6 +1295,7 @@ export async function writeStarter(place: Place, draft: string, id: string, _sta
     if (!questions) throw new DraftError('not_found')
     await drafts.editDraft(tenant, draft, sub, (handbook) => questions.build(handbook, answersIn(readBy(handbook, questions), form)))
   })
+  return withSent(state, form)
 }
 
 /**

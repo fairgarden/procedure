@@ -1,7 +1,11 @@
 import { affiliatesIn, affiliationsOf } from './affiliates.ts'
+import { AT_MEETING_SAID } from './amending.ts'
 import { boardName, executiveName, hasBoard } from './bodies.ts'
 import { votersOf } from './calling.ts'
+import { boardAdopts } from './changes.ts'
 import { capitalize, notesInEnglish, policyText, shareName } from './english.ts'
+import { JOINING_SAID } from './committee-names.ts'
+import { meetsSaid } from './regular-days.ts'
 import { policiesIn, type Committee, type Handbook, type Id, type Part, type Policy, type Position } from './model.ts'
 import { homesOf, type Home } from './placement.ts'
 import { calledAsItWas } from './positions.ts'
@@ -24,9 +28,13 @@ export const referenceOf = (handbook: Handbook, policy: Id): string | undefined 
 const wordsOf = (handbook: Handbook, policy: Policy) =>
   paragraphs(policyText(policy, handbook.organization), notesInEnglish(policy, handbook.organization), policy.purpose && `Why: ${policy.purpose}`)
 
+/** Whose approval a change takes that everybody who votes has adopted: nobody’s, but for what is the board’s own to adopt. */
+export const decidedByVoters = (handbook: Handbook): string =>
+  `What the ${votersOf(handbook.organization).many} decide at a meeting takes nobody else’s approval${boardAdopts(handbook) ? `, but for a chapter that the ${boardName(handbook.organization)} adopts itself` : ''}.`
+
 export const bylawsText = (handbook: Handbook): string => {
   const { articles, changes } = handbook.bylaws
-  const { noticeDays, votes, quorum, withoutNotice, consent } = changes
+  const { noticeDays, votes, quorum, withoutNotice, consent, atMeeting } = changes
   const share = ({ numerator, denominator }: { numerator: number; denominator: number }) => shareName(numerator, denominator)
   const who = votersOf(handbook.organization).many
   return paragraphs(
@@ -47,6 +55,7 @@ export const bylawsText = (handbook: Handbook): string => {
       quorum && `At least ${share(quorum)} of everyone entitled to vote has to take part.`,
       withoutNotice && noticeDays > 0 && `With more than ${share(withoutNotice)} of everyone entitled to vote in favor, it takes no notice.`,
       consent && `${capitalize(consent)} has to agree to it as well, in writing.`,
+      atMeeting && AT_MEETING_SAID[atMeeting],
     ]
       .filter(Boolean)
       .join(' ')
@@ -71,9 +80,9 @@ export const proceduresText = (handbook: Handbook): string => {
       return [first, duties, on.length > 0 && `Sits on: ${on.map(called).join(', ')}.`, chosen && `Comes to it: ${chosen}.`, signs && 'Signs for the organization.', note].filter(Boolean).join('\n')
     }),
     ...Object.values(committees).map((committee) => {
-      const { id, name, purpose, handles, of, taskForce, reportsBy } = committee
+      const { id, name, purpose, handles, of, taskForce, reportsBy, joining, meets } = committee
       const [first, note] = known(committee, name, `committee:${id}`)
-      return [first, of && `A board ${taskForce ? 'task force' : 'committee'}, which answers to the ${boardName(organization)}.`, taskForce && `For a single job, and done once it has reported on it${reportsBy ? `, by ${reportsBy}` : ''}.`, purpose, ...(handles ?? []).map((line) => `- ${line}`), note].filter(Boolean).join('\n')
+      return [first, of && `A board ${taskForce ? 'task force' : 'committee'}, which answers to the ${boardName(organization)}.`, taskForce && `For a single job, and done once it has reported on it${reportsBy ? `, by ${reportsBy}` : ''}.`, purpose, ...(handles ?? []).map((line) => `- ${line}`), joining && JOINING_SAID[joining], meets && meetsSaid(meets), note].filter(Boolean).join('\n')
     }),
     Object.keys(handbook.affiliates).length > 0 &&
       ['AFFILIATED ORGANIZATIONS', ...affiliatesIn(handbook).map((affiliate) => `- ${[affiliate.name, affiliationsOf(handbook, affiliate).join(', ')].filter(Boolean).join(': ')} [affiliate:${affiliate.id}]`)].join('\n'),
@@ -103,6 +112,6 @@ export const proceduresText = (handbook: Handbook): string => {
       )
     ),
     'HOW THE P&P CHANGE',
-    `A change takes the approval of ${pnp.changes.approvals === 1 ? 'one person' : `${pnp.changes.approvals} people`} from whoever looks after each part it touches.${pnp.changes.referredDecide ? ' Where a committee refers a change to another one, that one’s approval is what it takes in place of its own.' : ''} Where it and the bylaws differ, the bylaws are what counts.${pnp.changes.affiliatesWithin ? ` An affiliated organization looks over a change to these documents, and goes by it, within ${pnp.changes.affiliatesWithin} days.` : ''}`
+    `A change takes the approval of ${pnp.changes.approvals === 1 ? 'one person' : `${pnp.changes.approvals} people`} from whoever looks after each part it touches.${pnp.changes.referredDecide ? ' Where a committee refers a change to another one, that one’s approval is what it takes in place of its own.' : ''} ${decidedByVoters(handbook)} Where it and the bylaws differ, the bylaws are what counts.${pnp.changes.affiliatesWithin ? ` An affiliated organization looks over a change to these documents, and goes by it, within ${pnp.changes.affiliatesWithin} days.` : ''}`
   )
 }

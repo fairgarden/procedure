@@ -1,6 +1,7 @@
 package org.fairgarden.accounts.policies.correcting_test
 
 import data.org.fairgarden.accounts.policies.correcting
+import data.org.fairgarden.authorities.nearest_test
 import rego.v1
 
 handbook := {"maple": {
@@ -99,4 +100,25 @@ test_what_the_documents_have_to_know_is_missing_too if {
 		with data.org.fairgarden.accounts.policies.corrections as {"decision": {"missing": ["hour"]}}
 		with input as asking(["Secretary"], true)
 	answer == {"allow": false, "reasons": {}, "missing": ["hour"]}
+}
+
+# An organization that this one is a part of has a rule on it as well.
+test_each_of_several_may_where_another_organization_has_a_rule if {
+	several := {
+		"outcome": "whoever",
+		"label": "the clerk or the Credentialing Committee",
+		"any_of": ["position:clerk", "committee:credentialing-committee"],
+		"missing": [],
+	}
+	correcting.decision.allow with data.handbook as handbook
+		with data.org.fairgarden.accounts.policies.corrections as {"decision": nearest_test.together(several)}
+		with input as asking(["Credentialing Committee"], false)
+}
+
+test_its_words_that_are_nobody_let_nobody_in_whatever_another_organization_has if {
+	unread := {"outcome": "whoever", "label": "the secretary, once two agree", "any_of": [], "missing": []}
+	answer := correcting.decision with data.handbook as handbook
+		with data.org.fairgarden.accounts.policies.corrections as {"decision": nearest_test.together(unread)}
+		with input as asking(["Secretary"], true)
+	object.keys(answer.reasons) == {"theirs-alone"}
 }

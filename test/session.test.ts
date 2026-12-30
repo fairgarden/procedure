@@ -12,6 +12,7 @@ const jar = new Map<string, { value: string; path?: string; domain?: string }>()
 vi.mock('next/headers', () => ({
   cookies: async () => ({
     get: (name: string) => jar.get(name),
+    getAll: () => [...jar].map(([name, { value }]) => ({ name, value })),
     set: (name: string, value: string, { path, domain }: { path?: string; domain?: string }) =>
       jar.set(name, { value, path, domain }),
     delete: ({ name }: { name: string }) => jar.delete(name),
@@ -34,11 +35,11 @@ describe('sessions', () => {
   })
 
   const load = async () => {
-    const session = await import('@fairgarden/procedure/lib/session')
+    const [session, flowState] = await Promise.all([import('@fairgarden/procedure/lib/session'), import('@fairgarden/procedure/lib/flow-state')])
     const { resolveSite } = await import('@fairgarden/procedure/lib/site')
     const site = (segment: string, host: string) =>
       resolveSite(segment, { host, 'x-forwarded-proto': 'https' })!
-    return { ...session, site }
+    return { ...session, ...flowState, site }
   }
 
   const person = { sub: 'person', email: 'p@example.com', name: null, idToken: 'token' }
@@ -145,43 +146,92 @@ describe('sessions', () => {
     expect(await everyone('one.test')).toMatchObject([{ sub: 'person', member: false, roles: [] }])
   })
 
-  it('finish a sign-in only on the site that started it', async () => {
-    const { site, saveFlow, takeFlow } = await load()
-    const flow = { verifier: 'v', state: 's', nonce: 'n', returnTo: '/' }
-    await saveFlow(site('host~one.test', 'one.test'), flow)
-    expect(await takeFlow(site('host~other.test', 'other.test'))).toBeUndefined()
-    await saveFlow(site('host~one.test', 'one.test'), flow)
-    expect(await takeFlow(site('host~one.test', 'one.test'))).toMatchObject({ tenant: 'one.test', state: 's' })
+  it('finish a sign-in only on the site that started it, and for the page it was for', async () => {
+    const { site, saveFlow, takeFlow, stateFor, pageIn, beganJustNow } = await load()
+    const [here, there] = [site('host~one.test', 'one.test'), site('host~other.test', 'other.test')]
+    const state = stateFor('/drafts?page=3', 'nobody-can-guess')
+    const flow = { verifier: 'v', state, nonce: 'n' }
+    await saveFlow(here, flow)
+    expect(await takeFlow(there, state)).toBeUndefined()
+    await saveFlow(here, flow)
+    expect(await takeFlow(here, state)).toMatchObject({ tenant: 'one.test', state })
+    // Once.
+    expect(await takeFlow(here, state)).toBeUndefined()
+
+    // What it was for is known by what comes back, with no cookie: a page of this site, and nowhere else.
+    expect(pageIn(state)).toBe('/drafts?page=3')
+    for (const odd of ['', 'no-page', stateFor('//evil.example', 'x'), stateFor(`/${'long'.repeat(400)}`, 'x')]) expect(pageIn(odd), odd).toBe('/')
+    expect(beganJustNow(state)).toBe(true)
+    expect(beganJustNow(state, Date.now() + 10 * 60_000)).toBe(false)
+    for (const odd of ['', 'zzzzzzzz', '!']) expect(beganJustNow(odd), odd).toBe(false)
   })
 
-  it('are none that another cookie is sent as: each of the three only what it is, and so those of the release before', async () => {
-    const { site, startSession, knownSession, saveFlow, takeFlow, saveWanted, wantedPage } = await load()
+  it('keep the sign-in of each tab apart, and no more of them than a browser has room for', async () => {
+    const { site, saveFlow, takeFlow, stateFor } = await load()
+    const here = site('host~one.test', 'one.test')
+    const states = [1, 2, 3, 4, 5, 6, 7].map((tab) => stateFor(`/drafts?tab=${tab}`, `tab${tab}`, Date.now() - 60_000 + tab))
+    for (const state of states) await saveFlow(here, { verifier: state, state, nonce: 'n' })
+    expect([...jar.keys()].filter((name) => name.startsWith('fg_procedure_flow_'))).toHaveLength(5)
+    // The last ones, each its own, in whichever order they come back; and the first are gone.
+    for (const state of [states[4], states[6], states[2], states[5], states[3]]) expect(await takeFlow(here, state)).toMatchObject({ verifier: state })
+    for (const state of [states[0], states[1], '../../fg_procedure_session', '']) expect(await takeFlow(here, state)).toBeUndefined()
+    expect(jar.size).toBe(0)
+  })
+
+  it('leave room in a request, with as many sign-ins under way as there can be for the longest pages', async () => {
+    const { site, startSession, saveFlow, stateFor, pageIn } = await load()
+    const here = site('host~one.test', 'one.test')
+    // As long as the ID service's are, and a page as long as it is come back to.
+    await startSession(here, { ...person, ...justNow(), idToken: 'x'.repeat(1500) })
+    const page = `/${'p'.repeat(499)}`
+    const made = 'r'.repeat(43)
+    for (let tab = 0; tab < 7; tab += 1) await saveFlow(here, { verifier: made, state: stateFor(page, made, Date.now() + tab), nonce: made, again: true })
+    expect([pageIn(stateFor(page, made)), pageIn(stateFor(`${page}p`, made)), pageIn(stateFor(`/${'é'.repeat(400)}`, made))]).toEqual([page, '/', '/'])
+    expect(jar.size).toBe(6)
+    expect([...jar].map(([name, { value }]) => `${name}=${value}`).join('; ').length).toBeLessThan(12 * 1024)
+  })
+
+  it('begin a sign-in for somebody who opens a page, and for nothing else', async () => {
+    const { isOpened } = await load()
+    const asked = (headers: Record<string, string> = {}, method = 'GET') => isOpened(new Request('https://one.test/auth/login', { method, headers }))
+    expect(asked()).toBe(true)
+    expect(asked({ 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' })).toBe(true)
+    const others: Record<string, string>[] = [{ 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'empty' }, { 'sec-fetch-dest': 'iframe' }, { rsc: '1' }, { 'sec-purpose': 'prefetch;prerender' }, { purpose: 'prefetch' }]
+    for (const other of others) expect(asked({ 'sec-fetch-mode': 'navigate', ...other }), JSON.stringify(other)).toBe(false)
+    expect(asked({}, 'POST')).toBe(false)
+  })
+
+  it('are none that another cookie is sent as: each of the three only what it is, and so what lasts of the release before', async () => {
+    const { site, startSession, knownSession, saveFlow, takeFlow, stateFor, saveWanted, wantedPage } = await load()
     const { getConfig } = await import('@fairgarden/procedure/lib/config')
     const [key] = getConfig().sessionKeys
     const here = site('host~one.test', 'one.test')
     await startSession(here, { ...person, ...justNow() })
-    await saveFlow(here, { verifier: 'v', state: 's', nonce: 'n', returnTo: '/bylaws' })
+    const state = stateFor('/bylaws', 'random')
+    await saveFlow(here, { verifier: 'v', state, nonce: 'n' })
+    const flowCookie = [...jar.keys()].find((name) => name.startsWith('fg_procedure_flow_'))!
     await saveWanted(here, { sub: 'person', page: '/bylaws' })
-    const now = { session: jar.get('fg_procedure_session')!.value, flow: jar.get('fg_procedure_flow')!.value, wanted: jar.get('fg_procedure_wanted')!.value }
+    const now = { session: jar.get('fg_procedure_session')!.value, flow: jar.get(flowCookie)!.value, wanted: jar.get('fg_procedure_wanted')!.value }
     expect(Object.values(now).map((sealed) => decodeProtectedHeader(sealed).typ)).toEqual(['fg-procedure-session', 'fg-procedure-flow', 'fg-procedure-wanted'])
     const as = async (sealed: string, typ?: string) => new EncryptJWT((await jwtDecrypt(sealed, key)).payload).setProtectedHeader({ alg: 'dir', enc: 'A256GCM', ...(typ ? { typ } : {}) }).encrypt(key)
     const before = { session: await as(now.session), flow: await as(now.flow), wanted: await as(now.wanted) }
 
     const read = {
       session: async () => Object.keys(await knownSession(here)).length > 0,
-      flow: async () => (await takeFlow(here)) !== undefined,
+      flow: async () => (await takeFlow(here, state)) !== undefined,
       wanted: async () => (await wantedPage(here, 'person')) !== undefined,
     }
     const kinds = ['session', 'flow', 'wanted'] as const
-    for (const cookies of [now, before]) {
+    // A sign-in lasts minutes: none of the release before is under way still.
+    for (const [cookies, those] of [[now, kinds], [before, ['session', 'wanted']]] as const) {
       for (const name of kinds) {
         const taken = []
         for (const kind of kinds) {
           jar.clear()
-          jar.set(`fg_procedure_${name}`, { value: cookies[kind] })
+          jar.set(name === 'flow' ? flowCookie : `fg_procedure_${name}`, { value: cookies[kind] })
           if (await read[name]()) taken.push(kind)
         }
-        expect(taken, name).toEqual([name])
+        expect(taken, name).toEqual(those.filter((one) => one === name))
       }
     }
     // Another app's, for a deployment that gave them the same secret.

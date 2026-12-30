@@ -226,6 +226,36 @@ describe('what the group changed by hand', () => {
     expect(said(handbook, 'deciding-at-a-meeting')).toBe(was)
   })
 
+  it('lets nobody send in a ballot once its board alone votes, and the members again after that', () => {
+    const handbook = say(first({ votes: 'members' }), 'from-elsewhere', { absent: 'beforehand', matters: ['election'] })
+    const [was, rule] = [said(handbook, 'meeting-from-elsewhere'), structuredClone(handbook.policies['voting-before-a-meeting'])]
+    expect(was).toContain('One who cannot come can send in a ballot before it instead, but only for an election.')
+    say(handbook, 'who-belongs', { votes: 'board' })
+    expect(said(handbook, 'meeting-from-elsewhere')).toContain('A director has to be at the meeting to vote.')
+    expect(handbook.policies).not.toHaveProperty('voting-before-a-meeting')
+    expect(handbook.bylaws.articles.flatMap(({ sections }) => sections).map(({ policy }) => policy)).not.toContain('voting-before-a-meeting')
+    expect(handbook.inconsistencies).toBeUndefined()
+    expect(problemsIn(handbook).filter(({ level }) => level === 'error')).toEqual([])
+    say(handbook, 'who-belongs', { votes: 'members' })
+    expect(said(handbook, 'meeting-from-elsewhere')).toBe(was)
+    expect(handbook.policies['voting-before-a-meeting']).toEqual(rule)
+  })
+
+  it('points out a ballot that the group wrote about itself, once its board alone votes', () => {
+    const handbook = say(first({ votes: 'members' }), 'from-elsewhere', { absent: 'beforehand', matters: ['election'] })
+    handbook.policies['voting-before-a-meeting'].notes = 'It goes in the box by the shed.'
+    say(handbook, 'who-belongs', { votes: 'board' })
+    expect(handbook.policies['voting-before-a-meeting'].notes).toContain('the box by the shed')
+    expect(handbook.inconsistencies).toMatchObject([{ id: 'ballots-beforehand-of-a-board', policies: ['meeting-from-elsewhere', 'voting-before-a-meeting'] }])
+    // Until that very thing is answered, or the members vote again.
+    const members = say(structuredClone(handbook), 'who-belongs', { votes: 'members' })
+    expect(members.inconsistencies).toBeUndefined()
+    expect(members.policies['voting-before-a-meeting'].notes).toContain('the box by the shed')
+    say(handbook, 'from-elsewhere', {})
+    expect(handbook.policies).not.toHaveProperty('voting-before-a-meeting')
+    expect(handbook.inconsistencies).toBeUndefined()
+  })
+
   it('has one word for whoever votes, there and back', () => {
     const handbook = say(first({ votes: 'members' }), 'good-standing', {})
     handbook.policies['member-in-good-standing'].notes = 'Ours.'

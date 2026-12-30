@@ -14,9 +14,10 @@ import { LEADING_BASIC } from '@fairgarden/procedure/lib/handbook/basics/board'
 import { OFFICERS_BASIC } from '@fairgarden/procedure/lib/handbook/basics/officers'
 import { boardName, hasBoard, hasExecutive } from '@fairgarden/procedure/lib/handbook/bodies'
 import { votersOf } from '@fairgarden/procedure/lib/handbook/calling'
-import { COMMITTEE_KINDS, committeeKind } from '@fairgarden/procedure/lib/handbook/committee-names'
+import { COMMITTEE_KINDS, committeeKind, JOINING_SAID } from '@fairgarden/procedure/lib/handbook/committee-names'
 import { YOUR_COMMITTEES } from '@fairgarden/procedure/lib/handbook/limits'
 import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
+import { meetsSaid } from '@fairgarden/procedure/lib/handbook/regular-days'
 import type { Committee, Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import { isFixed } from '@fairgarden/procedure/lib/handbook/repository'
 import { positionsOn, rolesThereAre } from '@fairgarden/procedure/lib/handbook/positions'
@@ -30,6 +31,7 @@ import { Note, Page, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
 import { Prose } from '@fairgarden/procedure/lib/ui/PolicyText'
 import { Positions } from '@fairgarden/procedure/lib/ui/Positions'
 import styles from '@fairgarden/procedure/lib/ui/positions.module.css'
+import { wholeTimes } from '@fairgarden/procedure/lib/ui/whole-times'
 import { readerOf, type PageProps } from '@fairgarden/procedure/lib/viewer'
 import { startFinishing, type EditorAction } from '../drafts/actions'
 import { finishGroup, startGroup } from './actions'
@@ -40,7 +42,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** A committee, or a task force, as the documents have it. */
 function OneCommittee({ handbook, committee, children }: { handbook: Handbook; committee: Committee; children?: ReactNode }) {
-  const { id, name, purpose, reportsBy } = committee
+  const { id, name, purpose, reportsBy, joining, meets } = committee
   const chapters = handbook.pnp.chapters.filter(({ owner }) => owner === id).map(({ title }) => title)
   return (
     <Stack tight>
@@ -49,6 +51,12 @@ function OneCommittee({ handbook, committee, children }: { handbook: Handbook; c
       </h3>
       <Prose>{purpose}</Prose>
       <Handles committee={committee} />
+      {/* What somebody who thinks of joining it asks first: how, and when it meets. */}
+      {joining || meets ? (
+        <p>
+          {joining ? JOINING_SAID[joining] : null} {meets ? wholeTimes(meetsSaid(meets)) : null}
+        </p>
+      ) : null}
       {reportsBy ? (
         <Note>
           <Locale.ReportsBy date={localTo({}, new Date(reportsBy))} />
@@ -81,8 +89,8 @@ function OneGroup({ group: { name, purpose }, end }: { group: AdHocGroup; end?: 
  * made of, whoever is in it. Nobody is named here but whoever is looking, who
  * is told what they hold.
  */
-export default async function StructurePage({ params }: PageProps) {
-  const { site, place, standing } = await readerOf(params, '/structure')
+export default async function StructurePage({ params, searchParams }: PageProps) {
+  const { site, place, standing } = await readerOf({ params, searchParams }, '/structure')
   const [{ adoption, handbook }, groups, advisors] = await Promise.all([inForce(site.tenant), adHocGroupsOf(site.tenant), advisorsOf(site.tenant)])
   const { organization, committees } = handbook
   const officers = positionsOn(handbook, 'officers')

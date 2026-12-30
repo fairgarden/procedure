@@ -2,18 +2,21 @@ import type { Metadata } from 'next'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import { trailOf } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/trail'
-import { settleInconsistency } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
+import { noteFinding, settleInconsistency } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/actions'
+import { countFound, foundInDraft } from '@fairgarden/procedure/lib/checklist-page'
 import { editorOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
-import { baseHandbook } from '@fairgarden/procedure/lib/drafts'
+import { baseHandbook, progressOf } from '@fairgarden/procedure/lib/drafts'
+import { keyOf } from '@fairgarden/procedure/lib/handbook/consistent'
 import { inconsistenciesOf, settledSince } from '@fairgarden/procedure/lib/handbook/inconsistencies'
 import { isFixed } from '@fairgarden/procedure/lib/handbook/repository'
 import { RepositoryNote } from '@fairgarden/procedure/lib/ui/InRepository'
-import { InconsistencyDetails } from '@fairgarden/procedure/lib/ui/Inconsistencies'
+import { FoundList, InconsistencyDetails } from '@fairgarden/procedure/lib/ui/Inconsistencies'
 import { Button } from '@fairgarden/design/actions/button'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { Item, Items } from '@fairgarden/procedure/lib/ui/Items'
 import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
 import { Note, Page, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
+import type { PageProps } from '@fairgarden/procedure/lib/viewer'
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: await LocaleDrafts.DraftInconsistencies.text() }
@@ -24,13 +27,32 @@ export async function generateMetadata(): Promise<Metadata> {
  * to change, and to say it is settled once they agree. Under them, what the
  * draft has settled of what it started from, to put back if it is not.
  */
-export default async function DraftInconsistenciesPage({ params }: { params: Promise<DraftParams> }) {
-  const { place, draft, handbook } = await editorOf(params, '/inconsistencies')
+export default async function DraftInconsistenciesPage({ params, searchParams }: PageProps<DraftParams>) {
+  const { place, draft, handbook } = await editorOf({ params, searchParams }, '/inconsistencies')
   const open = inconsistenciesOf(handbook)
   const settled = settledSince(handbook, await baseHandbook(draft))
+  const found = await foundInDraft(handbook)
+  // What a meeting decided that this draft carries out, where that goes against something in force. An inconsistency that somebody noted is listed as itself.
+  const noted = new Set(open.map(({ question }) => question))
+  const against = (await progressOf(draft)).needs.flatMap((need) => (need.kind === 'settled' ? need.against : [])).filter(({ says }) => !noted.has(says))
   return (
-    <Page trail={trailOf(draft)} title={<LocaleDrafts.DraftInconsistencies />} lede={<LocaleDrafts.DraftInconsistenciesLede />}>
-      {open.length === 0 ? (
+    <Page trail={trailOf(draft)} title={<LocaleDrafts.DraftInconsistencies />} lede={open.length === 0 && against.length + countFound(found) > 0 ? undefined : <LocaleDrafts.DraftInconsistenciesLede />}>
+      {against.map(({ policy, title, says }) => (
+        <Section key={policy} title={<LocaleDrafts.DecisionAgainst policy={title} />}>
+          <p>{says}</p>
+          <Note>
+            <LocaleDrafts.DecisionAgainstNote />
+          </Note>
+          {Object.hasOwn(handbook.policies, policy) ? (
+            <Stack row>
+              <Button icon="edit" render={<Link href={`/drafts/${draft.id}/policies/${policy}`} />} nativeButton={false}>
+                <LocaleDrafts.DecisionAgainstChange />
+              </Button>
+            </Stack>
+          ) : null}
+        </Section>
+      ))}
+      {open.length + against.length + countFound(found) === 0 ? (
         <>
           <Note>{settled.length > 0 ? <LocaleDrafts.InconsistenciesAllResolved /> : <Locale.InconsistenciesNone />}</Note>
           <Stack row>
@@ -51,6 +73,23 @@ export default async function DraftInconsistenciesPage({ params }: { params: Pro
           )}
         </InconsistencyDetails>
       ))}
+      {countFound(found) > 0 ? (
+        <Section title={<Locale.DisagreementsTitle />}>
+          <Note>
+            <LocaleDrafts.FoundNote />
+          </Note>
+          <FoundList
+            found={found}
+            handbook={handbook}
+            draft={draft.id}
+            note={(finding) => (
+              <OneButton action={noteFinding.bind(null, place, draft.id, keyOf(finding))} intent="note" small>
+                <LocaleDrafts.FoundNoteForLater />
+              </OneButton>
+            )}
+          />
+        </Section>
+      ) : null}
       {settled.length > 0 ? (
         <Section title={<LocaleDrafts.InconsistenciesSettledHere count={settled.length} />}>
           <Note>

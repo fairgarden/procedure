@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildBasic, BASICS } from '@fairgarden/procedure/lib/handbook/basics'
-import { decidedBy, rulesForDeciding } from '@fairgarden/procedure/lib/handbook/deciding'
+import { couldBe, decidedBy, decidedOn, rulesForDeciding, tooFewOf } from '@fairgarden/procedure/lib/handbook/deciding'
 import { CHANGING_A_DECISION } from '@fairgarden/procedure/lib/handbook/library/order'
 import { emptyHandbook, type Handbook, type PermissionPolicy } from '@fairgarden/procedure/lib/handbook/model'
 import { answering } from './helpers/answering'
@@ -67,5 +67,86 @@ describe('a vote of the members', () => {
     const handbook = having(quorum, deciding)
     expect(decidedBy(handbook, votes(9, 1), once)).toEqual({ rules: ['enough-of-us', 'how-we-decide'], because: [], lost: false, alsoAsk: ['how-we-decide'], passed: true })
     expect(decidedBy(handbook, votes(8, 1), once)).toMatchObject({ passed: false, because: ['Ten have to be there.', 'There is no quorum.'] })
+  })
+})
+
+describe('a vote that nobody counted', () => {
+  const announced = (present: number, entitled = 14) => ({ ...votes(0, 0, 0, entitled), present })
+
+  it('is any vote that can have carried with as many there', () => {
+    expect(couldBe(announced(7)).map(({ inFavor, against, abstained }) => [inFavor, against, abstained])).toEqual([[7, 0, 0], [1, 0, 6], [4, 3, 0]])
+    expect(couldBe(announced(8)).map(({ inFavor, against, abstained }) => [inFavor, against, abstained])).toEqual([[8, 0, 0], [1, 0, 7], [4, 3, 1]])
+    for (const present of [1, 2, 3, 30, 31]) {
+      for (const { inFavor, against, abstained } of couldBe(announced(present))) {
+        expect(inFavor).toBeGreaterThan(against)
+        expect(inFavor + against + abstained).toBe(present)
+      }
+    }
+    expect(couldBe(announced(0))).toMatchObject([{ inFavor: 0 }])
+    // One that was counted went as it went.
+    expect(couldBe(votes(5, 3))).toEqual([votes(5, 3)])
+  })
+
+  it('decides whatever more votes for it than against it decide, with enough of them there', () => {
+    expect(decidedOn(usual(), announced(8), once)).toMatchObject({ passed: true, uncounted: false })
+    expect(decidedOn(having(), announced(2), once)).toMatchObject({ passed: true })
+    const few = decidedOn(usual(), announced(4), once)
+    expect(few).toMatchObject({ passed: false, uncounted: false, lost: false })
+    expect(few.because).toHaveLength(1)
+    // Nobody was there to be for it.
+    expect(decidedOn(having(), announced(0), once)).toMatchObject({ passed: false, uncounted: false, lost: true })
+  })
+
+  it('does not where the rules ask for a share of the votes, which is for a count to show', () => {
+    const handbook = usual()
+    handbook.policies[CHANGING_A_DECISION.id] = CHANGING_A_DECISION
+    expect(decidedOn(handbook, announced(12), { again: true, told: true })).toMatchObject({ passed: true, uncounted: false })
+    expect(decidedOn(handbook, announced(12), { again: true, told: false })).toMatchObject({ passed: false, uncounted: true, because: [], lost: false })
+  })
+})
+
+describe('a vote where nobody objected', () => {
+  const consent = (present: number, entitled = 14) => ({ ...votes(0, 0, 0, entitled), present, consent: true })
+
+  it('is as if everybody who was there had voted for it, and nobody else', () => {
+    expect(couldBe(consent(9))).toEqual([{ ...consent(9), inFavor: 9, against: 0, abstained: 0 }])
+    expect(couldBe(consent(0))).toEqual([{ ...consent(0), inFavor: 0, against: 0, abstained: 0 }])
+  })
+
+  it('takes as many there as any vote does', () => {
+    const handbook = usual()
+    expect(decidedOn(handbook, consent(8), once)).toMatchObject({ passed: true, uncounted: false })
+    expect(decidedOn(handbook, consent(7), once)).toMatchObject({ passed: false, uncounted: false, because: [expect.any(String)] })
+    expect(decidedOn(handbook, consent(1), once).passed).toBe(false)
+    expect(decidedOn(having(), consent(0), once)).toMatchObject({ passed: false })
+  })
+
+  it('is a share of all the members where the group’s rule asks for one', () => {
+    const most: PermissionPolicy = {
+      id: 'how-we-decide', standard: 'meetings.fairgarden.org/policies/deciding', title: 'How we decide', topic: 'voting', kind: 'permission', subject: 'The members', action: 'decide', examples: [],
+      facts: [{ id: 'votes-for', type: 'number', label: 'votes for it' }, { id: 'voting-members', type: 'number', label: 'members who can vote' }],
+      requirements: [{ id: 'most', condition: { match: 'all', tests: [{ fact: 'votes-for', compare: 'at-least', to: { share: { numerator: 2, denominator: 3, of: 'voting-members' } } }] }, reason: 'It takes two-thirds of all the members.' }],
+    }
+    expect(decidedOn(having(most), consent(9), once)).toMatchObject({ passed: false, uncounted: false, because: ['It takes two-thirds of all the members.'] })
+    expect(decidedOn(having(most), consent(10), once)).toMatchObject({ passed: true })
+  })
+})
+
+describe('how many of a board or a committee have to be there', () => {
+  const there = (present: number, entitled: number) => ({ ...votes(0, 0, 0, entitled), present, consent: true })
+  const written = (policy: string) => {
+    const handbook = emptyHandbook('Maple Street Garden')
+    const basic = BASICS.find(({ policies }) => policies.includes(policy))!
+    buildBasic(handbook, basic, answering(basic.questions, {}))
+    return handbook
+  }
+
+  it('is what the documents say of it, and nothing where they say nothing', () => {
+    expect(tooFewOf(having(), 'committee:garden', there(1, 9))).toEqual([])
+    const handbook = written('what-committees-decide')
+    expect(tooFewOf(handbook, 'committee:garden', there(1, 5))).toEqual([expect.stringMatching(/^To decide anything, it takes .+ of the people on it being there\.$/)])
+    expect(tooFewOf(handbook, 'committee:garden', there(4, 5))).toEqual([])
+    // What a committee takes says nothing of the board.
+    expect(tooFewOf(handbook, 'board', there(1, 5))).toEqual([])
   })
 })

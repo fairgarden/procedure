@@ -6,16 +6,17 @@ import { ProceduresDocument } from '@fairgarden/procedure/lib/ui/Documents'
 import { BoundHere, FollowedSince } from '@fairgarden/procedure/lib/ui/Followed'
 import { Note, Page } from '@fairgarden/procedure/lib/ui/Page'
 import { WaitingNotice } from '@fairgarden/procedure/lib/ui/Waiting'
+import type { PageProps } from '@fairgarden/procedure/lib/viewer'
 
-type Props = { params: Promise<{ tenant: string; locale: string; parent: string }> }
+type Props = PageProps<{ parent: string }>
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: await Locale.PoliciesAndProcedures.text() }
 }
 
 /** The policies and procedures of an organization that this one follows, as this site has them. */
-export default async function ParentProceduresPage({ params }: Props) {
-  const { site, parent, from } = await followedOf(params, '/procedures')
+export default async function ParentProceduresPage({ params, searchParams }: Props) {
+  const { site, parent, from } = await followedOf({ params, searchParams }, '/procedures')
   const { handbook, name } = parent
   const { organization } = (await inForce(site.tenant)).handbook
   return (

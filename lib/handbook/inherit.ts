@@ -1,6 +1,7 @@
 import { withoutBindings } from './bindings.ts'
 import { digestOf } from './files.ts'
 import { regularMeetingsOf } from './meeting-days.ts'
+import { reportDatesOf } from './report-dates.ts'
 import { decides, Handbook, idFrom, policiesIn, type Article, type Chapter, type Id, type Origin, type Part, type Passage, type Policy, type Procedure } from './model.ts'
 
 /**
@@ -235,8 +236,8 @@ export const follow = (handbook: Handbook, { name, version, handbook: all }: Sen
     ...(ask.policy ? { policy: names.get(ask.policy) } : {}),
     ...(ask.procedure ? { procedure: procedureNames.get(ask.procedure) } : {}),
   }))
-  const meetings = regularMeetingsOf(theirs)
-  handbook.origins[from] = { id: from, name, kind: 'parent', ...(version ? { version } : {}), holds, ...(asks?.length ? { asks } : {}), ...(meetings.length > 0 ? { meetings } : {}) }
+  const [meetings, reports] = [regularMeetingsOf(theirs), reportDatesOf(theirs)]
+  handbook.origins[from] = { id: from, name, kind: 'parent', ...(version ? { version } : {}), holds, ...(asks?.length ? { asks } : {}), ...(meetings.length > 0 ? { meetings } : {}), ...(reports ? { reports } : {}) }
 }
 
 /** Stop following a parent: what was its is gone from here, and what was made one's own stays. */

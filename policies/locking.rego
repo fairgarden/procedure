@@ -12,16 +12,19 @@ package org.fairgarden.accounts.policies.locking
 
 import data.org.fairgarden.accounts.policies.checkers
 import data.org.fairgarden.accounts.policies.locks
+import data.org.fairgarden.authorities.nearest
 import data.org.fairgarden.authorities.policies.roles
 import rego.v1
+
+# What the organization's own rule says, where another that it is a part of has one as well.
+default own := {}
+
+own := nearest.own(checkers.decision)
 
 # Whoever may, where it is locked at all: an officer, and whoever checks it.
 may contains "officers"
 
-# One role, or any of several.
-may contains object.get(checkers.decision, "authority", null)
-
-may contains role if some role in object.get(checkers.decision, "any_of", [])
+may contains role if some role in nearest.named(own)
 
 told_detail if is_string(input.facts["which-detail"])
 
@@ -31,14 +34,11 @@ missing contains "which-detail" if not told_detail
 
 missing contains fact if some fact in object.get(locks.decision, "missing", [])
 
-outcome := object.get(locks.decision, "outcome", null)
-
-# There, and empty, where the words are not those the outcome stands for.
-any_of := object.get(locks.decision, "any_of", null)
-
+# Its `any_of` is there, and empty, where the words are not those the outcome stands for.
 is_locked if {
-	outcome == "locked"
-	any_of == null
+	lock := nearest.own(locks.decision)
+	lock.outcome == "locked"
+	object.get(lock, "any_of", null) == null
 }
 
 reasons["not-locked"] := "The documents do not say that this is locked." if {

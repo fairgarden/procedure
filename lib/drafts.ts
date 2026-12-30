@@ -1,24 +1,32 @@
 import { randomUUID } from 'node:crypto'
-import { and, desc, eq, inArray, isNull, ne, or, sql, getTableColumns } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, ne, or, sql, getTableColumns } from 'drizzle-orm'
 import { keepBundle } from './bundles.ts'
 import { db, type Executor } from './db.ts'
+import { isSameMeeting, isSameSetting, latestFirst, type DecisionSpec, type DecisionVote, type Meeting } from './decision-spec.ts'
 import { draftId, findCommit, handbookAt, latestAdoption, readTree, writeCommit, writeFiles, type Adoption, type Commit } from './documents.ts'
-import { needsOf, type Need } from './handbook/approval.ts'
-import { touchedBy, type Touched } from './handbook/changes.ts'
+import { goesAgainst, type DecidedOn } from './handbook/against.ts'
+import { amendingBetween } from './handbook/amended.ts'
+import { canChangeAtMeeting } from './handbook/amending.ts'
+import { adoptedBy, correctedNeed, whatItTakes, type Adopted, type Need, type Takes, type Vote } from './handbook/approval.ts'
+import { changesBetween, touchedBy, type Touched } from './handbook/changes.ts'
 import { signedOnto } from './handbook/agreed.ts'
 import { bindingsIn, signedAsIn } from './handbook/bindings.ts'
 import { check, type Checked, type Report } from './handbook/checks.ts'
-import { canonical, changedFiles, digestOf, filesOf, handbookOf, sameTree, treeOf, type ChangeKind, type Files } from './handbook/files.ts'
+import { mergeAnswered } from './handbook/answered-together.ts'
+import { beyond, heldTo, withDecided, type Changed, type Correcting, type Held } from './handbook/correcting.ts'
+import { dayOf } from './handbook/dates.ts'
+import { canonical, changedFiles, digestOf, filesOf, handbookOf, sameTree, treeOf, type ChangeKind, type Files, type Tree } from './handbook/files.ts'
 import { linesIn } from './handbook/line-ends.ts'
 import { committeesNow, keepListed } from './handbook/committee-list.ts'
 import { keepInStep, stepOf } from './handbook/in-step.ts'
 import { retitled } from './handbook/checklist.ts'
-import { mergeHandbooks, type Conflict, type Side } from './handbook/merge.ts'
-import { emptyHandbook, type Handbook } from './handbook/model.ts'
+import type { Conflict, Side } from './handbook/merge.ts'
+import { emptyHandbook, type Handbook, type Organization } from './handbook/model.ts'
 import { asInRepository, changedInRepository, goesToRepository } from './handbook/repository.ts'
 import type { GroupRef } from './groups.ts'
-import { bodiesOn, rosterOf, standingOf, worksOn, type Standing } from './people.ts'
-import { adoptions, checkRuns, commits, drafts, pulls, reviews, votes, type Draft, type DraftKind, type DraftState, type Verdict } from './schema.ts'
+import { bodiesOn, rosterOf, serviceBehind, standingOf, worksOn, type Standing } from './people.ts'
+import { adoptions, checkRuns, commits, decisions, drafts, pulls, reviews, votes, type Draft, type DraftKind, type DraftState, type CameAfter, type TakenBack, type Telling, type Verdict } from './schema.ts'
+import { askedAbout, asRow, besideTold, isTold, ofMeeting, replacedBy, takenBackOf, toldOn, toldThatDay, votesIn, withTold, withWritten, type RecordedVote } from './votes.ts'
 
 /**
  * How the documents change, the way a team using git would have it, in words
@@ -39,7 +47,9 @@ export { inForce, versionOf, type Adoption, type Commit, type InForce } from './
 export type { Draft } from './schema.ts'
 export type CheckRun = typeof checkRuns.$inferSelect
 export type Review = typeof reviews.$inferSelect
-export type RecordedVote = typeof votes.$inferSelect
+export { askedAbout, besideTold, isTold, takenBackOf, toldOn, type RecordedVote } from './votes.ts'
+/** What a meeting decided, and which draft carries it out: see `meeting-decisions.ts`. */
+export type Decision = typeof decisions.$inferSelect
 
 /** Something that cannot be done as things stand, by a code the page has words for. */
 export class DraftError extends Error {
@@ -65,6 +75,11 @@ export type DraftErrorCode =
   | 'checks_failed'
   | 'conflicts'
   | 'not_in_review'
+  | 'vote_told'
+  | 'vote_that_day'
+  | 'vote_taken_back'
+  | 'another_vote'
+  | 'as_sent'
   | 'in_review'
   | 'needs_not_met'
   | 'in_repository'
@@ -108,15 +123,15 @@ export const adoptionsOf = async (tenant: string, { limit, offset = 0 }: { limit
 export const createDraft = async (
   tenant: string,
   author: string,
-  { title, summary, groups = [], kind, via }: { title: string; summary?: string | null; groups?: GroupRef[]; kind?: DraftKind; via?: Draft['via'] },
+  { title, summary, groups = [], kind, via, from, effectiveOn = null }: { title: string; summary?: string | null; groups?: GroupRef[]; kind?: DraftKind; via?: Draft['via']; /** The version it starts from, where that is not the one in force now: what has been adopted since is brought into it. */ from?: string; effectiveOn?: string | null },
   executor?: Executor
 ): Promise<Draft> => {
   const database = executor ?? (await db())
-  if (!(await standingOf(tenant, author, database)).drafts) throw new DraftError('not_allowed')
-  const base = (await latestAdoption(database, tenant))?.commit ?? null
+  if (serviceBehind(author) === undefined && !(await standingOf(tenant, author, database)).drafts) throw new DraftError('not_allowed')
+  const base = from ?? (await latestAdoption(database, tenant))?.commit ?? null
   const [draft] = await database
     .insert(drafts)
-    .values({ tenant, id: draftId(), title, summary: summary ?? null, author, groups, head: base, base, ...(kind ? { kind } : {}), ...(via ? { via } : {}) })
+    .values({ tenant, id: draftId(), title, summary: summary ?? null, author, groups, head: base, base, effectiveOn, ...(kind ? { kind } : {}), ...(via ? { via } : {}) })
     .returning()
   return draft
 }
@@ -127,9 +142,17 @@ export const OVER: DraftState[] = ['adopted', 'closed']
 // A version that came with a deployment is on the page of versions, and was never anybody's draft.
 const somebodysDrafts = (tenant: string, states: DraftState[]) => and(eq(drafts.tenant, tenant), inArray(drafts.state, states), or(isNull(drafts.kind), ne(drafts.kind, 'repository')))
 
-export const draftsOf = async (tenant: string, states: DraftState[] = UNDERWAY, { limit, offset = 0 }: { limit?: number; offset?: number } = {}): Promise<Draft[]> => {
+/** The day a draft in review was to take effect, where that has come: somebody has to put it into force, and it is over other things for whoever can. */
+export const dayCame = ({ state, effectiveOn: on }: Pick<Draft, 'state' | 'effectiveOn'>, organization: Pick<Organization, 'timeZone'>, now = new Date()): { on: string; today: boolean } | undefined => {
+  const today = dayOf(organization, now)
+  return state === 'review' && on !== null && on <= today ? { on, today: on === today } : undefined
+}
+
+/** The last changed first; and, where it says which day it is, those in review whose day has come before all others: see `dayCame`. */
+export const draftsOf = async (tenant: string, states: DraftState[] = UNDERWAY, { limit, offset = 0, today }: { limit?: number; offset?: number; today?: string } = {}): Promise<Draft[]> => {
+  const itsDay = sql`case when ${drafts.state} = 'review' and ${drafts.effectiveOn} <= ${today ?? null}::date then ${drafts.effectiveOn} end`
   // By their ids too: two changed at once are never on both pages, or on neither.
-  const found = (await db()).select().from(drafts).where(somebodysDrafts(tenant, states)).orderBy(desc(drafts.updatedAt), drafts.id)
+  const found = (await db()).select().from(drafts).where(somebodysDrafts(tenant, states)).orderBy(asc(itsDay), desc(drafts.updatedAt), drafts.id)
   return limit === undefined ? found : found.limit(limit).offset(offset)
 }
 
@@ -191,25 +214,25 @@ export const finishedAs = ({ state }: Pick<Draft, 'state'>) => new DraftError(st
 export const isFinished = ({ state }: Pick<Draft, 'state'>) => state === 'adopted' || state === 'closed' || state === 'approved'
 
 /** The draft's documents as they are being worked on. */
-export const draftHandbook = async (draft: Draft): Promise<Handbook> => {
-  const database = await db()
+export const draftHandbook = async (draft: Draft, executor?: Executor): Promise<Handbook> => {
+  const database = executor ?? (await db())
   return draft.working ? readTree(database, draft.tenant, draft.working) : handbookAt(database, draft.tenant, draft.head)
 }
 
 /** The documents in force that the draft started from, or last caught up with: what it changes. */
-export const baseHandbook = async (draft: Pick<Draft, 'tenant' | 'base'>): Promise<Handbook> => handbookAt(await db(), draft.tenant, draft.base)
+export const baseHandbook = async (draft: Pick<Draft, 'tenant' | 'base'>, executor?: Executor): Promise<Handbook> => handbookAt(executor ?? (await db()), draft.tenant, draft.base)
 
 /** The draft's documents as last saved. */
-export const savedHandbook = async (draft: Draft): Promise<Handbook> => handbookAt(await db(), draft.tenant, draft.head)
+export const savedHandbook = async (draft: Draft, executor?: Executor): Promise<Handbook> => handbookAt(executor ?? (await db()), draft.tenant, draft.head)
 
 /** One version of a draft somebody saved: what is in it is read only when it is opened. */
 export type Saved = Omit<Commit, 'tree' | 'bundle'>
 const MOST_SAVED = 200
 
 /** The versions saved in a draft, the latest first, as far back as the version in force it started from. */
-export const historyOf = async ({ tenant, head }: Pick<Draft, 'tenant' | 'head'>): Promise<Saved[]> => {
+export const historyOf = async ({ tenant, head }: Pick<Draft, 'tenant' | 'head'>, executor?: Executor): Promise<Saved[]> => {
   if (!head) return []
-  const database = await db()
+  const database = executor ?? (await db())
   // The first parent is always the draft's own; a second is what it caught up with.
   const mine = sql`(
     with recursive line as (
@@ -241,6 +264,17 @@ export const lockedDraft = async (executor: Executor, tenant: string, id: string
   return draft
 }
 
+/** The same of one in any state, for whoever tells something of it that is so whatever has become of it. */
+const heldDraft = async (tx: Executor, tenant: string, id: string): Promise<Draft> => {
+  const [draft] = await tx
+    .select()
+    .from(drafts)
+    .where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
+    .for('update')
+  if (!draft) throw new DraftError('not_found')
+  return draft
+}
+
 /** Refuse whoever does not work on it: see `worksOn`. Asked inside the lock, so who is in which group is as of now. */
 const mayWorkOn = async (executor: Executor, draft: Draft, sub: string): Promise<Standing> => {
   const standing = await standingOf(draft.tenant, sub, executor)
@@ -264,6 +298,26 @@ const asItWas = (had: Readonly<Record<string, string>>, files: Files): Files =>
   )
 
 /**
+ * Change the documents, and what has to be said twice with it: how the bylaws
+ * change, of which whichever was changed, the other says the same; and the
+ * lists of committees.
+ */
+export const changeIn = <T>(handbook: Handbook, change: (handbook: Handbook) => T): T => {
+  const [before, committees] = [stepOf(handbook), committeesNow(handbook)]
+  const result = change(handbook)
+  keepInStep(handbook, before)
+  keepListed(handbook, committees)
+  return result
+}
+
+/** Changes `handbook` into the other, all of it. */
+export const become = (handbook: Handbook, other: Handbook): void => {
+  const files = handbook as unknown as Record<string, unknown>
+  for (const key of Object.keys(files)) delete files[key]
+  Object.assign(files, structuredClone(other))
+}
+
+/**
  * Change a draft's documents. `seen` says which file the change was made to
  * and how it was then: somebody else's change to the same one is not written
  * over. A form that is of more than one file, or of less, says what `of` them.
@@ -285,12 +339,8 @@ export const editDraft = async <T>(
       const now = 'of' in seen ? seen.of(handbook) : filesOf(handbook)[seen.path]
       if (now === undefined || digestOf(now) !== seen.digest) throw new DraftError('changed_meanwhile')
     }
-    const [before, committees] = [stepOf(handbook), committeesNow(handbook)]
     const had = Object.fromEntries(Object.entries(filesOf(handbook)).map(([path, content]) => [path, canonical(content)]))
-    const result = change(handbook)
-    // How the bylaws change is said twice: whichever was changed, the other says the same.
-    keepInStep(handbook, before)
-    keepListed(handbook, committees)
+    const result = changeIn(handbook, change)
     // Whatever asked for it: what the repository has is changed there.
     if (!handbook.repository?.changeable && changedInRepository(handbook).length > 0) throw new DraftError('in_repository')
     // Read back as it will be: what does not fit the model is refused here rather than kept.
@@ -315,10 +365,33 @@ export const editDraft = async <T>(
   })
 }
 
+/** From when it counts is a part of what is agreed to: with another day, whatever was said and voted of it starts over, and so does the notice of it. */
+const startOver = async (tx: Executor, { tenant, id, head }: Draft): Promise<Partial<typeof drafts.$inferInsert>> => {
+  if (head) {
+    await tx.delete(votes).where(and(eq(votes.tenant, tenant), eq(votes.draft, id), eq(votes.commit, head)))
+    await tx.delete(reviews).where(and(eq(reviews.tenant, tenant), eq(reviews.draft, id), eq(reviews.commit, head)))
+  }
+  return { announcedCommit: null, announcedAt: null, scopeBy: null }
+}
+
 /**
- * What it is about, who works on it, and from when it counts. That last is a
- * part of what is agreed to: it stands while the draft is in review, and
- * changing it starts over whatever was said and voted of it.
+ * Have it take effect on the day that a meeting decided. In review already, it
+ * is taken out of that, for somebody to send it again with that day: nobody
+ * agreed to it on another.
+ */
+export const setDay = async (tenant: string, id: string, by: string, on: string | null, executor: Executor): Promise<void> => {
+  const draft = await lockedDraft(executor, tenant, id)
+  await mayWorkOn(executor, draft, by)
+  if (draft.effectiveOn === on) return
+  await executor
+    .update(drafts)
+    .set({ effectiveOn: on, ...(await startOver(executor, draft)), ...(draft.state === 'review' ? { state: 'open', reviewAt: null } : {}), updatedAt: sql`now()` })
+    .where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
+}
+
+/**
+ * What it is about, who works on it, and from when it counts. That last stands
+ * while the draft is in review: see `startOver`.
  */
 export const describeDraft = async (
   tenant: string,
@@ -332,10 +405,6 @@ export const describeDraft = async (
     const on = effectiveOn === undefined ? draft.effectiveOn : effectiveOn
     const moved = on !== draft.effectiveOn
     if (moved && draft.state === 'review') throw new DraftError('in_review')
-    if (moved && draft.head) {
-      await tx.delete(votes).where(and(eq(votes.tenant, tenant), eq(votes.draft, id), eq(votes.commit, draft.head)))
-      await tx.delete(reviews).where(and(eq(reviews.tenant, tenant), eq(reviews.draft, id), eq(reviews.commit, draft.head)))
-    }
     await tx
       .update(drafts)
       .set({
@@ -343,7 +412,7 @@ export const describeDraft = async (
         summary,
         groups,
         effectiveOn: on,
-        ...(moved ? { announcedCommit: null, announcedAt: null, scopeBy: null } : {}),
+        ...(moved ? await startOver(tx, draft) : {}),
         // Named by somebody now, and theirs from here on: it no longer follows the checklist.
         ...(draft.kind === 'checklist' && title !== draft.title ? { kind: null } : {}),
         updatedAt: sql`now()`,
@@ -362,7 +431,9 @@ const announced = (draft: Draft, commit: string): Partial<typeof drafts.$inferIn
  * Say that what has changed since a draft was announced goes no further than
  * what was: the members could have seen it coming, so the notice they had
  * still counts. An officer says so, as whoever runs a meeting would, where any
- * two members can ask the meeting itself instead.
+ * two members can ask the meeting itself instead. Only where the bylaws in
+ * force have it so: otherwise a change is voted on as it was sent, and its
+ * notice has started over.
  */
 export const ruleWithinNotice = async (tenant: string, id: string, by: string, seen: string): Promise<void> => {
   if (!(await standingOf(tenant, by)).officer) throw new DraftError('not_allowed')
@@ -371,6 +442,7 @@ export const ruleWithinNotice = async (tenant: string, id: string, by: string, s
     if (draft.state !== 'review') throw new DraftError('not_in_review')
     if (draft.head !== seen || draft.announcedCommit !== seen) throw new DraftError('changed_meanwhile')
     if (!draft.priorAt) throw new DraftError('nothing_changed')
+    if (!canChangeAtMeeting(await handbookAt(tx, tenant, (await latestAdoption(tx, tenant))?.commit ?? null))) throw new DraftError('as_sent')
     await tx
       .update(drafts)
       .set({ announcedAt: draft.priorAt, scopeBy: by, updatedAt: sql`now()` })
@@ -381,6 +453,10 @@ export const ruleWithinNotice = async (tenant: string, id: string, by: string, s
 /** The draft's documents as they were last announced, before what has been changed since. */
 export const announcedHandbook = async (draft: Draft): Promise<Handbook | undefined> =>
   draft.priorCommit ? handbookAt(await db(), draft.tenant, draft.priorCommit) : undefined
+
+/** The draft's documents as somebody had them in front of them, who had a page of it open since: those of a version that was saved in it. */
+export const seenHandbook = async (draft: Draft, commit: string): Promise<Handbook | undefined> =>
+  (await historyOf(draft)).some(({ id }) => id === commit) ? handbookAt(await db(), draft.tenant, commit) : undefined
 
 /** Undo everything since the last saved version. */
 export const discardWorking = async (tenant: string, id: string, by: string): Promise<void> => {
@@ -422,6 +498,7 @@ export const saveVersion = async (
   const checked = await check(await readTree(database, tenant, tree))
   if (!checked.report.holds) throw new DraftError('checks_failed', checked.report)
   const bundle = await keepCompiled(tenant, checked)
+  if (draft.state === 'review') await settleFirst(tenant)
 
   const commit = await database.transaction(async (tx) => {
     const now = await lockedDraft(tx, tenant, id)
@@ -455,6 +532,8 @@ interface Prospect {
   latest: Adoption | undefined
   current: Handbook
   merged: Handbook
+  /** The same, with what is in force kept wherever both changed something. */
+  instead: Handbook
   conflicts: Conflict[]
 }
 
@@ -463,9 +542,12 @@ interface Prospect {
  * on every side, where nobody here can change it: it changed there, and is not
  * for anybody here to settle. So is what has been signed meanwhile.
  */
-const mergeOnto = (current: Handbook, base: Handbook, mine: Handbook, settled?: Record<string, Side>) => {
-  const [was, is] = [signedAsIn(base, current), signedAsIn(mine, current)]
-  return current.repository?.changeable ? mergeHandbooks(was, is, current, settled) : mergeHandbooks(asInRepository(was, current), asInRepository(is, current), current, settled)
+export const mergeOnto = (current: Handbook, base: Handbook, mine: Handbook, settled?: Record<string, Side>) => {
+  const [was, is] = [base, mine].map((side) => {
+    const signed = signedAsIn(side, current)
+    return current.repository?.changeable ? signed : asInRepository(signed, current)
+  })
+  return mergeAnswered(was, is, current, settled)
 }
 
 /** One that is only signatures is nothing else on it either. */
@@ -477,20 +559,21 @@ const prospectOf = async (executor: Executor, draft: Draft): Promise<Prospect> =
   const latest = await latestAdoption(executor, tenant)
   const current = await handbookAt(executor, tenant, latest?.commit ?? null)
   const mine = await handbookAt(executor, tenant, draft.head)
-  if ((latest?.commit ?? null) === draft.base) return { draft, latest, current, merged: mine, conflicts: [] }
+  if ((latest?.commit ?? null) === draft.base) return { draft, latest, current, merged: mine, instead: mine, conflicts: [] }
   const base = await handbookAt(executor, tenant, draft.base)
   const { handbook, conflicts } = onto(draft, current, base, mine)
-  return { draft, latest, current, merged: handbook, conflicts }
+  const instead = conflicts.length === 0 ? handbook : onto(draft, current, base, mine, Object.fromEntries(conflicts.map(({ at }) => [at, 'theirs' as const]))).handbook
+  return { draft, latest, current, merged: handbook, instead, conflicts }
 }
 
 /** A draft as it is now, typed or saved, on what is in force now: what `pulls.ts` proposes to the repository. */
-export const onWhatIsInForce = async (draft: Draft): Promise<{ current: Handbook; merged: Handbook; conflicts: Conflict[]; latest: Adoption | undefined }> => {
-  const database = await db()
+export const onWhatIsInForce = async (draft: Draft, executor?: Executor): Promise<{ current: Handbook; merged: Handbook; conflicts: Conflict[]; latest: Adoption | undefined }> => {
+  const database = executor ?? (await db())
   const latest = await latestAdoption(database, draft.tenant)
   const current = await handbookAt(database, draft.tenant, latest?.commit ?? null)
-  const mine = draft.state === 'open' ? await draftHandbook(draft) : await savedHandbook(draft)
+  const mine = draft.state === 'open' ? await draftHandbook(draft, database) : await savedHandbook(draft, database)
   if ((latest?.commit ?? null) === draft.base) return { current, merged: mine, conflicts: [], latest }
-  const { handbook, conflicts } = onto(draft, current, await baseHandbook(draft), mine)
+  const { handbook, conflicts } = onto(draft, current, await baseHandbook(draft, database), mine)
   return { current, merged: handbook, conflicts, latest }
 }
 
@@ -505,7 +588,7 @@ export const runChecks = async (tenant: string, id: string, by?: string): Promis
   const database = await db()
   const draft = await findDraft(tenant, id)
   if (!draft?.head) throw new DraftError('not_found')
-  if (by && !(await standingOf(tenant, by)).drafts) throw new DraftError('not_allowed')
+  if (by && serviceBehind(by) === undefined && !(await standingOf(tenant, by)).drafts) throw new DraftError('not_allowed')
   const { latest, merged, conflicts } = await prospectOf(database, draft)
   const checked = await check(merged, { conflicts: conflicts.map(({ at }) => at) })
   if (checked.report.passed) await keepCompiled(tenant, checked)
@@ -532,6 +615,8 @@ export interface Progress {
   current: Handbook
   /** The draft's last saved version, as it would be adopted. */
   merged: Handbook
+  /** The same, with what is in force kept wherever both changed something. */
+  instead: Handbook
   conflicts: Conflict[]
   touched: Touched
   changed: ReturnType<typeof changedFiles>
@@ -539,14 +624,20 @@ export interface Progress {
   checks: CheckRun | undefined
   reviews: Review[]
   vote: RecordedVote | undefined
+  /** What meetings decided that it carries out, the last of them first, and how much of that it says. */
+  decisions: Carried[]
   needs: Need[]
+  /** A vote of the members on it that adopts nothing, where it takes none: see `whatItTakes`. */
+  voted: Takes['voted']
+  /** Whose approval it takes without a vote of the members, whatever there is of one: what a committee has to have approved before it is on their agenda. */
+  approvals: Approvals[]
   /** Whether it can be adopted as it is. */
   ready: boolean
 }
 
 const progressIn = async (executor: Executor, draft: Draft, now = new Date()): Promise<Progress> => {
   const { tenant } = draft
-  const { latest, current, merged, conflicts } = await prospectOf(executor, draft)
+  const { latest, current, merged, instead, conflicts } = await prospectOf(executor, draft)
   const head = await findCommit(executor, tenant, draft.head)
   const touched = touchedBy(current, merged)
 
@@ -563,16 +654,13 @@ const progressIn = async (executor: Executor, draft: Draft, now = new Date()): P
     .from(reviews)
     .where(and(eq(reviews.tenant, tenant), eq(reviews.draft, draft.id)))
     .orderBy(reviews.createdAt)
-  const [vote] = draft.head
-    ? await executor
-        .select()
-        .from(votes)
-        .where(and(eq(votes.tenant, tenant), eq(votes.draft, draft.id), eq(votes.commit, draft.head)))
-    : []
+  const vote = await voteOn(executor, draft)
+  const decided = await heldIn(executor, await decisionsOn(executor, draft), { before: current, after: merged, on: draft.effectiveOn })
+  const corrections = await correctionsIn(executor, draft, { before: current, after: merged }, decided)
 
   // Notice is of the words that would be adopted: a version saved since starts it again, unless it stays within them.
   const noticeFrom = draft.state !== 'review' || !head ? null : draft.announcedCommit === head.id ? draft.announcedAt : draft.reviewAt
-  const needs = needsOf({
+  const asked = {
     inForce: current,
     touched,
     // Whoever started it, and whoever's words the last version is: neither is the other pair of eyes.
@@ -580,24 +668,33 @@ const progressIn = async (executor: Executor, draft: Draft, now = new Date()): P
     roster: await rosterOf(tenant, executor),
     reviews: all.filter(({ commit }) => commit === draft.head).map(({ person, verdict, createdAt }) => ({ person, verdict, at: createdAt })),
     vote,
+    unsettled: besideTold(vote) !== undefined,
     noticeFrom,
     referred: new Map(draft.referrals.map(({ from, to }) => [from, to])),
     effectiveOn: draft.effectiveOn,
+    against: decided.flatMap((decision) => goesAgainst(current, merged, asDecided(decision.spec))),
+    corrections,
     now,
-  })
+  }
+  const adopted = await adoptedIn(executor, draft, { before: current, after: merged }, decided, { noticeFrom, now })
+  const { needs, voted } = whatItTakes({ ...asked, adopted })
   const changed = changedFiles(treeOf(filesOf(current)), treeOf(filesOf(merged)))
   return {
     draft,
     inForce: latest,
     current,
     merged,
+    instead,
     conflicts,
     touched,
     changed,
     checks,
     reviews: all,
     vote,
+    decisions: decided,
     needs,
+    voted,
+    approvals: whatItTakes({ ...asked, vote: undefined, unsettled: false }).needs.filter((need) => need.kind === 'approvals'),
     ready:
       draft.state === 'review' &&
       !draft.working &&
@@ -610,14 +707,43 @@ const progressIn = async (executor: Executor, draft: Draft, now = new Date()): P
   }
 }
 
+/** An approval, by whoever’s it is. */
+export type Approvals = Extract<Need, { kind: 'approvals' }>
+
+/**
+ * What the members decided that a draft has all of, where somebody has changed
+ * more with it, so that their vote is on no words that the draft says: that
+ * much of it is theirs, and only the rest is anybody else’s to approve. Not of
+ * the bylaws, which are voted on word for word, with everything in the draft.
+ */
+const adoptedIn = async (executor: Executor, { tenant }: Draft, { before, after }: Changed, decided: readonly Carried[], { noticeFrom, now }: { noticeFrom: Date | null; now: Date }): Promise<Adopted | undefined> => {
+  let [so, first]: [Handbook, Pick<Adopted, 'vote' | 'again'> | undefined] = [before, undefined]
+  for (const { commit, spec, was, held } of decided) {
+    if (spec.body !== 'membership' || !spec.vote.adopted || was.length > 0 || !held?.is || !held.besides || held.day) continue
+    const theirs = await decidedChange(executor, tenant, commit)
+    if (!theirs) continue
+    const { handbook, conflicts } = mergeAnswered(theirs.before, theirs.after, so)
+    const { bylaws, members } = touchedBy(so, handbook)
+    const its = { ...asVote(spec.vote), heldOn: spec.heldOn, noticedOn: spec.noticedOn }
+    const again = members === 'change'
+    if (conflicts.length > 0 || bylaws || !adoptedBy(before, its, { again, noticeFrom, now })) continue
+    ;[so, first] = [handbook, first ?? { vote: its, again }]
+  }
+  return first && { ...first, beside: touchedBy(so, after) }
+}
+
 export const progressOf = async (draft: Draft): Promise<Progress> => progressIn(await db(), draft)
 
 /*
  * Review.
  */
 
+/** What was decided and is in force already is that before anything new is on its way: see `in-turn.ts`. */
+const settleFirst = async (tenant: string): Promise<void> => (await import('./in-turn.ts')).settleNow(tenant)
+
 /** Put the last saved version in front of whoever has to approve it. */
 export const askForReview = async (tenant: string, id: string, by: string): Promise<void> => {
+  await settleFirst(tenant)
   await (await db()).transaction(async (tx) => {
     const draft = await lockedDraft(tx, tenant, id)
     await mayWorkOn(tx, draft, by)
@@ -632,7 +758,6 @@ export const askForReview = async (tenant: string, id: string, by: string): Prom
   })
 }
 
-/** Take it back to work on, or give it up. */
 /**
  * Put it in front of people as it is now: saved as a version, if something in
  * it is not, and checked. What somebody means by "it is ready" is all of that,
@@ -648,23 +773,78 @@ export const sendForReview = async (tenant: string, id: string, by: string, mess
   if (draft.state !== 'review') await askForReview(tenant, id, by)
 }
 
-export const setState = async (tenant: string, id: string, by: string, state: 'open' | 'closed'): Promise<void> => {
-  await (await db()).transaction(async (tx) => {
+/** Take it back to work on, or give it up. */
+export const setState = async (tenant: string, id: string, by: string, state: 'open' | 'closed', executor?: Executor): Promise<void> => {
+  await (executor ?? (await db())).transaction(async (tx) => {
     const draft = await lockedDraft(tx, tenant, id, { approved: true })
     const { officer } = await mayWorkOn(tx, draft, by)
     // Taking it back is the group's to do; giving it up, its author's. Once it is agreed to, either is an officer's.
     if ((state === 'closed' && draft.author !== by && !officer) || (draft.state === 'approved' && !officer)) throw new DraftError('not_allowed')
-    if (draft.state === 'approved') {
-      const [pull] = await tx.select({ mergedAt: pulls.mergedAt }).from(pulls).where(and(eq(pulls.tenant, tenant), eq(pulls.draft, id)))
-      // The repository has it: the next site built is built with it.
-      if (pull?.mergedAt) throw new DraftError('on_its_way')
-    }
+    if (draft.state === 'approved') await refuseMerged(tx, draft)
     await tx
       .update(drafts)
-      .set({ state, reviewAt: null, approvedBy: null, updatedAt: sql`now()` })
+      .set({ state, reviewAt: null, approvedBy: null, ...(state === 'closed' ? await caughtUp(tx, draft, by) : {}), updatedAt: sql`now()` })
       .where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
   })
 }
+
+/** Refuse for one that the repository has: the next site built is built with it. Nothing is merged while the draft is held. */
+const refuseMerged = async (tx: Executor, { tenant, id }: Draft): Promise<void> => {
+  const [pull] = await tx.select({ mergedAt: pulls.mergedAt }).from(pulls).where(and(eq(pulls.tenant, tenant), eq(pulls.draft, id)))
+  if (pull?.mergedAt) throw new DraftError('on_its_way')
+}
+
+/** What a meeting decided that a draft carries out can still be to come, while the documents say it already: see `in-turn.ts`. */
+const isStillToCome = async (tx: Executor, draft: Draft): Promise<boolean> => {
+  const decided = await decisionsOn(tx, draft)
+  // Loaded once it is asked for: it works with drafts itself.
+  return decided.length > 0 && (await (await import('./in-turn.ts')).comingBefore(draft.tenant, decided, tx)) !== undefined
+}
+
+/** One that the documents say all of by now, caught up with them as it is given up: that is why, whatever they come to say later. Not one whose day is still to come, which is given up as any other. */
+const caughtUp = async (tx: Executor, draft: Draft, by: string): Promise<Partial<typeof drafts.$inferInsert>> => {
+  const { tenant, head, base, working } = draft
+  const latest = !working && head && head !== base ? await latestAdoption(tx, tenant) : undefined
+  if (!latest || !(await saidMeanwhile(tx, draft)) || (await isStillToCome(tx, draft))) return {}
+  return { head: (await writeMerge(tx, draft, by, latest, await handbookAt(tx, tenant, latest.commit))).id, base: latest.commit }
+}
+
+/** One that has nothing left in it, brought up to date with the documents that say all of it: it changes nothing from then on, whatever they come to say later. */
+export const bringUpToDate = async (tx: Executor, draft: Draft, by: string, latest: Adoption, state: 'open' | 'closed'): Promise<void> => {
+  const { tenant, id } = draft
+  const { id: head } = await writeMerge(tx, draft, by, latest, await handbookAt(tx, tenant, latest.commit))
+  await tx
+    .update(drafts)
+    .set({ head, base: latest.commit, state, reviewAt: null, updatedAt: sql`now()` })
+    .where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
+}
+
+/**
+ * Have a draft say this, on what is in force now, whatever it was begun from:
+ * it has caught up with that, and then changes no more than what it is to say.
+ * `seen` is all that was in it, as it was worked out from, and `saved` what
+ * its last version comes to on that, where whoever wrote it is to keep it.
+ */
+export const writeOnto = async (tx: Executor, tenant: string, id: string, by: string, latest: Adoption, { seen, after, saved }: { seen: Handbook; after: Handbook; saved?: Handbook }): Promise<void> => {
+  const draft = await lockedDraft(tx, tenant, id)
+  if (digestOf(filesOf(await draftHandbook(draft, tx))) !== digestOf(filesOf(seen))) throw new DraftError('changed_meanwhile')
+  const { id: head } = await writeMerge(tx, draft, by, latest, saved ?? (await handbookAt(tx, tenant, latest.commit)))
+  await tx
+    .update(drafts)
+    .set({ head, base: latest.commit, working: null, updatedAt: sql`now()` })
+    .where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
+  await editDraft(tenant, id, by, (handbook) => become(handbook, after), undefined, tx)
+}
+
+/** A version of a draft that has caught up with what is in force: after its own last, and after that. */
+const writeMerge = async (tx: Executor, { tenant, head }: Draft, by: string, latest: Adoption, handbook: Handbook): Promise<Commit> =>
+  writeCommit(tx, tenant, {
+    tree: await writeFiles(tx, tenant, filesOf(handbook)),
+    parents: [head!, latest.commit],
+    author: by,
+    message: `Caught up with version ${latest.number}`,
+    bundle: null,
+  })
 
 /**
  * Have these go to the repository as well: adopted here, and what a draft
@@ -702,24 +882,549 @@ export const review = async (
   })
 }
 
-/** Write down how the members voted. Officers only, the secretary most often; put right by writing it down again. */
-export const recordVote = async (
-  tenant: string,
-  id: string,
-  by: string,
-  { seen, ...vote }: Pick<RecordedVote, 'heldOn' | 'inFavor' | 'against' | 'abstained' | 'entitled' | 'minutes'> & Partial<Pick<RecordedVote, 'agreedOn'>> & { seen: string }
-): Promise<void> => {
+/** How the members voted, as whoever writes it down has it. */
+export type Voted = Pick<RecordedVote, 'heldOn' | 'inFavor' | 'against' | 'abstained' | 'entitled' | 'minutes'> & Partial<Pick<RecordedVote, 'present' | 'consent' | 'noticedOn'>>
+
+/** Every vote there is on a draft, on each version of it: see `votes.ts`. */
+const votesOn = async (executor: Executor, { tenant, id }: Pick<Draft, 'tenant' | 'id'>): Promise<RecordedVote[]> =>
+  (
+    await executor
+      .select()
+      .from(votes)
+      .where(and(eq(votes.tenant, tenant), eq(votes.draft, id)))
+  ).flatMap(votesIn)
+
+/** Those on one version, from here on. When another organization agreed to it is of the words, whoever voted on them. */
+const keepVotes = async (tx: Executor, { tenant, id }: Draft, commit: string, all: readonly RecordedVote[], agreedOn: string | null): Promise<void> => {
+  const row = asRow(all)
+  if (!row) {
+    await tx.delete(votes).where(and(eq(votes.tenant, tenant), eq(votes.draft, id), eq(votes.commit, commit)))
+    return
+  }
+  const values = { ...row, agreedOn, createdAt: new Date(row.createdAt) }
+  await tx
+    .insert(votes)
+    .values({ tenant, draft: id, commit, ...values })
+    .onConflictDoUpdate({ target: [votes.tenant, votes.draft, votes.commit], set: values })
+}
+
+/** When another organization agreed to what a version says: as it is beside the vote on that, or was beside the last there was. */
+const agreedTo = ({ takenBack }: Pick<Draft, 'takenBack'>, commit: string | null, [last]: readonly RecordedVote[]): string | null =>
+  last ? last.agreedOn : (takenBack.find(({ agreed }) => agreed?.commit === commit)?.agreed?.on ?? null)
+
+/** The same of what a draft says now, for whoever writes down the next vote on it. */
+export const agreedOnOf = (draft: Draft): string | null => agreedTo(draft, draft.head, [])
+
+/** What meetings decided that a draft carries out, by the meeting, the last first: each as it was told when this was the draft for it, though it can have been put right in another since. */
+export const decisionsOn = async (executor: Executor, { tenant, id }: Pick<Draft, 'tenant' | 'id'>): Promise<Decision[]> => {
+  const found = await executor
+    .select()
+    .from(decisions)
+    .where(and(eq(decisions.tenant, tenant), or(eq(decisions.draft, id), sql`${decisions.was} @> ${JSON.stringify([{ draft: id }])}::jsonb`)))
+    .orderBy(desc(decisions.createdAt), decisions.uid)
+  return found
+    .map((decision) => {
+      const at = decision.draft === id ? -1 : decision.was.findIndex(({ draft }) => draft === id)
+      return at < 0 ? decision : { ...decision, ...decision.was[at], was: decision.was.slice(0, at) }
+    })
+    .toSorted((one, other) => latestFirst(one.spec, other.spec))
+}
+
+/** The same, for whoever reads what a draft came to once it is over. */
+export const decidedIn = async (draft: Pick<Draft, 'tenant' | 'id'>): Promise<Decision[]> => decisionsOn(await db(), draft)
+
+/** What a draft changes, or changed, with what there is besides to hold that to what was decided. */
+export interface Changing extends Changed {
+  trees?: readonly [Tree, Tree]
+  /** The day it takes effect: null, as soon as it is adopted. Left out, that is not what is asked. */
+  on?: string | null
+  /** When it was adopted, once it was. */
+  at?: Date
+}
+
+/** What a draft that is in force changed: the version it became, and the one before it. */
+export const changeOf = async ({ tenant, id }: Pick<Draft, 'tenant' | 'id'>, executor?: Executor): Promise<(Changing & { number: number; commit: string; /** The version before it. */ from: string | null; at: Date; trees: [Tree, Tree] }) | undefined> => {
+  const database = executor ?? (await db())
+  const [adoption] = await database.select().from(adoptions).where(and(eq(adoptions.tenant, tenant), eq(adoptions.draft, id)))
+  if (!adoption) return undefined
+  const [draft] = await database.select({ effectiveOn: drafts.effectiveOn }).from(drafts).where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
+  const [before] = await database.select({ commit: adoptions.commit }).from(adoptions).where(and(eq(adoptions.tenant, tenant), eq(adoptions.number, adoption.number - 1)))
+  const [was, is] = [await findCommit(database, tenant, before?.commit ?? null), await findCommit(database, tenant, adoption.commit)]
+  return {
+    number: adoption.number,
+    commit: adoption.commit,
+    from: before?.commit ?? null,
+    at: adoption.adoptedAt,
+    on: draft?.effectiveOn ?? null,
+    before: await handbookAt(database, tenant, before?.commit ?? null),
+    after: await handbookAt(database, tenant, adoption.commit),
+    trees: [was?.tree ?? {}, is?.tree ?? {}],
+  }
+}
+
+/** A vote, as a meeting tells it: who was there and did not vote abstained, whether or not somebody counted them. */
+export const asVote = ({ method, present, entitled, inFavor, against = 0, abstained = 0 }: DecisionVote): Pick<Vote, 'inFavor' | 'against' | 'abstained' | 'entitled'> & { present?: number; consent?: boolean } =>
+  inFavor === undefined
+    ? { inFavor: 0, against: 0, abstained: 0, present, ...(method === 'consent' ? { consent: true } : {}), entitled }
+    : { inFavor, against, abstained: Math.max(abstained, present - inFavor - against), entitled }
+
+/** What a meeting decided, as it is carried out in a draft. */
+export type Carried = Decision & { /** How much of it that says. Nothing, where the words were left to somebody to write. */ held?: Held }
+
+/** What was decided, as documents: what it was changed from, and what to. */
+export const decidedChange = async (executor: Executor, tenant: string, id: string | null): Promise<(Changed & { trees: [Tree, Tree] }) | undefined> => {
+  const kept = await findCommit(executor, tenant, id)
+  if (!kept) return undefined
+  const from = await findCommit(executor, tenant, kept.parents[0] ?? null)
+  return { before: await handbookAt(executor, tenant, from?.id ?? null), after: await readTree(executor, tenant, kept.tree), trees: [from?.tree ?? {}, kept.tree] }
+}
+
+/** Whether nobody had said yet what the words are: somebody was to write them. */
+const isLeftToWrite = ({ applies }: DecisionSpec): boolean => applies.kind === 'draft' && applies.version === undefined
+
+/**
+ * The day it takes effect, where that is another than was decided. One that
+ * was past by then is at once. Where the words were left to somebody to write,
+ * so was the day that nobody said.
+ */
+const dayOtherwise = ({ spec }: Decision, { on, at, after }: Changing): Held['day'] => {
+  if (on === undefined || (isLeftToWrite(spec) && !spec.effectiveOn)) return undefined
+  const asOf = dayOf(after.organization, at ?? new Date())
+  const [decided, says] = [spec.effectiveOn, on].map((day) => (day && day > asOf ? day : null))
+  return decided === says ? undefined : { decided, says }
+}
+
+/**
+ * Hold what a draft changes, or changed, to what a meeting decided. Nothing
+ * where the words were left to somebody to write, as those were decided by
+ * nobody yet; or where it was told before there was anything to hold it to.
+ */
+const heldOf = async (executor: Executor, decision: Decision, change: Changing): Promise<Held | undefined> => {
+  const held = await wordsHeld(executor, decision, change)
+  // Of other words than it ever had, nobody knows the day either.
+  const day = held && !held.is && !held.decided ? undefined : dayOtherwise(decision, change)
+  return day ? { besides: false, as: [], otherwise: [], ...held, is: false, day } : held
+}
+
+/** The same of its words alone. */
+const wordsHeld = async (executor: Executor, { tenant, spec, version, commit, was }: Decision, change: Changing): Promise<Held | undefined> => {
+  if (isLeftToWrite(spec)) return undefined
+  const decided = await decidedChange(executor, tenant, commit)
+  // Of other words than it ever had, that is all there is to say of it.
+  if (!decided) return version === null || amendingBetween(change.before, change.after, change.on).version === version ? undefined : { is: false, besides: false, as: [], otherwise: [] }
+  // The same documents on both sides, as most are: what is in them needs no reading.
+  if (change.trees?.every((tree, index) => sameTree(tree, decided.trees[index]))) return { is: true, besides: false, as: changedFiles(...decided.trees).map(({ path }) => path), otherwise: [], decided: change.after }
+  return heldTo(decided, change, { alone: was.length > 0 })
+}
+
+/** The same of each decision that it carries out. */
+export const heldIn = (executor: Executor, decided: readonly Decision[], change: Changing): Promise<Carried[]> =>
+  Promise.all(decided.map(async (decision) => ({ ...decision, held: await heldOf(executor, decision, change) })))
+
+/**
+ * What a draft changes as somebody has it in front of them, saved or not, held
+ * to what was decided; or what one that is over did.
+ */
+export const heldNow = async (draft: Pick<Draft, 'tenant' | 'id'>, now?: Changing): Promise<Carried[]> => {
+  const database = await db()
+  const decided = await decisionsOn(database, draft)
+  if (decided.length === 0) return []
+  const change = now ?? (await changeOf(draft))
+  return change ? heldIn(database, decided, change) : decided
+}
+
+/**
+ * A draft that has caught up with what is in force by now, and has what was
+ * decided put back into it on that. Undefined where it comes to the same on
+ * what the draft is written from. It doesn't where that said what was decided
+ * already, and what is in force says something else since: put back there, it
+ * would be no change of the draft's.
+ */
+const putBackOnto = async (executor: Executor, draft: Draft, decided: Changed, how: { alone: boolean }): Promise<{ latest: Adoption; saved: Handbook; after: Handbook } | undefined> => {
+  const latest = await latestAdoption(executor, draft.tenant)
+  if (!latest || latest.commit === draft.base) return undefined
+  const [current, before, mine] = [await handbookAt(executor, draft.tenant, latest.commit), await baseHandbook(draft, executor), await draftHandbook(draft, executor)]
+  const { handbook: saved, conflicts } = onto(draft, current, before, mine)
+  const there = onto(draft, current, before, withDecided(decided, { before, after: mine }, how))
+  // What both changed is for somebody to settle first, as in any draft.
+  if (conflicts.length > 0 || there.conflicts.length > 0) return undefined
+  const after = withDecided(decided, { before: current, after: saved }, how)
+  return changesBetween(there.handbook, after).length === 0 ? undefined : { latest, saved, after }
+}
+
+/** Put what was decided back into the draft that carries it out, and the day it is from, for whoever works on that to send. */
+export const putBackDecided = async (tenant: string, id: string, by: string, uid: string): Promise<void> => {
+  const database = await db()
+  const draft = await findDraft(tenant, id)
+  const decision = draft && (await decisionsOn(database, draft)).find((one) => one.uid === uid)
+  const decided = decision && (await decidedChange(database, tenant, decision.commit))
+  const day = decision && (!isLeftToWrite(decision.spec) || decision.spec.effectiveOn !== undefined) ? (decision.spec.effectiveOn ?? null) : undefined
+  if (!draft || (!decided && day === undefined)) throw new DraftError('not_found')
+  const before = await baseHandbook(draft)
+  const how = { alone: decision!.was.length > 0 }
+  const onTop = decided && (await putBackOnto(database, draft, decided, how))
+  if (onTop && draft.working) throw new DraftError('unsaved')
+  await database.transaction(async (tx) => {
+    if (onTop) await writeOnto(tx, tenant, id, by, onTop.latest, { seen: await draftHandbook(draft, tx), after: onTop.after, saved: onTop.saved })
+    else if (decided) await editDraft(tenant, id, by, (handbook) => become(handbook, withDecided(decided, { before, after: handbook }, how)), undefined, tx)
+    if (day !== undefined) await setDay(tenant, id, by, day, tx)
+  })
+}
+
+/** How nothing is left in a draft that had something in it. */
+export interface NothingLeft {
+  /** `said`: the documents came to say all of it by another way. `kept`: somebody chose what is in force, where both had changed something. */
+  how: 'said' | 'kept'
+  /** Who brought it there, and when. Nobody has, where the documents say it and the draft has not caught up with them. */
+  settled?: { by: string; at: Date }
+  /** The documents that it changes nothing in. */
+  documents: Handbook
+}
+
+/**
+ * Whether nothing is left in a draft to do, whoever wrote it, since it was
+ * written: what is in force says it, or was chosen over it. Undefined for any
+ * other, and for one that somebody changed back by hand, or goes on writing.
+ */
+export const nothingLeft = async (draft: Draft, executor?: Executor): Promise<NothingLeft | undefined> => {
+  const { tenant, state, head, base, working } = draft
+  if (!head || head === base || working || state === 'approved' || state === 'adopted') return undefined
+  const database = executor ?? (await db())
+  const [last, under] = [await findCommit(database, tenant, head), await findCommit(database, tenant, base)]
+  if (last && last.parents.length > 1 && changedFiles(under?.tree ?? {}, last.tree).length === 0) {
+    const [had, documents] = [await handbookAt(database, tenant, last.parents[0]), await handbookAt(database, tenant, base)]
+    // As it was before that, on the version it had been written from.
+    const before = await historyOf({ tenant, head: last.parents[0] }, database)
+    const from = before.find(({ parents }) => parents.length > 1)?.parents[1] ?? before.at(-1)?.parents[0] ?? null
+    const { conflicts } = onto(draft, documents, await handbookAt(database, tenant, from), had)
+    return { how: conflicts.length > 0 ? 'kept' : 'said', settled: { by: last.author, at: last.createdAt }, documents }
+  }
+  return state === 'closed' ? undefined : saidMeanwhile(database, draft)
+}
+
+/** Whether what is in force says what was decided, where nothing is left in the draft that was to carry it out. */
+export const saysDecided = ({ how }: NothingLeft, held: Held | undefined): boolean => (held ? held.otherwise.length === 0 && (held.is || held.decided !== undefined) : how === 'said')
+
+/** The same of one that has not caught up with the documents that say all of it by now. */
+const saidMeanwhile = async (executor: Executor, draft: Draft): Promise<NothingLeft | undefined> => {
+  const { tenant, head, base } = draft
+  const { latest, current, merged, conflicts } = await prospectOf(executor, draft)
+  const isBehind = latest !== undefined && latest.commit !== base
+  const [was, is] = isBehind ? [await findCommit(executor, tenant, base), await findCommit(executor, tenant, head)] : []
+  const said = isBehind && conflicts.length === 0 && changedFiles(was?.tree ?? {}, is?.tree ?? {}).length > 0 && changesBetween(current, merged).length === 0
+  return said ? { how: 'said', documents: current } : undefined
+}
+
+/** When what a draft says was put in front of everybody. */
+export const noticeOf = ({ head, announcedCommit, announcedAt, reviewAt }: Draft): Date | null => (announcedCommit === head ? announcedAt : reviewAt)
+
+/** What a draft puts right that a meeting decided, and what that is held to: see `correcting.ts`. */
+const correctionsIn = async (executor: Executor, draft: Pick<Draft, 'tenant'>, change: Changed, decided: readonly Carried[]): Promise<Correcting[]> => {
+  // One whose words are still to be written was approved by nobody, and takes what any change does.
+  const putRight = decided.filter(({ spec: { corrected, applies }, was }) => corrected !== undefined && (was.length === 0 || applies.kind !== 'draft' || applies.version !== undefined))
+  if (putRight.length === 0) return []
+  const all = await Promise.all(
+    putRight.map(async (decision) => {
+      const [first] = decision.was
+      const theirs = first?.draft ? await findDraft(draft.tenant, first.draft, executor) : undefined
+      return { decision, first, theirs, done: theirs && (await changeOf(theirs, executor)) }
+    })
+  )
+  const changes = all.flatMap(({ done }) => done ?? [])
+  return all.map(({ decision: { spec, held }, first, theirs, done }): Correcting => {
+    const { body, corrected } = spec as DecisionSpec & { body: Correcting['body']; corrected: NonNullable<DecisionSpec['corrected']> }
+    // What it took is said by the documents as they were before it. Not in force yet, it takes that still, and the vote on the minutes besides.
+    const of = done ?? change
+    const { noticedOn, heldOn } = first?.spec ?? spec
+    const { members } = touchedBy(of.before, of.after)
+    const notice = theirs ? noticeOf(theirs) : null
+    // What is not theirs to adopt is decided as anything is that comes up at a meeting.
+    const told = members === undefined || (noticedOn !== undefined && noticedOn < heldOn) || (notice !== null && dayOf(of.before.organization, notice) < heldOn)
+    return {
+      body,
+      heldOn: corrected.heldOn,
+      vote: { heldOn: corrected.heldOn, ...asVote(corrected.vote) },
+      adopted: corrected.vote.adopted,
+      took: { documents: of.before, again: members === 'change', told },
+      standing: first !== undefined,
+      same: held === undefined || held.is,
+      beyond: first === undefined || isSameSetting(first.spec, spec) ? [] : beyond(changes, change),
+    }
+  })
+}
+
+/** What minutes still take that put right only the day, or say what is in force already: there is no draft to have it. */
+export const correctionOf = async (executor: Executor, decision: Decision): Promise<Extract<Need, { kind: 'corrected' }> | undefined> => {
+  const { tenant } = decision
+  const says = await handbookAt(executor, tenant, (await latestAdoption(executor, tenant))?.commit ?? null)
+  const [correction] = await correctionsIn(executor, { tenant }, { before: says, after: says }, [decision])
+  return correction && correctedNeed(correction, says, new Date())
+}
+
+/** A decision, as `against.ts` holds it to the documents. */
+export const asDecided = ({ body, heldOn, applies }: Pick<DecisionSpec, 'body' | 'heldOn' | 'applies'>): DecidedOn => ({
+  body: body as DecidedOn['body'],
+  heldOn,
+  ...(applies.kind === 'setting' ? { setting: applies.setting.split('/')[0] } : {}),
+  ...(applies.kind === 'event' ? { event: true } : {}),
+  ...('budget' in applies && applies.budget !== undefined ? { budget: applies.budget } : {}),
+  ...('date' in applies && applies.date !== undefined ? { day: applies.date } : {}),
+})
+
+/** The one there is on what it says now. */
+const voteOn = async (executor: Executor, { tenant, id, head }: Pick<Draft, 'tenant' | 'id' | 'head'>): Promise<RecordedVote | undefined> => {
+  const [vote] = head
+    ? await executor
+        .select()
+        .from(votes)
+        .where(and(eq(votes.tenant, tenant), eq(votes.draft, id), eq(votes.commit, head)))
+    : []
+  return vote
+}
+
+/**
+ * Write down how the members voted. Officers only, the secretary most often;
+ * put right by writing it down again. Where a service told of a vote on the
+ * same words, one of an earlier day would decide nothing: only one of a later
+ * day is written down by hand, or `another` one of the same day, which they
+ * say came after it.
+ *
+ * Of a meeting whose vote was taken back since, it is refused in the same way
+ * until they say so: they can know of one that the service does not.
+ */
+export const recordVote = async (tenant: string, id: string, by: string, { seen, another = false, agreedOn = null, ...vote }: Voted & Partial<Pick<RecordedVote, 'agreedOn'>> & { seen: string; another?: boolean }): Promise<void> => {
+  if (!(await standingOf(tenant, by)).officer) throw new DraftError('not_allowed')
+  await (await db()).transaction(async (tx) => {
+    const draft = await lockedDraft(tx, tenant, id)
+    const all = (await votesOn(tx, draft)).filter(({ commit }) => commit === draft.head)
+    const { heldOn } = vote
+    if (heldOn < (toldOn(all[0]) ?? '')) throw new DraftError('vote_told')
+    if (draft.state !== 'review') throw new DraftError('not_in_review')
+    if (!seen || draft.head !== seen) throw new DraftError('changed_meanwhile')
+    const written = (after: RecordedVote['after']) => withWritten(all, asWritten(draft, seen, by, { ...vote, after, revision: null }))
+    const theirs = toldThatDay(all, heldOn)
+    if (!another && theirs.length > 0 && besideTold(asIfOne(written([])))) throw new DraftError('vote_that_day')
+    if (!another && replacedBy(all, heldOn)?.heldOn !== heldOn && askedAbout(draft.takenBack, all[0]).some((one) => one.heldOn === heldOn)) throw new DraftError('another_vote')
+    await keepVotes(tx, draft, seen, written(another ? theirs : []), agreedOn)
+  })
+}
+
+/**
+ * Say which vote counts, where a service told one and somebody wrote another of
+ * the same day down by hand. The one `by-hand`: it came after what was told. Or
+ * the one that was `told`: they are of one vote, so what was written down goes.
+ * `seen` is the version, and `beside` the vote that was told, as they had both
+ * in front of them.
+ */
+export const settleVotes = async (tenant: string, id: string, by: string, { seen, beside, counts }: { seen: string; beside: CameAfter; counts: 'told' | 'by-hand' }): Promise<void> => {
   if (!(await standingOf(tenant, by)).officer) throw new DraftError('not_allowed')
   await (await db()).transaction(async (tx) => {
     const draft = await lockedDraft(tx, tenant, id)
     if (draft.state !== 'review') throw new DraftError('not_in_review')
-    if (draft.head !== seen) throw new DraftError('changed_meanwhile')
-    const values = { ...vote, recordedBy: by, createdAt: new Date() }
-    await tx
-      .insert(votes)
-      .values({ tenant, draft: id, commit: seen, ...values })
-      .onConflictDoUpdate({ target: [votes.tenant, votes.draft, votes.commit], set: values })
+    const all = (await votesOn(tx, draft)).filter(({ commit }) => commit === draft.head)
+    const written = all.find((one) => !isTold(one) && one.heldOn === besideTold(all[0])?.heldOn)
+    if (draft.head !== seen || !written || all[0].meeting?.id !== beside.meeting || all[0].revision !== beside.revision) throw new DraftError('changed_meanwhile')
+    const { heldOn, minutes } = written
+    const kept = all.filter((one) => one !== written)
+    await keepVotes(tx, draft, seen, counts === 'told' ? kept : withWritten(kept, { ...written, after: toldThatDay(all, heldOn) }), all[0].agreedOn)
+    if (counts === 'told') {
+      const takenBack: TakenBack = { heldOn, minutes, revision: 0, by, commit: seen, at: new Date().toISOString() }
+      await tx
+        .update(drafts)
+        .set({ takenBack: [...draft.takenBack, takenBack] })
+        .where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
+    }
   })
+}
+
+/** Write down when another organization agreed to it, beside a vote that a service told: that is no part of what the meeting says, and an officer's to know. */
+export const recordAgreement = async (tenant: string, id: string, by: string, { seen, agreedOn }: Pick<RecordedVote, 'agreedOn'> & { seen: string }): Promise<void> => {
+  if (!(await standingOf(tenant, by)).officer) throw new DraftError('not_allowed')
+  await (await db()).transaction(async (tx) => {
+    const draft = await lockedDraft(tx, tenant, id)
+    if (draft.state !== 'review') throw new DraftError('not_in_review')
+    if (draft.head !== seen || !(await voteOn(tx, draft))) throw new DraftError('changed_meanwhile')
+    await tx
+      .update(votes)
+      .set({ agreedOn })
+      .where(and(eq(votes.tenant, tenant), eq(votes.draft, id), eq(votes.commit, seen)))
+  })
+}
+
+/** A vote as it is written down, on a version of a draft. */
+const asWritten = ({ tenant, id }: Draft, commit: string, by: string, vote: Voted & Pick<RecordedVote, 'revision'> & Partial<Pick<RecordedVote, 'version' | 'meeting' | 'after'>>): RecordedVote =>
+  ({ tenant, draft: id, commit, meeting: null, after: [], present: null, consent: false, noticedOn: null, version: null, ...vote, agreedOn: null, was: null, recordedBy: by, createdAt: new Date() })
+
+/** Votes that are not kept yet, as the one row they would be. */
+const asIfOne = ([last, ...others]: readonly RecordedVote[]): RecordedVote | undefined => last && { ...last, was: asRow(others) ?? null }
+
+/** What a draft comes to, once something was told of a vote on it. */
+interface ComesTo {
+  /** Whether that changed anything. */
+  written: boolean
+  draft: Draft
+  /** Nothing more, of a draft that is over. */
+  progress?: Progress
+  /** The vote that counts on what it says, where that is another meeting’s. */
+  instead?: RecordedVote
+}
+
+/**
+ * What became of a vote that a service told: written down, or known already,
+ * with how it stands. Or that it was none after all, by what was told of it
+ * last. Or it is `refused` as a vote on what the draft says now: one that was
+ * known of the words before is put right with those all the same.
+ */
+export type Told = (ComesTo & ({ /** As it is written down. */ vote: RecordedVote } | { takenBack: TakenBack })) | { refused: 'changed_meanwhile' | 'not_in_review' }
+
+/** The last that was told of one thing. */
+const lastOf = <One extends { revision: number | null }>(all: readonly One[]): One | undefined => all.toSorted((one, other) => (other.revision ?? 0) - (one.revision ?? 0))[0]
+
+const comesTo = async (tx: Executor, draft: Draft, by: string, { meeting }: { meeting: Meeting }, written: boolean): Promise<ComesTo> => {
+  const all = (await votesOn(tx, draft)).filter(({ commit }) => commit === draft.head)
+  const its = ofMeeting(all.filter(({ recordedBy }) => recordedBy === by), meeting)
+  return { written, draft, ...(all.length > 0 && !its.includes(all[0]) ? { instead: all[0] } : {}), ...(isFinished(draft) ? {} : { progress: await progressIn(tx, draft) }) }
+}
+
+/** One that everybody had agreed to, and has not by what is known now: it goes no further on its way to the repository, and is in review for what it lacks. */
+const offItsWay = async (tx: Executor, draft: Draft): Promise<Draft> => {
+  if (draft.state !== 'approved' || (await progressIn(tx, { ...draft, state: 'review' })).ready) return draft
+  const [now] = await tx
+    .update(drafts)
+    .set({ state: 'review', approvedBy: null, updatedAt: sql`now()` })
+    .where(and(eq(drafts.tenant, draft.tenant), eq(drafts.id, draft.id)))
+    .returning()
+  return now
+}
+
+/**
+ * The same as the service that the vote was held in tells it, on whatever
+ * `hadThese` says is still what they voted on. A service asks again where it
+ * had no answer, and what it sends can be held up on the way: so each telling
+ * of a vote has a `revision`, and only a higher one takes the place of what is
+ * there. It lies under one of a later meeting, which counts; and beside what
+ * an officer wrote down by hand, which it never takes the place of.
+ *
+ * One that is known is put right where it is, whatever has become of the draft
+ * since, unless that is in force or given up: taken out of review, it can be
+ * sent again as it was, and that vote is on it still. Where the `version` that
+ * is told is of other words than it was on, there was none on these after all.
+ *
+ * What a meeting `decided` has revisions of its own, so nothing is held to
+ * what was told of the vote by itself.
+ */
+export const recordVoteTold = async (tenant: string, id: string, by: string, { revision, version = null, ...vote }: Voted & { meeting: Meeting; revision: number; version?: string | null }, hadThese: (progress: Progress) => boolean, { decided = false } = {}): Promise<Told> =>
+  (await db()).transaction(async (tx) => {
+    let draft = await heldDraft(tx, tenant, id)
+    const { head, state } = draft
+    const all = await votesOn(tx, draft)
+    const its = ofMeeting(all.filter(({ recordedBy }) => recordedBy === by), vote.meeting)
+    // Of these words, or of others that it had: the last that was told of it.
+    const known = lastOf([...its.filter(({ commit }) => commit === head), ...its.filter(({ commit }) => commit !== head)])
+    const last = known?.revision ?? 0
+    const isHere = known !== undefined && known.commit === head
+    const isOfThose = (one: RecordedVote) => decided || version === null || one.version === null || one.version === version
+    // Told since then that it was none after all.
+    const takenBack = decided ? undefined : lastOf(ofMeeting(draft.takenBack, vote.meeting))
+    if (takenBack && takenBack.revision >= revision && takenBack.revision > last) return { takenBack, ...(await comesTo(tx, draft, by, vote, false)) }
+    const isOver = state === 'adopted' || state === 'closed'
+    // The same again, of words that are saved again since, is written down with those.
+    if (known && (isOver || isHere ? last >= revision : last > revision)) return { vote: known, ...(await comesTo(tx, draft, by, vote, false)) }
+    if (isOver) throw finishedAs(draft)
+
+    const write = async (commit: string) => {
+      const there = (await votesOn(tx, draft)).filter((one) => one.commit === commit)
+      await keepVotes(tx, draft, commit, withTold(there, asWritten(draft, commit, by, { ...vote, revision, version })), agreedTo(draft, commit, there))
+    }
+    if (state === 'approved') await refuseMerged(tx, draft)
+    if (isHere && isOfThose(known)) await write(known.commit)
+    else {
+      // What was told of these words before stands on them no longer: they voted on others.
+      if (isHere) draft = await offItsWay(tx, (await takeOff(tx, draft, by, { meeting: vote.meeting, heldOn: known.heldOn, minutes: known.minutes, revision: last })).now)
+      // Out of review, it was in front of everybody all the same where they have voted on it before; and what they voted since is what counts once it is sent again.
+      const refused = !hadThese(await progressIn(tx, draft)) ? 'changed_meanwhile' : state === 'open' && !all.some(({ commit }) => commit === head) ? 'not_in_review' : undefined
+      if (refused) {
+        const those = lastOf(its.filter((one) => one.commit !== head && isOfThose(one)))
+        if (those && last < revision) await write(those.commit)
+        return { refused }
+      }
+      await write(head!)
+    }
+    const [written] = ofMeeting((await votesOn(tx, draft)).filter(({ commit, recordedBy }) => commit === head && recordedBy === by), vote.meeting)
+    return { vote: written, ...(await comesTo(tx, await offItsWay(tx, draft), by, vote, true)) }
+  })
+
+/** Which meeting a service tells of, with what is said of it to people. */
+type OfAMeeting = Pick<RecordedVote, 'heldOn' | 'minutes'> & { meeting: Meeting }
+
+/** Take a vote that a service told off everything the draft has said, so that what lay under it counts, and remember that there was none. Which there were, and the draft with that. */
+const takeOff = async (tx: Executor, draft: Draft, by: string, { meeting, heldOn, minutes, revision }: OfAMeeting & { revision: number }): Promise<{ its: RecordedVote[]; takenBack: TakenBack; now: Draft }> => {
+  const { head } = draft
+  const all = await votesOn(tx, draft)
+  const its = ofMeeting(all.filter(({ recordedBy }) => recordedBy === by), meeting)
+  for (const commit of new Set(its.map((one) => one.commit))) {
+    const there = all.filter((one) => one.commit === commit)
+    await keepVotes(tx, draft, commit, there.filter((one) => !its.includes(one)), there[0].agreedOn)
+  }
+  const before = ofMeeting(draft.takenBack, meeting)
+  const known = lastOf(before)
+  // The agreement of another organization goes with the last vote on these words, as it was then: whatever was kept of it before that is over.
+  const here = all.filter(({ commit }) => commit === head)
+  const isBare = here.length > 0 && here.every((one) => its.includes(one))
+  const kept = isBare ? (here[0].agreedOn && head ? { commit: head, on: here[0].agreedOn } : undefined) : known?.agreed
+  const others = draft.takenBack.filter((one) => !before.includes(one)).map(({ agreed, ...one }) => (agreed && !(isBare && agreed.commit === head) ? { ...one, agreed } : one))
+  const stood = its.find(({ commit }) => commit === head) ?? its.toSorted((one, other) => other.createdAt.getTime() - one.createdAt.getTime())[0]
+  const where = stood ? { commit: stood.commit, at: new Date().toISOString() } : known?.at && known.commit ? { commit: known.commit, at: known.at } : {}
+  const takenBack: TakenBack = { meeting, heldOn, minutes, revision: Math.max(revision, known?.revision ?? 0), by, ...where, ...(kept ? { agreed: kept } : {}) }
+  const [now] = await tx
+    .update(drafts)
+    .set({ takenBack: [...others, takenBack] })
+    .where(and(eq(drafts.tenant, draft.tenant), eq(drafts.id, draft.id)))
+    .returning()
+  return { its, takenBack, now }
+}
+
+/**
+ * Take back a vote that a service told: there was none after all, whatever the
+ * draft says by now, and whether or not anybody has it in front of them. It is
+ * where it was before that, so the vote of the meeting before counts again. On
+ * its way to the repository, it goes no further where that leaves it without
+ * what it takes. Nothing is taken back once the repository has it, or it is in
+ * force.
+ */
+export const takeBackVote = async (tenant: string, id: string, by: string, { revision, ...vote }: OfAMeeting & { revision: number }): Promise<Told> =>
+  (await db()).transaction(async (tx) => {
+    const draft = await heldDraft(tx, tenant, id)
+    const known = lastOf(ofMeeting((await votesOn(tx, draft)).filter(({ recordedBy }) => recordedBy === by), vote.meeting))
+    const before = lastOf(ofMeeting(draft.takenBack, vote.meeting))
+    const last = Math.max(known?.revision ?? 0, before?.revision ?? 0)
+    // The same once more, or something that was held up: what was told last stands.
+    if (last >= revision) return { ...(known && known.revision === last ? { vote: known } : { takenBack: before! }), ...(await comesTo(tx, draft, by, vote, false)) }
+    if (draft.state === 'adopted') throw finishedAs(draft)
+    if (draft.state === 'approved') await refuseMerged(tx, draft)
+    const { takenBack, now } = await takeOff(tx, draft, by, { ...vote, revision })
+    return { takenBack, ...(await comesTo(tx, await offItsWay(tx, now), by, vote, true)) }
+  })
+
+/**
+ * Take back the vote that a service told of a draft: what they decided was
+ * something else after all, or was not adopted. Where another decision of the
+ * same meeting that stands is of the same words, what is left is the vote on
+ * that.
+ */
+export const withdrawTold = async (tx: Executor, { tenant, id }: Draft, by: string, { uid, version, spec: { heldOn, meeting, minutes } }: Decision): Promise<void> => {
+  const draft = await heldDraft(tx, tenant, id)
+  const theirs = async () => (await votesOn(tx, draft)).filter(({ recordedBy }) => recordedBy === by)
+  if (ofMeeting(await theirs(), meeting).length === 0) return
+  const { its, now } = await takeOff(tx, draft, by, { meeting, heldOn, minutes, revision: 0 })
+  const other = version === null ? undefined : (await decisionsOn(tx, draft)).find((one) => one.uid !== uid && one.version === version && one.was.length === 0 && one.spec.vote.adopted && one.spec.body === 'membership' && isSameMeeting(one.spec.meeting, meeting))
+  if (!other) return
+  const { vote, noticedOn = null } = other.spec
+  for (const commit of new Set(its.map((one) => one.commit))) {
+    const there = (await votesOn(tx, draft)).filter((one) => one.commit === commit)
+    const told = asWritten(draft, commit, by, { ...asVote(vote), meeting: other.spec.meeting, heldOn: other.spec.heldOn, minutes: other.spec.minutes, noticedOn, revision: other.revision, version: other.version })
+    await keepVotes(tx, draft, commit, withTold(there, told), agreedTo(now, commit, there))
+  }
 }
 
 /*
@@ -734,15 +1439,22 @@ export const recordVote = async (
  * It is a version of its own, saved whether or not the checks pass: until it
  * is, the draft does not have what it caught up with, and adopting it would
  * undo that. What they find is then put right like anything else.
+ *
+ * One that a service wrote to carry out a decision, and that has nothing left
+ * in it by then, is over: what is in force says it already, or an officer
+ * chose to keep all of that, which gives it up. Somebody's own is theirs to
+ * give up, and says that nothing is left in it: see `nothingLeft`. Where what
+ * was decided is still to come, it is left as it is until then.
  */
 export const catchUp = async (tenant: string, id: string, by: string, settled: Record<string, Side>): Promise<void> => {
   const moved = await (await db()).transaction(async (tx) => {
     const draft = await lockedDraft(tx, tenant, id)
-    await mayWorkOn(tx, draft, by)
+    const { officer } = await mayWorkOn(tx, draft, by)
     const latest = await latestAdoption(tx, tenant)
     if (!latest || latest.commit === draft.base) return false
     if (draft.working) throw new DraftError('unsaved')
     let head = latest.commit
+    let isOver = false
     // With nothing of its own yet, it simply starts from here instead.
     if (draft.head && draft.head !== draft.base) {
       const [base, mine, theirs] = [
@@ -752,20 +1464,18 @@ export const catchUp = async (tenant: string, id: string, by: string, settled: R
       ]
       const { handbook, conflicts } = onto(draft, theirs, base, mine, settled)
       if (conflicts.length > 0) throw new DraftError('conflicts')
-      const merge = await writeCommit(tx, tenant, {
-        tree: await writeFiles(tx, tenant, filesOf(handbook)),
-        parents: [draft.head, latest.commit],
-        author: by,
-        message: `Caught up with version ${latest.number}`,
-        bundle: null,
-      })
-      head = merge.id
+      const isLeft = changesBetween(theirs, handbook).length > 0
+      const isKept = Object.keys(settled).length > 0 && onto(draft, theirs, base, mine).conflicts.length > 0
+      // It says something again once the documents say something else, and would be lost by then.
+      if (!isLeft && !isKept && (await isStillToCome(tx, draft))) return false
+      isOver = !isLeft && serviceBehind(draft.author) !== undefined && (officer || !isKept) && (await decisionsOn(tx, draft)).length > 0
+      head = (await writeMerge(tx, draft, by, latest, handbook)).id
     }
     await tx
       .update(drafts)
-      .set({ head, base: latest.commit, state: 'open', reviewAt: null, updatedAt: sql`now()` })
+      .set({ head, base: latest.commit, state: isOver ? 'closed' : 'open', reviewAt: null, updatedAt: sql`now()` })
       .where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
-    return true
+    return !isOver
   })
   if (moved) await runChecks(tenant, id)
 }
@@ -781,6 +1491,8 @@ export const catchUp = async (tenant: string, id: string, by: string, settled: R
  */
 export const adopt = async (tenant: string, id: string, by: string): Promise<Adoption | undefined> => {
   if (!(await standingOf(tenant, by)).officer) throw new DraftError('not_allowed')
+  // It can be what they voted on only since the day that they said.
+  await (await import('./meeting-decisions.ts')).tellVotesOn(tenant, id)
   return putInForce(tenant, id, by, { decided: false })
 }
 
@@ -807,9 +1519,12 @@ export const promote = async (tenant: string, id: string, by: string): Promise<A
 
 /** `decided` when whoever asks says it has been: otherwise it takes what it takes. */
 const putInForce = async (tenant: string, id: string, by: string, { decided }: { decided: boolean }): Promise<Adoption | undefined> => {
-  return (await db()).transaction(async (tx) => {
+  // Loaded once it is asked for: it works with drafts itself.
+  const { begin, oneAtATime, settle } = await import('./in-turn.ts')
+  let begun = 0
+  const adopted = await (await db()).transaction(async (tx) => {
     // One adoption at a time on each site: the next waits, and then finds what is in force has moved.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`procedure:adopt:${tenant}`}, 0))`)
+    await oneAtATime(tx, tenant)
     const draft = await lockedDraft(tx, tenant, id)
     const progress = await progressIn(tx, draft)
     if (draft.state !== 'review' && !decided) throw new DraftError('not_in_review')
@@ -817,7 +1532,10 @@ const putInForce = async (tenant: string, id: string, by: string, { decided }: {
     if (progress.changed.length === 0) throw new DraftError('nothing_changed')
     if (progress.conflicts.length > 0) throw new DraftError('conflicts')
     if (!progress.checks?.passed) throw new DraftError('checks_failed', progress.checks?.report)
-    if (!progress.ready && !decided) throw new DraftError('needs_not_met')
+    if (!progress.ready && !decided) {
+      const isUnvoted = progress.needs.some((need) => (need.kind === 'vote' || need.kind === 'members') && !need.met)
+      throw new DraftError(isUnvoted && takenBackOf(draft.takenBack, draft.head, progress.vote).length > 0 ? 'vote_taken_back' : 'needs_not_met')
+    }
     if (goesToRepository(progress.merged)) {
       await tx
         .update(drafts)
@@ -826,6 +1544,8 @@ const putInForce = async (tenant: string, id: string, by: string, { decided }: {
       return undefined
     }
 
+    // Whatever has had its turn stays as it is, and what waited for this has its own from here.
+    await settle(tx, tenant)
     const latest = await latestAdoption(tx, tenant)
     const commit = await writeCommit(tx, tenant, {
       tree: await writeFiles(tx, tenant, filesOf(progress.merged)),
@@ -850,6 +1570,9 @@ const putInForce = async (tenant: string, id: string, by: string, { decided }: {
       .update(drafts)
       .set({ state: 'adopted', updatedAt: sql`now()` })
       .where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
+    begun = await begin(tx, tenant, progress.merged)
     return adoption
   })
+  if (begun > 0) await (await import('./meeting-decisions.ts')).carryBegun(tenant)
+  return adopted
 }

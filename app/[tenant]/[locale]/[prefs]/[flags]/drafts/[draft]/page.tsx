@@ -5,23 +5,28 @@ import { Link as TextLink } from '@fairgarden/design/actions/link'
 import { Alert } from '@fairgarden/design/feedback/alert'
 import { Badge } from '@fairgarden/design/feedback/badge'
 import { ActivityFeed, ActivityItem } from '@fairgarden/design/content/activity'
-import { MotionTally, MotionTallyRow } from '@fairgarden/design/content/motion'
 import { RecordHeaderFact } from '@fairgarden/design/page/record-header'
 import type from '@fairgarden/design/utils/type.module.css'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { mayComment, maySettle, partsOf, placesOf, threadsOf, waitingIn, type Thread } from '@fairgarden/procedure/lib/comments'
-import { adoptionOfDraft, baseHandbook, draftHandbook, findDraft, historyOf, isFinished, progressOf, savedHandbook, type Review } from '@fairgarden/procedure/lib/drafts'
+import { adoptionOfDraft, agreedOnOf, askedAbout, baseHandbook, draftHandbook, findDraft, heldNow, historyOf, isFinished, isTold, nothingLeft, progressOf, savedHandbook, saysDecided, takenBackOf, toldOn, versionOf, type RecordedVote, type Review } from '@fairgarden/procedure/lib/drafts'
 import { draftOf, type DraftParams } from '@fairgarden/procedure/lib/draft-page'
+import { BY, comingBefore, decidedSince } from '@fairgarden/procedure/lib/in-turn'
+import { tellVotesOn } from '@fairgarden/procedure/lib/meeting-decisions'
 import { settingsOf } from '@fairgarden/procedure/lib/draft-settings'
 import { committeeRef, groupName, knownIn } from '@fairgarden/procedure/lib/groups'
-import { capitalize } from '@fairgarden/procedure/lib/handbook/english'
-import type { Need, Vote } from '@fairgarden/procedure/lib/handbook/approval'
-import { leftIn, listedIn, stageOfDraft, stagesIn } from '@fairgarden/procedure/lib/checklist-page'
+import { votersOf } from '@fairgarden/procedure/lib/handbook/calling'
+import { capitalize, listInEnglish } from '@fairgarden/procedure/lib/handbook/english'
+import { canChangeAtMeeting } from '@fairgarden/procedure/lib/handbook/amending'
+import { BOARD_APPROVES, lookedAfter, type Need } from '@fairgarden/procedure/lib/handbook/approval'
+import { countFound, foundInDraft, leftIn, listedIn, stageOfDraft, stagesIn } from '@fairgarden/procedure/lib/checklist-page'
 import { changesBeside } from '@fairgarden/procedure/lib/draft-contents'
 import { canonical, type ChangeKind } from '@fairgarden/procedure/lib/handbook/files'
 import { candidatesIn, oursIn } from '@fairgarden/procedure/lib/handbook/checklist'
 import { waitsFor } from '@fairgarden/procedure/lib/handbook/agreed'
 import { bindingsIn } from '@fairgarden/procedure/lib/handbook/bindings'
+import { canDecide } from '@fairgarden/procedure/lib/handbook/bodies'
+import { chaptersFor, NEW_CHAPTER } from '@fairgarden/procedure/lib/handbook/from-a-motion'
 import { aYearAgo, localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import { readersBetween } from '@fairgarden/procedure/lib/handbook/readers'
@@ -31,24 +36,32 @@ import { foundersIn } from '@fairgarden/procedure/lib/handbook/library/founding'
 import { problemsIn } from '@fairgarden/procedure/lib/handbook/structure'
 import { suggest, suggestOurs } from '@fairgarden/procedure/lib/handbook/suggest'
 import type { Place } from '@fairgarden/procedure/lib/href'
+import type { TakenBack } from '@fairgarden/procedure/lib/schema'
 import { Link } from '@fairgarden/procedure/lib/link'
-import { adHocGroupsOf, bodiesOn, namesOf } from '@fairgarden/procedure/lib/people'
+import { minutesBehind } from '@fairgarden/procedure/lib/minutes'
+import { adHocGroupsOf, bodiesOn, namesOf, serviceBehind } from '@fairgarden/procedure/lib/people'
 import { BY_REPOSITORY } from '@fairgarden/procedure/lib/repository'
 import { pullOf } from '@fairgarden/procedure/lib/pulls'
 import { signsFor } from '@fairgarden/procedure/lib/signatures'
+import { besideTold, votesIn } from '@fairgarden/procedure/lib/votes'
 import { Referred } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Referred'
 import { Checks } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Checks'
 import { ReadByShort } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/ReadBy'
-import { CatchUp, NewProcedure, ReviewForm, SaveVersion, VoteForm } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/DraftForms'
+import { AgreedForm, CatchUp, CountsForm, NewProcedure, ReviewForm, SaveVersion, VoteForm } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/DraftForms'
 import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
+import { OnMinutes } from '@fairgarden/procedure/lib/ui/OnMinutes'
 import { Problems, subjectOf } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Problems'
 import { contentsOf, type Held } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/contents'
 import { ContentsTree, type Node } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/ContentsTree'
 import { InHistory, WhatChanges, type Saying } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Comments'
 import { DraftPanel, DraftTabList, DraftTabs, type DraftTab } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/DraftTabs'
-import { Leads, Readiness, Waits, type Places } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Readiness'
-import { agreedRows, nextOf, rowsOf, wordsOn, type Known, type Step } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/readiness'
+import { Leads, Readiness, Waits, type Naming, type Places } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Readiness'
+import { agreedRows, isUnsettled, nextOf, rowsOf, wordsOn, type Known, type Step } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/readiness'
+import { Minutes, TwoVotes, Voted, VoteCount, WasTakenBack } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Voted'
+import { DecidedSince, SinceInShort, WhatWasDecided } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/WhatWasDecided'
+import { WriteMotionForm } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/WriteMotion'
 import { tabsOf } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/tabs'
+import { KeepDraftAnswer } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/DraftAnswers'
 import { DRAFTS } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/trail'
 import { DraftState } from '@fairgarden/procedure/lib/ui/DraftState'
 import { GroupName, groupInSentence } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Groups'
@@ -57,6 +70,8 @@ import { KeepUnposted } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs
 import { PanelColumn } from '@fairgarden/procedure/lib/ui/PanelColumn'
 import { Note, Page, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
 import { Prose } from '@fairgarden/procedure/lib/ui/PolicyText'
+import { KeptRefusal } from '@fairgarden/procedure/lib/ui/KeptAnswer'
+import { KeepSettled, Settled } from '@fairgarden/procedure/lib/ui/Settled'
 import { ChangeBadge, CHANGES } from '@fairgarden/procedure/lib/ui/ChangeBadge'
 import { changedInWords, changedTitle } from '@fairgarden/procedure/lib/ui/Changes'
 import { MilestoneNow } from '@fairgarden/procedure/lib/ui/Checklist'
@@ -65,14 +80,13 @@ import { Item, Items } from '@fairgarden/procedure/lib/ui/Items'
 import { ForKeepers } from '@fairgarden/procedure/lib/ui/OnItsWay'
 import { countOf, updatesIn } from '@fairgarden/procedure/lib/handbook/updates'
 import { asTheyAre, keptIn } from '@fairgarden/procedure/lib/kept'
-import { viewerOf } from '@fairgarden/procedure/lib/viewer'
+import { viewerOf, type PageProps } from '@fairgarden/procedure/lib/viewer'
 import { LocaleDrafts } from '../_locales'
 import { LocaleDrafts as LocaleDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
-import { answerComment, catchUp, leaveComment, moveDraft, saveReview, saveScope, saveVersion, saveVote, sendAlso, settleComment, writeProcedure } from '../actions'
+import { answerComment, leaveComment, onDraft, saveVersion, settleComment, writeDecided, writeProcedure } from '../actions'
 import { settlingOf } from './settling'
-import styles from './draft.module.css'
 
-type Props = { params: Promise<DraftParams> }
+type Props = PageProps<DraftParams>
 
 /** By its own title only for whoever may read it. */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -81,24 +95,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: session && (await findDraft(site.tenant, draft))?.title }
 }
 
-/** How a vote went, as whoever wrote it down has it: each count beside the others, and how many there were who could have voted. */
-function Tally({ vote: { inFavor, against, abstained, entitled } }: { vote: Vote }) {
-  const voted = inFavor + against + abstained
-  return (
-    <MotionTally className={styles.tally} total={voted} threshold={<LocaleDraft.VoteTurnout voted={voted} entitled={entitled} />}>
-      <MotionTallyRow label={<LocaleDraft.VoteFor />} count={inFavor} />
-      <MotionTallyRow label={<LocaleDraft.VoteAgainst />} count={against} />
-      <MotionTallyRow label={<LocaleDraft.VoteAbstained />} count={abstained} />
-    </MotionTally>
-  )
-}
-
-/** How the members voted, counted, and the rules they decided by: what the line about it over the page has no room for. */
-function VoteDetails({ needs, vote, inForce: { policies } }: { needs: readonly Need[]; vote: Vote | undefined; /** What it is held to. */ inForce: Handbook }) {
+/** The rules a vote goes by, under how it went: what the line about it over the page has no room for. */
+function VoteRules({ needs, inForce: { policies } }: { needs: readonly Need[]; /** What it is held to. */ inForce: Handbook }) {
   const members = needs.find((need) => need.kind === 'members')
   return (
     <>
-      {vote ? <Tally vote={vote} /> : null}
       {members && members.rules.length > 0 ? (
         <Note>
           <LocaleDraft.NeedMembersBy />{' '}
@@ -298,8 +299,8 @@ const REVIEWED_EARLIER = {
   comment: LocaleDraft.DidCommentEarlier,
 }
 
-/** One thing in the list of what was said: a review, a comment on some lines, or that a version was sent. */
-type Said = { at: Date } & ({ review: Review } | { thread: Thread } | { sent: true })
+/** One thing in the list of what was said: a review, a comment on some lines, how it was voted on, that there was no such vote after all, or that a version was sent. */
+type Said = { at: Date } & ({ review: Review } | { thread: Thread } | { vote: RecordedVote } | { takenBack: TakenBack } | { sent: true })
 
 /**
  * A draft: whether it can go forward, first of all, and what is in it; and, a
@@ -308,8 +309,10 @@ type Said = { at: Date } & ({ review: Review } | { thread: Thread } | { sent: tr
  * itself has a page of its own. Read by anyone signed in; written on by whoever it was started
  * by, and the groups working on it.
  */
-export default async function DraftPage({ params }: Props) {
-  const { site, place, standing, draft, editable } = await draftOf(params)
+export default async function DraftPage({ params, searchParams }: Props) {
+  const { site, place, standing, draft, editable } = await draftOf({ params, searchParams })
+  // A vote that there was is asked for by nobody: from the day they decided it is for, it is written down by itself.
+  if (draft.state === 'review') await tellVotesOn(site.tenant, draft.id)
   // The documents it has, and the same with what its checklist goes by: only the first is what it changes.
   const own = await draftHandbook(draft)
   const [handbook, progress, history, adHoc, kept, pull, threads] = await Promise.all([
@@ -327,14 +330,17 @@ export default async function DraftPage({ params }: Props) {
   // What it was written from that has been improved since, for whoever is writing it.
   const improved = editable && draft.state === 'open' ? countOf(updatesIn(handbook, kept)) : 0
   // Where its documents disagree with themselves, and what of that it has settled of what is in force.
-  const disagreeing = editable && draft.state === 'open' ? inconsistenciesOf(handbook).length : 0
+  const disagreeing = editable && draft.state === 'open' ? inconsistenciesOf(handbook).length + countFound(await foundInDraft(handbook)) : 0
   const settledHere = editable && draft.state === 'open' ? settledSince(handbook, progress.current).length : 0
   const { checks, conflicts, needs, reviews, vote, changed, touched } = progress
+  const told = isTold(vote)
   const consent = needs.find((need) => need.kind === 'consent')
   const names = await namesOf(site.tenant, [
     draft.author,
     ...history.flatMap(({ author, contributors }) => [author, ...contributors]),
     ...reviews.map(({ person }) => person),
+    ...(vote ? votesIn(vote).map(({ recordedBy }) => recordedBy) : []),
+    ...draft.takenBack.map(({ by = BY }) => by),
     ...threads.flatMap(({ on, replies }) => [on.person, ...(on.settledBy ? [on.settledBy] : []), ...replies.map(({ person }) => person)]),
     ...(draft.scopeBy ? [draft.scopeBy] : []),
     ...draft.referrals.map(({ by }) => by),
@@ -345,7 +351,11 @@ export default async function DraftPage({ params }: Props) {
   const nameOf = (sub: string) => names.get(sub) ?? sub
   // As the draft would have them too: a committee it makes can be given work in it.
   const known = knownIn({ ...handbook, committees: { ...progress.current.committees, ...handbook.committees } }, adHoc)
-  const naming = { known, names, organization }
+  // What stood on what it says now, and was none after all: where it counted, nobody has to find that out by themselves.
+  const appOf = ({ by = BY }: TakenBack) => nameOf(by)
+  const voters = votersOf(organization).many
+  const [takenBack, ...others] = takenBackOf(draft.takenBack, draft.head, vote)
+  const naming: Naming = { known, names, organization, ...(takenBack ? { takenBack: { vote: takenBack, app: appOf(takenBack) } } : {}), ...(progress.decisions.length > 0 ? { after: lookedAfter(progress.current, touched) } : {}) }
   const finished = isFinished(draft)
   // Where what it changes is kept, which is the one thing about it that is any different.
   const toRepository = goesToRepository(own)
@@ -357,10 +367,16 @@ export default async function DraftPage({ params }: Props) {
   const { settles } = await settingsOf(draft, standing, progress.current)
   const committeeName = (id: string) => groupName(committeeRef(id), known) ?? id
   const saved = draft.head !== null && draft.head !== draft.base
-  const move = moveDraft.bind(null, place, draft.id, await LocaleDraft.VersionSent.text())
+  // One for every button of the page, whose answers are kept around all of it.
+  const move = onDraft.bind(null, place, draft.id, await LocaleDraft.VersionSent.text())
   const inSentence = new Map(await Promise.all(bodiesOn(draft).concat(history.flatMap(({ group }) => group ?? [])).map(async (group) => [group, await groupInSentence(group, known)] as const)))
   const at = `/drafts/${draft.id}`
+  // Whom it waits for, where that is whoever writes it. A service of the site began it, and writes no more of it.
+  const writers = bodiesOn(draft).map((group) => inSentence.get(group)!)
+  const writer = serviceBehind(draft.author) === undefined ? nameOf(draft.author) : writers.length > 0 ? listInEnglish(writers, 'or') : await LocaleDraft.AnOfficer.text()
 
+  /** A day by itself, with no time to it. */
+  const asDay = (day: string) => new Date(`${day}T12:00:00Z`)
   const when = (time: Date) => (
     <time dateTime={time.toISOString()}>
       <LocaleDraft.SaidWhen date={localTo(organization, time)} />
@@ -369,6 +385,8 @@ export default async function DraftPage({ params }: Props) {
 
   // What is wrong with it as it is now, rather than when it was last saved.
   const errors = finished || !editable ? [] : problemsIn(own).filter(({ level }) => level === 'error')
+  // Nothing of it is left to do: what is in force says it, or was chosen over it.
+  const nothing = await nothingLeft(draft)
   const written = saved || draft.working !== null
   // What it settles and is not in force yet is still being drafted.
   const listed = listedIn(handbook, draft.id, progress.current)
@@ -393,26 +411,30 @@ export default async function DraftPage({ params }: Props) {
   const later = Boolean(progress.inForce) && draft.kind !== 'checklist' && editable && draft.state === 'open'
   const ours = later && !begun ? oursIn(handbook) : []
   const quoted = ours.filter(({ title }) => draft.title === title || draft.title.includes(`“${title}”`)).slice(0, 1)
-  const meant = quoted.length > 0 ? quoted : suggestOurs(draft.title, ours)
-  const changing = later && (begun || meant.length > 0)
+  // One that a meeting left to somebody to write is named by the motion, a whole sentence: only what is called by its words is meant.
+  const moved = progress.decisions.length > 0
+  const meant = quoted.length > 0 ? quoted : suggestOurs(draft.title, moved ? ours.map((one) => ({ ...one, about: '' })) : ours)
+  const changing = later && (begun || meant.length > 0 || moved)
   // Until something is written, and for a title that says something: otherwise it would be the list again.
   const offered = candidatesIn(handbook)
   const fitting = !begun && suggest(draft.title, offered, offered.length).length < offered.length ? suggest(draft.title, offered, 3) : []
+  const settling = settlingOf(conflicts, progress.merged, progress.instead)
   // Whether it can go forward, and what whoever is looking can do about it.
   const facts: Known | undefined =
-    draft.state === 'open' || draft.state === 'review'
+    !nothing && (draft.state === 'open' || draft.state === 'review')
       ? {
           state: draft.state,
           things: draft.state === 'review' ? changed.length : begun ? drafted.length + beside.length : 0,
           errors: errors.length,
           after: Boolean(progress.inForce),
           behind,
-          conflicts: conflicts.length,
+          conflicts: settling.length,
           needed: needed.length,
           unsaved: draft.working !== null,
           checks: !saved ? 'none' : !checks ? 'stale' : checks.passed ? 'passed' : 'failed',
           needs,
           ready: progress.ready,
+          told,
           words: wordsOn(reviews, draft.head),
         }
       : undefined
@@ -431,13 +453,14 @@ export default async function DraftPage({ params }: Props) {
       )}
     </div>
   )
-  const runChecks = (solid: boolean, beside?: ReactNode) => (
-    <OneButton action={move} intent="check" solid={solid} beside={beside}>
+  /** By itself further down, or as the next step: what that is answered is kept by the page. */
+  const runChecks = (isNext: boolean, beside?: ReactNode) => (
+    <OneButton apart={!isNext} intent="check" solid={isNext} beside={beside}>
       <LocaleDraft.RunChecks />
     </OneButton>
   )
   // It is refused while something is in no saved version, so it is only there where it can be done.
-  const catchesUp = behind && editable && step !== 'catch-up' && draft.working === null
+  const catchesUp = behind && editable && !nothing && step !== 'catch-up' && draft.working === null
   const catchingUp = catchesUp ? (
     <Section id="catch-up" title={conflicts.length > 0 ? <LocaleDraft.SettleTitle /> : <LocaleDraft.BehindTitle />}>
       <p>
@@ -449,14 +472,32 @@ export default async function DraftPage({ params }: Props) {
           </>
         ) : null}
       </p>
-      <CatchUp action={catchUp.bind(null, place, draft.id)} conflicts={settlingOf(conflicts, progress.merged, progress.current)} solid={step === 'settle'} />
+      <CatchUp apart conflicts={settling} solid={step === 'settle'} />
     </Section>
   ) : null
+  // By themselves further down: what is asked there says what came of it there.
+  const isCheckedBelow = !failing && saved && !finished && standing.drafts && !checks && step !== 'check'
+  // A meeting's own app has told how it went: the day the other organization agreed is no part of that, and is left to write down here.
+  const agreeing = told && standing.officer && draft.state === 'review' && draft.head !== null ? consent : undefined
   // The notice they had may still count, for a change that stays within what they were told.
-  const rescoped = draft.state === 'review' && draft.head !== null && touched.bylaws && draft.priorAt !== null && draft.announcedCommit === draft.head
-  const records = draft.state === 'review' && draft.head !== null && standing.officer && (touched.bylaws || touched.members)
-  const voting = draft.state === 'review' && (records || vote !== undefined || needs.some((need) => need.kind === 'members' && need.rules.length > 0))
-  const inside = draft.state === 'review' || (draft.state === 'open' && editable && begun)
+  const within = canChangeAtMeeting(progress.current)
+  // With nothing left in it, nothing is asked of anybody who has it in front of them.
+  const isAsking = draft.state === 'review' && !nothing
+  const rescoped = isAsking && draft.head !== null && touched.bylaws && draft.priorAt !== null && draft.announcedCommit === draft.head
+  // Whoever can say that it goes no further than what everybody was told, and has not.
+  const rules = rescoped && standing.officer && within && !draft.scopeBy
+  // Theirs to vote on; or what a committee looks after, which they can adopt all the same: that takes nobody's approval then. What the board adopts itself is no matter for them.
+  const isTheirs = touched.bylaws || touched.members !== undefined
+  const records = isAsking && draft.head !== null && standing.officer && (isTheirs || vote !== undefined || needs.some((need) => need.kind === 'approvals' && need.from !== BOARD_APPROVES && !need.met))
+  // One that was held is said for as long as the draft is, whatever became of it.
+  const voting = vote !== undefined || (takenBack !== undefined && !finished) || (isAsking && (records || needs.some((need) => need.kind === 'members' && need.rules.length > 0)))
+  // What was told, and what somebody wrote down of the same day, while nobody has said which of the two counts.
+  const byHand = isAsking ? besideTold(vote) : undefined
+  const asked = askedAbout(draft.takenBack, vote)
+  // Whoever writes down a vote of the day of one that was told has to say that it is another, unless they have.
+  const lastTold = vote && votesIn(vote).find(isTold)
+  const thatDay = lastTold && (byHand || !votesIn(vote).some((one) => !isTold(one) && one.heldOn === lastTold.heldOn)) ? lastTold : undefined
+  const inside = isAsking || (draft.state === 'open' && editable && begun && !nothing)
 
   const places: Places = {
     things: inside ? 'in-this-draft' : undefined,
@@ -466,9 +507,38 @@ export default async function DraftPage({ params }: Props) {
     checks: 'checks',
     needed: 'needs',
     vote: voting ? 'vote' : undefined,
+    decided: progress.decisions.length > 0 ? 'decided' : undefined,
+    against: editable ? `${at}/inconsistencies` : undefined,
   }
 
+  // What meetings decided that it carries out, held to what whoever is looking has in front of them: what is written in it, for whoever writes it before that is sent; what was sent; or what it became.
   const adoption = draft.state === 'adopted' ? await adoptionOfDraft(site.tenant, draft.id) : undefined
+  const became = adoption && progress.decisions.length > 0 ? (await versionOf(site.tenant, adoption.number))?.handbook : undefined
+  const asWritten = draft.state === 'open' || (unsent && editable)
+  const says = became ?? nothing?.documents ?? (asWritten ? own : progress.merged)
+  const carries = !moved ? [] : became ? await heldNow(draft) : nothing ? await heldNow(draft, { before: says, after: says }) : asWritten ? await heldNow(draft, { before: base, after: own, on: draft.effectiveOn }) : progress.decisions
+  const isAsDecided = nothing !== undefined && moved && carries.every(({ held }) => saysDecided(nothing, held))
+  const isSaid = isAsDecided || nothing?.how === 'said'
+  // The documents say it already, and are to say something else before its turn comes.
+  const coming = isAsDecided && !finished ? await comingBefore(site.tenant, progress.decisions) : undefined
+  // What a later meeting decided about the same thing: whoever adopts this has to know of it, and only a person can tell whether it took the place of this.
+  const since = finished || nothing ? [] : await decidedSince(progress)
+  const puttingBack = ({ uid }: { uid: string }, solid = false, beside?: ReactNode) => (
+    <OneButton
+      apart={!solid}
+      intent={`put-back:${uid}`}
+      fields={{ uid }}
+      icon="undo"
+      solid={solid}
+      beside={beside}
+      confirm={{ title: <LocaleDraft.PutBackAsk />, about: <LocaleDraft.PutBackAbout />, yes: <LocaleDraft.PutBack />, no: <LocaleDraft.PutBackLeave /> }}
+    >
+      <LocaleDraft.PutBack />
+    </OneButton>
+  )
+  /** The one that is in the way of adopting it, where that is one the next step is about. */
+  const amiss = step === 'put-back' ? carries.find(({ held, spec }) => held?.is === false && spec.corrected) : undefined
+  const rests = adoption ? (await minutesBehind(site.tenant, [draft.id])).get(draft.id) : undefined
   // To read all of it: beside what there is to do next, or by itself where there is nothing. One that was adopted is read as the version it became.
   const reads = !adoption && (written || !editable)
   const reading = reads ? (
@@ -478,21 +548,24 @@ export default async function DraftPage({ params }: Props) {
   ) : undefined
   const readingAlone = reading ? <Stack row>{reading}</Stack> : null
 
+  // A decision whose words are still to be written, and can be begun here with those of the motion: that is the first thing to do, and the list comes after it.
+  const toWrite = editable && draft.state === 'open' && !begun && progress.decisions.some(({ spec }) => spec.applies.kind === 'draft' && spec.applies.version === undefined && canDecide(handbook, spec.body))
+
   // To the next thing in its milestone: the one thing to do while there is nothing yet, and one of two after that.
-  const goOn = changing ? (
+  const goOn = changing && (begun || meant.length > 0) ? (
     begun ? null : (
       <Button variant="solid" icon="edit" render={<Link href={`${at}/${meant[0].to}`} />} nativeButton={false}>
         <LocaleDraft.ChangeIt title={meant[0].title} />
       </Button>
     )
-  ) : editable && open ? (
+  ) : editable && open && !changing ? (
     <Button variant={begun ? undefined : 'solid'} icon={begun ? 'add' : 'arrow_forward'} render={<Link href={open.href} />} nativeButton={false}>
       {begun ? <LocaleDraft.GoOnWith title={open.item.title} /> : <LocaleDraft.StartWithItem title={open.item.title} />}
     </Button>
   ) : editable && !begun ? (
-    // Everything in its milestone is settled: the whole list says what else there is.
-    <Button variant="solid" icon="arrow_forward" render={<Link href={`${at}/checklist`} />} nativeButton={false}>
-      <LocaleDraft.ChecklistAll />
+    // Everything in its milestone is settled, or a meeting asked for something: the whole list says what there is.
+    <Button variant={toWrite ? undefined : 'solid'} icon="arrow_forward" render={<Link href={`${at}/checklist`} />} nativeButton={false}>
+      <LocaleDraft.ChecklistSee />
     </Button>
   ) : null
 
@@ -507,7 +580,6 @@ export default async function DraftPage({ params }: Props) {
   )
   const takingBack = (beside?: ReactNode) => (
     <OneButton
-      action={move}
       intent="reopen"
       icon="undo"
       beside={beside}
@@ -558,13 +630,12 @@ export default async function DraftPage({ params }: Props) {
     ),
     // The form for that is right under this, with its own button.
     settle: () => readingAlone,
-    'catch-up': () => <CatchUp action={catchUp.bind(null, place, draft.id)} conflicts={[]} solid beside={reading} />,
+    'catch-up': () => <CatchUp conflicts={[]} solid beside={reading} />,
     'see-checks': () => down('checks', <LocaleDraft.NextSeeChecks />),
     send: () => (
       <>
         <p>{changing ? <LocaleDraft.NextChanged /> : open ? <LocaleDraft.NextMore /> : <LocaleDraft.NextDone />}</p>
         <OneButton
-          action={move}
           intent="review"
           solid
           icon="send"
@@ -580,7 +651,7 @@ export default async function DraftPage({ params }: Props) {
       </>
     ),
     'send-changes': () => (
-      <OneButton action={move} intent="review" solid icon="send" beside={reading}>
+      <OneButton intent="review" solid icon="send" beside={reading}>
         <LocaleDraft.SendChanges />
       </OneButton>
     ),
@@ -592,11 +663,24 @@ export default async function DraftPage({ params }: Props) {
         {down('said', <LocaleDraft.NextAnswerGo />)}
       </>
     ),
+    agree: () => (
+      <>
+        <p>
+          <LocaleDraft.NextAgree />
+        </p>
+        <Stack row>
+          <Button variant="solid" icon="arrow_forward" render={<Link href={`${at}/inconsistencies`} />} nativeButton={false}>
+            <LocaleDraft.NextAgreeGo />
+          </Button>
+          {reading}
+        </Stack>
+      </>
+    ),
     adopt: () => (
       <>
         <p>{toRepository ? <LocaleDraft.ReviewReadyOfficerRepository /> : <LocaleDraft.ReviewReadyOfficer />}</p>
+        <SinceInShort decisions={since} />
         <OneButton
-          action={move}
           intent="adopt"
           solid
           icon="check"
@@ -616,6 +700,14 @@ export default async function DraftPage({ params }: Props) {
       </>
     ),
     check: () => runChecks(true, reading),
+    'settle-votes': () => (
+      <>
+        <p>
+          <LocaleDraft.NextSettleVotes />
+        </p>
+        {down('vote', <LocaleDraft.NextSettleVotesGo />)}
+      </>
+    ),
     vote: () => (
       <>
         <p>
@@ -665,6 +757,14 @@ export default async function DraftPage({ params }: Props) {
         {down('vote', <LocaleDraft.NextConsentGo />)}
       </>
     ),
+    'put-back': () => (
+      <>
+        <p>
+          <LocaleDraft.NextPutBack />
+        </p>
+        {amiss?.held?.decided ? puttingBack(amiss, true, reading) : readingAlone}
+      </>
+    ),
     'take-back': () => (
       <>
         <p>
@@ -679,15 +779,49 @@ export default async function DraftPage({ params }: Props) {
   const waiting = waitingIn(parts, threads, placed)
   const page = (to: string, label: ReactNode) => <TextLink key={to} render={<Link href={`${at}/${to}`} />}>{label}</TextLink>
   const also = [
+    // Where a vote is none of what it takes, nothing over this says that there are two.
+    ...(byHand && !needs.some(isUnsettled) ? [<Leads key="two-votes" to="vote">{standing.officer ? <LocaleDraft.AlsoTwoVotes /> : <LocaleDraft.AlsoTwoVotesOfficer />}</Leads>] : []),
+    ...(since.length > 0 ? [<Leads key="since" to="since">{since.some(({ by }) => by === 'later') ? <LocaleDraft.AlsoSince /> : <LocaleDraft.AlsoSinceInForce />}</Leads>] : []),
     ...(disagreeing > 0 ? [page('inconsistencies', <LocaleDraft.InconsistenciesWaiting count={disagreeing} />)] : settledHere > 0 ? [page('inconsistencies', <LocaleDraft.InconsistenciesSettledHere count={settledHere} />)] : []),
     ...(improved > 0 ? [page('updates', <LocaleDraft.UpdatesWaiting count={improved} />)] : []),
     ...(catchesUp && conflicts.length === 0 && (draft.state === 'review' || step === 'start') ? [<Leads key="behind" to="catch-up"><LocaleDraft.AlsoBehind /></Leads>] : []),
     // Taken in only once what is there has been saved, which is where this leads.
     ...(behind && step === 'start' && draft.working !== null ? [<Leads key="behind" to="versions"><LocaleDraft.AlsoBehind /></Leads>] : []),
     ...(waiting.length > 0 ? [<Leads key="comments" to={`comment-${waiting[0].on.id}`}><LocaleDraft.CommentsWaiting count={waiting.length} /></Leads>] : []),
-    ...(rescoped && !draft.scopeBy ? [<Leads key="scope" to="scope"><LocaleDraft.Scope /></Leads>] : []),
+    ...(rescoped && within && !draft.scopeBy ? [<Leads key="scope" to="scope"><LocaleDraft.Scope /></Leads>] : []),
   ]
 
+  // Which of the two it is, where nothing is left in it. An ordinary draft that somebody gave up is that, and nothing more.
+  const settled = nothing?.settled
+  const why = !nothing || (draft.state === 'closed' && !moved) ? null : draft.state === 'closed' && settled && isSaid ? (
+    <LocaleDraft.ClosedSaid date={localTo(organization, settled.at)} />
+  ) : settled && !isSaid ? (
+    <LocaleDraft.ClosedKept name={nameOf(settled.by)} date={localTo(organization, settled.at)} />
+  ) : (
+    <LocaleDraft.OverSaid />
+  )
+  const givesUp = editable && (draft.author === standing.sub || standing.officer)
+
+  const now = `${draft.state} ${step ?? (next && 'waits' in next ? next.waits.for : 'over')}`
+  // Why the button in the next step did not do what it says, at that step, whichever it is by now.
+  const refusal = (
+    <KeptRefusal
+      now={now}
+      // Over the button itself, where that is further down and still there.
+      here={[
+        ...(catchesUp ? ['catch-up'] : []),
+        ...(isAsking && draft.head && standing.drafts ? ['approve', 'changes', 'comment'] : []),
+        ...(records ? ['vote'] : []),
+        ...(agreeing ? ['agreed'] : []),
+        ...(byHand && standing.officer ? ['counts:told', 'counts:by-hand'] : []),
+        ...(rules ? ['within'] : []),
+        ...(needed.length > 0 && standing.officer ? ['also'] : []),
+        ...(editable && !finished && !nothing ? carries.flatMap(({ uid, held }) => (held?.is === false && uid !== amiss?.uid && (held.decided || held.day) ? [`put-back:${uid}`] : [])) : []),
+        ...(why && draft.state !== 'closed' && givesUp && !coming ? ['close'] : []),
+        ...(isCheckedBelow ? ['check'] : []),
+      ]}
+    />
+  )
   const agreed = draft.state === 'approved'
   const stopped = needed.length > 0 || Boolean(pull?.problem)
   const readiness = facts ? (
@@ -702,25 +836,29 @@ export default async function DraftPage({ params }: Props) {
       asking={asking}
       also={also}
     >
+      {refusal}
       {step ? (
         steps[step]()
       ) : next && 'waits' in next ? (
         <>
-          <p>{draft.state === 'open' ? <LocaleDraft.BeingWritten name={nameOf(draft.author)} /> : <Waits waits={next.waits} naming={naming} writer={nameOf(draft.author)} toRepository={toRepository} officer={standing.officer} />}</p>
+          <p>{draft.state === 'open' ? <LocaleDraft.BeingWritten name={capitalize(writer)} /> : <Waits waits={next.waits} naming={naming} writer={writer} toRepository={toRepository} officer={standing.officer} />}</p>
           {readingAlone}
         </>
       ) : null}
     </Readiness>
   ) : agreed ? (
     <Readiness title={stopped ? <Locale.OnItsWayStopped /> : <Locale.OnItsWay />} rows={agreedRows(needed.length)} naming={naming} places={places}>
+      {refusal}
       {needed.length > 0 ? null : <p>{pull?.problem ? <Locale.OnItsWayStoppedNote /> : <Locale.OnItsWayNote />}</p>}
       {standing.officer && !pull?.mergedAt ? (
-        <OneButton icon="undo" action={move} intent="reopen">
+        <OneButton icon="undo" intent="reopen">
           <LocaleDraft.TakeItBack />
         </OneButton>
       ) : null}
     </Readiness>
-  ) : null
+  ) : (
+    refusal
+  )
 
   // Somebody who has approved it has done their part.
   const approved = reviews.findLast(({ person, verdict, commit }) => person === standing.sub && verdict !== 'comment' && commit === draft.head)?.verdict === 'approve'
@@ -728,13 +866,12 @@ export default async function DraftPage({ params }: Props) {
     <ReviewForm
       // Emptied by their own, and not by anybody else's that comes in while they write.
       key={reviews.filter(({ person }) => person === standing.sub).length}
-      action={saveReview.bind(null, place, draft.id)}
       seen={draft.head}
       mayApprove={standing.leads || standing.committees.length > 0}
     />
   ) : null
   // At the end of all it changes, for somebody who has just read that.
-  const reviewing = draft.state === 'review' && draft.head && standing.drafts ? (
+  const reviewing = isAsking && draft.head && standing.drafts ? (
     <Section id="your-review" title={approved ? undefined : <LocaleDraft.YourReview />}>
       {approved ? (
         <Folded title={<LocaleDraft.ReviewAgain />}>{review}</Folded>
@@ -842,50 +979,122 @@ export default async function DraftPage({ params }: Props) {
   )
   const holds = Object.keys(handbook.procedures).length + Object.keys(handbook.policies).length + handbook.bylaws.articles.length > 0
 
+  // What a meeting decided that it carries out: over it, and beside all that it changes.
+  const [newChapter, pick] = await Promise.all([LocaleDraft.DecidedNewChapter.text(), LocaleDraft.DecidedChapterPick.text()])
+  const begin = ({ uid, spec: { body: whose } }: (typeof progress.decisions)[number]) =>
+    canDecide(handbook, whose) ? (
+      <WriteMotionForm action={writeDecided.bind(null, place, draft.id, uid)} chapters={[...chaptersFor(handbook, whose).map(({ id, title }) => ({ value: id, label: title })), { value: NEW_CHAPTER, label: newChapter }]} pick={pick} />
+    ) : null
+  const decided =
+    progress.decisions.length > 0 ? (
+      <WhatWasDecided
+        decisions={carries}
+        handbook={sentOwn}
+        says={says}
+        inForce={progress.current}
+        written={begun}
+        adopted={became !== undefined}
+        over={nothing && !isAsDecided ? 'kept' : nothing || draft.state === 'closed' ? 'given-up' : undefined}
+        begin={editable && draft.state === 'open' && !nothing ? begin : undefined}
+        putBack={editable && !finished ? (one) => (one.uid === amiss?.uid ? null : puttingBack(one)) : undefined}
+      />
+    ) : null
+
+  const over = why ? (
+    <Alert status="info" statusLabel={<Locale.StatusInformation />} title={isSaid ? <LocaleDraft.ClosedSaidTitle /> : <LocaleDraft.ClosedKeptTitle />}>
+      {draft.state === 'closed' ? (
+        <p>{why}</p>
+      ) : (
+        <Stack>
+          <p>
+            {why}{' '}
+            {coming ? (
+              'on' in coming ? (
+                <LocaleDraft.OverComingOn date={new Date(`${coming.on}T12:00:00Z`)} />
+              ) : (
+                <LocaleDraft.OverComingAfter title={coming.draft.title} />
+              )
+            ) : givesUp ? (
+              <LocaleDraft.OverGiveUp />
+            ) : (
+              <LocaleDraft.OverOthers />
+            )}
+          </p>
+          {givesUp && !coming ? (
+            <OneButton apart intent="close" icon="close" confirm={{ title: <LocaleDraft.GiveUpAsk title={draft.title} />, about: <LocaleDraft.GiveUpAbout />, yes: <LocaleDraft.GiveUp />, no: <LocaleDraft.GiveUpKeep /> }}>
+              <LocaleDraft.GiveUp />
+            </OneButton>
+          ) : null}
+        </Stack>
+      )}
+    </Alert>
+  ) : draft.state === 'closed' ? (
+    <Alert status="info" statusLabel={<Locale.StatusInformation />} title={<LocaleDraft.ClosedTitle />} />
+  ) : null
+
   // The draft: whether it can go forward, what that takes, and what is in it; or what came of it.
   const body = (
     <>
-      {draft.state === 'adopted' ? (
-        <Alert status="success" statusLabel={<Locale.StatusSuccess />} title={<LocaleDraft.AdoptedTitle />}>
-          <Stack>
-            <p>
-              {adoption ? (
-                adoption.number === progress.inForce?.number ? (
-                  <LocaleDraft.AdoptedAs number={adoption.number} date={localTo(organization, adoption.adoptedAt)} />
-                ) : (
-                  <LocaleDraft.AdoptedWas number={adoption.number} date={localTo(organization, adoption.adoptedAt)} />
-                )
-              ) : (
-                <LocaleDraft.AdoptedNote />
-              )}{' '}
-              {unsigned.length > 0 ? <LocaleDraft.AdoptedUnsigned count={unsigned.length} /> : null}
-            </p>
-            {/* One of several that a single update of the site brought has no version of its own to go to: it is read as it was, with the button under this. */}
-            {adoption ? (
-              <Stack row>
-                {unsigned.map((binding) =>
-                  signs && waitsFor(progress.current, binding, 'us') ? (
-                    <Button key={binding.id} variant="solid" icon="edit" render={<Link href={`/policies/${binding.id}`} />} nativeButton={false}>
-                      <LocaleDraft.AdoptedSign title={binding.title} />
-                    </Button>
+      {/* Whoever does something about it with a button is taken to what that came to, which has the button's place by then. */}
+      <Settled apart name="became" now={`${draft.state} ${over ? 'over' : ''}`}>
+        {draft.state === 'adopted' ? (
+          <Alert status="success" statusLabel={<Locale.StatusSuccess />} title={<LocaleDraft.AdoptedTitle />}>
+            <Stack>
+              <p>
+                {adoption ? (
+                  adoption.number === progress.inForce?.number ? (
+                    <LocaleDraft.AdoptedAs number={adoption.number} date={localTo(organization, adoption.adoptedAt)} />
                   ) : (
-                    <Button key={binding.id} icon="arrow_forward" render={<Link href={`/policies/${binding.id}`} />} nativeButton={false}>
-                      <LocaleDraft.AdoptedSeeAgreement title={binding.title} />
-                    </Button>
+                    <LocaleDraft.AdoptedWas number={adoption.number} date={localTo(organization, adoption.adoptedAt)} />
                   )
-                )}
-                <Button icon="difference" render={<Link href={`/versions/${adoption.number}`} />} nativeButton={false}>
-                  <LocaleDraft.AdoptedSee />
-                </Button>
-              </Stack>
-            ) : null}
-          </Stack>
-        </Alert>
+                ) : (
+                  <LocaleDraft.AdoptedNote />
+                )}{' '}
+                {rests ? <OnMinutes rests={rests} /> : null}{' '}
+                {unsigned.length > 0 ? <LocaleDraft.AdoptedUnsigned count={unsigned.length} /> : null}
+              </p>
+              {/* One of several that a single update of the site brought has no version of its own to go to: it is read as it was, with the button under this. */}
+              {adoption ? (
+                <Stack row>
+                  {unsigned.map((binding) =>
+                    signs && waitsFor(progress.current, binding, 'us') ? (
+                      <Button key={binding.id} variant="solid" icon="edit" render={<Link href={`/policies/${binding.id}`} />} nativeButton={false}>
+                        <LocaleDraft.AdoptedSign title={binding.title} />
+                      </Button>
+                    ) : (
+                      <Button key={binding.id} icon="arrow_forward" render={<Link href={`/policies/${binding.id}`} />} nativeButton={false}>
+                        <LocaleDraft.AdoptedSeeAgreement title={binding.title} />
+                      </Button>
+                    )
+                  )}
+                  <Button icon="difference" render={<Link href={`/versions/${adoption.number}`} />} nativeButton={false}>
+                    <LocaleDraft.AdoptedSee />
+                  </Button>
+                </Stack>
+              ) : null}
+            </Stack>
+          </Alert>
+        ) : null}
+        {over}
+      </Settled>
+      {decided ? (
+        <Section plain id="decided" title={<LocaleDraft.WhatWasDecided />}>
+          {decided}
+        </Section>
       ) : null}
-      {draft.state === 'closed' ? (
-        <Alert status="info" statusLabel={<Locale.StatusInformation />} title={<LocaleDraft.ClosedTitle />} />
+      {since.length > 0 ? (
+        // The row over them leads to the first there is.
+        (['later', 'day'] as const)
+          .map((by) => ({ by, those: since.filter((one) => one.by === by) }))
+          .filter(({ those }) => those.length > 0)
+          .map(({ by, those }, index) => (
+            <Section key={by} plain id={index === 0 ? 'since' : undefined} title={by === 'later' ? <LocaleDraft.SinceTitle /> : <LocaleDraft.SinceInForceTitle />}>
+              <p>{by === 'later' ? <LocaleDraft.SinceAbout count={those.length} /> : <LocaleDraft.SinceInForceAbout count={those.length} />}</p>
+              <DecidedSince decisions={those} handbook={handbook} inForce={progress.current} />
+            </Section>
+          ))
       ) : null}
-      {readiness}
+      <Settled apart name="next" now={now}>{readiness}</Settled>
       {errors.length > 0 && facts ? (
         <Section plain id="to-fix">
           <Problems problems={errors} handbook={handbook} draft={draft.id} />
@@ -913,7 +1122,7 @@ export default async function DraftPage({ params }: Props) {
             <LocaleDraft.NeedsOrElse />
           </p>
           {standing.officer ? (
-            <OneButton action={sendAlso.bind(null, place, draft.id, needed.map(({ key }) => key))} intent="also">
+            <OneButton apart intent="also" fields={{ key: needed.map(({ key }) => key) }}>
               <LocaleDraft.NeedsSend />
             </OneButton>
           ) : null}
@@ -956,16 +1165,64 @@ export default async function DraftPage({ params }: Props) {
         </>
       )}
 
-      {editable && draft.state === 'open' && !changing ? <Section title={begun ? <LocaleDraft.AddToIt /> : <LocaleDraft.StartIt />}>{adding}</Section> : null}
+      {editable && draft.state === 'open' && !changing && !nothing ? <Section title={begun ? <LocaleDraft.AddToIt /> : <LocaleDraft.StartIt />}>{adding}</Section> : null}
 
       {whoReads}
 
       {voting ? (
         <Section id="vote" title={<LocaleDraft.TheVote />}>
-          <VoteDetails needs={needs} vote={vote} inForce={progress.current} />
+          {takenBack && !finished ? (
+            <Alert status="info" statusLabel={<Locale.StatusInformation />} title={<LocaleDraft.VoteTakenBackTitle date={asDay(takenBack.heldOn)} app={appOf(takenBack)} />}>
+              <p>
+                {vote ? <LocaleDraft.VoteTakenBackInstead date={asDay(vote.heldOn)} /> : <LocaleDraft.VoteTakenBackNone />} {takenBack.minutes ? <Minutes minutes={takenBack.minutes} of={asDay(takenBack.heldOn)} /> : null}
+              </p>
+              {others.map((one) => (
+                <p key={`${one.heldOn} ${one.minutes}`}>
+                  <WasTakenBack vote={one} app={appOf(one)} /> {one.minutes ? <Minutes minutes={one.minutes} of={asDay(one.heldOn)} /> : null}
+                </p>
+              ))}
+            </Alert>
+          ) : null}
+          {vote && byHand ? (
+            <TwoVotes votes={[vote, byHand].map((one) => ({ vote: one, by: nameOf(one.recordedBy), told: one === vote }))}>
+              {standing.officer && draft.head && vote.meeting ? <CountsForm seen={draft.head} meeting={vote.meeting.id} revision={vote.revision ?? 0} /> : null}
+            </TwoVotes>
+          ) : vote ? (
+            <Voted state={draft.state} vote={vote} needs={needs} voted={progress.voted} by={nameOf(vote.recordedBy)} />
+          ) : null}
+          {isAsking ? <VoteRules needs={needs} inForce={progress.current} /> : null}
+          {agreeing && draft.head ? (
+            <AgreedForm seen={draft.head} by={agreeing.by} since={aYearAgo(handbook.organization)} on={agreeing.on} />
+          ) : null}
           {records && draft.head ? (
-            <Folded title={<LocaleDraft.RecordVote />} open={step === 'vote' || step === 'vote-again' || step === 'vote-over' || step === 'consent'}>
-              <VoteForm action={saveVote.bind(null, place, draft.id)} seen={draft.head} vote={vote ?? null} consent={consent && { by: consent.by, since: aYearAgo(handbook.organization) }} />
+            <Folded title={told ? <LocaleDraft.RecordLaterVote /> : isTheirs || vote ? <LocaleDraft.RecordVote /> : <LocaleDraft.RecordOtherVote voters={voters} />} open={!told && (step === 'vote' || step === 'vote-again' || step === 'vote-over' || step === 'consent')}>
+              {told ? (
+                <Note>
+                  <LocaleDraft.RecordLaterVoteNote />
+                </Note>
+              ) : isTheirs ? null : (
+                <Note>
+                  <LocaleDraft.RecordOtherVoteNote voters={voters} />
+                </Note>
+              )}
+              <VoteForm
+                seen={draft.head}
+                vote={vote ? (told ? { agreedOn: vote.agreedOn } : vote) : { agreedOn: agreedOnOf(draft) }}
+                since={toldOn(vote)}
+                another={
+                  thatDay || asked.length > 0 ? (
+                    <>
+                      {thatDay ? <LocaleDraft.VoteToldThatDay app={nameOf(thatDay.recordedBy)} date={asDay(thatDay.heldOn)} /> : null}{' '}
+                      {asked.map((one) => (
+                        <Fragment key={`${one.heldOn} ${one.minutes}`}>
+                          <WasTakenBack vote={one} app={appOf(one)} />{' '}
+                        </Fragment>
+                      ))}
+                    </>
+                  ) : undefined
+                }
+                consent={consent && { by: consent.by, since: aYearAgo(handbook.organization) }}
+              />
             </Folded>
           ) : null}
         </Section>
@@ -980,15 +1237,15 @@ export default async function DraftPage({ params }: Props) {
           ) : (
             <>
               <p>
-                <LocaleDraft.ScopeNote date={localTo(organization, draft.priorAt)} />
+                {within ? <LocaleDraft.ScopeNote date={localTo(organization, draft.priorAt)} /> : <LocaleDraft.ScopeAsSent date={localTo(organization, draft.priorAt)} />}
               </p>
               <Stack row>
                 <Button icon="difference" render={<Link href={`${at}/changes?since=announced`} />} nativeButton={false}>
                   <LocaleDraft.ScopeSee />
                 </Button>
               </Stack>
-              {standing.officer ? (
-                <OneButton action={saveScope.bind(null, place, draft.id, draft.head)} intent="within" icon="check">
+              {rules ? (
+                <OneButton apart intent="within" fields={{ seen: draft.head }} icon="check">
                   <LocaleDraft.ScopeWithin />
                 </OneButton>
               ) : null}
@@ -1030,6 +1287,7 @@ export default async function DraftPage({ params }: Props) {
   const titles = new Map(await Promise.all(threads.map(async ({ on }) => [on.path, await changedInWords(on.path, on.lines.title)] as const)))
   const whatChanges = (
     <>
+      {decided ? <Folded title={<LocaleDraft.WhatWasDecided />}>{decided}</Folded> : null}
       {/* To anybody else, that there is more to come is said in the overview. */}
       {unsent && editable ? (
         <Note>
@@ -1048,8 +1306,8 @@ export default async function DraftPage({ params }: Props) {
   )
 
   // What was said of the version there is now, with when it was sent, which nobody is kept as having done; and apart from it, of those before.
-  const all: Said[] = [...reviews.map((review) => ({ at: review.createdAt, review })), ...threads.map((thread) => ({ at: thread.on.createdAt, thread }))].toSorted((one, other) => other.at.getTime() - one.at.getTime())
-  const versionOfIt = (one: Said) => ('review' in one ? one.review.commit : 'thread' in one ? one.thread.on.commit : draft.head)
+  const all: Said[] = [...reviews.map((review) => ({ at: review.createdAt, review })), ...threads.map((thread) => ({ at: thread.on.createdAt, thread })), ...(vote ? votesIn(vote).map((one) => ({ at: one.createdAt, vote: one })) : []), ...draft.takenBack.flatMap((one) => (one.at ? [{ at: new Date(one.at), takenBack: one }] : []))].toSorted((one, other) => other.at.getTime() - one.at.getTime())
+  const versionOfIt = (one: Said) => ('review' in one ? one.review.commit : 'thread' in one ? one.thread.on.commit : 'takenBack' in one ? one.takenBack.commit : draft.head)
   const [latest, earlier] = [all.filter((one) => versionOfIt(one) === draft.head), all.filter((one) => versionOfIt(one) !== draft.head)]
   const reviewAt = draft.reviewAt
   const listing = (said: readonly Said[], verbs: typeof REVIEWED) => (
@@ -1074,6 +1332,33 @@ export default async function DraftPage({ params }: Props) {
           return (
             <ActivityItem key={id} actor={nameOf(person)} time={when(one.at)} detail={words ? <Prose>{words}</Prose> : undefined}>
               <Did />
+            </ActivityItem>
+          )
+        }
+        if ('vote' in one) {
+          const { recordedBy, heldOn, minutes } = one.vote
+          return (
+            <ActivityItem
+              key={`${recordedBy} ${one.at.getTime()} ${heldOn}`}
+              actor={nameOf(recordedBy)}
+              time={when(one.at)}
+              detail={
+                <p>
+                  <VoteCount vote={one.vote} /> {minutes ? <Minutes minutes={minutes} /> : null}
+                </p>
+              }
+            >
+              <LocaleDraft.DidVote date={new Date(`${heldOn}T12:00:00Z`)} />
+            </ActivityItem>
+          )
+        }
+        if ('takenBack' in one) {
+          const { by, heldOn, minutes } = one.takenBack
+          // Somebody, and no app: what they took out was written down by hand.
+          const Did = by !== undefined && serviceBehind(by) === undefined ? LocaleDraft.DidTakeOut : LocaleDraft.DidTakeBack
+          return (
+            <ActivityItem key={`${by} ${one.at.getTime()} ${heldOn}`} actor={appOf(one.takenBack)} time={when(one.at)} detail={minutes ? <Minutes minutes={minutes} /> : undefined}>
+              <Did date={asDay(heldOn)} />
             </ActivityItem>
           )
         }
@@ -1157,7 +1442,7 @@ export default async function DraftPage({ params }: Props) {
         </Note>
       )}
       {failing ? null : checked}
-      {!failing && saved && !finished && standing.drafts && !checks && step !== 'check' ? runChecks(false) : null}
+      {isCheckedBelow ? runChecks(false) : null}
     </>
   )
   const keepers =
@@ -1239,13 +1524,17 @@ export default async function DraftPage({ params }: Props) {
   )
   return (
     <KeepUnposted over={comments ? undefined : draft.state === 'approved' ? <Locale.ErrorOnItsWay /> : finished ? <Locale.ErrorFinished /> : <Locale.ErrorNotAllowed />}>
-      {tabbed ? (
-        <DraftTabs at={draft.state} tabs={tabs}>
-          {whole}
-        </DraftTabs>
-      ) : (
-        whole
-      )}
+      <KeepSettled>
+        <KeepDraftAnswer draft={draft.id} action={move} now={now} at={new Date().getTime()} drawn={`${draft.state} ${draft.head ?? ''}`}>
+          {tabbed ? (
+            <DraftTabs at={draft.state} tabs={tabs}>
+              {whole}
+            </DraftTabs>
+          ) : (
+            whole
+          )}
+        </KeepDraftAnswer>
+      </KeepSettled>
       <PanelColumn />
     </KeepUnposted>
   )

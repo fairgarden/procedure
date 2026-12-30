@@ -15,24 +15,27 @@ import { formFor, named, questionsIn } from '@fairgarden/procedure/lib/handbook/
 import { WillBeRead } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/ReadBy'
 import { LeftOut } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/LeftOut'
 import { readersWritten, STARTERS, writtenByStarter } from '@fairgarden/procedure/lib/handbook/starters'
+import { findingsIn } from '@fairgarden/procedure/lib/handbook/consistent'
 import { whoThereIs } from '@fairgarden/procedure/lib/handbook/who'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { Folded } from '@fairgarden/procedure/lib/ui/Folds'
 import { Item, Items } from '@fairgarden/procedure/lib/ui/Items'
 import { Note, Page, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
+import { FindingList } from '@fairgarden/procedure/lib/ui/Inconsistencies'
+import type { PageProps } from '@fairgarden/procedure/lib/viewer'
 import { LocaleDrafts } from '../../../_locales'
 import { LocaleDrafts as LocaleDraft } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 
-type Props = { params: Promise<DraftParams & { starter: string }> }
+type Props = PageProps<DraftParams & { starter: string }>
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: await LocaleDraft.StartersTitle.text() }
 }
 
 /** One example, or a blank one to fill in: its questions, and what they wrote the last time. */
-export default async function StarterPage({ params }: Props) {
+export default async function StarterPage({ params, searchParams }: Props) {
   const { starter: id } = await params
-  const { place, draft, handbook } = await editorOf(params, `/starters/${encodeURIComponent(id)}`)
+  const { place, draft, handbook } = await editorOf({ params, searchParams }, `/starters/${encodeURIComponent(id)}`)
   // In this group's own words, as it would be written.
   const blank = inTheirWords(handbook, BLANKS.find((candidate) => candidate.id === id))
   const example = STARTERS.find((candidate) => candidate.id === id)
@@ -43,6 +46,8 @@ export default async function StarterPage({ params }: Props) {
   const written = starter ? starter.procedures.filter((procedure) => Object.hasOwn(handbook.procedures, procedure.id)) : []
   // With what the answers brought: the usual ones do not write everything that it can.
   const rules = starter ? [...new Set([...starter.policies.map((policy) => policy.id), ...writtenByStarter(handbook, starter)])].filter((policy) => Object.hasOwn(handbook.policies, policy)) : []
+  // Something it wrote does not go with the rest of the documents, such as what is in a month without a meeting: what becomes of it is asked again, in view.
+  const findings = (await findingsIn(handbook)).filter((finding) => rules.includes(finding.in))
   // Done here only where this draft wrote it: something it is noted to have written is new, or other than the draft found it. One that was in force already is here to be changed, and whatever an answer leaves out is not missing.
   const base = await baseHandbook(draft)
   const done = Object.entries(handbook.written ?? {}).some(([path, note]) => {
@@ -93,8 +98,13 @@ export default async function StarterPage({ params }: Props) {
             </Stack>
           </Alert>
           {writtenDown}
+          {findings.length > 0 ? (
+            <Section title={<Locale.DisagreementsTitle />}>
+              <FindingList findings={findings} handbook={handbook} />
+            </Section>
+          ) : null}
           <Section>
-            <Folded title={<LocaleDrafts.ItemAgain />}>
+            <Folded title={<LocaleDrafts.ItemAgain />} open={findings.length > 0}>
               <Note>
                 <LocaleDrafts.ItemAgainNote />
               </Note>

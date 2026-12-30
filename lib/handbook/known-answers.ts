@@ -8,4 +8,5 @@
  */
 export const LIST_READERS = { 'every-member': ['every member'], 'members-in-full': ['every member whose trial is over'] } as const
 export const CORRECTIONS = { themselves: ['nobody but them'] } as const
+export const PLACE_BOOKERS = { 'its-head': ['the head of the committee', 'the head of that committee', 'its head'] } as const
 export const LOCKS = { locked: ['locked, and is changed only once the change is checked'], open: ['theirs to change at any time'] } as const

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { missingIn } from '@fairgarden/procedure/lib/amendments'
+import type { Progress } from '@fairgarden/procedure/lib/drafts'
 import { BASICS, buildBasic } from '@fairgarden/procedure/lib/handbook/basics'
-import { carries, isQuorate, needsOf, type Need, type Roster } from '@fairgarden/procedure/lib/handbook/approval'
+import { carries, isQuorate, lookedAfter, needsOf, whatItTakes, type Need, type Roster } from '@fairgarden/procedure/lib/handbook/approval'
 import { touchedBy } from '@fairgarden/procedure/lib/handbook/changes'
 import { dayOf } from '@fairgarden/procedure/lib/handbook/dates'
-import { emptyHandbook, type Handbook } from '@fairgarden/procedure/lib/handbook/model'
+import { CHANGING_A_DECISION } from '@fairgarden/procedure/lib/handbook/library/order'
+import { emptyHandbook, type Handbook, type PermissionPolicy } from '@fairgarden/procedure/lib/handbook/model'
 import { answering } from './helpers/answering'
 
 const handbook = (): Handbook => ({
@@ -116,6 +119,12 @@ const needs = (next: Handbook, given: Partial<Parameters<typeof needsOf>[0]> = {
     now,
     ...given,
   })
+/** Half of those who can vote have to be there. */
+const ENOUGH: PermissionPolicy = {
+  id: 'enough-of-us', standard: 'meetings.fairgarden.org/policies/quorum', title: 'A quorum', topic: 'meetings', kind: 'permission', subject: 'A meeting', action: 'be quorate', examples: [],
+  facts: [{ id: 'members-present', type: 'number', label: 'the number there' }, { id: 'voting-members', type: 'number', label: 'the number who can vote' }],
+  requirements: [{ id: 'half', condition: { match: 'all', tests: [{ fact: 'members-present', compare: 'at-least', to: { share: { numerator: 1, denominator: 2, of: 'voting-members' } } }] }, reason: 'Half of them have to be there.' }],
+}
 const find = <K extends Need['kind']>(all: Need[], kind: K) => all.find((need): need is Extract<Need, { kind: K }> => need.kind === kind)!
 const approve = (person: string, at = now) => ({ person, verdict: 'approve' as const, at })
 
@@ -230,6 +239,22 @@ describe('what adopting it takes', () => {
     expect(find(needs(next, { inForce, noticeFrom: null, vote: today }), 'vote').met).toBe(false)
   })
 
+  it('takes a count, where nobody counted and the bylaws ask for two-thirds of the votes', () => {
+    const next = after(say('joining', 'Anyone.'))
+    const announced = { heldOn: '2026-06-20', inFavor: 0, against: 0, abstained: 0, entitled: 40, present: 12 }
+    expect(find(needs(next, { vote: announced }), 'vote')).toMatchObject({ passed: false, uncounted: true, quorate: true, afterNotice: true, met: false })
+    expect(find(needs(next, { vote: { ...announced, present: 3 } }), 'vote')).toMatchObject({ quorate: false })
+    expect(find(needs(next, { vote: { ...announced, present: 0 } }), 'vote')).toMatchObject({ passed: false, uncounted: false })
+    // More for it than against it is what the chair announced: that is enough where it is all they ask.
+    const inForce = handbook()
+    inForce.bylaws.changes = { ...inForce.bylaws.changes, votes: { numerator: 1, denominator: 2, atLeast: false }, withoutNotice: { numerator: 1, denominator: 2 } }
+    expect(find(needs(next, { inForce, vote: announced }), 'vote')).toMatchObject({ passed: true, uncounted: false, met: true })
+    // How many of everybody were for it is not known either, so it needs its notice.
+    expect(find(needs(next, { inForce, noticeFrom: now, vote: { ...announced, present: 30 } }), 'notice')).toMatchObject({ waived: false })
+    // Notice of the bylaws is what this service gave of these very words, whatever was sent before them.
+    expect(find(needs(next, { inForce, noticeFrom: now, vote: { ...announced, noticedOn: '2026-05-01' } }), 'vote')).toMatchObject({ afterNotice: false, met: false })
+  })
+
   it('waits for the day it says it takes effect', () => {
     const next = after(say('joining', 'Anyone.'))
     const day = dayOf(handbook().organization, now)
@@ -269,6 +294,86 @@ describe('a vote', () => {
     expect(isQuorate(cast(5, 0, 5), { numerator: 1, denominator: 10 })).toBe(true)
     expect(isQuorate(cast(5, 0, 4), { numerator: 1, denominator: 10 })).toBe(false)
     expect(isQuorate(cast(1, 0), undefined)).toBe(true)
+  })
+})
+
+describe('what the members voted for', () => {
+  const vote = (more: object = {}) => ({ heldOn: '2026-06-20', inFavor: 10, against: 2, abstained: 0, entitled: 20, agreedOn: null, ...more })
+  const committees = after((next) => { say('spending', 'Go ahead.')(next); say('borrowing', 'Keep it.')(next) })
+  const kinds = (all: Need[]) => all.map((need) => (need.kind === 'approvals' ? need.from : need.kind))
+
+  it('takes nobody else’s approval: no committee’s, and not that of whoever leads', () => {
+    expect(kinds(needs(committees))).toEqual(['finance', '(lead)'])
+    const all = needs(committees, { vote: vote() })
+    expect(all).toMatchObject([{ kind: 'members', met: true, vote: { inFavor: 10 } }])
+    // Nor does it matter what somebody on one of those said of it. Their words stay.
+    const asked = [{ person: 'lee', verdict: 'changes' as const, at: now }]
+    expect(kinds(needs(committees, { reviews: asked }))).toEqual(['finance', '(lead)', 'no_objections'])
+    expect(kinds(needs(committees, { reviews: asked, vote: vote() }))).toEqual(['members'])
+  })
+
+  it('takes it again where that vote does not count, and then nobody has to vote again either', () => {
+    for (const [why, more] of [['too few for it', { vote: vote({ inFavor: 2, against: 10 }) }], ['still to come', { vote: vote({ heldOn: '2026-07-04' }) }], ['one of two', { vote: vote(), unsettled: true }]] as const) {
+      expect(kinds(needs(committees, more)), why).toEqual(['finance', '(lead)'])
+    }
+    // What was in the way of it is known all the same.
+    const { voted } = whatItTakes({ inForce: handbook(), touched: touchedBy(handbook(), committees), authors: new Set(['ana']), roster, reviews: [], vote: vote({ inFavor: 2, against: 10 }), noticeFrom: null, now })
+    expect(voted).toMatchObject({ kind: 'members', lost: true, met: false })
+    // By the rules that they have for a vote.
+    const ruled = { ...handbook(), policies: { ...handbook().policies, [ENOUGH.id]: ENOUGH } }
+    const held = (there: object) => needsOf({ inForce: ruled, touched: touchedBy(handbook(), committees), authors: new Set(['ana']), roster, reviews: [], vote: vote(there), noticeFrom: null, now })
+    expect(kinds(held({}))).toEqual(['members'])
+    expect(kinds(held({ entitled: 100 }))).toEqual(['finance', '(lead)'])
+  })
+
+  it('says once what the bylaws and the members’ own rules both find wanting in one vote', () => {
+    const ruled = { ...handbook(), policies: { ...handbook().policies, [ENOUGH.id]: ENOUGH } }
+    const joining = after(say('joining', 'Anyone.'))
+    for (const more of [{ vote: vote(), unsettled: true }, { vote: vote({ heldOn: '2026-07-04' }) }]) {
+      const all = needsOf({ inForce: ruled, touched: { ...touchedBy(handbook(), joining), members: 'change' }, authors: new Set(['ana']), roster, reviews: [], noticeFrom: new Date('2026-06-01T12:00:00Z'), now, ...more })
+      expect(kinds(all)).toEqual(['notice', 'vote', 'members'])
+      const missing = missingIn({ needs: all, current: ruled, conflicts: [], checks: { passed: true }, draft: { working: null } } as unknown as Progress)
+      expect(missing).toHaveLength(new Set(missing).size)
+      expect(missing.filter((sentence) => /which of the two counts|still to come/.test(sentence))).toHaveLength(1)
+    }
+  })
+
+  it('takes what the bylaws ask of a vote where it changes them as well, and the board’s own approval for what the board adopts', () => {
+    const both = after((next) => { say('joining', 'Anyone.')(next); say('spending', 'Go ahead.')(next) })
+    expect(kinds(needs(both))).toEqual(['finance', 'notice', 'vote'])
+    expect(needs(both, { vote: vote() }).map(({ kind, met }) => [kind, met])).toEqual([['notice', true], ['vote', true]])
+    // Before everybody had their notice, it adopts none of it.
+    expect(kinds(needs(both, { vote: vote({ heldOn: '2026-06-02' }) }))).toEqual(['finance', 'notice', 'vote'])
+    const touched = { bylaws: false, committees: ['finance'], lead: true, board: true as const, chapters: [] }
+    const seated: Roster = { ...roster, board: new Set(['bo']) }
+    expect(kinds(needs(handbook(), { touched, roster: seated, vote: vote() }))).toEqual(['(board)', 'members'])
+    const asked = [{ person: 'bo', verdict: 'changes' as const, at: now }, { person: 'lee', verdict: 'changes' as const, at: now }]
+    expect(needs(handbook(), { touched, roster: seated, vote: vote(), reviews: asked }).at(-1)).toMatchObject({ kind: 'no_objections', by: ['bo'] })
+  })
+
+  it('is held up by nobody where it is their minutes put right either', () => {
+    const asked = [{ person: 'lee', verdict: 'changes' as const, at: now }]
+    const put = (more: object = {}) => ({ corrections: [{ body: 'membership' as const, heldOn: '2026-06-20', vote: vote(), adopted: true, took: { documents: handbook(), again: false, told: true }, standing: true, same: true, beyond: [], ...more }], reviews: asked })
+    expect(needs(committees, put())).toMatchObject([{ kind: 'corrected', met: true }])
+    // Where that was not approved, or says more than was: until then it is a draft as any other.
+    for (const more of [{ adopted: false }, { same: false }, { beyond: ['Spending'] }, { heldOn: '2026-07-04' }]) expect(kinds(needs(committees, put(more)))).toEqual(['corrected', 'no_objections'])
+    // A committee’s own is for that committee to agree on.
+    expect(kinds(needs(committees, put({ body: 'committee:finance' })))).toContain('no_objections')
+  })
+
+  it('is that and no more: whatever else is in the draft is approved by whoever looks after it', () => {
+    const beside = touchedBy(after(say('spending', 'Go ahead.')), committees)
+    const all = needs(committees, { adopted: { vote: vote(), again: false, beside } })
+    expect(kinds(all)).toEqual(['(lead)', 'members'])
+    expect(all).toMatchObject([{ met: false }, { met: true }])
+    expect(kinds(needs(committees, { adopted: { vote: vote(), again: false, beside }, reviews: [{ person: 'sam', verdict: 'changes', at: now }] }))).toEqual(['(lead)', 'members', 'no_objections'])
+    // Of what is theirs to adopt, only what they have not decided is voted on.
+    const own = { ...touchedBy(handbook(), committees), members: 'change' as const }
+    expect(kinds(needs(committees, { touched: own, adopted: { vote: vote(), again: true, beside } }))).toEqual(['(lead)', 'members'])
+    expect(needs(committees, { touched: own, adopted: { vote: vote(), again: true, beside } }).at(-1)).toMatchObject({ met: true, vote: { inFavor: 10 } })
+    expect(needs(committees, { touched: own, adopted: { vote: vote(), again: true, beside: { ...beside, members: 'change' } } }).at(-1)).toMatchObject({ kind: 'members', met: false, vote: null })
+    // A vote on all of it since is on that as well.
+    expect(kinds(needs(committees, { adopted: { vote: vote(), again: false, beside }, vote: vote() }))).toEqual(['members'])
   })
 })
 
@@ -322,6 +427,35 @@ describe('what the members adopted', () => {
     expect(members(theirs(), next, { heldOn: '2026-07-04' }).need).toMatchObject({ met: false, ahead: true })
   })
 
+  it('is theirs as the chair announced it, and they knew of it once it was sent to them', () => {
+    const rule = (next: Handbook) => void (next.policies[CHANGING_A_DECISION.id] = CHANGING_A_DECISION)
+    const next = theirs((handbook) => {
+      rule(handbook)
+      say('borrowing', 'Keep it a week.')(handbook)
+    })
+    const announced = { inFavor: 0, against: 0, present: 12 }
+    expect(members(theirs(), theirs(say('borrowing', 'Keep it a week.')), announced).need).toMatchObject({ met: true, uncounted: false })
+    // Their rule asks for more of those who voted where they had not been told, which only a count shows.
+    expect(members(theirs(rule), next, { ...announced, heldOn: '2026-06-01' }).need).toMatchObject({ met: false, uncounted: true, carried: true, lost: false })
+    expect(members(theirs(rule), next, { ...announced, heldOn: '2026-06-01', noticedOn: '2026-05-20' }).need).toMatchObject({ met: true, uncounted: false })
+    expect(members(theirs(rule), next, { ...announced, heldOn: '2026-06-01', noticedOn: '2026-06-01' }).need).toMatchObject({ met: false })
+  })
+
+  it('is not theirs where nobody objected, and nearly nobody was there', () => {
+    const rule = (next: Handbook) => {
+      const basic = BASICS.find(({ policies }) => policies.includes('deciding-at-a-meeting'))!
+      buildBasic(next, basic, answering(basic.questions, {}))
+    }
+    const next = theirs((handbook) => {
+      rule(handbook)
+      say('borrowing', 'Keep it a week.')(handbook)
+    })
+    const consented = (present: number) => members(theirs(rule), next, { inFavor: 0, against: 0, present, consent: true, entitled: 14 }).need
+    expect(consented(8)).toMatchObject({ met: true, uncounted: false })
+    // Too few were there, and nobody was against it.
+    expect(consented(1)).toMatchObject({ met: false, uncounted: false, lost: false, carried: true })
+  })
+
   it('tells too few there from too few for it, by their own rule', () => {
     const rule = (next: Handbook) => {
       const basic = BASICS.find(({ policies }) => policies.includes('deciding-at-a-meeting'))!
@@ -356,5 +490,15 @@ describe('what the members adopted', () => {
     expect(voted(3, 2)).toMatchObject({ met: false, lost: false, carried: true, because: ['Eight have to be for it.'] })
     expect(voted(6, 5)).toMatchObject({ met: false, lost: false, carried: false })
     expect(voted(2, 3)).toMatchObject({ met: false, carried: false })
+  })
+})
+
+describe('whose the parts are that a change touches', () => {
+  it('is whoever looks after each chapter, and nobody for what the members adopt', () => {
+    const of = (change: (next: Handbook) => void) => Object.fromEntries(lookedAfter(handbook(), touchedBy(handbook(), after(change))))
+    expect(of(say('spending', 'Never.'))).toEqual({ finance: ['Money'] })
+    expect(of((next) => { say('spending', 'Never.')(next); say('borrowing', 'A week.')(next) })).toEqual({ finance: ['Money'], '(lead)': ['Tools'] })
+    const members = after((next) => void (next.pnp.chapters[1].adoptedBy = 'membership'))
+    expect(lookedAfter(members, touchedBy(members, { ...members, policies: { ...members.policies, borrowing: { ...members.policies.borrowing, text: 'A week.' } as Handbook['policies'][string] } })).size).toBe(0)
   })
 })

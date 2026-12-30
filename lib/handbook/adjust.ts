@@ -100,13 +100,20 @@ const gapsIn = (policy: DecidingPolicy): string[] => {
  * found for it: they have said what the rule is, and have no reason to know
  * that it wants another.
  */
-export const agree = <P extends DecidingPolicy>(policy: P, ask: Ask, currency: string): P => {
+export const agree = <P extends DecidingPolicy>(policy: P, ask: Ask, currency: string): P => agreeing(policy, (facts) => said(ask(facts)), currency)
+
+/** The same, by whatever tells what an example expects. What stands in the way is in the order that the policy asks for it, whoever tells it. */
+export const agreeing = <P extends DecidingPolicy>(policy: P, tells: (facts: Example['facts']) => Example['expect'] | undefined, currency: string): P => {
   const agreed = structuredClone(policy)
+  const expects = (facts: Example['facts']): Example['expect'] | undefined => {
+    const expect = tells(facts)
+    return expect && 'because' in expect && expect.because ? { ...expect, because: rulesOf(policy).flatMap(({ id }) => (expect.because!.includes(id) ? [id] : [])) } : expect
+  }
   const examples: Example[] = agreed.examples
-  for (const example of examples) example.expect = said(ask(example.facts)) ?? example.expect
+  for (const example of examples) example.expect = expects(example.facts) ?? example.expect
   for (let gaps = gapsIn(agreed); gaps.length > 0; ) {
     const added = suggestExamples(agreed, { currency }).some(({ title, facts }) => {
-      const expect = said(ask(facts))
+      const expect = expects(facts)
       if (!expect) return false
       examples.push({ id: idFrom('shown', examples.map(({ id }) => id)), title: title.slice(0, 200), facts, expect } as Example)
       const left = gapsIn(agreed)
@@ -152,6 +159,7 @@ export const setTerms = <P extends Policy>(policy: P, values: ReadonlyMap<Id, st
         case 'list':
         case 'schedule':
         case 'fiscal-year':
+        case 'months':
         case 'question':
           return term
       }

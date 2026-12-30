@@ -2,12 +2,16 @@ import { isMilestone, MILESTONE_NAMES } from './milestones.ts'
 import { affiliationsOf } from './affiliates.ts'
 import { boundIn, boundTitle, signatureLine } from './bindings.ts'
 import { headingTitles } from './headings.ts'
-import { boardName, executiveName, hasBoard, hasExecutive } from './bodies.ts'
+import { boardName, executiveName, hasBoard } from './bodies.ts'
 import { votersOf } from './calling.ts'
-import { committeeKind } from './committee-names.ts'
+import { committeeKind, JOINING_SAID } from './committee-names.ts'
+import { meetsSaid } from './regular-days.ts'
 import { notesInEnglish, policyText, shareName } from './english.ts'
 import { policiesIn, type Binds, type Handbook, type Part, type Readers, type Signature } from './model.ts'
 import { INCONSISTENCIES } from './files.ts'
+import { differsUnsaid } from './differences.ts'
+import { organizationText, settingsSaid, type Said } from './settings-said.ts'
+import { agreementNamed } from './standards.ts'
 
 const KIND_OF_COMMITTEE = { organization: (what: string) => `An organization ${what}`, member: (what: string) => `A member ${what}`, board: (what: string) => `A board ${what}` } as const
 
@@ -65,10 +69,10 @@ export const textOf = (handbook: Handbook, path: string): string | undefined => 
   const [folder, file = ''] = path.split('/')
   const id = file.replace(/\.json$/, '')
   const { organization, bylaws, pnp, policies, committees } = handbook
-  if (path === 'organization.json') return [organization.name, organization.currency, organization.timeZone, hasBoard(organization) && `Board: ${boardName(organization)}`, hasExecutive(organization) && hasBoard(organization) && 'An executive committee that acts for the board', organization.executive && `Executive committee: ${organization.executive}`].filter(Boolean).join('\n')
+  if (path === 'organization.json') return organizationText(organization)
   if (path === 'bylaws/changes.json') {
-    const { noticeDays, votes, quorum, withoutNotice, consent } = bylaws.changes
-    return `Notice: ${noticeDays} days\nVotes: ${votes.atLeast ? 'at least' : 'more than'} ${fraction(votes)}${votes.of === 'present' ? ' of the members present' : ''}\nQuorum: ${quorum ? fraction(quorum) : 'none'}${withoutNotice ? `\nWithout notice: more than ${fraction(withoutNotice)} of everyone entitled to vote` : ''}${consent ? `\nAgreed to as well by: ${consent}` : ''}`
+    const { noticeDays, votes, quorum, withoutNotice, consent, atMeeting } = bylaws.changes
+    return `Notice: ${noticeDays} days\nVotes: ${votes.atLeast ? 'at least' : 'more than'} ${fraction(votes)}${votes.of === 'present' ? ' of the members present' : ''}\nQuorum: ${quorum ? fraction(quorum) : 'none'}${withoutNotice ? `\nWithout notice: more than ${fraction(withoutNotice)} of everyone entitled to vote` : ''}${consent ? `\nAgreed to as well by: ${consent}` : ''}${atMeeting ? `\nAt the meeting: ${atMeeting === 'within' ? 'its words can be changed, no further than what was sent' : 'voted on as it was sent'}` : ''}`
   }
   if (path === 'checklist.json') {
     const { unneeded = [], because = {}, local = [] } = handbook.checklist ?? {}
@@ -113,7 +117,9 @@ export const textOf = (handbook: Handbook, path: string): string | undefined => 
           chapter.adoptedBy === 'board' && `Adopted by: the ${boardName(organization)}`,
           chapter.program && 'A program',
           `Looked after by: ${chapter.owner ? (committees[chapter.owner]?.name ?? chapter.owner) : (hasBoard(organization) ? `the ${boardName(organization)}` : `the ${executiveName(organization)}`)}`,
+          chapter.standard && `The standard agreement it is: ${agreementNamed(chapter.standard)?.title ?? chapter.standard}`,
           chapter.intro,
+          ...policiesIn(chapter).map((policy) => `Policy: ${policies[policy]?.title ?? policy}`),
           ...(chapter.parts ?? []).map(function partText(part: Part): string {
             return [part.title, part.text, ...policiesIn(part).map((policy) => `Policy: ${policies[policy]?.title ?? policy}`), ...(part.parts ?? []).map(partText), part.closing].filter(Boolean).join('\n')
           }),
@@ -129,7 +135,7 @@ export const textOf = (handbook: Handbook, path: string): string | undefined => 
   if (folder === 'procedures') return procedureText(handbook, id)
   if (folder === 'committees') {
     const committee = Object.hasOwn(committees, id) ? committees[id] : undefined
-    return committee && paragraphs(committee.name, KIND_OF_COMMITTEE[committeeKind(handbook.organization, committee)](committee.taskForce ? 'task force' : 'committee'), committee.reportsBy && `Reports by ${committee.reportsBy}`, committee.purpose, committee.handles?.map((line) => `- ${line}`).join('\n'))
+    return committee && paragraphs(committee.name, KIND_OF_COMMITTEE[committeeKind(handbook.organization, committee)](committee.taskForce ? 'task force' : 'committee'), committee.reportsBy && `Reports by ${committee.reportsBy}`, committee.purpose, committee.handles?.map((line) => `- ${line}`).join('\n'), committee.joining && JOINING_SAID[committee.joining], committee.meets && meetsSaid(committee.meets))
   }
   if (folder === 'affiliations') {
     const affiliation = Object.hasOwn(handbook.affiliations, id) ? handbook.affiliations[id] : undefined
@@ -179,24 +185,68 @@ export const nameOfFile = (path: string, sides: readonly Handbook[]): string | u
   return undefined
 }
 
+/** What each file is called that there is one of, in the words the pages have for it (`the-articles` and those around it), for whoever is told of a change outside of a page. */
+const ONE_OF_A_KIND: Record<string, string> = {
+  'organization.json': 'The organization’s name, and who decides in it',
+  'bylaws/title.json': 'The title of the bylaws',
+  'bylaws/articles.json': 'The articles of the bylaws',
+  'bylaws/changes.json': 'How the bylaws change',
+  'checklist.json': 'The checklist',
+  [INCONSISTENCIES]: 'Inconsistencies to resolve',
+  'pnp/chapters.json': 'The chapters of the policies and procedures',
+  'pnp/changes.json': 'How the policies and procedures change',
+}
+
+/** What a file is called, whichever it is: by its own name, where neither of the documents gives it any other. */
+export const titleOfFile = (path: string, sides: readonly Handbook[]): string =>
+  Object.hasOwn(ONE_OF_A_KIND, path) ? ONE_OF_A_KIND[path] : (nameOfFile(path, sides)?.trim() || path.slice(path.indexOf('/') + 1).replace(/\.json$/, ''))
+
 /** Files that list everything there is: the articles, the chapters, and where the documents disagree with themselves. */
 const LISTS = new Set(['bylaws/articles.json', 'pnp/chapters.json', INCONSISTENCIES])
+
+/** A title is over a text already, and is not its first line as well where both sides have the same. */
+export const untitled = (title: string, sides: readonly (string | null)[]): (string | null)[] => {
+  const start = `${title}\n\n`
+  return sides.every((side) => side === null || side.startsWith(start)) ? sides.map((side) => side && side.slice(start.length)) : [...sides]
+}
+
+/** Said of a change that nothing else says. */
+export const SOMETHING_ELSE = 'Something else about it changed.'
+
+const lines = (said: readonly Said[]): string => said.map(({ text }) => text).join('\n')
+
+/** All that is said of something that is new, or gone, as a whole. */
+const wholeText = (handbook: Handbook, path: string): string => paragraphs(textOf(handbook, path), lines(settingsSaid(handbook, path).filter(({ onlyChanged }) => !onlyChanged)))
 
 /**
  * Both sides of a file that differs, as they are worth reading. One section
  * more in the bylaws is that section, and not every article there is; a rule
  * or a procedure is shown whole, since a word changed in it is read in its
  * place.
+ *
+ * What it has besides its words comes after them, where that changes: who
+ * heads a committee, or what other apps ask of a policy. What there are no
+ * words for is said to have changed, so that nobody agrees to a change
+ * without being told that there is one.
  */
 export const sidesOf = (before: Handbook, after: Handbook, path: string): { before: string; after: string } => {
-  const sides = [before, after].map((handbook) => textOf(handbook, path) ?? '')
-  if (!LISTS.has(path) || sides.some((side) => !side)) return { before: sides[0], after: sides[1] }
+  const [was, is] = [before, after].map((handbook) => textOf(handbook, path))
+  if (was === undefined || is === undefined) return { before: was === undefined ? '' : wholeText(before, path), after: is === undefined ? '' : wholeText(after, path) }
+  const settings = [before, after].map((handbook) => settingsSaid(handbook, path))
+  const [had, has] = settings.map((all) => new Set(all.map(({ text }) => text)))
+  const words = LISTS.has(path) && was && is ? apart(was, is) : [was, is]
+  const all = (handbook: Handbook) => paragraphs(textOf(handbook, path), lines(settingsSaid(handbook, path)))
+  return {
+    before: paragraphs(words[0], lines(settings[0].filter(({ text }) => !has.has(text)))),
+    after: paragraphs(words[1], lines(settings[1].filter(({ text }) => !had.has(text))), differsUnsaid(before, after, path, all) && SOMETHING_ELSE),
+  }
+}
+
+/** The paragraphs of each that the other does not have. */
+const apart = (...sides: [string, string]): string[] => {
   const parts = sides.map((side) => side.split('\n\n'))
   const [had, has] = parts.map((part) => new Set(part))
-  return {
-    before: parts[0].filter((part) => !has.has(part)).join('\n\n'),
-    after: parts[1].filter((part) => !had.has(part)).join('\n\n'),
-  }
+  return [parts[0].filter((part) => !has.has(part)), parts[1].filter((part) => !had.has(part))].map((left) => left.join('\n\n'))
 }
 
 /**
@@ -207,7 +257,7 @@ export const sidesOf = (before: Handbook, after: Handbook, path: string): { befo
  * words put in are marked as put in, so nobody takes one for the other.
  */
 export const wholeOf = (before: Handbook, after: Handbook, path: string, change: 'added' | 'changed' | 'removed'): { text: string; gone: boolean } | undefined => {
-  if (change === 'removed') return { text: textOf(before, path) ?? '', gone: true }
-  if (change === 'added' || !textOf(before, path)) return { text: textOf(after, path) ?? '', gone: false }
+  if (change === 'removed') return { text: wholeText(before, path), gone: true }
+  if (change === 'added' || !textOf(before, path)) return { text: wholeText(after, path), gone: false }
   return undefined
 }

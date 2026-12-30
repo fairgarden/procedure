@@ -86,7 +86,7 @@ export const EXAMPLES: Readonly<Record<string, Example>> = {
         ['name-tag-colors', { orange: 'the treasurer', green: 'the Garden Committee' }],
         ['writing-to-people', {}],
       ], { committees: ['Records Committee', 'Garden Committee'] })),
-    rules: ['documents', 'organizations', 'roles', 'verifying', 'correcting', 'locking', 'name-tag'],
+    rules: ['documents', 'organizations', 'roles', 'nearest', 'verifying', 'correcting', 'locking', 'name-tag', 'who-meets', 'bodies', 'positions', 'position-keeping'],
   },
   members: {
     folder: 'admission',

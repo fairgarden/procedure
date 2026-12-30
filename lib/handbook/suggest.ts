@@ -19,7 +19,7 @@ export interface Candidate {
 
 /** Words that are in any title, and say nothing of which. */
 const COMMON = new Set(
-  'a an and are as at be by can do does for from get group has have how if in is it its make need new of on or our out rule rules should so some somebody someone something happen happens that the their them they this to up us use we what when where which who why will with you your one two often draft change changing update organization people raise lower increase decrease reduce fix correct edit rewrite revise remove longer shorter'
+  'a an and are as at be by can do does down for from get group has have how if in is it its make may need new of on or our out rule rules should so some somebody someone something happen happens that the their them they this to up us use we what when where which who why will with write written you your one two often draft change changing update organization people raise lower increase decrease reduce fix correct edit rewrite revise remove longer shorter'
     .split(' ')
 )
 

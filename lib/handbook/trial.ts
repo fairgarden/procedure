@@ -21,19 +21,20 @@ const tried = new Map<string, Promise<Trial>>()
 const MOST_KEPT = 100
 
 /**
- * Any one policy of some documents, with every other that it goes by: to ask
- * it as a program will once they are in force. Throws when one of them has a
- * blank in it.
+ * Any policy of some documents, or several, with every other that they go by:
+ * to ask it as a program will once they are in force. Throws when one of them
+ * has a blank in it.
  */
-export const tryWith = async (handbook: Handbook, id: Id): Promise<Evaluator> => {
+export const tryWith = async (handbook: Handbook, ...ids: [Id, ...Id[]]): Promise<Evaluator> => {
   const all = policiesOf(handbook)
-  const policies = Object.fromEntries(needsFor(linksIn(all), id).policies.map((needed) => [needed, all[needed]]))
+  const links = linksIn(all)
+  const policies = Object.fromEntries(ids.flatMap((id) => needsFor(links, id).policies.map((needed) => [needed, all[needed]])))
   const key = digestOf({ policies, organization: handbook.organization })
   const known = together.get(key)
   if (known) return known
   if (together.size >= MOST_KEPT) together.delete(together.keys().next().value!)
   const trying = compileHandbook({ ...emptyHandbook(), organization: handbook.organization, policies }).then(({ archive }) => {
-    if (!archive) throw new Error(`There was nothing to compile in ${id}`)
+    if (!archive) throw new Error(`There was nothing to compile in ${ids.join(', ')}`)
     return openBundle(archive)
   })
   trying.catch(() => together.delete(key))

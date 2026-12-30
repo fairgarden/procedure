@@ -3,7 +3,7 @@ import { and, eq, isNull, lt, max, or, sql } from 'drizzle-orm'
 import { builtBundle, builtDocuments, organizationOf, type BuiltDocuments, type OrganizationDocuments } from './built.ts'
 import { keepBundle } from './bundles.ts'
 import { db, type Executor } from './db.ts'
-import { draftId, findCommit, handbookAt, latestAdoption, writeCommit, writeFiles, type Adoption } from './documents.ts'
+import { asReadHere, draftId, findCommit, handbookAt, latestAdoption, writeCommit, writeFiles, type Adoption } from './documents.ts'
 import { check, type Report } from './handbook/checks.ts'
 import { canonical, filesOf, handbookOf, REPOSITORY } from './handbook/files.ts'
 import type { Handbook, Repository } from './handbook/model.ts'
@@ -102,17 +102,24 @@ const bring = async (tenant: string, built: BuiltDocuments, given: OrganizationD
   const database = await db()
   const latest = await latestAdoption(database, tenant)
   if (await isUpToDate(tenant, latest, built, given)) return 'done'
+  const before = await handbookAt(database, tenant, latest?.commit ?? null)
   // Outside the transaction: compiling takes a moment, and holds nothing up.
-  const prepared = await prepare(tenant, await handbookAt(database, tenant, latest?.commit ?? null), built, given, latest)
+  const prepared = await prepare(tenant, before, built, given, latest)
   if (!prepared) return 'elsewhere'
+  // What a meeting decided can have waited for this, and has a draft from now on: that takes compiling too. Loaded once it is asked for, since it works with what is in force itself.
+  const { begin, dueIn, oneAtATime, settle } = await import('./in-turn.ts')
+  const after = await asReadHere(tenant, structuredClone(prepared.handbook))
+  if ((await dueIn(database, tenant, after)).length > 0 && !(await canCompile())) return 'elsewhere'
   // Drafted here and merged there: the version is that draft's, if this is what it came to.
   const [draft, ...others] = given ? await builtInto(tenant) : []
 
-  return database.transaction(async (tx) => {
+  let begun = 0
+  const came = await database.transaction(async (tx) => {
     // The lock an adoption takes: whichever comes second finds that what is in force has moved.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`procedure:adopt:${tenant}`}, 0))`)
+    await oneAtATime(tx, tenant)
     const now = await latestAdoption(tx, tenant)
-    if (now?.commit !== latest?.commit) return 'moved'
+    if (now?.commit !== latest?.commit) return 'moved' as const
+    await settle(tx, tenant)
     const said = { author: draft?.approvedBy ?? BY_REPOSITORY, message: draft?.title ?? CHANGED }
     const commit = await writeCommit(tx, tenant, {
       ...said,
@@ -136,8 +143,11 @@ const bring = async (tenant: string, built: BuiltDocuments, given: OrganizationD
       })
       await tx.insert(drafts).values({ tenant, id: draftId(), title: SET_ASIDE, summary: SET_ASIDE_WHY, author: BY_REPOSITORY, groups: ['officers', 'board', 'executive'], head: apart.id, base: commit.id })
     }
-    return 'done'
+    begun = await begin(tx, tenant, after)
+    return 'done' as const
   })
+  if (came === 'done' && begun > 0) await (await import('./meeting-decisions.ts')).carryBegun(tenant)
+  return came
 }
 
 /** Told once in a process: nothing but another deployment changes the answer, and that is another process. */

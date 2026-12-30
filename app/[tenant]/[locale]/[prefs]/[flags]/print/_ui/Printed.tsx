@@ -6,22 +6,18 @@ import { localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import { trailOf } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/trail'
 import { Trail, type Crumb } from '@fairgarden/procedure/lib/ui/Trail'
-import { readerOf } from '@fairgarden/procedure/lib/viewer'
+import { readerOf, type Asked } from '@fairgarden/procedure/lib/viewer'
 
-export interface PrintProps<Params> {
-  params: Promise<{ tenant: string; locale: string } & Params>
-  searchParams: Promise<{ draft?: string; version?: string }>
-}
+export type PrintProps<Params = unknown> = Asked<Params> & { searchParams: Promise<{ draft?: string; version?: string }> }
 
 /**
  * What a page for paper is of, `path` being where it is under `/print`: what is
  * in force, a version that was, or a draft, which says on every copy that it is
  * one.
  */
-export const printedAt = async (params: Promise<{ tenant: string; locale: string }>, searchParams: PrintProps<object>['searchParams'], path: string): Promise<{ handbook: Handbook; standing: ReactNode; /** Where it is among the pages, and so the way back to where they came from: a page for paper has no other. */ back: ReactNode }> => {
-  const { draft: draftId, version } = await searchParams
-  const query = new URLSearchParams({ ...(draftId ? { draft: draftId } : {}), ...(version ? { version } : {}) })
-  const { site } = await readerOf(params, `/print/${path}${query.size ? `?${query}` : ''}`)
+export const printedAt = async (asked: PrintProps, path: string): Promise<{ handbook: Handbook; standing: ReactNode; /** Where it is among the pages, and so the way back to where they came from: a page for paper has no other. */ back: ReactNode }> => {
+  const { draft: draftId, version } = await asked.searchParams
+  const { site } = await readerOf(asked, `/print/${path}`)
 
   const draft = draftId ? await findDraft(site.tenant, draftId) : undefined
   if (draftId && !draft) notFound()
