@@ -75,7 +75,7 @@ jobs:
         run: pnpm test:e2e:build
 
       - name: Pack it
-        run: tar --exclude=.next/cache -czf built.tar.gz .next public/brand .opa
+        run: tar --exclude=.next/cache -czf built.tar.gz .next public/brand .opa .handbook
 
       - name: Share it
         uses: actions/upload-artifact@v4
