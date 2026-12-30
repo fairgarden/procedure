@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.1.0-alpha.12
+
 ## 0.1.0-alpha.11
 
 - The documents answer what the new Meetings app asks of them. *Holding a meeting* asks how soon the minutes go out, who is reminded of them, whether they list who was there, and whether a meeting ends by starting the agenda of the next. *Meeting and voting from elsewhere* asks whether a member who can't come can vote before a meeting, and on what. Robert's Rules has nobody do so, which is the answer already picked. Whoever keeps the agenda is now a policy of its own, and puts it in order beside whoever runs the meeting and whoever takes its minutes. Where the documents don't say, there is no answer, and nothing changes in documents a group has already ([#30](https://github.com/fairgarden/procedure/pull/30))
