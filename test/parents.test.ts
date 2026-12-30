@@ -259,9 +259,34 @@ describe('the documents of an organization that another follows', () => {
   it('say when a sponsor wants reports, once that is what is gone by here', async () => {
     const { number } = await adopt(TRUST, 'Reports', (handbook) => addStarter(handbook, 'reports-from-those-we-sponsor'))
     await telling()
-    expect(await on.parents.askingOf(sites[GARDEN])).toEqual([])
+    // It is there all the same, as what it asks for is looked for.
+    const [nothing] = await on.parents.askingOf(sites[GARDEN])
+    expect(nothing).toMatchObject({ id: 'trust', asks: [] })
+    expect(nothing.reports).toBeUndefined()
     expect(await on.parents.goByLatest(sites[GARDEN], 'trust', number, 'ana')).toBe(true)
     expect(await on.parents.askingOf(sites[GARDEN])).toMatchObject([{ id: 'trust', asks: [], reports: { months: ['january', 'april', 'july', 'october'], due: 'the last day of the month' } }])
+  }, 60_000)
+
+  it('ask for reports in months in which a draft has none, which is found wherever it is looked for, and can be noted', async () => {
+    const { answer, group } = await import('./helpers/organizations')
+    const { foundInDraft } = await import('@fairgarden/procedure/lib/checklist-page')
+    const { compareOn, noteFound } = await import('@fairgarden/procedure/lib/comparing')
+    const { findingInEnglish, keyOf } = await import('@fairgarden/procedure/lib/handbook/consistent')
+    const draft = await on.drafts.createDraft(GARDEN, 'ana', { title: 'The year' })
+    await on.drafts.editDraft(GARDEN, draft.id, 'ana', (handbook) => {
+      const { origins } = handbook
+      Object.assign(handbook, answer(group({ year: 'all' }), { money: 'february' }), { origins })
+    })
+    const seen = async () => on.drafts.draftHandbook((await on.drafts.findDraft(GARDEN, draft.id))!)
+    const [finding] = (await compareOn(sites[GARDEN], await seen())).findings
+    const says = 'wants a report on the money in January, April, July, and October. “The year” has none then.'
+    expect(findingInEnglish(await seen(), finding)).toContain(says)
+    expect((await foundInDraft(sites[GARDEN], await seen())).findings).toEqual([finding])
+    await noteFound(sites[GARDEN], (await on.drafts.findDraft(GARDEN, draft.id))!, 'ana', keyOf(finding))
+    expect((await seen()).inconsistencies).toMatchObject([{ title: finding.title, finding: { id: 'report-not-asked-month', in: 'the-year', of: 'trust' } }])
+    expect((await compareOn(sites[GARDEN], await seen())).findings).toEqual([])
+    // Once it is noted, it is there no more to be noted.
+    await expect(noteFound(sites[GARDEN], (await on.drafts.findDraft(GARDEN, draft.id))!, 'ana', keyOf(finding))).rejects.toMatchObject({ code: 'changed_meanwhile' })
   }, 60_000)
 
   it('are, as of a moment, the ones that were in force then, whatever has been adopted since', async () => {

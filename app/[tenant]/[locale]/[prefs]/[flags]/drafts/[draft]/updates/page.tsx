@@ -22,7 +22,7 @@ export default async function DraftUpdatesPage({ params, searchParams }: PagePro
   return (
     <Page trail={trailOf(draft)} title={<LocaleDrafts.DraftUpdates />} lede={<LocaleDrafts.DraftUpdatesLede />}>
       <UpdateList updates={updates} handbook={handbook} settle={settleUpdate.bind(null, place, draft.id)} draft={draft.id} />
-      <FoundSection found={await foundInDraft(handbook)} handbook={handbook} draft={draft.id} />
+      <FoundSection found={await foundInDraft(site, handbook)} handbook={handbook} draft={draft.id} />
     </Page>
   )
 }

@@ -2,9 +2,11 @@ import { Alert } from '@fairgarden/design/feedback/alert'
 import { LocaleDrafts } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/[draft]/_locales'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import type { Report } from '@fairgarden/procedure/lib/handbook/checks'
+import type { Finding } from '@fairgarden/procedure/lib/handbook/consistent'
 import type { ExampleResult } from '@fairgarden/procedure/lib/handbook/examples'
 import { settledTogether } from '@fairgarden/procedure/lib/handbook/merge'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
+import type { Problem } from '@fairgarden/procedure/lib/handbook/structure'
 import { Note, Section, Stack } from '@fairgarden/procedure/lib/ui/Page'
 import { Problems } from './Problems'
 import styles from '@fairgarden/procedure/lib/ui/editor.module.css'
@@ -56,10 +58,14 @@ export function ToFix({ report, handbook, draft, named }: { report: Report; hand
   )
 }
 
-/** What the checks said of a saved version. */
-export function Checks({ report, handbook, draft }: { report: Report; handbook: Handbook; draft?: string }) {
+/** What the checks said of a saved version; and what in it does not go together, which is told as it is now: an organization it follows can ask for something else since. */
+export function Checks({ report, findings, handbook, draft }: { report: Report; findings: readonly Finding[]; handbook: Handbook; draft?: string }) {
   const errors = report.problems.filter(({ level }) => level === 'error')
-  const advice = report.problems.filter(({ level }) => level === 'advice')
+  const advice = [
+    // Checked before that was told by itself, a version has what was found then.
+    ...report.problems.filter(({ level, code }) => level === 'advice' && code !== 'policies-inconsistent'),
+    ...findings.map((finding): Problem => ({ code: 'policies-inconsistent', level: 'advice', about: { kind: 'policy', id: finding.in }, what: finding.title, finding })),
+  ]
   const wrong = report.examples.filter(({ passed }) => !passed)
   return (
     <Stack tight>

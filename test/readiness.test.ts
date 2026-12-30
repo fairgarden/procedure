@@ -8,12 +8,12 @@ const vote: Need = { kind: 'members', vote: null, ahead: false, rules: [], becau
 const counted = { heldOn: '2026-06-01', inFavor: 2, against: 9, abstained: 0, entitled: 12 }
 const rule = { votes: { numerator: 2, denominator: 3, atLeast: true }, noticeDays: 14 } as Extract<Need, { kind: 'vote' }>['rule']
 /** Of the bylaws, as nobody has voted yet: `more` is what there is of it. */
-const bylaws = (more: Partial<Extract<Need, { kind: 'vote' }>> = {}): Need => ({ kind: 'vote', rule, vote: null, ahead: false, passed: false, uncounted: false, quorate: false, afterNotice: false, unsettled: false, met: false, ...more })
+const bylaws = (more: Partial<Extract<Need, { kind: 'vote' }>> = {}): Need => ({ kind: 'vote', rule, first: false, because: [], unsaid: [], vote: null, ahead: false, passed: false, lost: false, uncounted: false, quorate: false, afterNotice: false, byTheNumbers: false, unsettled: false, met: false, ...more })
 const consent: Need = { kind: 'consent', by: 'Oak Street Garden', on: null, met: false }
 /** What a meeting decided goes against a policy in force. */
 const settled: Need = { kind: 'settled', against: [{ policy: 'spending', title: 'Spending', says: 'It costs $900.' }], met: false }
 /** The minutes put right at a later meeting, by `more` of what that takes. */
-const corrected = (more: Partial<Extract<Need, { kind: 'corrected' }>> = {}): Need => ({ kind: 'corrected', body: 'membership', heldOn: '2026-07-01', vote: { ...counted, heldOn: '2026-07-01' }, same: true, beyond: [], ahead: false, passed: false, uncounted: false, because: [], met: false, ...more })
+const corrected = (more: Partial<Extract<Need, { kind: 'corrected' }>> = {}): Need => ({ kind: 'corrected', body: 'membership', heldOn: '2026-07-01', vote: { ...counted, heldOn: '2026-07-01' }, same: true, beyond: [], ahead: false, passed: false, uncounted: false, because: [], alsoAsk: [], met: false, ...more })
 
 /** Written, in order and up to date: whatever a test is about is said over it. */
 const open = (more: Partial<Known> = {}): Known => ({ state: 'open', things: 2, errors: 0, after: true, behind: false, conflicts: 0, needed: 0, unsaved: false, checks: 'none', needs: [], ready: false, told: false, words: [], ...more })
@@ -147,7 +147,7 @@ describe('the one thing to do next', () => {
   })
 
   it('is another vote, or to change it first, once the one that was held is not enough', () => {
-    for (const lost of [{ ...vote, vote: counted, lost: true }, bylaws({ vote: counted, quorate: true, afterNotice: true }), bylaws({ vote: counted })]) {
+    for (const lost of [{ ...vote, vote: counted, lost: true }, bylaws({ vote: counted, lost: true, quorate: true, afterNotice: true }), bylaws({ vote: counted, lost: true })]) {
       const held = review({ needs: [approval({ given: ['sam'], met: true }), lost as Need] })
       expect(fellShort(lost as Need)).toBe(true)
       expect(nextOf(held, officer)).toEqual({ step: 'vote-again' })
@@ -162,7 +162,7 @@ describe('the one thing to do next', () => {
 
   it('is another vote, and nothing to change, where it was not voted down, but too soon, or with too few there, or never counted', () => {
     const carried = { ...counted, inFavor: 11, against: 0 }
-    for (const over of [bylaws({ vote: carried, passed: true, quorate: true }), bylaws({ vote: carried, passed: true, afterNotice: true }), { ...vote, vote: carried, carried: true, because: ['There is no quorum.'] } as Need, bylaws({ vote: { ...counted, inFavor: 0, against: 0, present: 11 }, uncounted: true, quorate: true, afterNotice: true })]) {
+    for (const over of [bylaws({ vote: carried, passed: true, quorate: true }), bylaws({ vote: carried, passed: true, afterNotice: true }), { ...vote, vote: carried, carried: true, because: ['There is no quorum.'] } as Need, bylaws({ vote: { ...counted, inFavor: 0, against: 0, present: 11 }, uncounted: true, quorate: true, afterNotice: true }), bylaws({ vote: { ...counted, inFavor: 0, against: 0, present: 11 }, because: ['It takes fifty votes.'], quorate: true, afterNotice: true })]) {
       // Whether the notice is up by now or not.
       for (const needs of [[over], [notice, over]]) {
         expect(votedDown(over)).toBe(false)
@@ -174,7 +174,7 @@ describe('the one thing to do next', () => {
   })
 
   it('is never to write down a vote that the app the meeting was held in has told', () => {
-    const lost = review({ told: true, needs: [bylaws({ vote: counted })] })
+    const lost = review({ told: true, needs: [bylaws({ vote: counted, lost: true })] })
     expect(nextOf(lost, officer)).toEqual({ waits: { for: 'vote' } })
     expect(nextOf(lost, { ...officer, editable: true })).toEqual({ step: 'change-again' })
     const over = review({ told: true, needs: [bylaws({ vote: { ...counted, inFavor: 11, against: 0 }, passed: true, afterNotice: true })] })

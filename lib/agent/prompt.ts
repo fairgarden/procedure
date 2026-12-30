@@ -1,11 +1,12 @@
 import { isWorkedOut, policiesOf } from '../handbook/authority.ts'
 import { canChangeAtMeeting } from '../handbook/amending.ts'
-import { changesBetween } from '../handbook/changes.ts'
+import { heldToByBylaws } from '../handbook/by-the-numbers.ts'
+import { changesTold } from '../handbook/changes.ts'
 import { checklistOf, isOpen, standingOfItem } from '../handbook/checklist.ts'
 import { bylawsText, decidedByVoters, proceduresText, referenceOf } from '../handbook/document.ts'
 import { listInEnglish, shareName } from '../handbook/english.ts'
 import { linksIn } from '../handbook/links.ts'
-import type { Handbook, Id } from '../handbook/model.ts'
+import { emptyHandbook, type Handbook, type Id, type NotedFrom } from '../handbook/model.ts'
 import { COUNTS } from '../handbook/name-tags.ts'
 import { fixedHere } from '../handbook/repository.ts'
 import { policyPath, policyToRego, regoOptions } from '../handbook/rego.ts'
@@ -13,7 +14,7 @@ import { isComplete, problemsIn } from '../handbook/structure.ts'
 import { TAG_COLORS } from '../handbook/tag-colors.ts'
 import { sidesOf } from '../handbook/text.ts'
 import { findingsIn, onlyTextIn } from './findings.ts'
-import { EXAMPLE, INCONSISTENCIES_TYPE, TYPES } from './format.ts'
+import { EXAMPLE, INCONSISTENCIES_TYPE, MONTH_TYPE, TYPES } from './format.ts'
 import { partsOf } from './parts.ts'
 
 /**
@@ -60,16 +61,23 @@ const titleOf = (path: string, sides: readonly Handbook[]): string => {
   return path
 }
 
-/** What the checks found that does not go together, a sentence or two for each: see `consistent.ts`. */
-const apart = (inconsistent: readonly string[]): string | false =>
-  inconsistent.length > 0 && ['What the checks found that does not go together in it. The group knows, and has not settled it: where what I ask turns on one of these, say so, and do not pick a side for us.', ...inconsistent.map((one) => `- ${one}`)].join('\n')
+/** What the checks found that does not go together: a sentence or two, and which finding it is, for whoever notes it. See `consistent.ts`. */
+export interface Inconsistent {
+  says: string
+  finding: NotedFrom
+}
+
+const apart = (inconsistent: readonly Inconsistent[]): string | false =>
+  inconsistent.length > 0 && ['What the checks found that does not go together in it. The group knows, and has not settled it: where what I ask turns on one of these, say so, and do not pick a side for us.', ...inconsistent.map(({ says }) => `- ${says}`)].join('\n')
 
 /** What is so of the documents, and is not in them. They are changed by the rules `current`ly in force, and not by the ones a draft would have. */
 const aboutThem = (handbook: Handbook, { today, inForce }: Told, draft?: DraftTold, current: Handbook = handbook): string => {
   const fixed = fixedHere(handbook)
   const { organization, origins } = handbook
   const { bylaws, pnp } = inForce ? current : handbook
-  const { noticeDays, votes, quorum, consent } = bylaws.changes
+  // With no bylaws in force there are none to change: the first are adopted.
+  const isFirst = !inForce || bylaws.articles.length === 0
+  const { noticeDays, votes, quorum, consent } = heldToByBylaws(inForce ? current : emptyHandbook())
   const within = canChangeAtMeeting(inForce ? current : handbook)
   const links = linksIn(policiesOf(handbook))
   const going = [...links].flatMap(([id, { answeredBy }]) => Object.entries(answeredBy).map(([fact, policy]) => `- ${id} asks ${fact}, which ${policy} answers`))
@@ -80,7 +88,7 @@ const aboutThem = (handbook: Handbook, { today, inForce }: Told, draft?: DraftTo
     inForce ? `In force: version ${inForce.number}, since ${inForce.on}.` : 'In force: nothing yet. The group is writing its first documents.',
     draft && `The draft: "${draft.title}". ${draft.inReview ? 'It is in review.' : 'It is being written.'}${draft.effectiveOn ? ` It takes effect on ${draft.effectiveOn}.` : ''}`,
     draft?.summary && `Why there is one: ${draft.summary}`,
-    `To change the bylaws takes ${noticeDays > 0 ? `${noticeDays} days' notice and ` : ''}${votes.atLeast ? 'at least' : 'more than'} ${shareName(votes.numerator, votes.denominator)} of ${votes.of === 'present' ? 'the members present, abstaining or not' : 'the votes cast'}${quorum ? `, with ${shareName(quorum.numerator, quorum.denominator)} of those entitled to vote taking part` : ''}${consent ? `, and ${consent} agreeing to it in writing` : ''}. ${within ? 'At the meeting its words can still be changed, as long as that goes no further than what was sent out.' : 'It is voted on in the very words that were sent out.'}`,
+    `To ${isFirst ? 'adopt the first bylaws' : 'change the bylaws'} takes ${noticeDays > 0 ? `${noticeDays} days' notice and ` : ''}${votes.atLeast ? 'at least' : 'more than'} ${shareName(votes.numerator, votes.denominator)} of ${votes.of === 'present' ? 'the members present, abstaining or not' : 'the votes cast'}${quorum ? `, with ${shareName(quorum.numerator, quorum.denominator)} of those entitled to vote taking part` : ''}${consent ? `, and ${consent} agreeing to it in writing` : ''}. ${within ? 'At the meeting its words can still be changed, as long as that goes no further than what was sent out.' : 'It is voted on in the very words that were sent out.'}`,
     `To change the P&P takes ${pnp.changes.approvals === 1 ? 'one approval' : `${pnp.changes.approvals} approvals`} from whoever looks after each part it touches. ${decidedByVoters(inForce ? current : handbook)}`,
     ...Object.values(origins).map(({ name, kind, holds }) =>
       kind === 'parent'
@@ -113,7 +121,7 @@ const filesIn = (handbook: Handbook): string =>
 
 /** What a draft would change, as somebody reads it: each side of whatever differs. */
 const changesIn = (before: Handbook, after: Handbook): string =>
-  changesBetween(before, after)
+  changesTold(before, after)
     .map(({ path, change }) => {
       const { before: was, after: is } = sidesOf(before, after, path)
       return [`## ${titleOf(path, [after, before])}: ${change}`, ...(was ? [`Now:\n${was}`] : []), ...(is ? [`Would be:\n${is}`] : [])].join('\n\n')
@@ -136,7 +144,7 @@ const NOT_LAW = 'These are the rules the group has given itself, and not the law
 export const askingPrompt = (
   handbook: Handbook,
   told: Told,
-  { about, draft, inconsistent = [] }: { about?: Id; draft?: DraftTold & { current: Handbook }; inconsistent?: readonly string[] } = {}
+  { about, draft, inconsistent = [] }: { about?: Id; draft?: DraftTold & { current: Handbook }; inconsistent?: readonly Inconsistent[] } = {}
 ): string => {
   const name = handbook.organization.name || 'a community group'
   const policy = about && Object.hasOwn(handbook.policies, about) ? handbook.policies[about] : undefined
@@ -254,13 +262,13 @@ export type DraftingPurpose = 'change' | 'import' | 'review'
 export const draftingPrompt = (
   handbook: Handbook,
   told: Told,
-  { draft, base, current, importing: bringing = false, purpose = bringing ? 'import' : 'change', asked = handbook, inconsistent = [] }: { draft: DraftTold; /** What does not go together in them, a sentence or two each. */ inconsistent?: readonly string[]; /** The same documents, with what those they follow ask of the group: what its checklist is worked out from. */ asked?: Handbook; base: string; /** What is in force. */ current: Handbook; /** What the group has somewhere else is to be brought in: the same as `purpose: 'import'`. */ importing?: boolean; purpose?: DraftingPurpose }
+  { draft, base, current, importing: bringing = false, purpose = bringing ? 'import' : 'change', asked = handbook, inconsistent = [] }: { draft: DraftTold; /** What does not go together in them. */ inconsistent?: readonly Inconsistent[]; /** The same documents, with what those they follow ask of the group: what its checklist is worked out from. */ asked?: Handbook; base: string; /** What is in force. */ current: Handbook; /** What the group has somewhere else is to be brought in: the same as `purpose: 'import'`. */ importing?: boolean; purpose?: DraftingPurpose }
 ): string => {
   if (purpose === 'review') return reviewingPrompt(handbook, told, { draft, base, current, inconsistent })
   const importing = purpose === 'import'
   const name = handbook.organization.name || 'a community group'
   const list = checklistOf(asked).map((item) => ({ item, standing: standingOfItem(asked, item) }))
-  const changed = changesBetween(current, handbook).map(({ path, change }) => `- ${change}: ${titleOf(path, [handbook, current])}`)
+  const changed = changesTold(current, handbook).map(({ path, change }) => `- ${change}: ${titleOf(path, [handbook, current])}`)
   const wanting = findingsIn({ problems: problemsIn(handbook), examples: [], compiler: null }, handbook).map((finding) => `- ${finding}`)
   const bare = onlyTextIn(handbook).map((finding) => `- ${finding}`)
   const example = { ...EXAMPLE, base }
@@ -330,7 +338,7 @@ ${inside('example', JSON.stringify(example, null, 1))}`,
 }
 
 /** For finding where the documents disagree with themselves: an agent reads them, changes nothing, and gives back what it found as `inconsistencies.json`. */
-const reviewingPrompt = (handbook: Handbook, told: Told, { draft, base, current, inconsistent }: { draft: DraftTold; base: string; current: Handbook; inconsistent: readonly string[] }): string => {
+const reviewingPrompt = (handbook: Handbook, told: Told, { draft, base, current, inconsistent }: { draft: DraftTold; base: string; current: Handbook; inconsistent: readonly Inconsistent[] }): string => {
   const name = handbook.organization.name || 'a community group'
   const noted = handbook.inconsistencies ?? []
   const example = {
@@ -372,12 +380,12 @@ Under it, tell me to copy it, paste it into the app and look over what it change
 
 The file is this, with its type in TypeScript:
 
-${inside('types', `type Id = string // lowercase words joined by "-", such as plot-cleanup-date\n\n${INCONSISTENCIES_TYPE}`)}
+${inside('types', `type Id = string // lowercase words joined by "-", such as plot-cleanup-date\n${MONTH_TYPE}\n\n${INCONSISTENCIES_TYPE}`)}
 
 Here is a whole one, for another group:
 
 ${inside('example', JSON.stringify(example, null, 1))}`,
-    inside('about', lines(aboutThem(handbook, told, draft, current), noted.length > 0 ? `${noted.length === 1 ? 'One is' : `${noted.length} are`} noted already, in "inconsistencies.json" below.` : 'Nothing is noted yet.', inconsistent.length > 0 && ['The checks found these, which nobody has noted. Tell me of each, and note those I say are right:', ...inconsistent.map((one) => `- ${one}`)].join('\n'))),
+    inside('about', lines(aboutThem(handbook, told, draft, current), noted.length > 0 ? `${noted.length === 1 ? 'One is' : `${noted.length} are`} noted already, in "inconsistencies.json" below.` : 'Nothing is noted yet.', inconsistent.length > 0 && ['The checks found these, which nobody has noted. Tell me of each, and note those I say are right, each with its "finding" as it is here:', ...inconsistent.map(({ says, finding }) => `- ${says} "finding": ${JSON.stringify(finding)}`)].join('\n'))),
     ...documentsIn(handbook),
     inside('files', filesIn(handbook)),
     'That is everything: the same documents three times, as people read them, as programs run them, and as files. Start by reading them all, and then tell me what you found.',

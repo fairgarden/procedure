@@ -5,7 +5,7 @@ import { checklistNow, countFound } from '@fairgarden/procedure/lib/checklist-pa
 import { isFixed } from '@fairgarden/procedure/lib/handbook/repository'
 import { href } from '@fairgarden/procedure/lib/href'
 import { Link } from '@fairgarden/procedure/lib/link'
-import { FoundSection, InconsistencyDetails } from '@fairgarden/procedure/lib/ui/Inconsistencies'
+import { ComparedSection, FoundSection, InconsistencyDetails } from '@fairgarden/procedure/lib/ui/Inconsistencies'
 import { RepositoryNote } from '@fairgarden/procedure/lib/ui/InRepository'
 import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
 import { Note, Page } from '@fairgarden/procedure/lib/ui/Page'
@@ -55,6 +55,7 @@ export default async function InconsistenciesPage({ params, searchParams }: Page
         </InconsistencyDetails>
       ))}
       <FoundSection found={found} handbook={handbook} />
+      <ComparedSection found={found} handbook={handbook} />
       {standing.drafts ? (
         <OneButton action={startReviewing.bind(null, place, await Locale.InconsistenciesDraftTitle.text())} intent="start" icon="search">
           <Locale.InconsistenciesFindStart />

@@ -211,6 +211,9 @@ export type Month = z.infer<typeof Month>
 /** Some of them, in the order of a season, which can go over the winter. */
 const Months = z.array(Month).min(1).max(12)
 
+/** A standard policy, by its whole name: `meetings.fairgarden.org/policies/officer-elections`. See `standards.ts`. */
+export const StandardName = z.string().max(200).regex(/^[a-z0-9.-]+\/policies\/[a-z0-9-]+$/)
+
 const CommitteeRef = z.templateLiteral(['committee:', z.string().regex(ID_PATTERN).max(MAX_ID)])
 /** Whose meeting: everybody who votes, or a body the documents have. */
 export const MeetingBody = z.union([z.enum(['membership', 'board', 'executive']), CommitteeRef])
@@ -260,6 +263,13 @@ export const AgendaLine = z.object({
   /** As an agenda has it: "The fall planting". */
   title: line(),
   as: z.enum(AGENDA_KINDS),
+  /**
+   * What it is about, as a program can tell: the standard that says the same
+   * thing, as the officers' election, whatever the title calls it. What the
+   * year says of that is held against the policy that fills it, and one that
+   * leaves this out is held against nothing: see `subjects.ts`.
+   */
+  about: StandardName.optional(),
   /** Whose meeting: everybody who votes, or a body the documents have. */
   body: MeetingBody,
   /** Who brings it. Nobody is named where it is left out. */
@@ -482,7 +492,7 @@ const described = {
   /** Whose it was, or is: see `inherit.ts`. */
   from: Id.optional(),
   /** The standard policy it fills, for the services that ask it: `procedure.fairgarden.org/policies/membership`. See `standards.ts`. */
-  standard: z.string().max(200).regex(/^[a-z0-9.-]+\/policies\/[a-z0-9-]+$/).optional(),
+  standard: StandardName.optional(),
   /**
    * It binds each organization that follows these documents too, as a land
    * trust's policy on its gardens' budgets binds each garden: in theirs, it
@@ -843,7 +853,7 @@ export const Chapter = z.object({
   /** What of its opening words, or its closing ones, are rules of their own. */
   passages: z.array(Passage).max(60).optional(),
   /** The standard agreement a document is, for the services that apply it, clause by clause: see `standards.ts`. */
-  standard: z.string().max(200).regex(/^[a-z0-9.-]+\/policies\/[a-z0-9-]+$/).optional(),
+  standard: StandardName.optional(),
   /** The committee whose approval a change to it takes. */
   owner: Id.optional(),
   /**
@@ -1232,6 +1242,27 @@ export const Checklist = z.object({
 export type Checklist = z.infer<typeof Checklist>
 
 /**
+ * What the checks found that an inconsistency was noted from: which kind of
+ * finding, and the line of an agenda it is about, by its policy, its routine,
+ * and its own id; whoever it is asked by, where it is somebody; and what was
+ * so then, the months of each side, or numbers. That one is not
+ * found again while all of it is so, and no other goes with it: see
+ * `consistent.ts`.
+ */
+export const NotedFrom = z.object({
+  ...{ id: Id, in: Id, routine: Id, line: Id, of: Namespace.optional() },
+  /** The months the other side has, and those that this one has. */
+  says: Months.optional(),
+  months: z.array(Month).max(12).optional(),
+  /** How many years a term is, and how many it is from one election to the next. */
+  years: z.number().positive().optional(),
+  every: z.number().int().positive().optional(),
+  /** What the numbers for changing the bylaws ask, where a policy asks for less. */
+  asked: line(200).optional(),
+})
+export type NotedFrom = z.infer<typeof NotedFrom>
+
+/**
  * Somewhere the documents disagree with themselves, or say too little for two
  * people to apply them alike: found when they were written down as they
  * stand, and kept for the group to settle when it can, by changing them.
@@ -1250,6 +1281,8 @@ export const Inconsistency = z.object({
   reading: prose(2000).optional(),
   /** The policies whose words disagree, or that keep to that reading. */
   policies: z.array(Id).max(20),
+  /** What the checks found, where it was noted from that: nothing, for one that somebody wrote. */
+  finding: NotedFrom.optional(),
 })
 export type Inconsistency = z.infer<typeof Inconsistency>
 
@@ -1280,6 +1313,10 @@ export type RegularMeeting = z.infer<typeof RegularMeeting>
 export const ReportDates = z.object({ months: Months, due: line().optional() })
 export type ReportDates = z.infer<typeof ReportDates>
 
+/** The day a fiscal year starts on: May 1. */
+export const YearStart = z.object({ month: Month, day: z.number().int().min(1).max(31) })
+export type YearStart = z.infer<typeof YearStart>
+
 export const Origin = z.object({
   /** A parent's namespace, as its documents keep it; a previous organization's id. */
   id: Namespace,
@@ -1298,6 +1335,8 @@ export const Origin = z.object({
   meetings: z.array(RegularMeeting).max(10).optional(),
   /** For a parent that sponsors those who follow it: when it wants their reports, for their own year to start from. */
   reports: ReportDates.optional(),
+  /** For a parent whose documents bind those who follow it to its fiscal year: when that starts. */
+  fiscalYear: YearStart.optional(),
   /**
    * For a parent whose documents are kept beside these as files, as a
    * submodule: where they are, from these: `../parents/manhattanlandtrust/org/policies`.
@@ -1389,10 +1428,18 @@ export const Handbook = z.object({
 })
 export type Handbook = z.infer<typeof Handbook>
 
-/** A blank slate. More for than against, and no notice, until the organization says otherwise. */
+/**
+ * What it takes to adopt the first bylaws, with none in force that could ask
+ * for anything: more for than against, and no notice. A new group adopts them
+ * by a majority of whoever is there, as Robert's Rules have it. What changes
+ * them after that takes what they say themselves.
+ */
+export const FIRST_ADOPTION: Readonly<BylawsChanges> = { noticeDays: 0, votes: { numerator: 1, denominator: 2, atLeast: false } }
+
+/** A blank slate. A change to the bylaws takes two-thirds of the votes, and notice before the meeting, as Robert's Rules have it, until the organization says otherwise. */
 export const emptyHandbook = (name = ''): Handbook => ({
   organization: { name, currency: 'USD' },
-  bylaws: { articles: [], changes: { noticeDays: 0, votes: { numerator: 1, denominator: 2, atLeast: false } } },
+  bylaws: { articles: [], changes: { noticeDays: 14, votes: { numerator: 2, denominator: 3, atLeast: true } } },
   pnp: { chapters: [], changes: { approvals: 1 } },
   procedures: {},
   policies: {},

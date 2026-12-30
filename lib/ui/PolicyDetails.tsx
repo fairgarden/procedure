@@ -16,6 +16,7 @@ import { homesOf, placeName, saidAgainIn, usesOf, wordsAt, type Home } from '@fa
 import { policyTestRego, policyToRego, regoOptions } from '@fairgarden/procedure/lib/handbook/rego'
 import { simulationOf, type Simulation } from '@fairgarden/procedure/lib/handbook/simulation'
 import { Link } from '@fairgarden/procedure/lib/link'
+import type { Site } from '@fairgarden/procedure/lib/site'
 import { BoundBy } from './BindingSections'
 import { Citation } from './Citation'
 import { ruleTrail } from './crumbs'
@@ -51,6 +52,7 @@ const boundTo = (handbook: Handbook, policies: readonly Id[]) =>
  * organization that it follows.
  */
 export async function PolicyDetails({
+  site,
   handbook,
   simulation,
   id,
@@ -64,6 +66,8 @@ export async function PolicyDetails({
   rests,
   children,
 }: {
+  /** Whose documents they are. Nobody's here, where they are another organization's: what does not go together there is not for this one to say. */
+  site: Site | undefined
   handbook: Handbook
   simulation: Simulation
   id: Id
@@ -147,7 +151,7 @@ export async function PolicyDetails({
       ) : (
         <PolicyText policy={policy} currency={currency} />
       )}
-      <YearByMonth handbook={handbook} policy={policy} />
+      <YearByMonth site={site} handbook={handbook} policy={policy} />
       {/* Another organization's apps are not these. */}
       {theirs ? null : <InTheApps handbook={handbook} id={id} locale={locale} />}
       <InNumbers policy={policy} />

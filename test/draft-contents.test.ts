@@ -77,6 +77,23 @@ describe('what a draft has in it, beside what it checks off', () => {
     expect(beside(draft, nothing)).toEqual(['bylaws/articles.json: changed', 'pnp/chapters.json: changed', 'positions/bookkeeper.json: added', 'checklist.json: added'])
   })
 
+  test('how the bylaws change is listed with the first article, unless its own item has it', () => {
+    const nothing = emptyHandbook()
+    const draft = emptyHandbook('Elm Street')
+    draft.bylaws.articles.push({ id: 'our-rules', title: 'Our rules', sections: [{ id: 'plots', title: 'Plots', text: 'Whoever misses three meetings loses their plot.' }] })
+    expect(beside(draft, nothing)).toContain('bylaws/changes.json: added')
+    answer(draft, 'changing-the-bylaws')
+    expect(drafted(draft, nothing).map(({ item }) => item.id)).toContain('changing-the-bylaws')
+    expect(beside(draft, nothing).filter((one) => one.startsWith('bylaws/changes.json'))).toEqual([])
+    // Of a group with a chapter in force, and numbers of its own with it: new all the same.
+    const before = emptyHandbook('Elm Street')
+    addChapter(before, 'Tools')
+    before.bylaws.changes.noticeDays = 30
+    const next = structuredClone(before)
+    answer(next, 'changing-the-bylaws')
+    expect(beside(next, before).filter((one) => one.startsWith('bylaws/changes.json'))).toEqual([])
+  })
+
   test('a first draft with nothing of the list in it lists whatever it has', () => {
     const nothing = emptyHandbook()
     const draft = emptyHandbook()

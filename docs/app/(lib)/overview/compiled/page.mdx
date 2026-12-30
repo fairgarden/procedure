@@ -236,8 +236,8 @@ settled by the documents, and the checklist asks for them:
 | `meetings…/minutes` | | `draft-due`, how many days after a meeting its minutes go out as a draft; `remind`, how many days before that somebody is reminded, and missing where nobody is; `list-names`, whether they say who was there |
 | `meetings…/next-agenda` | | `at-the-meeting`: whether the end of one starts the agenda of the next. No answer is no |
 
-And nine are worked out from who does what, from how the officers are elected, from what comes
-round every year, and from whom the documents leave something to:
+And eleven are worked out from who does what, from how the officers are elected, from what comes
+round every year, from what a decision takes, and from whom the documents leave something to:
 
 | Standard | Told | What it says |
 | --- | --- | --- |
@@ -246,6 +246,8 @@ round every year, and from whom the documents leave something to:
 | `authorities…/positions` | | Every position: its `id`, its `title`, what it is `on`, whether it is `elected`; and `term`, in years, and `seats`, only where the documents say |
 | `authorities…/position-keeping` | `position`, `elected`, `roles` | Whether somebody may write down by hand who holds one |
 | `meetings…/holding-elections` | `position` | How somebody is elected to it: `seconded`, `runoff`, `declared`, `method`, `candidates-days`, `begins`, `term`, `in-a-row` and `two-offices`, each only where [the documents say](#how-an-election-is-held) |
+| `meetings…/enough-there` | `body`, `present`, `entire-body` | [Whether there are enough](#whether-a-vote-is-enough) for that body to decide anything |
+| `meetings…/enough-votes` | the same, `matters`, `votes-for`, `votes-against`, `members-told` | [Whether a vote is enough](#whether-a-vote-is-enough) for everything that it is about |
 | `meetings…/recurring-business` | `body`, `month` | [What comes before a meeting by itself](#what-comes-before-a-meeting-by-itself): of that body in that month, or in the whole year where no month is told |
 | `meetings…/ordering-the-agenda` | `roles`, `body` | Whether somebody may put the agenda of a body's meeting in order |
 | `meetings…/place-keepers` | | Whose task it is to book the place for a meeting: their titles, as `positions`, and `committee-heads`, whether each committee's own head does it for that committee |
@@ -321,6 +323,59 @@ to tell.
 
 `meetings…/elections`, which says who won, is also told `most-votes`, whether somebody has more
 votes than anybody else, and `candidate-membership`, how long they have been a member in months.
+
+### Whether a vote is enough
+
+How many have to be there, and how many have to be for it, can be said in many places: in the rule on
+deciding, in one on a quorum, in the bylaws' own on how they change, in one on going back on a
+decision, or in one on asking an officer to leave. `meetings…/enough-there` and
+`meetings…/enough-votes` put those together, so nobody else has to know which of them says it. This
+service holds a vote to the same.
+
+`matters` is everything that a vote is about: `decision`, `again` for going back on one, `bylaws`,
+`removing-an-officer`, and `ending-a-membership`. It is one answer for all of them:
+
+```json
+{
+  "allow": true,
+  "reasons": {},
+  "missing": [],
+  "also": {
+    "unmet": {"amending-the-bylaws/notice": "Every member has to see the change, word for word, 14 days before the meeting. Decide it at a later one."},
+    "unsaid": {}
+  },
+  "silent": []
+}
+```
+
+| | |
+| --- | --- |
+| `allow`, `reasons` | Of the count alone: whether so many votes, of so many who are there, are enough. Where a rule asks for more people than there are, no number is |
+| `missing` | What the count can't be judged without, and every number that can't be so, as more people there than there are. While it has anything, `allow` is `false` |
+| `also` | What else the documents ask, that no count can mend: `unmet`, what isn't so, and `unsaid`, what nobody told. **A vote can be enough and not count yet**, as this one |
+| `silent` | Those of the matters of which the documents don't say what they take. The rules of order do |
+
+`reasons` and `also` are sentences in the documents' own words, by a key that names the rule. A rule
+on one body never answers for another: how many votes a committee takes is in `silent`, where only
+the members' own is said. Beside a board, a quorum of the executive committee is what the policy *A
+quorum of the executive committee* says, and nothing else. The board's is whatever answers
+`meetings…/board-quorum`.
+
+One fact never stands in for another that asks for more. A rule on asking a director to leave can want
+`notice-given`, that everybody had the reasons first. Whoever tells only `members-told` is told
+that nobody has said so. A rule that goes by all the members asks for `all-members`, with those who
+have no vote.
+
+While a group has no bylaws, a vote on its first is held to
+[what the first ones take](/overview/bylaws#how-they-change), and the answer has
+`"first-bylaws": true`: that comes from the rules of order, and no document of the group's says it.
+
+`procedure…/amending-the-bylaws`, which says how the bylaws change, is answered for everybody who has
+some. Where no policy says it for a program, as in words that somebody changed by hand, it comes from the notice
+and the share of the votes that are [kept with the bylaws](/overview/bylaws#how-they-change). In
+[a folder of the documents](/overview/files) that is beside them, in `changes.rego`, under a line
+that says so: it is written each time, and never read back. While there are no bylaws, nothing
+answers it, and that file says `no_bylaws_yet`.
 
 ### A detail there was none of before
 
@@ -524,6 +579,7 @@ terms:
     agenda:
       - id: "budget"
         title: "The budget for the coming year"
+        about: "finances.fairgarden.org/policies/budget"
         as: "motion"
         body: "membership"
         from: "position:treasurer"
@@ -534,6 +590,7 @@ terms:
 | --- | --- |
 | `title` | As an agenda has it |
 | `as` | What is done with it: `motion`, `report`, `election`, `nominations`, `discussion`, or `task` |
+| `about` | The standard that says the same thing, as `meetings.fairgarden.org/policies/officer-elections` for the officers' election. Only what says so [is compared](/overview/checklist#what-is-compared-and-what-isnt) with the rest of the documents, since a title is for people |
 | `body` | Whose meeting it is for: `membership`, `board`, `executive`, or `committee:` with a committee's id |
 | `from` | Who brings it, a position or a committee, where somebody does |
 | `motion` | What they vote on, where that is the same every year |
@@ -579,6 +636,7 @@ members is not in it. Told `body` and `month`:
       "routine": "budget",
       "id": "budget",
       "title": "The budget for the coming year",
+      "about": "finances.fairgarden.org/policies/budget",
       "as": "motion",
       "from": "position:treasurer",
       "motion": "That the budget for the coming year be adopted as presented.",

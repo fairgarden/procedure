@@ -52,6 +52,16 @@ type Asked = Extract<Row, { kind: 'need' }>['need']
 const approving = ({ from }: Extract<Need, { kind: 'approvals' }>, { known, organization }: Naming) =>
   groupInSentence(from === LEAD_APPROVES ? leadOf(organization) : from === BOARD_APPROVES ? BOARD : committeeRef(from), known)
 
+/** What the bylaws’ own words make of a vote, beside the numbers: what is in the way, and what is still to be told. */
+function ByTheirWords({ need: { because, unsaid, byTheNumbers }, policy }: { need: Extract<Need, { kind: 'vote' }>; policy: string }) {
+  const Refused = byTheNumbers ? LocaleDrafts.NeedVoteWordsOnly : LocaleDrafts.NeedVoteWords
+  return (
+    <>
+      {because.length > 0 ? <Refused policy={policy} says={because.join(' ')} /> : null} {unsaid.length > 0 ? <LocaleDrafts.NeedVoteUnsaid policy={policy} says={unsaid.join(' ')} /> : null}
+    </>
+  )
+}
+
 /** One thing adopting it takes, in a line, and what there is of it so far. How a vote went is further down, where it is counted. */
 async function NeedRow({ need, naming, places }: { need: Asked; naming: Naming; places: Places }) {
   const { known, names, organization } = naming
@@ -111,7 +121,7 @@ async function NeedRow({ need, naming, places }: { need: Asked; naming: Naming; 
     return (
       <Item title={<Leads to={same && beyond.length === 0 ? undefined : places.decided}><LocaleDrafts.NeedCorrected /></Leads>} {...boxOf(met, !ahead)}>
         <LocaleDrafts.NeedCorrectedOn date={new Date(`${heldOn}T12:00:00Z`)} /> <VoteCount vote={vote} /> {ahead ? <LocaleDrafts.NeedMembersAhead /> : null}{' '}
-        {passed ? null : uncounted ? <LocaleDrafts.NeedVoteUncounted /> : vote.consent ? <LocaleDrafts.NeedCorrectedFew /> : <LocaleDrafts.NeedCorrectedLost />} {because.join(' ')} {same ? null : <LocaleDrafts.NeedCorrectedOtherwise />}{' '}
+        {passed ? null : uncounted ? <LocaleDrafts.NeedVoteUncounted /> : vote.consent ? <LocaleDrafts.NeedCorrectedFew /> : <LocaleDrafts.NeedCorrectedLost />} {because.join(' ')} {passed && need.alsoAsk.length > 0 ? <LocaleDrafts.NeedCorrectedAlso /> : null} {same ? null : <LocaleDrafts.NeedCorrectedOtherwise />}{' '}
         {beyond.length > 0 ? <LocaleDrafts.NeedCorrectedBeyond what={listInEnglish(beyond.map((title) => `“${title}”`), 'and')} /> : null}
       </Item>
     )
@@ -129,11 +139,12 @@ async function NeedRow({ need, naming, places }: { need: Asked; naming: Naming; 
       {isUnsettled(need) ? <LocaleDrafts.NeedVoteUnsettled /> : vote ? <VoteCount vote={vote} /> : naming.takenBack ? <WasTakenBack {...naming.takenBack} /> : <LocaleDrafts.NeedVoteNone />}{' '}
       {!vote || isUnsettled(need) ? null : need.kind === 'members' ? (
         <WhyNot need={need} />
-      ) : need.met ? null : need.ahead ? (
+      ) : need.ahead ? (
         <LocaleDrafts.NeedMembersAhead />
       ) : (
         <>
-          {need.passed ? null : need.uncounted ? <LocaleDrafts.NeedVoteUncounted /> : <LocaleDrafts.NeedVoteLost />} {need.quorate ? null : <LocaleDrafts.NeedVoteInquorate />} {need.afterNotice ? null : <LocaleDrafts.NeedVoteEarly />}
+          {need.lost && !need.byTheNumbers ? <LocaleDrafts.NeedVoteLost /> : null} {need.uncounted ? <LocaleDrafts.NeedVoteUncounted /> : null} {need.quorate ? null : <LocaleDrafts.NeedVoteInquorate />} {need.afterNotice ? null : <LocaleDrafts.NeedVoteEarly />}{' '}
+          {need.by ? <ByTheirWords need={need} policy={need.by.title} /> : null}
         </>
       )}
     </Item>

@@ -4,7 +4,7 @@ import type { Question } from './questions.ts'
 import { beforePoint } from './english.ts'
 import { HOW_OFTEN, isInASeason, minutesOn, monthsFrom, monthsMetIn, PAIRS, seasonMet, stepOf, USUAL_LENGTH, USUAL_START, WEEKDAYS, WEEKS, whenInEnglish } from './regular-days.ts'
 import { monthsDue } from './routines.ts'
-import { standardsIn } from './standards.ts'
+import { ownStandards } from './standards.ts'
 
 /**
  * When an organization has its regular meetings, and whether two of them are
@@ -74,13 +74,8 @@ const readFrom = (who: RegularMeeting['who'], { id, terms = [] }: Policy): Regul
 /** As much of the documents as say when a body of theirs meets. */
 export type Bodies = Pick<Handbook, 'organization' | 'committees' | 'policies' | 'origins'>
 
-/** The policy of its own that fills each standard: a parent's that are among them say when the parent meets. */
-const filledBy = (handbook: Bodies): Map<string, Policy> => {
-  const held = (id: Id) => Object.values(handbook.origins).some(({ kind, holds }) => kind === 'parent' && holds !== undefined && Object.hasOwn(holds, `policies/${id}`))
-  return standardsIn({ policies: Object.fromEntries(Object.entries(handbook.policies).filter(([id]) => !held(id))) })
-}
-
-const meetingOf = (handbook: Bodies, who: RegularMeeting['who'], filled = filledBy(handbook)): RegularMeeting | undefined => {
+// Of its own policies: a parent's that are among them say when the parent meets.
+const meetingOf = (handbook: Bodies, who: RegularMeeting['who'], filled = ownStandards(handbook)): RegularMeeting | undefined => {
   for (const standard of SAYS_WHEN[who]) {
     const found = filled.get(`meetings.fairgarden.org/policies/${standard}`)
     // Where its board alone decides, the board is who meets.
@@ -92,7 +87,7 @@ const meetingOf = (handbook: Bodies, who: RegularMeeting['who'], filled = filled
 
 /** The regular meetings of an organization, as its own documents have them. */
 export const regularMeetingsOf = (handbook: Handbook): RegularMeeting[] => {
-  const filled = filledBy(handbook)
+  const filled = ownStandards(handbook)
   return (['members', 'board'] as const).flatMap((who) => meetingOf(handbook, who, filled) ?? [])
 }
 
@@ -115,7 +110,7 @@ export const monthsMetBy = (handbook: Bodies, body: MeetingBody): readonly Month
     const meets = Object.hasOwn(committees, id) ? committees[id].meets : undefined
     return meets && monthsMetIn(meets)
   }
-  const filled = filledBy(handbook)
+  const filled = ownStandards(handbook)
   const day = body === 'executive' ? executiveMeetingOf(handbook) : body === 'board' ? meetingOf(handbook, 'board', filled) : (meetingOf(handbook, 'members', filled) ?? (organization.boardRun ? meetingOf(handbook, 'board', filled) : undefined))
   if (day) return monthsMetIn(day)
   if (body !== 'executive' || !hasExecutive(organization)) return undefined

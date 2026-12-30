@@ -1,6 +1,6 @@
 import { canChangeAtMeeting } from './amending.ts'
 import { touchedBy, type Touched } from './changes.ts'
-import { decidedBy } from './deciding.ts'
+import { decidedBy, heldTo, type Matter } from './deciding.ts'
 import { policiesHeld, type Handbook, type Id } from './model.ts'
 import { homesOf } from './placement.ts'
 
@@ -42,10 +42,14 @@ export const wordsAskedOf = (before: Handbook, after: Handbook): WordForWord & {
 
 export const isWordForWord = (before: Handbook, after: Handbook): boolean => wordsAskedOf(before, after).wordForWord
 
-/** The same of anything there is that a value alone would change, by the policy it is in. */
-export const wordForWordOf = (handbook: Handbook): ((policy: Id) => WordForWord) => {
+/** The same of anything there is that a value alone would change, by the policy it is in; and what a vote on that is held to. */
+export const askedOfAValueIn = (handbook: Handbook): ((policy: Id) => WordForWord & { bylaws: boolean; heldTo: Matter[] }) => {
   const homes = homesOf(handbook)
   // A value they have already is one that they adopted.
-  const theirs = takesNotice(handbook, true) ? new Set(handbook.pnp.chapters.flatMap((chapter) => (chapter.adoptedBy === 'membership' ? policiesHeld(chapter) : []))) : new Set<Id>()
-  return (policy) => asSaid(handbook, homes.get(policy)?.place === 'bylaws', theirs.has(policy))
+  const theirs = new Set(handbook.pnp.chapters.flatMap((chapter) => (chapter.adoptedBy === 'membership' ? policiesHeld(chapter) : [])))
+  const notice = takesNotice(handbook, true)
+  return (policy) => {
+    const [bylaws, asked] = [homes.get(policy)?.place === 'bylaws', theirs.has(policy)]
+    return { bylaws, heldTo: heldTo(handbook, { bylaws, asked, again: asked }), ...asSaid(handbook, bylaws, asked && notice) }
+  }
 }

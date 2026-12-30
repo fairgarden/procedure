@@ -5,7 +5,7 @@ import { capped } from './capped.ts'
 import { findCommit, inForce, latestAdoption, readTree, writeFiles } from './documents.ts'
 import { onWhatIsInForce, type Draft } from './drafts.ts'
 import { gitHub, gitHubApp, GitHubError, type Change, type GitHub } from './github.ts'
-import { changesBetween } from './handbook/changes.ts'
+import { changesTold } from './handbook/changes.ts'
 import { digestOf, filesOf } from './handbook/files.ts'
 import { folderOf, handbookFromFolder, MANIFEST } from './handbook/folder.ts'
 import { forRepository } from './handbook/for-repository.ts'
@@ -177,7 +177,7 @@ const titleOf = (path: string, before: Handbook, after: Handbook): string => {
 }
 
 const describe = (site: Site, draft: Draft, given: Handbook, next: Handbook): { title: string; body: string } => {
-  const changes = changesBetween(given, next)
+  const changes = changesTold(given, next)
   const listed = changes.slice(0, 40).map(({ path, change }) => `- ${CHANGE[change]}: ${plain(titleOf(path, given, next))}`)
   const parts = [
     draft.summary ? plain(draft.summary) : undefined,

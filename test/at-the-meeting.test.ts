@@ -11,7 +11,7 @@ import { CHANGING_A_DECISION } from '@fairgarden/procedure/lib/handbook/library/
 import { emptyHandbook, type Handbook, type PermissionPolicy } from '@fairgarden/procedure/lib/handbook/model'
 import { handbookToRego } from '@fairgarden/procedure/lib/handbook/rego'
 import { problemsIn } from '@fairgarden/procedure/lib/handbook/structure'
-import { wordForWordOf, wordsAskedOf } from '@fairgarden/procedure/lib/handbook/word-for-word'
+import { askedOfAValueIn, wordsAskedOf } from '@fairgarden/procedure/lib/handbook/word-for-word'
 import { runOpa, withFiles } from './handbook/fixtures'
 import { answering, type Given } from './helpers/answering'
 import { asker } from './helpers/asking'
@@ -191,7 +191,7 @@ describe('what has to be out word for word before a meeting', () => {
     for (const [answers, within] of [[{}, false], [{ 'at-meeting': 'within' }, true]] as const) {
       const handbook = garden(answers)
       expect(wordsAskedOf(handbook, changed(handbook, naming))).toEqual({ bylaws: true, wordForWord: true, within })
-      expect(wordForWordOf(handbook)(AMENDING)).toEqual({ wordForWord: true, within })
+      expect(askedOfAValueIn(handbook)(AMENDING)).toEqual({ bylaws: true, heldTo: ['bylaws'], wordForWord: true, within })
     }
   })
 
@@ -206,14 +206,14 @@ describe('what has to be out word for word before a meeting', () => {
     handbook.policies[CHANGING_A_DECISION.id] = structuredClone(CHANGING_A_DECISION)
     const later = (from: Handbook) => changed(from, ({ policies }) => void Object.assign(policies.bulbs, { text: 'Bulbs are dug up in July.' }))
     expect(wordsAskedOf(handbook, later(handbook))).toEqual({ bylaws: false, wordForWord: false })
-    expect(wordForWordOf(handbook)('bulbs')).toEqual({ wordForWord: false })
+    expect(askedOfAValueIn(handbook)('bulbs')).toMatchObject({ bylaws: false, wordForWord: false })
     // The same rule, with nothing that does without having told them.
     const strict = changed(handbook, ({ policies }) => {
       const { requirements } = policies[CHANGING_A_DECISION.id] as PermissionPolicy
       delete requirements.find(({ id }) => id === 'told')!.unless
     })
     expect(wordsAskedOf(strict, later(strict))).toEqual({ bylaws: false, wordForWord: true, within: false })
-    expect(wordForWordOf(strict)('bulbs')).toEqual({ wordForWord: true, within: false })
+    expect(askedOfAValueIn(strict)('bulbs')).toMatchObject({ wordForWord: true, within: false })
     // What they never decided, they go back on nothing with.
     const { bulbs: _none, ...rest } = strict.policies
     const none = { ...strict, policies: rest, pnp: { ...strict.pnp, chapters: strict.pnp.chapters.slice(0, -1) } }

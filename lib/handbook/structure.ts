@@ -5,7 +5,7 @@ import { isList } from './committee-names.ts'
 import { conditionsOf, factsIn } from './conditions.ts'
 import type { Finding } from './consistent.ts'
 import { authorityIn, committeeRoles } from './authority.ts'
-import { budgetsOf, fiscalYearOf, startsFiscalYear } from './budget.ts'
+import { budgetsOf, fiscalYearAbove, fiscalYearIn, startsFiscalYear } from './budget.ts'
 import { bodyExists } from './bodies.ts'
 import { withArticle } from './calling.ts'
 import { collectedOtherwise, paidOtherwise, wholeOnlyThough } from './dues-ways.ts'
@@ -100,6 +100,7 @@ export const PROBLEMS = {
   'routine-twice': 'error',
   'routine-without-procedure': 'advice',
   'carries-out-unknown': 'error',
+  'agenda-about-unknown': 'error',
   'agenda-body-unknown': 'error',
   'agenda-from-unknown': 'error',
   'agenda-to-unknown': 'error',
@@ -600,13 +601,13 @@ export const problemsIn = (handbook: Handbook): Problem[] => {
   for (const { policy, ...problem } of onDues(handbook)) add({ kind: 'policy', id: policy }, [problem])
   // Each budget is for one fiscal year, as the organization's starts, and no other is; two are kept at most. A line given to somebody is given to a role there is.
   const budgets = budgetsOf(handbook)
-  const fiscalYear = fiscalYearOf(handbook)
+  const fiscalYear = fiscalYearIn(handbook)
   // Of two whose years overlap, the second: which budget a service means, asked by the year one starts in, or by today, is then never two.
   const dated: string[] = []
   for (const budget of budgets) {
     const about: Subject = { kind: 'policy', id: budget.policy }
     if (!budget.starts) add(about, [{ code: 'budget-without-year' }])
-    else if (!fiscalYear) add(about, [{ code: 'budget-without-fiscal-year' }])
+    else if (!fiscalYear) add(about, fiscalYearAbove(handbook) ? [] : [{ code: 'budget-without-fiscal-year' }])
     else if (!startsFiscalYear(budget.starts, fiscalYear)) add(about, [{ code: 'budget-off-fiscal-year', what: budget.starts }])
     const overlapping = budget.starts && dated.find((other) => other <= yearEnding(budget.starts!) && budget.starts! <= yearEnding(other))
     if (overlapping) add(about, [{ code: 'budget-year-twice', what: overlapping }])

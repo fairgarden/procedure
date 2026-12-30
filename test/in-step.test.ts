@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { knobsIn, turn } from '@fairgarden/procedure/lib/handbook/adjust'
-import { AMENDING, changesSaidBy, sameChanges } from '@fairgarden/procedure/lib/handbook/amending'
+import { AMENDING, changesSaidBy, isNumbered, sameChanges } from '@fairgarden/procedure/lib/handbook/amending'
 import { buildBasic, usualAnswers } from '@fairgarden/procedure/lib/handbook/basics'
 import { CHANGING_THE_BYLAWS_BASIC } from '@fairgarden/procedure/lib/handbook/basics/documents'
+import { besideTheNumbers } from '@fairgarden/procedure/lib/handbook/by-the-numbers'
 import { bylawsAsRule, keepInStep, ruleAsBylaws, stepOf } from '@fairgarden/procedure/lib/handbook/in-step'
-import { emptyHandbook, type BylawsChanges, type Handbook, type PermissionPolicy } from '@fairgarden/procedure/lib/handbook/model'
+import { emptyHandbook, type BylawsChanges, type Handbook, type PermissionPolicy, type Test } from '@fairgarden/procedure/lib/handbook/model'
 import { problemsIn } from '@fairgarden/procedure/lib/handbook/structure'
 import { check } from '@fairgarden/procedure/lib/handbook/checks'
 
@@ -105,6 +106,37 @@ describe('keeping the two in step', () => {
     edit(written, (changed) => void (changed.bylaws.changes = { ...changed.bylaws.changes, noticeDays: 30 }))
     expect(rule(written).requirements.map(({ id }) => id)).toContain('in-writing')
     expect(amendingProblems(written)).toEqual([expect.objectContaining({ code: 'bylaws-changes-differ' })])
+  })
+})
+
+describe('something that a group added to the one that a change is voted on as it was sent', () => {
+  const added = () => {
+    const written = handbook()
+    written.bylaws.changes.atMeeting = 'as-sent'
+    ruleAsBylaws(written)
+    const sent = rule(written).requirements.find(({ id }) => id === 'as-sent')!
+    expect(isNumbered(sent)).toBe(true)
+    const own = { ...sent, condition: { match: 'all' as const, tests: [...(sent.condition as { tests: Test[] }).tests, { fact: 'votes-for', compare: 'at-least' as const, to: { number: 10 } }] } }
+    rule(written).requirements.splice(rule(written).requirements.indexOf(sent), 1, own)
+    return { written, own }
+  }
+
+  it('is its own, which a change is held to, and is not written over', () => {
+    const { written, own } = added()
+    expect(isNumbered(own)).toBe(false)
+    expect(besideTheNumbers(written)?.requirements).toEqual([own])
+    const before = structuredClone(rule(written))
+    edit(written, (changed) => void (changed.bylaws.changes.noticeDays = 30))
+    expect(rule(written)).toEqual(before)
+  })
+
+  it('stays, once, where the group has the rule say what the numbers do', () => {
+    const { written, own } = added()
+    written.bylaws.changes.noticeDays = 30
+    ruleAsBylaws(written)
+    expect(changesSaidBy(rule(written))).toMatchObject({ noticeDays: 30 })
+    expect(rule(written).requirements.filter(({ id }) => id === 'as-sent')).toEqual([own])
+    expect(amendingProblems(written)).toEqual([])
   })
 })
 

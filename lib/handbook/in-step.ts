@@ -1,4 +1,4 @@
-import { AMENDING, changesSaidBy, numbersIn, sameChanges } from './amending.ts'
+import { AMENDING, changesSaidBy, isNumbered, numbersIn, sameChanges } from './amending.ts'
 import { inTheirWords } from './bodies.ts'
 import { factsIn } from './conditions.ts'
 import { canonical } from './files.ts'
@@ -30,7 +30,6 @@ export const stepOf = (handbook: Pick<Handbook, 'bylaws' | 'policies'>): Step =>
 /** What the template writes from some numbers, in this group's words. */
 const written = (handbook: Handbook, changes: BylawsChanges): PermissionPolicy => inTheirWords(handbook, changingTheBylaws(changes))
 
-const NUMBERED = new Set(['notice', 'votes', 'quorum', 'consent', 'as-sent'])
 const WORDS = ['title', 'purpose', 'notes', 'subject', 'action'] as const
 const FACT_WORDS = ['label', 'negative', 'help', 'unit'] as const
 
@@ -68,7 +67,7 @@ const rewritten = (handbook: Handbook, said: PermissionPolicy, was: BylawsChange
     return mine?.type === fresh.type ? theirWords(fresh, mine, before?.type === fresh.type ? before : undefined, FACT_WORDS as readonly (keyof typeof fresh)[]) : fresh
   })
   const examples = now.examples.map((fresh) => theirWords(fresh, byId(said.examples, fresh.id), byId(old.examples, fresh.id), ['title']))
-  const extra = said.requirements.filter(({ id }) => !NUMBERED.has(id))
+  const extra = said.requirements.filter((requirement) => !isNumbered(requirement))
   const asked = new Set(extra.flatMap(({ condition, unless }) => [condition, ...(unless ? [unless] : [])].flatMap(factsIn)))
   const facts = [...nowFacts, ...said.facts.filter(({ id }) => asked.has(id) && !now.facts.some((fact) => fact.id === id))]
   // What it asks of its own is met in the new examples as it is in its own example of a yes.
@@ -79,7 +78,7 @@ const rewritten = (handbook: Handbook, said: PermissionPolicy, was: BylawsChange
     ...said,
     ...words,
     facts,
-    requirements: [...requirements, ...extra],
+    requirements: [...requirements.filter(({ id }) => !extra.some((own) => own.id === id)), ...extra],
     examples: [...examples.map((example) => ({ ...example, facts: { ...met, ...example.facts } })), ...theirs],
   }
 }
@@ -115,7 +114,7 @@ export const keepInStep = (handbook: Handbook, before: Step): void => {
   if (numbersChanged && !ruleChanged) {
     // Only one that said the same as the numbers did, and asks nothing of its own beside them.
     const was = changesSaidBy(said)
-    if (said.kind !== 'permission' || !was || !sameChanges(was, before.changes) || said.requirements.some(({ id }) => !NUMBERED.has(id))) return
+    if (said.kind !== 'permission' || !was || !sameChanges(was, before.changes) || !said.requirements.every(isNumbered)) return
     handbook.policies[AMENDING] = rewritten(handbook, said, before.changes)
   } else if (ruleChanged && !numbersChanged) {
     const now = changesSaidBy(said)

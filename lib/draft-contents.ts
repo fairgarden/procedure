@@ -2,10 +2,10 @@ import type { Listed } from './checklist-page.ts'
 import { PROGRAM_ID_LENGTH } from './handbook/blanks.ts'
 import { committeeListIn } from './handbook/committee-list.ts'
 import { LISTS_OF } from './handbook/committee-names.ts'
-import { changesBetween } from './handbook/changes.ts'
-import { canonical, filesOf, type ChangeKind } from './handbook/files.ts'
+import { changesTold } from './handbook/changes.ts'
+import { canonical, filesOf, HOW_THEY_CHANGE, type ChangeKind } from './handbook/files.ts'
 import { digestOfThing, thingAt } from './handbook/written.ts'
-import { emptyHandbook, idFrom, policiesIn, type Chapter, type Handbook, type Id, type Section } from './handbook/model.ts'
+import { emptyHandbook, FIRST_ADOPTION, idFrom, policiesIn, type Chapter, type Handbook, type Id, type Section } from './handbook/model.ts'
 
 /**
  * What a draft has in it, for its own page: whatever it checks off of the
@@ -149,24 +149,25 @@ const onlyAbout = (before: Handbook, after: Handbook): boolean => {
  *
  * Before anything is in force, the files every organization has from the
  * start are as good as new: what the group is called is its name and purpose
- * item's, and what changing the bylaws takes is that item's.
+ * item's, and what changing the bylaws takes is that item's, also where they
+ * say of it what the first adoption takes, as a blank slate said once.
  */
 export const changesBeside = (before: Handbook, after: Handbook, shown: Handbook, drafted: Drafted): { path: string; change: ChangeKind }[] => {
-  const changes = changesBetween(before, after).filter(({ path }) => path !== 'checklist.json' || !onlyAbout(before, after))
+  const changes = changesTold(before, after).filter(({ path }) => path !== 'checklist.json' || !onlyAbout(before, after))
   if (drafted.length === 0) return changes
   const accounted = accountedFor(shown, drafted)
   const items = new Set(drafted.map(({ item }) => item.id))
   const startsPrograms = drafted.some(({ item }) => item.makes === 'programs')
   const had = filesOf(before)
-  const blank = (path: string) => canonical(had[path]) === canonical(BLANK[path])
+  const blank = (path: string) => canonical(had[path]) === canonical(BLANK[path]) || (path === HOW_THEY_CHANGE && canonical(had[path]) === canonical(FIRST_ADOPTION))
   return changes.filter(({ path, change }) => {
+    if (path === HOW_THEY_CHANGE && change !== 'removed') return !(items.has('changing-the-bylaws') && (change === 'added' || blank(path)))
     if (change === 'added') return !accounted.has(path)
     if (change !== 'changed') return true
     if (path === 'bylaws/articles.json') return !articlesOnlyHold(before, after, accounted, items)
     if (path === 'pnp/chapters.json') return !chaptersOnlyHold(before, after, accounted, startsPrograms)
     // Its name is its name and purpose's; and who votes in it, or who leads it, is said there too by the items that ask, before it has a name at all.
     if (path === 'organization.json') return !(blank(path) && (items.has('name-and-purpose') || (!after.organization.name && (items.has('who-belongs') || items.has('leading')))))
-    if (path === 'bylaws/changes.json') return !(items.has('changing-the-bylaws') && blank(path))
     return true
   })
 }

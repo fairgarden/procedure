@@ -137,7 +137,7 @@ export const isUnsettled = (need: Need): boolean => (need.kind === 'vote' || nee
 export const fellShort = (need: Need): boolean => (need.kind === 'vote' || need.kind === 'members') && need.vote !== null && !need.met && !need.ahead && !need.unsettled
 
 /** Of one that is not: whether that is for how many were against it, and not only for how many were there, or when, or for want of a count. */
-export const votedDown = (need: Need): boolean => fellShort(need) && !(need.kind === 'vote' ? need.passed || need.uncounted : need.kind === 'members' && need.carried)
+export const votedDown = (need: Need): boolean => fellShort(need) && (need.kind === 'vote' ? need.lost : !(need.kind === 'members' && need.carried))
 
 /** Whether it puts minutes right that were approved so, and says something else than that. */
 const isNotAsApproved = (need: Need): boolean => need.kind === 'corrected' && need.passed && !need.ahead && !need.same

@@ -103,6 +103,9 @@ describe('inconsistencies', () => {
     const handbook = noting(EXPENSES)
     expect(partsOf(handbook)['inconsistencies.json']).toEqual([EXPENSES])
     expect(withReply(handbook, { put: { 'inconsistencies.json': [EXPENSES, CLEANUP] }, remove: [] }).inconsistencies).toEqual([EXPENSES, CLEANUP])
+    // Which of the checks' findings one was noted from is kept, though an agent leaves it out: it would be found again.
+    const found = { ...EXPENSES, finding: { id: 'budget-late', in: 'the-year', routine: 'budget', line: 'budget' } }
+    expect(withReply(noting(found), { put: { 'inconsistencies.json': [{ ...EXPENSES, title: 'Who approves expenses' }, CLEANUP] }, remove: [] }).inconsistencies).toEqual([{ ...found, title: 'Who approves expenses' }, CLEANUP])
     // An empty list is none left.
     expect(withReply(handbook, { put: { 'inconsistencies.json': [] }, remove: [] }).inconsistencies).toBeUndefined()
   })

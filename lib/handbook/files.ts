@@ -123,10 +123,31 @@ export const treeOf = (files: Files): Tree =>
 export const sameTree = (a: Tree, b: Tree): boolean => canonical(a) === canonical(b)
 
 export type ChangeKind = 'added' | 'changed' | 'removed'
+export type FileChange = { path: string; change: ChangeKind }
 
 /** Which files differ from one version to the next, as somebody reading them would say it: what was answered, and what wrote what, are not. */
-export const changedFiles = (before: Tree, after: Tree): { path: string; change: ChangeKind }[] =>
+export const changedFiles = (before: Tree, after: Tree): FileChange[] =>
   [...new Set([...Object.keys(before), ...Object.keys(after)])].sort().flatMap((path) => {
     if (before[path] === after[path] || isBeside(path)) return []
     return [{ path, change: before[path] === undefined ? 'added' : after[path] === undefined ? 'removed' : 'changed' } as const]
   })
+
+const ARTICLES = 'bylaws/articles.json'
+/** What it takes to change the bylaws: as numbers, which there are from the start. */
+export const HOW_THEY_CHANGE = 'bylaws/changes.json'
+const NO_ARTICLES = digestOf([])
+const hasArticles = (tree: Tree): boolean => (tree[ARTICLES] ?? NO_ARTICLES) !== NO_ARTICLES
+
+/**
+ * The same, as somebody is told of it who decides it. With the first article
+ * comes how the bylaws change from then on, which is new with it: blank
+ * documents have numbers for that already, and nobody has decided them. And
+ * with the last article it goes.
+ */
+export const filesToldOf = (before: Tree, after: Tree): FileChange[] => {
+  const changes = changedFiles(before, after)
+  const [had, has] = [hasArticles(before), hasArticles(after)]
+  if (had === has) return changes
+  const rule: FileChange = { path: HOW_THEY_CHANGE, change: has ? 'added' : 'removed' }
+  return [...changes.filter(({ path }) => path !== HOW_THEY_CHANGE), rule].sort((a, b) => (a.path < b.path ? -1 : 1))
+}

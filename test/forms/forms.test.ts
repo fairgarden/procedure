@@ -264,6 +264,7 @@ describe('the other editors', () => {
 
   it('refuse a share of the vote that is none', () => {
     const { bylaws } = emptyHandbook('Maple')
+    bylaws.changes = { noticeDays: 0, votes: { numerator: 1, denominator: 2, atLeast: false } }
     addArticle({ ...emptyHandbook(), bylaws }, 'Members')
     const read = (values: Record<string, string>) => {
       const data = form({ 'articles.0.id': 'members', 'articles.0.title': 'Members', ...values })

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
-import { changesBetween } from './changes.ts'
+import { changesTold } from './changes.ts'
 import { differencesIn } from './differences.ts'
 import { canonical, type ChangeKind } from './files.ts'
 import type { Handbook } from './model.ts'
@@ -33,7 +33,7 @@ export interface Amending {
 
 /** `on` is the day it takes effect, where that is not as soon as it is adopted. */
 export const amendingBetween = (before: Handbook, after: Handbook, on?: string | null): Amending => {
-  const changes = changesBetween(before, after)
+  const changes = changesTold(before, after)
   const texts = changes.map((one) => amendedText(before, after, one))
   const data = changes.map(({ path }) => [path, differencesIn(before, after, path).map(({ at, was, is }) => [at, was ?? null, is ?? null])])
   return { texts, version: createHash('sha256').update(canonical(on ? [texts, data, on] : [texts, data])).digest('base64url') }

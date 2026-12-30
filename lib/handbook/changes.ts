@@ -1,4 +1,4 @@
-import { canonical, changedFiles, filesOf, treeOf, type ChangeKind } from './files.ts'
+import { canonical, changedFiles, filesOf, filesToldOf, treeOf, type FileChange } from './files.ts'
 import { isAgreeing, isBinding } from './bindings.ts'
 import { hasBoard, headsSit, isElected } from './bodies.ts'
 import { doneToList } from './committee-list.ts'
@@ -299,8 +299,7 @@ export const touchedBy = (before: Handbook, after: Handbook): Touched => {
 /** What is read first comes first: the bylaws and the rules in them, then how things are done, then the rest. */
 const READ_FIRST = ['bylaws/', 'policies/', 'procedures/', 'pnp/', 'positions/', 'committees/', 'affiliations/', 'affiliates/', 'organization.json']
 
-/** What differs from one set of documents to the next, in the order they are read. */
-export const changesBetween = (before: Handbook, after: Handbook): { path: string; change: ChangeKind }[] => {
+const inReadingOrder = (changes: FileChange[], before: Handbook, after: Handbook): FileChange[] => {
   const homes = [homesOf(after), homesOf(before)]
   const rank = (path: string) => {
     const at = READ_FIRST.findIndex((start) => path.startsWith(start))
@@ -310,5 +309,11 @@ export const changesBetween = (before: Handbook, after: Handbook): { path: strin
     return inBylaws ? 0.5 : path.startsWith('policies/') ? 2.5 : at < 0 ? READ_FIRST.length : at
   }
   // Already by name, which a sort keeps where two are as good as each other.
-  return changedFiles(treeOf(filesOf(before)), treeOf(filesOf(after))).sort((a, b) => rank(a.path) - rank(b.path))
+  return changes.sort((a, b) => rank(a.path) - rank(b.path))
 }
+
+/** What differs from one set of documents to the next, in the order they are read. */
+export const changesBetween = (before: Handbook, after: Handbook): FileChange[] => inReadingOrder(changedFiles(treeOf(filesOf(before)), treeOf(filesOf(after))), before, after)
+
+/** The same for whoever reads it, and decides it: with the first article, how the bylaws change from then on. See `filesToldOf`. */
+export const changesTold = (before: Handbook, after: Handbook): FileChange[] => inReadingOrder(filesToldOf(treeOf(filesOf(before)), treeOf(filesOf(after))), before, after)

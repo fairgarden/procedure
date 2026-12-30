@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { policiesOf } from './authority.ts'
-import { changesBetween } from './changes.ts'
+import { changesBetween, changesTold } from './changes.ts'
 import type { Changed } from './correcting.ts'
 import { differencesOf } from './differences.ts'
 import { referenceOf } from './document.ts'
@@ -155,7 +155,7 @@ const contents = (path: 'bylaws/articles.json' | 'pnp/chapters.json', { before, 
 
 const textsOf = (change: Changed): WholeText[] => {
   const { before, after } = change
-  return changesBetween(before, after).flatMap(({ path, change: kind }): WholeText[] => {
+  return changesTold(before, after).flatMap(({ path, change: kind }): WholeText[] => {
     if (path === 'bylaws/articles.json') return [...contents(path, change), ...listed('section', change, sectionsIn, saidInSection)]
     if (path === 'pnp/chapters.json') return [...contents(path, change), ...listed('chapter', change, chaptersIn, saidInChapter)]
     const title = titleOfFile(path, [after, before])

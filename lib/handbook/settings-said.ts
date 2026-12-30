@@ -2,7 +2,7 @@ import { ABOUT_LABELS } from './about.ts'
 import { authorityIn } from './authority.ts'
 import { boardName, executiveName, hasBoard, hasExecutive } from './bodies.ts'
 import { votersOf, withArticle } from './calling.ts'
-import { capitalize, listInEnglish, placedInPolicy, policyInEnglish, policyText, situationInEnglish, termInEnglish } from './english.ts'
+import { capitalize, listInEnglish, monthName, placedInPolicy, policyInEnglish, policyText, situationInEnglish, termInEnglish } from './english.ts'
 import { headingTitles } from './headings.ts'
 import { decides, namespaceOf, ownPoliciesIn, partsOf, type Authority, type DecidingPolicy, type Example, type Fact, type Handbook, type Id, type Organization, type Passage, type Policy, type Term } from './model.ts'
 import { whenInEnglish } from './regular-days.ts'
@@ -119,7 +119,11 @@ const agendaSaid = (handbook: Handbook, policy: Policy): Said[] => {
   const read = policyText(policy, handbook.organization).toLowerCase()
   return routines.flatMap((routine) => businessIn(handbook, routine).map((line) => ({ line, of: routine.label, only: itsOwnMonths(routine, line) }))).flatMap(({ line, of, only }) => {
     const all = said(`What “${of}” brings before a meeting`, `“${line.title}”, ${broughtInEnglish(handbook, line)}${only ? `, ${only}` : ''}${line.motion ? `, in these words: “${line.motion}”` : ''}`)
-    return read.includes(line.title.toLowerCase()) ? onlyChanged(all) : all
+    return [
+      ...(read.includes(line.title.toLowerCase()) ? onlyChanged(all) : all),
+      // The title says it to people. What it is held against goes by this.
+      ...onlyChanged(said(`What “${line.title}” is about, for the checks`, line.about && `“${standardNamed(line.about)?.title ?? line.about}”`)),
+    ]
   })
 }
 
@@ -247,6 +251,7 @@ export const settingsSaid = (handbook: Handbook, path: string): Said[] => {
       ...said('What they ask of those who follow them', origin.asks?.map(({ title, asks, place }) => [title, asks, place === 'bylaws' ? 'in their bylaws' : 'in their policies and procedures'].filter(Boolean).join(', ')).join('; ')),
       ...(origin.meetings ?? []).flatMap((meets) => said({ members: 'When their members meet', board: 'When their board meets', executive: 'When their executive committee meets' }[meets.who], whenInEnglish(meets))),
       ...said('When they want the reports of those they sponsor', origin.reports && reportDatesInEnglish(origin.reports)),
+      ...said('When the fiscal year starts that they set for those who follow them', origin.fiscalYear && `${monthName(origin.fiscalYear.month)} ${origin.fiscalYear.day}`),
       ...said('Where their documents are kept', origin.folder),
       ...said('Which words lead to their documents', origin.links && Object.entries(origin.links).map(([text, to]) => `“${text}” to ${to}`).join('; ')),
     ])

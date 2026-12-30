@@ -58,11 +58,11 @@ export const BECOMING_A_MEMBER: PermissionPolicy = {
       condition: all(holds('talked-with-mentor')),
       reason: 'Have a talk with a mentor first. Any member can put you in touch with one.',
     },
-    { id: 'orientation', condition: all(holds('went-to-orientation')), reason: 'Come to an orientation first. There is one every month.' },
+    { id: 'orientation', condition: all(holds('went-to-orientation')), reason: 'Come to an orientation first.' },
     {
       id: 'welcomed',
       condition: all(holds('members-welcomed')),
-      reason: 'The members have not welcomed you at a members’ meeting yet. You are on the agenda for the next one.',
+      reason: 'The members have not welcomed you yet. They decide who joins, at one of their meetings.',
     },
   ],
   examples: [
@@ -235,7 +235,7 @@ export const WHO_MAY_VOTE: PermissionPolicy = {
     {
       id: 'good-standing',
       condition: all(holds('in-good-standing')),
-      reason: 'Only members in good standing vote. Catch up on dues or hours, and you can vote at the next meeting.',
+      reason: 'Only members in good standing vote. Catch up on dues or hours first.',
     },
     { id: 'been-a-member', condition: all(atLeast('time-since-joined', 1)), reason: 'New members vote once they have been members for a month.' },
   ],

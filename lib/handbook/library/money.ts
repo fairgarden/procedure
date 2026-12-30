@@ -1,8 +1,9 @@
 import { readNumber } from '../../forms/fields.ts'
 import { capitalize, days, options, permission, phrase, type Part } from '../basics/write.ts'
-import { FISCAL_YEAR, fiscalYearOf } from '../budget.ts'
+import { FISCAL_YEAR, fiscalYearIn, fiscalYearOf } from '../budget.ts'
 import { monthName } from '../english.ts'
-import { idFrom, MONTHS, type Case, type ChoiceExample, type ChoicePolicy, type Id, type Month, type Procedure, type Step, type Term } from '../model.ts'
+import { idFrom, MONTHS, type Case, type ChoiceExample, type ChoicePolicy, type Id, type Month, type Procedure, type Said, type Step, type Term } from '../model.ts'
+import { saidFor } from '../questions.ts'
 import { standardsIn } from '../standards.ts'
 import { numberOf, oneOf } from './terms.ts'
 import type { Starter } from '../starters.ts'
@@ -337,6 +338,9 @@ const EXPENSES_ELSEWHERE = [
   { label: 'Events', amount: '250', category: 'Events', 'spent-by': '', reason: 'The annual meeting, and thanking everyone who helped.' },
 ]
 
+/** What its answers are kept by. */
+const SAID_OF_THE_BUDGET = 'example-budget'
+
 /**
  * The budget, as a policy the members adopt for a fiscal year: each line a
  * term of it, which a committee, an officer or a task force can be given to
@@ -409,11 +413,16 @@ const BUDGET: Starter = asked({
     },
     { id: 'holder', more: true, kind: 'text', who: true, label: 'Who drafts it?', value: 'the treasurer' },
   ],
+  // What is offered first is when their year starts by what there is: a budget of theirs, or an organization whose fiscal year they are bound to.
+  reads(handbook): Said {
+    const year = fiscalYearIn(handbook) ?? (saidFor(handbook, SAID_OF_THE_BUDGET) ? undefined : fiscalYearOf(handbook))
+    return year ? { 'starts-in': year.month, 'starts-on': String(Math.min(year.day, 28)) } : {}
+  },
   fill(answers, handbook) {
     const theirsToAdopt = answers.choice('adopted-by') === 'members'
     const holder = capitalize(phrase(answers.text('holder')))
-    // The fiscal year as the documents say it starts, or else as asked; and the budget's, which starts there.
-    const said = fiscalYearOf(handbook)
+    // The fiscal year as a policy says it starts, or else as asked; and the budget's, which starts there.
+    const said = fiscalYearIn(handbook)
     const theirs = standardsIn(handbook).get(FISCAL_YEAR)
     const fiscal = said ?? { month: answers.choice('starts-in') as Month, day: answers.number('starts-on') }
     const year = answers.number('year')

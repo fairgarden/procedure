@@ -8,7 +8,7 @@ import { couldSettle, isOpen, questionsIn, readersOfItem, shownWith, standingOfI
 import { clashesIn } from '@fairgarden/procedure/lib/handbook/meeting-days'
 import { policiesIn, type Handbook, type Policy } from '@fairgarden/procedure/lib/handbook/model'
 import type { Question } from '@fairgarden/procedure/lib/handbook/questions'
-import { findingsIn } from '@fairgarden/procedure/lib/handbook/consistent'
+import { compareOn } from '@fairgarden/procedure/lib/comparing'
 import { whoThereIs } from '@fairgarden/procedure/lib/handbook/who'
 import { href, type Place } from '@fairgarden/procedure/lib/href'
 import { Link } from '@fairgarden/procedure/lib/link'
@@ -185,7 +185,7 @@ export async function ItemBody({
   // The day it says is one that something else is on.
   const here = new Set([...sections.flatMap(({ section }) => policiesIn(section)), ...policies.map(({ policy }) => policy.id)])
   // Something in it does not go with the rest of the documents, such as what is in a month without a meeting: what becomes of it is asked again, in view, also before there is a draft.
-  const findings = standing === 'settled' ? (await findingsIn(handbook)).filter((finding) => here.has(finding.in)) : []
+  const findings = standing === 'settled' ? (await compareOn(site, handbook)).findings.filter((finding) => here.has(finding.in)) : []
   const again = action !== undefined && standing === 'settled' && changeable && (draft !== undefined || findings.length > 0)
   const asks = item.form && action && (isOpen(standing) || again) ? questionsIn(handbook, item.form) : []
   const free = await freeFor(site, place, item, asks)

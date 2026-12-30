@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { diffText } from '@fairgarden/design/content/text-diff'
-import { changesBetween } from './handbook/changes.ts'
+import { changesTold } from './handbook/changes.ts'
 import type { Handbook } from './handbook/model.ts'
 import { nameOfFile, sidesOf, wholeOf } from './handbook/text.ts'
 import { asRead, textOf, type Line, type Lines, type Part } from './line-places.ts'
@@ -13,7 +13,7 @@ export * from './line-places.ts'
 export const AROUND = 3
 
 export const partsBetween = (before: Handbook, after: Handbook): Part[] =>
-  changesBetween(before, after).map(({ path, change }) => {
+  changesTold(before, after).map(({ path, change }) => {
     const title = nameOfFile(path, [after, before])
     const whole = wholeOf(before, after, path, change)
     const sides = whole ? { before: whole.gone ? whole.text : '', after: whole.gone ? '' : whole.text } : sidesOf(before, after, path)

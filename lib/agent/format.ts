@@ -1,5 +1,6 @@
 import { RESERVED } from '../handbook/model.ts'
 import { AGREEMENTS } from '../handbook/standards.ts'
+import { SUBJECTS } from '../handbook/subjects.ts'
 
 /**
  * How the documents are written, for an agent that has never seen them: the
@@ -7,6 +8,9 @@ import { AGREEMENTS } from '../handbook/standards.ts'
  * reply. A test holds these against the model itself, so that neither can say
  * something the app would not take.
  */
+
+/** The months, by their names here. */
+export const MONTH_TYPE = `type Month = 'january' | 'february' | 'march' | 'april' | 'may' | 'june' | 'july' | 'august' | 'september' | 'october' | 'november' | 'december'`
 
 /** Where the group's words disagree with themselves: a file of its own, which an agent looking for them gives back alone. */
 export const INCONSISTENCIES_TYPE = `// inconsistencies.json: where the group's words disagree with themselves, kept as they are until it settles which counts.
@@ -18,6 +22,9 @@ type Inconsistencies = {
   says: string // what each passage says, and where: "Section D.1 says …; Section H.2 says …"
   reading?: string // which reading the policies keep to meanwhile
   policies: Id[] // the policies whose words disagree, or that keep to that reading
+  // Of one that the app's own checks found, which of them it is and what is so in it, just as it was given to you, so
+  // that it is not found again. Leave it out of any other: never make one up.
+  finding?: { id: Id; in: Id; routine: Id; line: Id; of?: string; says?: Month[]; months?: Month[]; years?: number; every?: number }
 }[]`
 
 export const TYPES = `// Lowercase words joined by "-", such as who-may-vote. 60 letters at most, and
@@ -336,6 +343,11 @@ interface AgendaLine {
   // What the meeting does with it. A task is work that no meeting does, as raking the leaves: it is only sent to a
   // committee, at a meeting before the months it is done in, which are the routine's.
   as: 'motion' | 'report' | 'election' | 'nominations' | 'discussion' | 'task'
+  // What it is about, where another policy says something of that as well, so that the app can tell whether the two go
+  // together: the same month for an election as in the bylaws, or a budget voted on before its year. It is held against
+  // the policy whose "standard" is the very same. The title is for people, and says nothing to it. An election of
+  // anybody but the officers, as a board's directors, is about ${SUBJECTS.election[1]}. Leave it out of anything else.
+  about?: string // ${Object.values(SUBJECTS).map(([standard]) => standard).join(', ')}
   body: 'membership' | 'board' | 'executive' | \`committee:\${string}\` // whose meeting
   from?: \`position:\${string}\` | \`committee:\${string}\` // who brings it
   motion?: string // of a motion or a task, what they vote on, where it is the same every year
@@ -346,7 +358,7 @@ interface AgendaLine {
   // Of what the executive committee has only because the members don't meet then. They are told of it when they do.
   for?: 'membership'
 }
-type Month = 'january' | 'february' | 'march' | 'april' | 'may' | 'june' | 'july' | 'august' | 'september' | 'october' | 'november' | 'december'
+${MONTH_TYPE}
 
 // positions/{id}.json: a part in running the group. Never who has it: people change, and another service keeps that.
 interface Position {

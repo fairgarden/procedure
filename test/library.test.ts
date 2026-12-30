@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { BASICS, buildBasic } from '../lib/handbook/basics.ts'
 import { check } from '../lib/handbook/checks.ts'
 import { decides, emptyHandbook, Handbook as HandbookSchema, type Handbook, type Policy } from '../lib/handbook/model.ts'
 import { folderOf, staleIn } from '../lib/handbook/folder.ts'
 import { votesOutsideMeeting } from '../lib/handbook/placement.ts'
-import { addStarter, isAdded, isInstead, nextStarters, STAGES, STARTERS, type Starter } from '../lib/handbook/starters.ts'
+import { addStarter, buildStarter, isAdded, isInstead, nextStarters, STAGES, STARTERS, type Starter } from '../lib/handbook/starters.ts'
+import { answering, variations } from './helpers/answering.ts'
 import './handbook/fixtures.ts'
 
 /**
@@ -115,6 +117,37 @@ describe('the library of starters', () => {
     addStarter(handbook, starter.id)
     expect(isAdded(handbook, starter)).toBe(true)
     await verify(handbook, starter.id)
+  })
+
+  it('promises nobody what no document can know, however it is answered', () => {
+    // Whoever reads why not may not have asked for anything yet: they are on no agenda, and nobody knows when something will be or how long it takes.
+    const PROMISES = /\b(?:on the agenda|there is one every|it takes \S+ minutes|you can (?:\S+ ){1,3}at the next)\b/i
+    const told = new Map<string, string>()
+    const collect = (by: string, { policies }: Handbook) => {
+      for (const policy of Object.values(policies)) if (policy.kind === 'permission') for (const { reason } of policy.requirements) if (reason) told.set(reason, by)
+    }
+    const eachWay = (by: string, questions: Parameters<typeof answering>[0], write: (handbook: Handbook, answers: ReturnType<typeof answering>) => void) => {
+      for (const given of [{}, ...questions.flatMap((question) => (question.kind === 'choice' || question.kind === 'several' ? variations(question).map((value) => ({ [question.id]: value })) : []))]) {
+        const handbook = emptyHandbook('Test')
+        write(handbook, answering(questions, given))
+        collect(by, handbook)
+      }
+    }
+    for (const basic of BASICS) {
+      eachWay(basic.id, basic.questions, (handbook, answers) => buildBasic(handbook, basic, answers))
+      // And of one whose members are organizations.
+      eachWay(basic.id, basic.questions, (handbook, answers) => {
+        handbook.organization = { ...handbook.organization, sends: { one: 'garden', many: 'gardens' }, member: { one: 'delegate', many: 'delegates' } }
+        buildBasic(handbook, basic, answers)
+      })
+    }
+    for (const starter of STARTERS) {
+      for (const policy of starter.policies) collect(starter.id, { policies: { [policy.id]: policy } } as unknown as Handbook)
+      if (starter.questions) eachWay(starter.id, starter.questions, (handbook, answers) => buildStarter(handbook, starter, answers))
+    }
+    expect(told.size).toBeGreaterThan(200)
+    expect([...told].filter(([reason]) => PROMISES.test(reason))).toEqual([])
+    for (const reason of ['The members have not welcomed you yet. They decide who joins, at one of their meetings.', 'The delegates have not agreed to it yet. They decide that at one of their meetings.']) expect([...told.keys()]).toContain(reason)
   })
 
   it('says the same once it is written as files and read back', () => {

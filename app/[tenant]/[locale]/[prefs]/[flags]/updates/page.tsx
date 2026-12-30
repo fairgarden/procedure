@@ -52,7 +52,7 @@ export default async function UpdatesPage({ params, searchParams }: PageProps) {
           <Locale.UpdatesReadingNote />
         </Note>
       )}
-      <FoundSection found={await foundInDraft(handbook)} handbook={handbook} />
+      <FoundSection found={await foundInDraft(site, handbook)} handbook={handbook} />
     </Page>
   )
 }

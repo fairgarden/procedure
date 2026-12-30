@@ -1,6 +1,6 @@
 import { listInEnglish, monthName } from './english.ts'
-import { MONTHS, type Handbook, type Id, type Month, type Origin, type ReportDates } from './model.ts'
-import { REPORT_DATES, standardsIn } from './standards.ts'
+import { MONTHS, type Handbook, type Month, type Origin, type ReportDates } from './model.ts'
+import { ownStandards, REPORT_DATES } from './standards.ts'
 
 /**
  * When an organization that sponsors others wants their reports, by what its
@@ -11,8 +11,7 @@ import { REPORT_DATES, standardsIn } from './standards.ts'
 
 /** The dates these documents have for those they sponsor: their own, and not those of an organization they follow, which asks them of nobody but this one. */
 export const reportDatesOf = ({ policies, origins }: Pick<Handbook, 'policies' | 'origins'>): ReportDates | undefined => {
-  const held = (id: Id) => Object.values(origins).some(({ kind, holds }) => kind === 'parent' && holds !== undefined && Object.hasOwn(holds, `policies/${id}`))
-  const terms = standardsIn({ policies: Object.fromEntries(Object.entries(policies).filter(([id]) => !held(id))) }).get(REPORT_DATES)?.terms ?? []
+  const terms = ownStandards({ policies, origins }).get(REPORT_DATES)?.terms ?? []
   const [months, due] = ['months', 'due'].map((id) => terms.find((term) => term.id === id))
   if (months?.type !== 'months') return undefined
   // Anything longer than a line of words is more than a day.

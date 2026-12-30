@@ -1,6 +1,8 @@
 import { parse } from 'yaml'
 import { isWorkedOut, responsibilitiesOf, type Responsibility } from './authority.ts'
+import { areFirst, BY_THE_NUMBERS } from './by-the-numbers.ts'
 import { bindingsIn, inEffect, policiesBoundBy, policiesHeldTo, type BindingPolicy } from './bindings.ts'
+import { isTheExecutivesAlone } from './deciding.ts'
 import { canonical } from './files.ts'
 import { commentsOf, layoutsIn, sectionsOf } from './markdown.ts'
 import { field, Handbook, namespaceOf, Policy, termValue, type Binds, type Chapter, type Id, type Position } from './model.ts'
@@ -109,11 +111,14 @@ const CHECKLIST = 'checklist.rego'
 const TEMPLATES = 'templates.rego'
 const INCONSISTENCIES = 'inconsistencies.rego'
 const CHANGES = 'changes.rego'
+/** What comes before the rules of a policy's package. */
+const IMPORT = '\nimport rego.v1\n'
 
 /** What each kind of record is, as Rego, under the organization's namespace: see `records.ts`. */
 const shapesIn = (namespace: Id) => ({
   organization: (title: string): RecordShape => ({ kind: 'organization', pkg: `handbook${field(namespace)}.organization`, title }),
-  changes: (): RecordShape => ({ kind: 'changes', pkg: `handbook${field(namespace)}.bylaws.changes`, title: 'What it takes to change the bylaws' }),
+  // Whoever asks of a vote on the first bylaws is told that they are: see policies/enough-votes.rego.
+  changes: (first: boolean): RecordShape => ({ kind: 'changes', pkg: `handbook${field(namespace)}.bylaws.changes`, title: first ? 'What it takes to change the bylaws, once there are any' : 'What it takes to change the bylaws', ...(first ? { besides: { noBylawsYet: true } } : {}) }),
   checklist: (): RecordShape => ({ kind: 'checklist', pkg: `handbook${field(namespace)}.checklist`, title: 'The checklist' }),
   templates: (): RecordShape => ({ kind: 'templates', pkg: `handbook${field(namespace)}.templates`, title: 'What the checklist’s templates were answered, and wrote' }),
   inconsistencies: (): RecordShape => ({ kind: 'inconsistencies', pkg: `handbook${field(namespace)}.inconsistencies`, title: 'Where the documents disagree with themselves, still to be settled' }),
@@ -194,7 +199,7 @@ export const folderOf = (given: Handbook, { manifest, existing }: { manifest?: s
   // The organization, and what it takes to change its documents.
   const { origins } = handbook
   const organization = { ...handbook.organization, policyChanges: handbook.pnp.changes, ...(Object.keys(origins).length > 0 ? { origins: Object.values(origins) } : {}) }
-  // Whose each task and step is, beside what says so; and whose anything else is, with the organization.
+  // Whose each task and step is, beside what says so; and whose anything else is, with the organization. And, for policies/held-to.rego, that the only quorum there is of a board is the executive committee's.
   const responsible = responsibilitiesOf(handbook)
   const besides = (kind: Responsibility['from']['kind'], id: Id, of: readonly Responsibility[]) => {
     const own = of.filter(({ from }) => from.kind === kind && from.id === id)
@@ -202,8 +207,9 @@ export const folderOf = (given: Handbook, { manifest, existing }: { manifest?: s
       ? Object.fromEntries(own.map(({ id: task, says, outcome, label, authority, marks }) => [task, { says, outcome, label, ...(authority ? { authority } : {}), ...marks }]))
       : undefined
   }
-  put(ORGANIZATION, recordRego(organization, { ...SHAPES.organization(handbook.organization.name || 'Our organization'), besides: { responsibleOtherwise: responsible.otherwise, stepOtherwise: responsible.noStep } }))
-  put(`${changesFolder(handbook)}/${CHANGES}`, recordRego(handbook.bylaws.changes, SHAPES.changes()))
+  put(ORGANIZATION, recordRego(organization, { ...SHAPES.organization(handbook.organization.name || 'Our organization'), besides: { responsibleOtherwise: responsible.otherwise, stepOtherwise: responsible.noStep, ...(isTheExecutivesAlone(handbook) ? { executivesQuorumAlone: true } : {}) } }))
+  const changes = recordRego(handbook.bylaws.changes, SHAPES.changes(areFirst(handbook)))
+  put(`${changesFolder(handbook)}/${CHANGES}`, changes)
   if (handbook.checklist) put(CHECKLIST, recordRego(handbook.checklist, SHAPES.checklist()))
   if (handbook.inconsistencies?.length) put(INCONSISTENCIES, recordRego({ list: handbook.inconsistencies }, SHAPES.inconsistencies()))
   if (handbook.answers || handbook.written) put(TEMPLATES, recordRego({ answers: handbook.answers, written: handbook.written && writtenByWhom(handbook.written) }, SHAPES.templates()))
@@ -278,6 +284,8 @@ export const folderOf = (given: Handbook, { manifest, existing }: { manifest?: s
     const [, , id, test] = BUNDLE_RULES.exec(file) ?? []
     if (!id) throw new Error(`${file} is not where a policy's rules are written`)
     // One the app puts together is not kept: what it is put together from is, beside what says it.
+    // What it takes to change the bylaws is asked there, since no policy of procedure's own can answer what some documents do themselves.
+    if (id === BY_THE_NUMBERS && isWorkedOut(handbook, id) && !test) files.set(`${changesFolder(handbook)}/${CHANGES}`, `${changes}\n# Worked out from it: never read back.\n\n${text.slice(text.indexOf(IMPORT) + IMPORT.length).trimStart()}`)
     if (isWorkedOut(handbook, id)) continue
     put(`${policyFolder(handbook, id)}/${test ? testsFile(id) : rulesFile(id)}`, text)
   }

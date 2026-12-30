@@ -2,8 +2,8 @@ import { randomBytes } from 'node:crypto'
 import { and, desc, eq, inArray, lt } from 'drizzle-orm'
 import { builtDocuments, organizationOf } from './built.ts'
 import { db, type Executor } from './db.ts'
-import { digestOf, handbookOf, REPOSITORY, treeOf, type Files, type Tree } from './handbook/files.ts'
-import { emptyHandbook, Repository, type Handbook } from './handbook/model.ts'
+import { canonical, digestOf, handbookOf, REPOSITORY, treeOf, type Files, type Tree } from './handbook/files.ts'
+import { emptyHandbook, FIRST_ADOPTION, Repository, type Handbook } from './handbook/model.ts'
 import { asKept } from './handbook/repository.ts'
 import { canPropose } from './propose.ts'
 import { adoptions, commits, objects } from './schema.ts'
@@ -70,6 +70,20 @@ export const handbookAt = async (executor: Executor, tenant: string, id: string 
   const commit = await findCommit(executor, tenant, id)
   return commit ? readTree(executor, tenant, commit.tree) : emptyHandbook()
 }
+
+/**
+ * The blank slate that these documents were written on. It said once that a
+ * change to the bylaws takes what the first adoption does. Documents that say
+ * so still never chose it, and keep it: that is no change of theirs.
+ */
+export const blankUnder = ({ bylaws }: Handbook): Handbook => {
+  const blank = emptyHandbook()
+  if (canonical(bylaws.changes) === canonical(FIRST_ADOPTION)) blank.bylaws.changes = bylaws.changes
+  return blank
+}
+
+/** What these documents were written on: those at a commit, or a blank slate before the first. */
+export const writtenOn = async (executor: Executor, tenant: string, id: string | null, these: Handbook): Promise<Handbook> => (id === null ? blankUnder(these) : handbookAt(executor, tenant, id))
 
 export interface InForce {
   /** Undefined until something has been adopted. */

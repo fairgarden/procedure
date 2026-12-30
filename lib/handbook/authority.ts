@@ -1,5 +1,6 @@
 import { budgetPolicy, budgetsOf, SPENDING_FROM_THE_BUDGET, yearOf } from './budget.ts'
 import { routinesOf, routinesPolicy, routineTermsOf, WHEN_ROUTINES_ARE_DONE } from './routines.ts'
+import { BY_THE_NUMBERS, byTheNumbers } from './by-the-numbers.ts'
 import { boardName, executiveName, hasBoard, hasExecutive, leadOf } from './bodies.ts'
 import { calling, MEMBERS, votersOf } from './calling.ts'
 import { capitalize, lowerFirst } from './english.ts'
@@ -304,6 +305,9 @@ export const policiesOf = (handbook: Handbook): Record<Id, Policy> => {
   // Whether something can be spent from the budget, by what is left of its line.
   const budget = budgetPolicy(handbook)
   if (budget && !Object.hasOwn(policies, SPENDING_FROM_THE_BUDGET)) policies[SPENDING_FROM_THE_BUDGET] = budget
+  // What it takes to change the bylaws, where only their numbers say it.
+  const amending = byTheNumbers(handbook)
+  if (amending && !Object.hasOwn(policies, BY_THE_NUMBERS)) policies[BY_THE_NUMBERS] = amending
   const steps = stepsOf(handbook)
   if (steps.length > 0 && !Object.hasOwn(policies, WHO_DOES_EACH_STEP)) {
     policies[WHO_DOES_EACH_STEP] = routing(
@@ -338,4 +342,4 @@ export const responsibilitiesOf = (handbook: Handbook) => {
 
 /** Those the app puts together, which nobody wrote. */
 export const isWorkedOut = (handbook: Pick<Handbook, 'policies'>, id: Id): boolean =>
-  (id === WHO_DOES_WHAT || id === WHO_DOES_EACH_STEP || id === WHEN_ROUTINES_ARE_DONE || id === SPENDING_FROM_THE_BUDGET) && !Object.hasOwn(handbook.policies, id)
+  (id === WHO_DOES_WHAT || id === WHO_DOES_EACH_STEP || id === WHEN_ROUTINES_ARE_DONE || id === SPENDING_FROM_THE_BUDGET || id === BY_THE_NUMBERS) && !Object.hasOwn(handbook.policies, id)

@@ -1,12 +1,12 @@
 import { capitalize, MONTH_NAMES, options, phrase } from '../basics/write.ts'
 import type { Answers } from '../basics.ts'
 import { authorityIn } from '../authority.ts'
-import { awayIn, budgetIsTheMembers, electionInBylaws, electionMonth, lookingAfter, meetsOf } from '../between-meetings.ts'
+import { awayIn, budgetIsTheMembers, electionInBylaws, lookingAfter, meetsOf } from '../between-meetings.ts'
 import { bodyExists, boardName, hasExecutive } from '../bodies.ts'
 import { fiscalYearOf } from '../budget.ts'
 import { APART, isApart, meetingBefore, monthsApart, settledIn, WAYS_OUT, type Apart, type Coming, type Taken, type WayBack, type WayOut } from '../coming-up.ts'
 import { committeeNamed } from '../committee-names.ts'
-import { collectedSince, paidYearlyIn } from '../dues-ways.ts'
+import { collectedSince } from '../dues-ways.ts'
 import { listInEnglish } from '../english.ts'
 import { monthsMetBy } from '../meeting-days.ts'
 import { idFrom, MONTHS, type AgendaLine, type Handbook, type Id, type MeetingBody, type Month, type Said, type Schedule } from '../model.ts'
@@ -14,6 +14,7 @@ import { saidFor, type Column, type Lacking, type Option, type Question } from '
 import { monthsFrom } from '../regular-days.ts'
 import { reportDatesAbove } from '../report-dates.ts'
 import type { Known, Starter } from '../starters.ts'
+import { IN_THE_YEAR as SUBJECT_OF, monthSaidFor, standardFor } from '../subjects.ts'
 import { asked } from './asked.ts'
 import { routine } from './terms.ts'
 
@@ -166,9 +167,9 @@ const between = (id: Id, taken: Id[]): Id => {
  * members has a line of its own for them, `for` the members, or the months are
  * the ones it was moved to.
  */
-export const comingUp = (known: Known, { id, title, often, schedule, row, who, motion, taken, ...limits }: { id: Id; title: string; often: string; /** Of one that has no month in particular. */ schedule: Schedule; row: Row; /** Who brings it. */ who?: string; motion?: string; /** The names there are already, of the lines beside it too. */ taken: Id[] } & Pick<Coming, 'ways' | 'set' | 'theirs'>): ComingUp => {
+export const comingUp = (known: Known, { id, title, often, schedule, row, who, about, motion, taken, ...limits }: { id: Id; title: string; often: string; /** Of one that has no month in particular. */ schedule: Schedule; row: Row; /** Who brings it. */ who?: string; /** What it is about, by a standard's name. */ about?: string; motion?: string; /** The names there are already, of the lines beside it too. */ taken: Id[] } & Pick<Coming, 'ways' | 'set' | 'theirs'>): ComingUp => {
   const { month, committee } = row
-  const [line] = broughtBy(known, id, title, row, who).map((brought): AgendaLine => ({ ...brought, ...(motion ? { motion } : {}) }))
+  const [line] = broughtBy(known, id, title, row, who).map((brought): AgendaLine => ({ ...brought, ...(about ? { about } : {}), ...(motion ? { motion } : {}) }))
   const as = (its: Schedule, ...agenda: AgendaLine[]): ComingUp => ({ id, title, schedule: its, agenda, words: inWords(known, agenda, committee) })
   const documents = whole(known)
   const isHeld = documents !== undefined && line !== undefined && line.as !== 'task'
@@ -192,11 +193,11 @@ export const comingUp = (known: Known, { id, title, often, schedule, row, who, m
  * another one: whatever has changed since it was written, as the months in
  * which somebody meets, is said of it, and changes nothing by itself.
  */
-export const asItIs = (known: Known, policy: Id, { id, title, committee, taken }: { id: Id; title: string; /** As somebody typed it. */ committee?: string; taken: Id[] }): ComingUp | undefined => {
+export const asItIs = (known: Known, policy: Id, { id, title, committee, about, taken }: { id: Id; title: string; /** As somebody typed it. */ committee?: string; about?: string; taken: Id[] }): ComingUp | undefined => {
   const written = Object.hasOwn(known.policies, policy) ? known.policies[policy].terms?.find((term) => term.id === id) : undefined
   if (written?.type !== 'schedule') return undefined
   // Its own words for it, which the name of a body in them is put into again: see `buildStarter`.
-  const agenda = (written.agenda ?? []).map((line): AgendaLine => ({ ...line, title }))
+  const agenda = (written.agenda ?? []).map((line): AgendaLine => ({ ...line, title, ...(about ? { about } : {}) }))
   taken.push(...agenda.map((line) => line.id))
   return { id, title, schedule: written.value, agenda, words: inWords(known, agenda, committee) }
 }
@@ -254,11 +255,6 @@ const SAID_AS = 'example-what-the-year-brings'
 /** The policy it writes. */
 const YEAR = 'the-year'
 
-const isMonth = (said: unknown): said is Month => MONTHS.includes(said as Month)
-
-/** Whether a budget for the coming year is nearer to the start that has been than to the one to come. In the very month, it is in time where the year starts later in that than on its first day. */
-export const isAfterItsStart = (month: Month, { month: starts, day }: { month: Month; day: number }): boolean => (MONTHS.indexOf(month) - MONTHS.indexOf(starts) + 12) % 12 < 6 && !(month === starts && day > 1)
-
 /** The nearest month before another in which they meet. */
 const metBefore = (month: Month, met: readonly Month[]): Month => meetingBefore(met, month) ?? month
 
@@ -273,24 +269,17 @@ const metFrom = (month: Month, met: readonly Month[]): Month => {
  * the budget at the last meeting before its fiscal year starts, the
  * nominations at the one before the election, and the money after each quarter
  * of the year, or when a sponsor wants a report on it. Only until the group
- * has answered: from then on, it is theirs, but for the month that the bylaws
- * elect in, and a budget that would come after its year has begun.
+ * has answered: from then on each is theirs, and stays in the month that they
+ * gave it, whatever else is changed. Where that does not go with what the
+ * documents say, it is found, and said there (`consistent.ts`).
  */
 const yearSaid = (handbook: Handbook): Said => {
+  if (saidFor(handbook, SAID_AS)) return {}
   const met = monthsMetBy(handbook, 'membership') ?? MONTHS
-  const said = saidFor(handbook, SAID_AS)
-  if (said) {
-    const [set, year] = [electionInBylaws(handbook), fiscalYearOf(handbook)]
-    const isElsewhere = (id: UsualId, month: Month | undefined) => month !== undefined && said[id] !== month && said[id] !== NOT_THERE && said[id] !== undefined
-    return {
-      ...(isElsewhere('election', set) ? { election: set!, ...(said.nominations !== set && isElsewhere('nominations', metBefore(set!, met)) ? { nominations: metBefore(set!, met) } : {}) } : {}),
-      ...(year && isMonth(said.budget) && isAfterItsStart(said.budget, year) ? { budget: metBefore(year.month, met) } : {}),
-    }
-  }
   const theirs = monthsMetBy(handbook, lookingAfter(handbook)) ?? met
   const starts = fiscalYearOf(handbook)?.month ?? 'january'
-  const election = electionMonth(handbook) ?? metBefore(starts, met)
-  const dues = paidYearlyIn(handbook) ?? collectedSince(handbook)?.toLowerCase()
+  const election = monthSaidFor(handbook, 'election') ?? metBefore(starts, met)
+  const dues = monthSaidFor(handbook, 'dues') ?? collectedSince(handbook)?.toLowerCase()
   // The first month of the year, or one of the two after it, whichever has most of the four at a meeting.
   const quarters = monthsFrom(starts, MONTHS[(MONTHS.indexOf(starts) + 2) % MONTHS.length]).map((first) => ({ first, held: monthsApart('quarter', first).filter((month) => met.includes(month)).length }))
   // But where a sponsor wants reports, from the first month of the year that has all of those: one without a meeting is for whoever acts between them.
@@ -300,7 +289,7 @@ const yearSaid = (handbook: Handbook): Said => {
   return {
     budget: metBefore(starts, met),
     money,
-    nominations: metBefore(election, met),
+    nominations: monthSaidFor(handbook, 'nominations') ?? metBefore(election, met),
     election,
     reports: election,
     // A board that decides alone has nobody who pays any.
@@ -313,7 +302,8 @@ const usualIn = (answers: Answers, known: Known, taken: Id[]): ComingUp[] =>
   (Object.keys(USUAL) as UsualId[]).flatMap((id): ComingUp[] => {
     const month = answers.choice(id)
     const { what, often, as, ways } = USUAL[id]
-    const is = answers.isUntouched?.(id) && answers.isUntouched(thenOf(id)) ? asItIs(known, YEAR, { id, title: what, taken }) : undefined
+    const about = Object.hasOwn(SUBJECT_OF, id) ? standardFor(SUBJECT_OF[id]) : undefined
+    const is = answers.isUntouched?.(id) && answers.isUntouched(thenOf(id)) ? asItIs(known, YEAR, { id, title: what, taken, ...(about ? { about } : {}) }) : undefined
     if (is) return [is]
     if (month === NOT_THERE) return []
     const { bylaws, pnp, policies } = known
@@ -326,6 +316,7 @@ const usualIn = (answers: Answers, known: Known, taken: Id[]): ComingUp[] =>
         schedule: { every: 1, unit: 'year' },
         row: { before: id === 'insurance' ? lookingAfter(known) : 'membership', done: as, month, then: answers.choice(thenOf(id)) },
         who: BROUGHT_BY_THE_TREASURER.includes(id) ? 'the treasurer' : undefined,
+        about,
         motion: MOTIONS[id],
         taken,
         ways,

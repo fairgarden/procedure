@@ -237,9 +237,9 @@ describe('what a meeting decided', () => {
       apiVersion: 'procedure.fairgarden.org/v1alpha1',
       kind: 'Setting',
       metadata: { name: 'who-may-vote/wait' },
-      status: { policy: 'who-may-vote', title: 'Who may vote', label: 'How long is someone a member before they may vote?', type: 'number', value: 0, least: 0, most: 24, whole: true, unit: 'months', bylaws: true, wordForWord: true, within: false, url: `${SITE}/policies/who-may-vote` },
+      status: { policy: 'who-may-vote', title: 'Who may vote', label: 'How long is someone a member before they may vote?', type: 'number', value: 0, least: 0, most: 24, whole: true, unit: 'months', bylaws: true, heldTo: ['bylaws'], wordForWord: true, within: false, url: `${SITE}/policies/who-may-vote` },
     })
-    expect(found('tool-hours/days').status).toMatchObject({ value: 7, unit: 'days', bylaws: false, wordForWord: false })
+    expect(found('tool-hours/days').status).toMatchObject({ value: 7, unit: 'days', bylaws: false, heldTo: ['decision'], wordForWord: false })
   })
 
   it('is asked about before the meeting, and nothing of that is kept', async () => {

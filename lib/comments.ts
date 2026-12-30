@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { and, eq, isNull } from 'drizzle-orm'
 import { db } from './db.ts'
 import { adoptionOfDraft, DraftError, findDraft, finishedAs, isFinished, lockedDraft, onWhatIsInForce } from './drafts.ts'
-import { versionOf } from './documents.ts'
-import { emptyHandbook, type Handbook } from './handbook/model.ts'
+import { blankUnder, versionOf } from './documents.ts'
+import type { Handbook } from './handbook/model.ts'
 import { foundAgain, keptOf, namesOfLines, partsBetween, placeOf, readChosen, readReach, type Lines, type Part, type Place } from './lines.ts'
 import { standingOf, worksOn, type Standing } from './people.ts'
 import { reachesOf } from './reaches.ts'
@@ -50,7 +50,7 @@ const comparedIn = async (draft: Draft): Promise<{ before: Handbook; after: Hand
     const after = adoption && (await versionOf(tenant, adoption.number))
     if (!after) return undefined
     const before = adoption.number > 1 ? await versionOf(tenant, adoption.number - 1) : undefined
-    return { before: before?.handbook ?? emptyHandbook(), after: after.handbook }
+    return { before: before?.handbook ?? blankUnder(after.handbook), after: after.handbook }
   }
   // Of one that was given up, whatever had been typed as well: nobody will save it now. What has been adopted since is on both sides, and is not what it changes.
   const { current, merged } = await onWhatIsInForce(state === 'closed' ? { ...draft, state: 'open' } : draft)

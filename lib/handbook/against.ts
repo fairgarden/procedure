@@ -1,6 +1,7 @@
 import { authorityIn } from './authority.ts'
 import { budgetsOf } from './budget.ts'
 import { decidingName, type Deciding } from './bodies.ts'
+import { daysBetween } from './dates.ts'
 import { holds, unmetOf, type Known } from './deciding.ts'
 import { moneyInEnglish } from './english.ts'
 import type { Authority, ChoiceAnswer, ChoicePolicy, Handbook, Id } from './model.ts'
@@ -84,13 +85,11 @@ const spending = (handbook: Handbook, { body, budget }: DecidedOn): Against[] =>
   return [{ policy: policy.id, title: policy.title, says: `It costs ${moneyInEnglish(budget, handbook.organization.currency)}, which is approved by ${who}, and it was decided by ${decidingName(handbook, body)}.` }]
 }
 
-const daysBetween = (from: string, to: string): number => Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000))
-
 const holding = (handbook: Handbook, { body, heldOn, event, day }: DecidedOn): Against[] => {
   const found = standardsIn(handbook).get(EVENTS)
   const policy = found && handbook.policies[found.id]
   if (!event || policy?.kind !== 'permission') return []
-  const { because } = unmetOf(handbook, policy, { ...(day === undefined ? {} : { 'days-until-event': daysBetween(heldOn, day) }), ...(body === 'membership' ? { 'discussed-at-meeting': true } : {}) })
+  const { because } = unmetOf(handbook, policy, { ...(day === undefined ? {} : { 'days-until-event': Math.max(0, daysBetween(heldOn, day)) }), ...(body === 'membership' ? { 'discussed-at-meeting': true } : {}) })
   return because.length > 0 ? [{ policy: policy.id, title: policy.title, says: because.join(' ') }] : []
 }
 

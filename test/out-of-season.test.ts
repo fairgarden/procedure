@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { addCommittee } from '../lib/forms/outline.ts'
 import { meetsIn } from '../lib/handbook/between-meetings.ts'
 import { boardName } from '../lib/handbook/bodies.ts'
-import { findingsIn } from '../lib/handbook/consistent.ts'
 import { formFor, questionsIn } from '../lib/handbook/checklist.ts'
 import { byName, settledIn, unheldIn, type Coming, type Meets, type WayOut } from '../lib/handbook/coming-up.ts'
 import { canonical, filesOf } from '../lib/handbook/files.ts'
@@ -18,6 +17,7 @@ import { problemsIn } from '../lib/handbook/structure.ts'
 import { businessOf, yearByMonth } from '../lib/handbook/the-year.ts'
 import { adoptable, answering, type Given } from './helpers/answering.ts'
 import { asker } from './helpers/asking.ts'
+import { findingsIn } from './helpers/comparing.ts'
 
 /** What becomes of something in a month without a meeting for it: see `coming-up.ts`, `between-meetings.ts` and the starter of the year. */
 
@@ -68,7 +68,7 @@ describe('a month without a meeting', () => {
   })
 
   it('stays the bylaws’ to say, where they set it', () => {
-    expect(unheldIn(coming('january', { done: 'election', set: 'january' }))).toEqual({ says: 'Your bylaws say January, and the members don’t meet then.', months: ['january'], ways: [] })
+    expect(unheldIn(coming('january', { done: 'election', set: 'january' }))).toEqual({ says: 'The members don’t meet in January. Meet then as well, or change what your bylaws say.', months: ['january'], ways: [] })
     expect(settledIn(coming('january', { done: 'election', set: 'january' }), 'later')).toEqual({ months: ['january'] })
     // Another than theirs is to be moved like any.
     expect(unheldIn(coming('december', { done: 'election', set: 'january' }))?.ways).toHaveLength(2)
@@ -187,7 +187,7 @@ describe('the year of a group that doesn’t meet in the winter', () => {
   it('doesn’t move an election that the bylaws have in a month without a meeting, and says so', async () => {
     const handbook = group({ month: 'january' })
     expect(asks(handbook).find(({ id }) => id === 'election')?.value).toBe('january')
-    expect(said(handbook, 'election', 'january')).toEqual({ says: 'Your bylaws say January, and the members don’t meet then.', months: ['january'], ways: [] })
+    expect(said(handbook, 'election', 'january')).toEqual({ says: 'The members don’t meet in January. Meet then as well, or change what your bylaws say.', months: ['january'], ways: [] })
     answer(handbook, { ...NONE, election: 'january', nominations: 'january' })
     expect(lines(handbook)).toEqual([['election', 'membership', 'january'], ['nominations', 'membership', 'october']])
     expect(await findingsIn(handbook)).toEqual([expect.objectContaining({ id: 'nobody-meets', title: 'The election of the officers', months: ['january'] })])

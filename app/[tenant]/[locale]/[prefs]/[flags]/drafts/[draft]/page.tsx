@@ -17,9 +17,10 @@ import { settingsOf } from '@fairgarden/procedure/lib/draft-settings'
 import { committeeRef, groupName, knownIn } from '@fairgarden/procedure/lib/groups'
 import { votersOf } from '@fairgarden/procedure/lib/handbook/calling'
 import { capitalize, listInEnglish } from '@fairgarden/procedure/lib/handbook/english'
-import { canChangeAtMeeting } from '@fairgarden/procedure/lib/handbook/amending'
+import { canChangeAtMeeting, changesInWords } from '@fairgarden/procedure/lib/handbook/amending'
 import { BOARD_APPROVES, lookedAfter, type Need } from '@fairgarden/procedure/lib/handbook/approval'
 import { countFound, foundInDraft, leftIn, listedIn, stageOfDraft, stagesIn } from '@fairgarden/procedure/lib/checklist-page'
+import { compareOn } from '@fairgarden/procedure/lib/comparing'
 import { changesBeside } from '@fairgarden/procedure/lib/draft-contents'
 import { canonical, type ChangeKind } from '@fairgarden/procedure/lib/handbook/files'
 import { candidatesIn, oursIn } from '@fairgarden/procedure/lib/handbook/checklist'
@@ -97,9 +98,26 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /** The rules a vote goes by, under how it went: what the line about it over the page has no room for. */
 function VoteRules({ needs, inForce: { policies } }: { needs: readonly Need[]; /** What it is held to. */ inForce: Handbook }) {
-  const members = needs.find((need) => need.kind === 'members')
+  const [members, bylaws] = [needs.find((need) => need.kind === 'members'), needs.find((need) => need.kind === 'vote')]
   return (
     <>
+      {bylaws ? (
+        <Note>
+          {bylaws.first ? <LocaleDraft.VoteHeldToFirst /> : <LocaleDraft.VoteHeldTo says={changesInWords(bylaws.rule)} />}
+          {bylaws.by ? (
+            <>
+              {' '}
+              <LocaleDraft.VoteHeldToWords /> <Link href={`/policies/${bylaws.by.id}`}>{bylaws.by.title}</Link>.
+            </>
+          ) : null}
+          {bylaws.unsaid.length > 0 ? (
+            <>
+              {' '}
+              <LocaleDraft.VoteStillToTell />
+            </>
+          ) : null}
+        </Note>
+      ) : null}
       {members && members.rules.length > 0 ? (
         <Note>
           <LocaleDraft.NeedMembersBy />{' '}
@@ -330,7 +348,7 @@ export default async function DraftPage({ params, searchParams }: Props) {
   // What it was written from that has been improved since, for whoever is writing it.
   const improved = editable && draft.state === 'open' ? countOf(updatesIn(handbook, kept)) : 0
   // Where its documents disagree with themselves, and what of that it has settled of what is in force.
-  const disagreeing = editable && draft.state === 'open' ? inconsistenciesOf(handbook).length + countFound(await foundInDraft(handbook)) : 0
+  const disagreeing = editable && draft.state === 'open' ? inconsistenciesOf(handbook).length + countFound(await foundInDraft(site, handbook)) : 0
   const settledHere = editable && draft.state === 'open' ? settledSince(handbook, progress.current).length : 0
   const { checks, conflicts, needs, reviews, vote, changed, touched } = progress
   const told = isTold(vote)
@@ -444,10 +462,11 @@ export default async function DraftPage({ params, searchParams }: Props) {
 
   // What the checks found, where it is in the way: it is said right under that it is. Otherwise it is with the versions they were run on.
   const failing = facts?.checks === 'failed' && conflicts.length === 0 && !(draft.state === 'open' && draft.working !== null)
+  const unlike = checks && !finished ? (await compareOn(site, progress.merged)).findings : []
   const checked = (
     <div id="checks">
       {checks ? (
-        <Checks report={checks.report} handbook={progress.merged} draft={editable ? draft.id : undefined} />
+        <Checks report={checks.report} findings={unlike} handbook={progress.merged} draft={editable ? draft.id : undefined} />
       ) : (
         <Note>{saved ? <LocaleDraft.ChecksStale /> : <LocaleDraft.ChecksNone />}</Note>
       )}
@@ -490,7 +509,7 @@ export default async function DraftPage({ params, searchParams }: Props) {
   const isTheirs = touched.bylaws || touched.members !== undefined
   const records = isAsking && draft.head !== null && standing.officer && (isTheirs || vote !== undefined || needs.some((need) => need.kind === 'approvals' && need.from !== BOARD_APPROVES && !need.met))
   // One that was held is said for as long as the draft is, whatever became of it.
-  const voting = vote !== undefined || (takenBack !== undefined && !finished) || (isAsking && (records || needs.some((need) => need.kind === 'members' && need.rules.length > 0)))
+  const voting = vote !== undefined || (takenBack !== undefined && !finished) || (isAsking && (records || needs.some((need) => need.kind === 'vote' || (need.kind === 'members' && need.rules.length > 0))))
   // What was told, and what somebody wrote down of the same day, while nobody has said which of the two counts.
   const byHand = isAsking ? besideTold(vote) : undefined
   const asked = askedAbout(draft.takenBack, vote)

@@ -18,6 +18,8 @@ const questions = (page: Page, at: string) => questionsOf(page, draft, at)
 
 const OTHERS = 'What else comes round every year?'
 const FOUND = 'Found by comparing your policies'
+const COMPARED = 'What the checks compared'
+const NOTHING = 'They found nothing in that which doesn’t go together.'
 const ELECTION = 'Your bylaws hold the election in May. “The year” has it in October. Your bylaws come first: move it to May in “The year”, or change what they say.'
 const JANUARY = 'The members meet in January now. It still goes to the executive committee then. Give it to the members, or leave it as it is.'
 const NOW = 'The members meet in January now. Who has it then?'
@@ -41,7 +43,7 @@ test('the month that the bylaws have is picked for the election, and another one
   const main = ana.getByRole('main')
   await expect(ana.getByRole('combobox', { name: 'When are the officers elected?' })).toHaveText(/May/)
   await expect(main).toContainText('Your bylaws hold it in May.')
-  const other = ana.getByText('Your bylaws say May, and they come first.')
+  const other = ana.getByText('Your bylaws come first: pick the month that they have, or change what they say.')
   await expect(other).toHaveCount(0)
   await pick(ana, ana, 'When are the officers elected?', 'October')
   await expect(other).toBeVisible()
@@ -54,10 +56,20 @@ test('the month that the bylaws have is picked for the election, and another one
   await expect(main).toContainText(ELECTION)
   await ana.goto(`/drafts/${draft}/policies/the-year`)
   await expect(monthOf(ana, 'October')).toContainText('Your bylaws hold the election in May.')
+  await expect(monthOf(ana, 'October').getByRole('link', { name: 'Change Your Answers' })).toBeVisible()
+  // Over the year, that there is something, with the way to the month it is in.
+  await expect(main).toContainText('One thing here doesn’t go with the rest of your documents. Look at October.')
+  await main.getByRole('link', { name: 'October', exact: true }).click()
+  await expect(ana).toHaveURL(/#the-year-october$/)
+  await expect(monthOf(ana, 'October')).toBeInViewport()
   await ana.goto(`/drafts/${draft}`)
   await ana.getByRole('link', { name: 'One inconsistency to resolve' }).click()
   await expect(ana.getByRole('heading', { name: FOUND })).toBeVisible()
   await expect(main).toContainText(ELECTION)
+  // What was compared is said, so that nobody takes the rest for looked at.
+  await expect(ana.getByRole('heading', { name: COMPARED })).toBeVisible()
+  await expect(main).toContainText(/The checks compared the month of the election, /)
+  await expect(main).not.toContainText('They found nothing')
 })
 
 test('what a group can’t settle now is noted, and is not found again until that is taken off', async ({ browser }) => {
@@ -69,6 +81,8 @@ test('what a group can’t settle now is noted, and is not found again until tha
   await expect(ana.getByRole('heading', { name: 'The election of the officers' })).toBeVisible()
   await expect(ana.getByText('In which month is the election?')).toBeVisible()
   await expect(main).toContainText(ELECTION)
+  // Nobody is told that nothing was found, with one that was still on the page.
+  await expect(main).toContainText('They found nothing in that which doesn’t go together, beside the one that you have noted.')
   await ana.goto(`/drafts/${draft}/policies/the-year`)
   await expect(monthOf(ana, 'October')).toContainText('An election, held by the members.')
   await expect(main).not.toContainText('Your bylaws hold the election in May.')
@@ -83,6 +97,7 @@ test('what a group can’t settle now is noted, and is not found again until tha
   await expect(main).not.toContainText('Your bylaws hold the election in May.')
   await ana.goto(`/drafts/${draft}/inconsistencies`)
   await expect(ana.getByText('Nothing to resolve.')).toBeVisible()
+  await expect(main).toContainText(NOTHING)
 })
 
 test('once the members meet all year, whoever had something for them is asked about, and can keep it', async ({ browser }) => {

@@ -286,7 +286,8 @@ describe('telling the services what is in force', () => {
       await adopt('Hours', (handbook) => void (handbook.organization.name = 'Oak Street'))
       await on.deliveries.deliver(site)
       expect(told.size).toBe(200)
-      expect([...told.keys()].slice(0, 140).filter((host) => silent.includes(host.split('.')[0]))).toEqual([])
+      // Each is asked as it gets its turn, up to 50 at once, so one can overtake as many as that.
+      expect([...told.keys()].slice(0, 140 - 49).filter((host) => silent.includes(host.split('.')[0]))).toEqual([])
     } finally {
       vi.stubGlobal('fetch', known)
     }

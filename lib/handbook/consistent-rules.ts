@@ -7,8 +7,8 @@ import { readBundle } from '@fairgarden/policy'
 import { opaPath } from './opa.ts'
 
 /**
- * `rules/consistent.rego`, compiled, with those of procedure's own policies
- * that it goes by. It is asked of documents as data (see `consistent.ts`), so
+ * `rules/consistent.rego`, compiled, with the two beside it, and those of
+ * procedure's own policies that they go by. It is asked of documents as data (see `consistent.ts`), so
  * it is compiled once, whoever's they are.
  *
  * It is here and not in `policies`, which every distribution builds its bundle
@@ -20,16 +20,18 @@ import { opaPath } from './opa.ts'
  */
 
 const POLICIES = path.resolve(import.meta.dirname, '../../policies')
-/** What it goes by, of procedure's policies. */
+/** The rules themselves, of `rules`: `consistent` is the one that is asked. */
+export const RULES = ['consistent', 'compared', 'yearly'] as const
+/** What they go by, of procedure's policies. */
 export const GOES_BY = ['documents', 'nearest', 'organizations', 'roles', 'who-meets'] as const
 /** Where each is, by the name it is compiled under. */
 const FILES: Readonly<Record<string, string>> = {
-  'consistent.rego': path.join(import.meta.dirname, 'rules/consistent.rego'),
+  ...Object.fromEntries(RULES.map((rule) => [`${rule}.rego`, path.join(import.meta.dirname, `rules/${rule}.rego`)])),
   ...Object.fromEntries(GOES_BY.map((rule) => [`${rule}.rego`, path.join(POLICIES, `${rule}.rego`)])),
 }
 
 /** What it is asked. */
-export const ENTRYPOINT = 'org/fairgarden/authorities/consistent/findings'
+export const ENTRYPOINT = 'org/fairgarden/authorities/consistent/comparison'
 
 const compile = async (): Promise<Uint8Array> => {
   const opa = await opaPath()

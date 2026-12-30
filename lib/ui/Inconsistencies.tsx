@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
-import { Link as TextLink } from '@fairgarden/design/actions/link'
+import { Alert } from '@fairgarden/design/feedback/alert'
 import type from '@fairgarden/design/utils/type.module.css'
 import { Locale } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { countFound, whereAnswered, type FoundByComparing, type ListedInconsistency } from '@fairgarden/procedure/lib/checklist-page'
+import { comparedInEnglish, nothingInEnglish, uncomparedInEnglish } from '@fairgarden/procedure/lib/handbook/compared'
 import { keyOf, wordsOf, type Finding } from '@fairgarden/procedure/lib/handbook/consistent'
 import type { Disagreement } from '@fairgarden/procedure/lib/handbook/overlaps'
 import { policiesNamed } from '@fairgarden/procedure/lib/handbook/inconsistencies'
@@ -10,8 +11,10 @@ import type { Handbook, Id, Inconsistency } from '@fairgarden/procedure/lib/hand
 import { Link } from '@fairgarden/procedure/lib/link'
 import { Citation } from './Citation'
 import { ClashItem, clashKey } from './Clashes'
+import { Folded } from './Folds'
 import { Item, Items } from './Items'
 import { Note, Section, Stack } from './Page'
+import styles from './editor.module.css'
 import { Prose } from './PolicyText'
 
 /** Where the documents disagree with themselves, in short: each with what is to be decided, and the draft deciding it, where one is. */
@@ -167,6 +170,61 @@ export function FoundSection({ found, handbook, draft }: { found: FoundByCompari
         <Locale.DisagreementsNote />
       </Note>
       <FoundList found={found} handbook={handbook} draft={draft} />
+    </Section>
+  )
+}
+
+/** More than these are folded: they are read once, by whoever looks after the documents. */
+const READ_AT_ONCE = 2
+
+/**
+ * What the policies were held against one another for, whether or not anything
+ * was found, and what could not be, each with why. Or that nothing could be:
+ * then nothing here says that they go together. That nothing was found is said
+ * only where the page lists nothing of it, with how many the group has noted.
+ */
+export function ComparedSection({ found, handbook }: { found: FoundByComparing; handbook: Handbook }) {
+  const { noted, compared, uncompared, failed } = found
+  if (failed) {
+    return (
+      <Alert status="warning" statusLabel={<Locale.StatusWarning />} title={<Locale.ComparedFailedTitle />}>
+        <Locale.ComparedFailed />
+      </Alert>
+    )
+  }
+  // With no year there is only that to say, and nothing for anybody to look at.
+  const none = uncompared.find(({ about }) => about === 'year')
+  const looked = comparedInEnglish(compared)
+  const each = (
+    <>
+      <Note>
+        <Locale.UncomparedNote />
+      </Note>
+      <ul className={styles.list}>
+        {uncompared.map((one) => (
+          <li key={[one.about, one.standard, one.of?.id, one.body].join(' ')}>{uncomparedInEnglish(handbook, one)}</li>
+        ))}
+      </ul>
+    </>
+  )
+  return (
+    <Section title={<Locale.ComparedTitle />}>
+      {looked ? (
+        <p>
+          {looked}
+          {countFound(found) === 0 ? ` ${nothingInEnglish(noted)}` : null}
+        </p>
+      ) : null}
+      {none ? <p>{uncomparedInEnglish(handbook, none)}</p> : uncompared.length === 0 ? null : uncompared.length > READ_AT_ONCE ? (
+        <Folded title={<Locale.UncomparedTitle count={uncompared.length} />}>{each}</Folded>
+      ) : (
+        <Stack tight>
+          <h3 className={type.typeSubhead}>
+            <Locale.UncomparedTitle count={uncompared.length} />
+          </h3>
+          {each}
+        </Stack>
+      )}
     </Section>
   )
 }

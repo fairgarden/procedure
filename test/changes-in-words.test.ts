@@ -177,7 +177,7 @@ const everything: Handbook = {
       standard: 'operations.fairgarden.org/policies/the-shed',
       text: 'It is swept {sweeping}, by {who}, {open}. {rules} {share} {fee} {lines} {year} {from} {agreed} {hours}',
       terms: [
-        { id: 'sweeping', type: 'schedule', label: 'Sweeping the shed', value: { every: 2, unit: 'week', months: ['may', 'june'] }, by: 'the tools committee', agenda: [{ id: 'who-sweeps', title: 'Who sweeps', as: 'motion', body: 'membership', from: 'position:keeper', motion: 'That we sweep' }, { id: 'the-roof', title: 'The roof', as: 'task', body: 'membership', to: 'committee:gate' }, { id: 'the-locks', title: 'The locks', as: 'report', body: 'executive', months: ['may'], for: 'membership' }] },
+        { id: 'sweeping', type: 'schedule', label: 'Sweeping the shed', value: { every: 2, unit: 'week', months: ['may', 'june'] }, by: 'the tools committee', agenda: [{ id: 'who-sweeps', title: 'Who sweeps', as: 'motion', about: 'finances.fairgarden.org/policies/budget', body: 'membership', from: 'position:keeper', motion: 'That we sweep' }, { id: 'the-roof', title: 'The roof', as: 'task', body: 'membership', to: 'committee:gate' }, { id: 'the-locks', title: 'The locks', as: 'report', body: 'executive', months: ['may'], for: 'membership' }] },
         { id: 'who', type: 'choice', label: 'Who sweeps', value: 'keeper', choices: [{ id: 'keeper', label: 'its keeper' }, { id: 'all', label: 'everybody' }] },
         { id: 'open', type: 'yes-no', label: 'Whether it is open', value: true, yes: 'and it stays open', no: 'and it is locked' },
         { id: 'rules', type: 'list', label: 'Its rules', value: [{ id: 'dry', label: 'Tools are put away dry' }, { id: 'back', label: 'and in their place' }] },
@@ -253,6 +253,7 @@ const everything: Handbook = {
       asks: [{ id: 'a-gate', title: 'A gate', place: 'pnp' }],
       meetings: [{ who: 'members', policy: 'when', often: 'monthly', week: 'first', day: 'monday', starts: '18:30', ends: '19:30', months: ['may', 'june'] }],
       reports: { months: ['may', 'november'], due: 'the last day of the month' },
+      fiscalYear: { month: 'may', day: 1 },
       folder: '../parents/trust/policies',
       links: { 'the license': 'membership/license' },
     },
@@ -276,7 +277,7 @@ const everything: Handbook = {
       },
     ],
   },
-  inconsistencies: [{ id: 'keys', title: 'Who has a key', question: 'Is it the keeper, or everybody?', says: 'One page says the keeper.', reading: 'The keeper.', policies: ['the-shed'] }],
+  inconsistencies: [{ id: 'keys', title: 'Who has a key', question: 'Is it the keeper, or everybody?', says: 'One page says the keeper.', reading: 'The keeper.', policies: ['the-shed'], finding: { id: 'election-month', in: 'the-shed', routine: 'sweeping', line: 'who-sweeps', of: 'trust', says: ['may'], months: ['january'], years: 1, every: 2, asked: '14' } }],
 }
 
 /** One part of a schema, whatever it is wrapped in. */
@@ -367,6 +368,18 @@ const NO_WORDS = [
   'origins.holds',
   'origins.holds[]',
   'origins.meetings[].policy',
+  // Which finding of the checks one was noted from, and what was so in it, so that it is not found again while it is: that they found it is in words, and so is what they found.
+  'inconsistencies.json[].finding.asked',
+  'inconsistencies.json[].finding.every',
+  'inconsistencies.json[].finding.in',
+  'inconsistencies.json[].finding.line',
+  'inconsistencies.json[].finding.months',
+  'inconsistencies.json[].finding.months[]',
+  'inconsistencies.json[].finding.of',
+  'inconsistencies.json[].finding.routine',
+  'inconsistencies.json[].finding.says',
+  'inconsistencies.json[].finding.says[]',
+  'inconsistencies.json[].finding.years',
   // Which decision it is, for the service it was told by; and what is told of one is in the lines under it.
   // What was signed, and that it was: who signed it, and when, is in words.
   'policies.agrees.digest',

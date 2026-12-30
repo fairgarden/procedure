@@ -11,7 +11,7 @@ import { BLANKS } from './blanks.ts'
 import { fiscalYearOf } from './budget.ts'
 import { unheldIn, WAYS_OUT, type Acting, type MeetsBy } from './coming-up.ts'
 import { committeesForm, describe, seatedIn } from './committees.ts'
-import { paidYearlyIn, yearsDues } from './dues-ways.ts'
+import { yearsDues } from './dues-ways.ts'
 import { lowerFirst, monthName } from './english.ts'
 import { canonical } from './files.ts'
 import { holderOf } from './inherit.ts'
@@ -22,7 +22,7 @@ import { programsForm, programsIn, suiting } from './programs.ts'
 import { keepingClear, regularMeetingsOf } from './meeting-days.ts'
 import { isFixed } from './repository.ts'
 import { idFrom, policiesHeld, policiesIn, type About, type Ask, type Chapter, type Committee, type Handbook, type Id, type Origin, type Policy, type Procedure, type Readers, type Said, type Section } from './model.ts'
-import { withArticle } from './calling.ts'
+import { possessive, withArticle } from './calling.ts'
 import { saidOfSenders, USUAL_SENDER, type Sender } from './library/delegates.ts'
 import { MEMBERSHIP_APPLICATION, WRITING_THE_APPLICATION } from './library/apps.ts'
 import { FOUNDING_AGREEMENT } from './library/founding.ts'
@@ -36,6 +36,7 @@ import { buildStarter, isAdded, readersWritten, saidAs, STARTERS, writtenByStart
 import { STANDARDS, standardsIn } from './standards.ts'
 import { actingFor, awayIn, budgetIsTheMembers, electionInBylaws, lookingAfter, meetsIn, meetsOf } from './between-meetings.ts'
 import type { Candidate } from './suggest.ts'
+import { monthSaidFor } from './subjects.ts'
 
 /**
  * What an organization ought to have written down, and what it has: the basics
@@ -203,13 +204,13 @@ const inItsMonth = (handbook: Handbook, meets: MeetsBy, question: Picked & Requi
   const theirs = meets[before === 'acting' ? lookingAfter(handbook) : before] ?? (away.length > 0 ? meetsOf(handbook, 'membership', true) : undefined)
   const set = is === 'election' ? electionInBylaws(handbook) : undefined
   const year = is === 'budget' ? fiscalYearOf(handbook) : undefined
-  const paid = is === 'dues' ? paidYearlyIn(handbook) : undefined
+  const paid = is === 'dues' ? monthSaidFor(handbook, 'dues') : undefined
   const { organization } = handbook
   const note = [
     // Whoever looks after it, by the same name as in what is written from it.
     is === 'insurance' && hasBoard(organization) && hasExecutive(organization) ? `The ${boardName(organization)} votes on it, before it runs out.` : question.note,
     set && `Your bylaws hold it in ${monthName(set)}.`,
-    year && `Yours begins in ${monthName(year.month)}.`,
+    year && (year.of ? `${capitalize(possessive(year.of.name))} fiscal year begins in ${monthName(year.month)}, and yours with it.` : `Yours begins in ${monthName(year.month)}.`),
     paid && `Yours are paid in ${monthName(paid)}.`,
   ]
   return {
