@@ -755,10 +755,14 @@ const progressIn = async (executor: Executor, draft: Draft, now = new Date()): P
 
   // Notice is of the words that would be adopted: a version saved since starts it again, unless it stays within them.
   // And where it counts from when they were told, there is none for as long as nobody has been.
-  const notice = draft.state === 'review' && head && draft.announcedCommit === head.id && countsFromTelling(current, touched) ? await waitingNotice(executor, draft) : undefined
+  const isTold = countsFromTelling(current, touched)
+  const notice = draft.state === 'review' && head && draft.announcedCommit === head.id && isTold ? await waitingNotice(executor, draft) : undefined
   const noticeFrom = draft.state !== 'review' || !head || notice ? null : draft.announcedCommit === head.id ? draft.announcedAt : draft.reviewAt
+  // Before the first bylaws only what they are about to adopt says where they are, and an evening meeting is on the day it was there.
+  // A notice that is counted in days was dated by what is in force, and stays so.
+  const { timeZone = isTold ? undefined : merged.organization.timeZone } = current.organization
   const asked = {
-    inForce: current,
+    inForce: timeZone === current.organization.timeZone ? current : { ...current, organization: { ...current.organization, timeZone } },
     touched,
     // Whoever started it, and whoever's words the last version is: neither is the other pair of eyes.
     authors: new Set([draft.author, ...(head && head.id !== draft.base ? [head.author] : [])]),

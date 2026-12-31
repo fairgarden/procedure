@@ -154,7 +154,7 @@ export const openApiFor = ({ url, issuer }: Pick<Site, 'url' | 'issuer'>) => {
     ...wordsAsked,
     heldTo,
     noticedOn: { type: 'string', format: 'date', description: 'The day everybody who votes got these words in front of them, on the organization’s own calendar. They knew of it where the vote is on a later day. Left out, where nobody has them yet.' },
-    voteFrom: { type: 'string', format: 'date', description: 'The first day that a vote on these words counts, on the same calendar, where the bylaws ask a notice of it, or a policy on changing them does: the later of the two. Before that, only as many votes as they let do without the notice.' },
+    voteFrom: { type: 'string', format: 'date', description: 'The first day that a vote on these words counts, on the same calendar, where the bylaws ask a notice of it, or a policy on changing them does: the later of the two. Before that, only as many votes as they let do without the notice. Where it is the same day as `noticedOn`, no notice is asked and there is nothing to wait for. Before the first bylaws nobody may have said yet what time zone the organization is in: both are by UTC then, and can be tomorrow there. A vote that evening counts all the same.' },
     unreached: { type: 'integer', description: 'How many members the email with their notice could not be sent to, as of the day in `noticedOn`: somebody has to tell them another way. Left out where no such email was sent.' },
     approvals: {
       type: 'array',

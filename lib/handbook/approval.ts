@@ -206,7 +206,7 @@ export interface Held {
   heldTo: Matter[]
   /** The day everybody who votes got these words in front of them, on the organization's own calendar. They knew of it where the vote is on a later day. */
   noticedOn?: string
-  /** The first day that a vote on them counts, where the bylaws ask a notice. */
+  /** The first day that a vote on them counts, where the bylaws ask a notice. Where it is the same day as `noticedOn`, they ask none. Before the first bylaws both can be tomorrow there, where nobody has said what time zone it is in: a vote that evening counts too. */
   voteFrom?: string
 }
 
@@ -356,8 +356,11 @@ export const whatItTakes = ({
     if (days > 0) {
       forBylaws.push({ kind: 'notice', days, from: noticeFrom, until, onItsWay, couldNot, letters, waived, met: waived || (until !== null && now >= until) })
     }
+    // Before the first bylaws nobody may have said where they are. In the evening it can have been the day before there, so it is the earliest day that it was anywhere: a vote on that one is not before they had the words.
+    const isDayUnsure = areFirst(inForce) && inForce.organization.timeZone === undefined
+    const countsFrom = noticeFrom && (isDayUnsure ? dayOf({ timeZone: 'Etc/GMT+12' }, noticeFrom) : daysAfter(day(noticeFrom), rule.noticeDays))
     // A vote that is still to come is none.
-    const afterNotice = Boolean(vote && vote.heldOn <= day(now) && (waived ? noticeFrom || onItsWay : noticedOn && vote.heldOn >= daysAfter(noticedOn, rule.noticeDays)))
+    const afterNotice = Boolean(vote && vote.heldOn <= day(now) && (waived ? noticeFrom || onItsWay : countsFrom && vote.heldOn >= countsFrom))
     const ahead = Boolean(vote && vote.heldOn > day(now))
     // Named before anybody votes as well: whoever holds the meeting has to know.
     const words = agreed ? undefined : besideTheNumbers(inForce)
