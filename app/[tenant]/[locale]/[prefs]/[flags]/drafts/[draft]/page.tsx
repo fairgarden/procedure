@@ -28,7 +28,7 @@ import { waitsFor } from '@fairgarden/procedure/lib/handbook/agreed'
 import { bindingsIn } from '@fairgarden/procedure/lib/handbook/bindings'
 import { canDecide } from '@fairgarden/procedure/lib/handbook/bodies'
 import { chaptersFor, NEW_CHAPTER } from '@fairgarden/procedure/lib/handbook/from-a-motion'
-import { aYearAgo, localTo } from '@fairgarden/procedure/lib/handbook/dates'
+import { aYearAgo, dayOf, localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import { readersBetween } from '@fairgarden/procedure/lib/handbook/readers'
 import { goesToRepository, isFixed } from '@fairgarden/procedure/lib/handbook/repository'
@@ -48,7 +48,7 @@ import { besideTold, votesIn } from '@fairgarden/procedure/lib/votes'
 import { Referred } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Referred'
 import { Checks } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Checks'
 import { ReadByShort } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/ReadBy'
-import { AgreedForm, CatchUp, CountsForm, NewProcedure, ReviewForm, SaveVersion, VoteForm } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/DraftForms'
+import { AgreedForm, CatchUp, CountsForm, NewProcedure, ReviewForm, SaveVersion, ToldForm, VoteForm } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/DraftForms'
 import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
 import { OnMinutes } from '@fairgarden/procedure/lib/ui/OnMinutes'
 import { Problems, subjectOf } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Problems'
@@ -505,7 +505,11 @@ export default async function DraftPage({ params, searchParams }: Props) {
   const isAsking = draft.state === 'review' && !nothing
   const rescoped = isAsking && draft.head !== null && touched.bylaws && draft.priorAt !== null && draft.announcedCommit === draft.head
   // The email to everybody can't be sent, or has not gone out in all this time, and their notice waits for it.
-  const untold = progress.notice !== undefined && isStuck(progress.notice) && !needs.some((need) => need.kind === 'notice' && need.met)
+  const notice = needs.some((need) => need.kind === 'notice' && need.met) ? undefined : progress.notice
+  const untold = notice !== undefined && isStuck(notice)
+  // Some of them have theirs on paper, and it waits until somebody has mailed those: from the first that is known.
+  const letters = notice?.failed ? 0 : (notice?.letters ?? 0)
+  const savedOn = dayOf(organization, history.find(({ id }) => id === draft.head)?.createdAt ?? new Date())
   // It has, but not to these, who are to have it in another way.
   const unreached = isAsking && draft.announcedCommit === draft.head ? (draft.unreached ?? 0) : 0
   // Whoever can say that it goes no further than what everybody was told, and has not.
@@ -812,7 +816,7 @@ export default async function DraftPage({ params, searchParams }: Props) {
     // Taken in only once what is there has been saved, which is where this leads.
     ...(behind && step === 'start' && draft.working !== null ? [<Leads key="behind" to="versions"><LocaleDraft.AlsoBehind /></Leads>] : []),
     ...(waiting.length > 0 ? [<Leads key="comments" to={`comment-${waiting[0].on.id}`}><LocaleDraft.CommentsWaiting count={waiting.length} /></Leads>] : []),
-    ...(untold || unreached > 0 ? [<Leads key="told" to="told"><LocaleDraft.Told /></Leads>] : []),
+    ...(untold || letters > 0 || unreached > 0 ? [<Leads key="told" to="told"><LocaleDraft.Told /></Leads>] : []),
     ...(rescoped && within && !draft.scopeBy ? [<Leads key="scope" to="scope"><LocaleDraft.Scope /></Leads>] : []),
   ]
 
@@ -1254,16 +1258,12 @@ export default async function DraftPage({ params, searchParams }: Props) {
         </Section>
       ) : null}
 
-      {untold && draft.head ? (
+      {(untold || letters > 0) && draft.head ? (
         <Section id="told" title={<LocaleDraft.Told />}>
           <p>
-            {progress.notice?.failed ? <LocaleDraft.ToldFailed /> : <LocaleDraft.ToldNote />} {standing.officer ? null : <LocaleDraft.ToldOfficer />}
+            {notice?.failed ? <LocaleDraft.ToldFailed /> : letters > 0 ? <LocaleDraft.ToldLetters count={letters} /> : <LocaleDraft.ToldNote />} {!untold ? null : standing.officer ? notice?.failed ? null : <LocaleDraft.ToldOr /> : <LocaleDraft.ToldOfficer />}
           </p>
-          {standing.officer ? (
-            <OneButton apart intent="told" fields={{ seen: draft.head }} icon="check">
-              <LocaleDraft.ToldOtherwise />
-            </OneButton>
-          ) : null}
+          {untold && standing.officer ? <ToldForm seen={draft.head} since={savedOn} today={dayOf(organization, new Date())} /> : null}
         </Section>
       ) : draft.state === 'review' && draft.toldBy && draft.announcedAt && draft.announcedCommit === draft.head ? (
         <Section id="told" title={<LocaleDraft.Told />}>

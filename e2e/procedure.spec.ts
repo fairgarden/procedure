@@ -3628,13 +3628,21 @@ test('notice of a vote starts once everyone has been sent it, or an officer says
     await expect(waits(ana)).toBeVisible()
     await expect(told(ana)).toHaveCount(0)
 
-    // Two hours on, somebody asks: an officer can answer, and nobody else.
-    await database.query("update procedure_notices set tried_at = tried_at - interval '2 hours', next_at = next_at + interval '1 hour'")
+    // Somebody has theirs on paper, and that is still to be mailed: everybody is told what it waits for.
+    await database.query("update procedure_notices set letters = 1, next_at = now() + interval '1 day'")
+    await ana.goto(draft)
+    await expect(told(ana)).toBeVisible()
+    await expect(ana.getByText('1 member gets this on paper, and that letter has not been mailed yet.', { exact: false })).toBeVisible()
+    await expect(ana.getByRole('button', { name: 'Everyone Was Told Another Way' })).toHaveCount(0)
+
+    // Two hours on it has still not gone to all of them: an officer can say that they know, and nobody else.
+    await database.query('update procedure_notices set letters = 0, overdue = true')
     await lee.goto(draft)
     await expect(told(lee)).toBeVisible()
     await expect(lee.getByText('An officer can say that everyone was told another way.')).toBeVisible()
     await expect(lee.getByRole('button', { name: 'Everyone Was Told Another Way' })).toHaveCount(0)
     await ana.goto(draft)
+    await expect(ana.getByLabel('The day the last of them was told')).toHaveValue(today())
     await press(ana, 'Everyone Was Told Another Way')
     await expect(ana.getByText('Ana said that everyone was told another way', { exact: false })).toBeVisible()
     await expect(waits(ana)).toHaveCount(0)

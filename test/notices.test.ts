@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { createLocalJWKSet, jwtVerify } from 'jose'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FIRST_QUESTIONS, writeFirst } from '@fairgarden/procedure/lib/handbook/first'
+import type { Need } from '@fairgarden/procedure/lib/handbook/approval'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import type { Site } from '@fairgarden/procedure/lib/site'
 import { answering } from './helpers/answering'
@@ -94,6 +95,7 @@ describe('a notice to every member', () => {
     return id
   }
   const waiting = async () => (await database.pool.query('select draft, commit, attempts, extract(epoch from next_at - now())::float8 as wait from procedure_notices')).rows as { draft: string; commit: string; attempts: number; wait: number }[]
+  const letters = (count: number) => Response.json({ status: { phase: 'Sending', recipients: 9, waiting: count, letters: count } }, { status: 202 })
   const passes = (minutes: number) => database.pool.query("update procedure_notices set next_at = next_at - $1 * interval '1 minute', tried_at = tried_at - $1 * interval '1 minute'", [minutes])
   const need = async (id: string, kind: string) => (await app.progressOf(await now(id))).needs.find((one) => one.kind === kind)
 
@@ -188,7 +190,10 @@ describe('a notice to every member', () => {
     // Not by anybody, and not before it is late.
     await expect(app.toldOtherwise(TENANT, id, 'lee', head!)).rejects.toMatchObject({ code: 'not_allowed' })
     await expect(app.toldOtherwise(TENANT, id, 'sam', head!)).rejects.toMatchObject({ code: 'not_allowed' })
+    // It may have gone since: only once it was asked again is it known to be late.
     await passes(61)
+    await expect(app.toldOtherwise(TENANT, id, 'sam', head!)).rejects.toMatchObject({ code: 'not_allowed' })
+    await app.sendNotices(site)
     await expect(app.toldOtherwise(TENANT, id, 'sam', 'another')).rejects.toMatchObject({ code: 'changed_meanwhile' })
     await app.toldOtherwise(TENANT, id, 'sam', head!)
     expect(await waiting()).toEqual([])
@@ -199,6 +204,48 @@ describe('a notice to every member', () => {
     // Of another version nobody has said so.
     await saves(id, `Dues are $${status + 1} a year.`)
     expect((await now(id)).toldBy).toBeNull()
+  })
+
+  it('counts from the day an officer says that they were told, by the calendar there', async () => {
+    const id = await amends('On another day', 'Dues are $504 a year.')
+    answers = going
+    await database.pool.query('update procedure_notices set attempts = 5')
+    await app.sendNotices(site)
+    await passes(61)
+    await app.sendNotices(site)
+    const { head } = await now(id)
+    // Saved in the evening of the 3rd in New York, which is the 4th by the clock of a server.
+    await database.pool.query("update procedure_commits set created_at = '2026-12-04T02:00:00Z' where id = $1", [head])
+    const { dayAfter, dayOf } = await import('@fairgarden/procedure/lib/handbook/dates')
+    const today = dayOf({ timeZone: 'America/New_York' }, new Date())
+    for (const day of ['2026-12-02', dayAfter(today)]) await expect(app.toldOtherwise(TENANT, id, 'sam', head!, day)).rejects.toMatchObject({ code: 'told_when' })
+    expect((await waiting()).length).toBe(1)
+    await app.toldOtherwise(TENANT, id, 'sam', head!, '2026-12-05')
+    expect(await now(id)).toMatchObject({ toldBy: 'sam', announcedAt: new Date('2026-12-05T05:00:00.000Z') })
+    expect((await app.progressOf(await now(id))).held).toMatchObject({ noticedOn: '2026-12-05', voteFrom: '2026-12-19' })
+  })
+
+  it('waits for the letters of those who have theirs on paper, says so, and counts from the day the last was mailed', async () => {
+    const id = await amends('On paper', 'Dues are $505 a year.')
+    answers = () => letters(2)
+    await database.pool.query('update procedure_notices set attempts = 5')
+    await app.sendNotices(site)
+    expect(asked[0].spec).toMatchObject({ about: id })
+    const notice = (await need(id, 'notice')) as Extract<Need, { kind: 'notice' }>
+    expect(notice).toMatchObject({ onItsWay: true, letters: 2, until: null, met: false })
+    const { missingOf } = await import('@fairgarden/procedure/lib/amendments')
+    expect(missingOf(notice, await app.progressOf(await now(id)))).toEqual(['The letters to 2 members who get notice on paper have yet to be mailed, by whoever looks after deliveries. Everyone who votes has to have it in front of them for 14 days from then.'])
+    // The emails went on the 1st. The 3rd begins in New York as it does there.
+    answers = () => Response.json({ status: { phase: 'Sent', recipients: 9, unreached: 1, sentAt: '2026-12-01T12:00:00.000Z', mailedOn: '2026-12-03' } })
+    await passes(10)
+    await app.sendNotices(site)
+    expect(await now(id)).toMatchObject({ announcedAt: new Date('2026-12-03T05:00:00.000Z'), unreached: 1 })
+    expect((await app.progressOf(await now(id))).held).toMatchObject({ noticedOn: '2026-12-03', voteFrom: '2026-12-17' })
+    // Mailed on the day of the emails or before, it is as of those.
+    const same = await amends('On the same day', 'Dues are $506 a year.')
+    answers = () => Response.json({ status: { phase: 'Sent', recipients: 9, unreached: 0, sentAt: '2026-12-03T15:00:00.000Z', mailedOn: '2026-12-03' } })
+    await app.sendNotices(site)
+    expect(await now(same)).toMatchObject({ announcedAt: new Date('2026-12-03T15:00:00.000Z') })
   })
 
   it('is told by people where nothing can send one, from when it was put in review', async () => {
@@ -395,6 +442,8 @@ describe('a notice to every member', () => {
     expect([asked.length, wait > 50 * 60]).toEqual([0, true])
     await comesTo('review')
     await passes(61)
+    // Nobody had asked for it, so it isn't late as it comes back.
+    expect((await app.progressOf(await now(id))).notice).toMatchObject({ attempts: 0, triedAt: null, overdue: false })
     await app.sendNotices(site)
     expect([asked.length, await waiting()]).toEqual([1, []])
 
@@ -402,6 +451,31 @@ describe('a notice to every member', () => {
     await database.pool.query("update procedure_drafts set state = 'adopted' where id = $1", [other])
     await app.sendNotices(site)
     expect([asked.length, await waiting()]).toEqual([1, []])
+  })
+
+  it('is kept while a vote does without it, and is sent where that vote is put right', async () => {
+    const changes = async (withoutNotice?: { numerator: number; denominator: number }) => {
+      const { id } = await app.createDraft(TENANT, 'ana', { title: 'Enough of them' })
+      await app.editDraft(TENANT, id, 'ana', (handbook) => void (handbook.bylaws.changes = { ...handbook.bylaws.changes, withoutNotice }))
+      await app.promote(TENANT, id, 'ana')
+    }
+    await changes({ numerator: 2, denominator: 3 })
+    const id = await amends('Enough', 'Dues are $104 a year.')
+    const { head } = await now(id)
+    const { dayOf } = await import('@fairgarden/procedure/lib/handbook/dates')
+    const voted = async (inFavor: number, against: number) => app.recordVote(TENANT, id, 'ana', { heldOn: dayOf({ timeZone: 'America/New_York' }, new Date()), inFavor, against, abstained: 0, entitled: 12, minutes: null, seen: head! })
+    await voted(11, 0)
+    expect(await need(id, 'notice')).toMatchObject({ waived: true, met: true })
+    await app.sendNotices(site)
+    expect([asked.length, (await waiting()).length]).toEqual([0, 1])
+    await voted(7, 4)
+    expect(await need(id, 'notice')).toMatchObject({ onItsWay: true, waived: false, until: null, met: false })
+    expect((await app.progressOf(await now(id))).held.noticedOn).toBeUndefined()
+    await passes(61)
+    await app.sendNotices(site)
+    expect([asked.length, await waiting()]).toEqual([1, []])
+    expect((await app.progressOf(await now(id))).held.noticedOn).toBe('2026-12-01')
+    await changes()
   })
 
   it('says that it may be sooner where enough of all the members can do without it', async () => {

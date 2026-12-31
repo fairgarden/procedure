@@ -343,6 +343,13 @@ waits-settled = There is nothing for you to do now. It waits until what was deci
 waits-corrected = There is nothing for you to do now. It waits for a meeting to approve the correction, for the reason above.
 waits-notice = There is nothing for you to do now. Everyone who votes has it in front of them until { DATETIME($date, dateStyle: "long") }.
 waits-notice-on-its-way = There is nothing for you to do now. Everyone who votes is being sent an email about it, and their notice starts once that has gone out.
+# Some of them get theirs on paper, and somebody has to mail that.
+# Variables:
+#   $count (Number) - How many letters.
+waits-notice-letters = { $count ->
+    [one] Notice hasn’t started yet, for anyone: the letter to { $count } member who gets it on paper has yet to be mailed. Whoever looks after deliveries prints and mails it.
+   *[other] Notice hasn’t started yet, for anyone: the letters to { $count } members who get it on paper have yet to be mailed. Whoever looks after deliveries prints and mails them.
+  }
 # The email that was to tell them can't be sent.
 waits-notice-untold = Everyone who votes has to be told of it, and the email about it could not be sent. Their notice starts once they have been told another way, and an officer says so.
 waits-consent = There is nothing for you to do now. It waits for { $by } to agree to it in writing.
@@ -469,6 +476,12 @@ need-notice-until = Until { DATETIME($date, dateStyle: "long") }
 need-notice-waived = Not needed: enough of everyone who votes was for it
 need-notice-starts = Starts when it is put in review
 need-notice-on-its-way = Starts once everyone has been sent an email about it
+# Variables:
+#   $count (Number) - How many letters.
+need-notice-letters = { $count ->
+    [one] Starts once the letter to { $count } member who gets it on paper is mailed
+   *[other] Starts once the letters to { $count } members who get it on paper are mailed
+  }
 need-notice-untold = Starts once everyone has been told another way: the email about it could not be sent
 need-effective = The day it takes effect
 need-effective-on = An officer can adopt it from { DATETIME($date, dateStyle: "long", timeZone: "UTC") }
@@ -684,7 +697,16 @@ adopt-about-repository = It goes to where this site is built from. It is in forc
 adopt-not-yet = Not Yet
 # The email to every member that a vote is coming, which the days before it count from.
 told = Has everyone been told?
-told-note = The email that tells everyone about the vote has not gone out to all of them yet, and their notice starts when it has. It is tried again by itself. If they were told another way, such as by letter or at a meeting, their notice can start now.
+told-note = The email that tells everyone about the vote has not gone out to all of them yet, and their notice starts when it has. It is tried again by itself.
+# Some of them get it on paper. Everybody else may have had the email long ago.
+# Variables:
+#   $count (Number) - How many letters.
+told-letters = { $count ->
+    [one] { $count } member gets this on paper, and that letter has not been mailed yet. Until it is, notice hasn’t started for anyone. Whoever looks after deliveries prints and mails it.
+   *[other] { $count } members get this on paper, and those letters have not been mailed yet. Until they are, notice hasn’t started for anyone. Whoever looks after deliveries prints and mails them.
+  }
+# After either of the two, to an officer.
+told-or = If they were told another way, such as by letter or at a meeting, say when.
 told-failed = The email that tells everyone about the vote could not be sent, so their notice has not started. Tell them another way, such as by letter or at a meeting, and it can start.
 # Everyone else has been sent it. Whoever is only on the list of members that the organization had before is one of these.
 # Variables:
@@ -695,6 +717,8 @@ told-but = { $count ->
   }
 told-officer = An officer can say that everyone was told another way.
 told-otherwise = Everyone Was Told Another Way
+told-on = The day the last of them was told
+told-on-note = Their notice counts from that day.
 # { $name } is an officer.
 told-ruled = { $name } said that everyone was told another way, so their notice counts from { DATETIME($date, dateStyle: "long") }.
 scope = Does it still say what was announced?

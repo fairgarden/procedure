@@ -1685,6 +1685,12 @@ export interface Messages {
   ErrorSignsThere: Message<Record<never, never>>
   /**
    * ```ftl
+   * error-told-when = They can’t have been told before this version was saved, or on a day that is still to come.
+   * ```
+   */
+  ErrorToldWhen: Message<Record<never, never>>
+  /**
+   * ```ftl
    * error-unknown = Something went wrong. Try again.
    * ```
    */

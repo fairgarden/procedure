@@ -83,7 +83,7 @@ export type Need =
   | { kind: 'no_objections'; by: string[]; met: boolean }
   /** What a meeting decided goes against a document in force: the one or the other is changed first. See `against.ts`. */
   | { kind: 'settled'; against: readonly Against[]; met: false }
-  | { kind: 'notice'; days: number; from: Date | null; until: Date | null; /** They are being told, and it begins once they have been. */ onItsWay: boolean; /** They could not be, from here. */ couldNot: boolean; /** Enough of all the members voted for it that it takes none. */ waived: boolean; met: boolean }
+  | { kind: 'notice'; days: number; from: Date | null; until: Date | null; /** They are being told, and it begins once they have been. */ onItsWay: boolean; /** They could not be, from here. */ couldNot: boolean; /** How many of them get theirs in a letter that is still to be mailed: it waits for those. */ letters: number; /** Enough of all the members voted for it that it takes none. */ waived: boolean; met: boolean }
   | { kind: 'effective'; on: string; met: boolean }
   | (OnTheBylaws & { kind: 'vote'; rule: BylawsChanges; /** They are the first, so nobody has decided what they take: more for them than against. */ first: boolean; vote: Vote | null; /** The meeting is still to come. */ ahead: boolean; /** Enough of those there were for it, as far as that is of how they voted. */ passed: boolean; /** Too few of those who were there were for it, however else it went. */ lost: boolean; /** Nobody counted, and what it takes is for a count to show. */ uncounted: boolean; quorate: boolean; afterNotice: boolean; /** It has all that the numbers ask, so whatever is in the way is said in words. */ byTheNumbers: boolean; /** Another of the same day is written down, and nobody has said which of the two counts. */ unsettled: boolean; met: boolean })
   /** A vote of the members for what they adopt, but for the bylaws: by their own rules for deciding at a meeting. */
@@ -264,6 +264,7 @@ export const whatItTakes = ({
   noticeFrom,
   onItsWay = false,
   couldNot = false,
+  letters = 0,
   referred = new Map(),
   effectiveOn,
   against = [],
@@ -289,6 +290,8 @@ export const whatItTakes = ({
   onItsWay?: boolean
   /** And that has come to nothing: somebody has to tell them in another way. */
   couldNot?: boolean
+  /** Or waits for so many letters that nobody has mailed yet. */
+  letters?: number
   /** The committee each one has referred it to. */
   referred?: ReadonlyMap<Id, Id>
   /** The day it says it takes effect. */
@@ -351,7 +354,7 @@ export const whatItTakes = ({
     const counts = vote ? couldBe(vote) : []
     const waived = counts.length > 0 && counts.every((counted) => doesWithoutNotice(counted, rule))
     if (days > 0) {
-      forBylaws.push({ kind: 'notice', days, from: noticeFrom, until, onItsWay, couldNot, waived, met: waived || (until !== null && now >= until) })
+      forBylaws.push({ kind: 'notice', days, from: noticeFrom, until, onItsWay, couldNot, letters, waived, met: waived || (until !== null && now >= until) })
     }
     // A vote that is still to come is none.
     const afterNotice = Boolean(vote && vote.heldOn <= day(now) && (waived ? noticeFrom || onItsWay : noticedOn && vote.heldOn >= daysAfter(noticedOn, rule.noticeDays)))

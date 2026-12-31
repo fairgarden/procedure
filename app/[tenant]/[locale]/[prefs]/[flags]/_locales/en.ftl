@@ -387,6 +387,7 @@ error-unreachable = Your account can't be reached right now. Try again in a few 
 error-unanswered = Their site did not take the signature, so nothing is signed. Try again in a while.
 error-unknown-key = Their site does not know the key that this one signs with now. An officer of each meets, and they confirm each other: see “Confirm Each Other in Person”.
 error-signs-there = They have a site of their own, and sign there. Nobody writes it down for them here.
+error-told-when = They can’t have been told before this version was saved, or on a day that is still to come.
 error-unknown = Something went wrong. Try again.
 # Where the browser had no answer from the site: most likely it never got there, and it can have.
 error-not-sent = There was no answer, so it may not have got through. Check your connection, and try again. What you wrote is here until you load the page again.

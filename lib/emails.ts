@@ -118,13 +118,14 @@ export const sendEmails = async (of: Site): Promise<void> => {
   if (!url) return
   if (gone.length > 0) console.warn(`[procedure] ${gone.length} emails could not be sent in ${GIVEN_UP_DAYS} days, and are not any more`)
   while (Date.now() < until) {
-    const problems = await Promise.all((await take(tenant)).map((row) => sendOne(site, url, row)))
+    const taken = await take(tenant)
+    const problems = await Promise.all(taken.map((row) => sendOne(site, url, row)))
     const problem = problems.find((one) => one !== undefined)
     if (problem) console.warn('[procedure] an email has not been sent yet', problem)
     const next = await secondsUntilNext(tenant)
     if (next === null || next > RIGHT_AWAY_S) return
-    // What somebody else is just writing is not to be had yet.
-    if (next > 0 || problem) await wait(Math.max(0.2, next) * 1000)
+    // What somebody else is just writing, or has a hold of, is not to be had yet.
+    if (next > 0 || problem || taken.length === 0) await wait(Math.max(0.2, next) * 1000)
   }
 }
 

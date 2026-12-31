@@ -435,7 +435,11 @@ const ON_DRAFT: Readonly<Record<string, Does>> = {
   // That it goes no further than what everybody was told.
   within: ({ tenant, sub }, draft, form) => drafts.ruleWithinNotice(tenant, draft, sub, String(form.get('seen') ?? '')),
   // That everybody was told of it in another way, where the email about it has not gone out.
-  told: ({ tenant, sub }, draft, form) => drafts.toldOtherwise(tenant, draft, sub, String(form.get('seen') ?? '')),
+  told: async ({ tenant, sub }, draft, form) => {
+    const { seen, on } = fieldsOf(form)
+    if (!isDay(text(on))) throw new IncompleteError()
+    await drafts.toldOtherwise(tenant, draft, sub, text(seen), text(on))
+  },
   // Have these go to the repository too, since what the draft changes there does not hold without them: those that were shown.
   also: ({ tenant, sub }, draft, form) => drafts.sendAlso(tenant, draft, sub, form.getAll('key').map(String)),
 }

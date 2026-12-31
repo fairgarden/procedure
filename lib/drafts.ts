@@ -16,7 +16,7 @@ import { bindingsIn, signedAsIn } from './handbook/bindings.ts'
 import { check, type Checked, type Report } from './handbook/checks.ts'
 import { mergeAnswered } from './handbook/answered-together.ts'
 import { beyond, heldTo, withDecided, type Changed, type Correcting, type Held } from './handbook/correcting.ts'
-import { dayOf } from './handbook/dates.ts'
+import { beginningOf, dayOf } from './handbook/dates.ts'
 import { canonical, changedFiles, digestOf, filesOf, filesToldOf, handbookOf, sameTree, treeOf, type ChangeKind, type FileChange, type Files, type Tree } from './handbook/files.ts'
 import { linesIn } from './handbook/line-ends.ts'
 import { committeesNow, keepListed } from './handbook/committee-list.ts'
@@ -90,6 +90,7 @@ export type DraftErrorCode =
   | 'on_its_way'
   | 'unknown_key'
   | 'signs_there'
+  | 'told_when'
 
 /** The version a draft became, once it was adopted. */
 export const adoptionOfDraft = async (tenant: string, draft: string): Promise<Adoption | undefined> => {
@@ -476,9 +477,11 @@ export const ruleWithinNotice = async (tenant: string, id: string, by: string, s
 /**
  * Say that everybody was told of a draft in another way, by a letter or at a
  * meeting, where the email to them could not be sent, or has not gone out in
- * all this time. Their notice begins now, and an officer says so.
+ * all this time. An officer says so, and on which day: their notice begins
+ * with that, or now, where it was today. Nobody was told of a version before it
+ * was saved.
  */
-export const toldOtherwise = async (tenant: string, id: string, by: string, seen: string): Promise<void> => {
+export const toldOtherwise = async (tenant: string, id: string, by: string, seen: string, on?: string): Promise<void> => {
   if (!(await standingOf(tenant, by)).officer) throw new DraftError('not_allowed')
   await (await db()).transaction(async (tx) => {
     const draft = await lockedDraft(tx, tenant, id)
@@ -487,10 +490,15 @@ export const toldOtherwise = async (tenant: string, id: string, by: string, seen
     // It was sent after all, or has been changed.
     if (draft.head !== seen || !notice) throw new DraftError('changed_meanwhile')
     if (!isStuck(notice)) throw new DraftError('not_allowed')
+    const { organization } = await handbookAt(tx, tenant, (await latestAdoption(tx, tenant))?.commit ?? null)
+    const [savedAt, now] = [(await findCommit(tx, tenant, seen))!.createdAt, new Date()]
+    const [first, today] = [dayOf(organization, savedAt), dayOf(organization, now)]
+    if (on !== undefined && (on < first || on > today)) throw new DraftError('told_when')
+    const at = on === undefined || on === today ? now : on === first ? savedAt : beginningOf(organization, on)
     await dropNotice(tx, draft)
     await tx
       .update(drafts)
-      .set({ announcedAt: new Date(), toldBy: by, updatedAt: sql`now()` })
+      .set({ announcedAt: at, toldBy: by, updatedAt: sql`now()` })
       .where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
   })
 }
@@ -761,6 +769,7 @@ const progressIn = async (executor: Executor, draft: Draft, now = new Date()): P
     noticeFrom,
     onItsWay: notice !== undefined,
     couldNot: notice?.failed,
+    letters: notice?.letters,
     referred: new Map(draft.referrals.map(({ from, to }) => [from, to])),
     effectiveOn: draft.effectiveOn,
     against: decided.flatMap((decision) => goesAgainst(current, merged, asDecided(decision.spec))),
@@ -1461,6 +1470,8 @@ export const recordVoteTold = async (tenant: string, id: string, by: string, { r
       if (refused) {
         const those = lastOf(its.filter((one) => one.commit !== head && isOfThose(one)))
         if (those && last < revision) await write(those.commit)
+        // Without the vote that was taken off it, it may lack something that it had: once it has that again, the officers are told again.
+        if (isHere) await tellOfReady(tx, draft)
         return { refused }
       }
       await write(head!)

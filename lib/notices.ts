@@ -3,6 +3,7 @@ import { and, eq, getTableColumns, isNull, lte, or, sql } from 'drizzle-orm'
 import { isPreview } from './config.ts'
 import { db, type Executor } from './db.ts'
 import { digestOf, NotTaken, signerOf } from './delivering.ts'
+import { beginningOf } from './handbook/dates.ts'
 import { withoutValues } from './log.ts'
 import { inSeconds, LEASE_S, lookingFor, now, waitAfter } from './outbox.ts'
 import { drafts, notices, type Draft } from './schema.ts'
@@ -23,6 +24,9 @@ import { siteToDo, type Site } from './site.ts'
  * told in another way. Where the bylaws ask for no notice, nothing waits for
  * it: see `countsFromTelling`.
  *
+ * Whoever has theirs on paper is sent a letter, which somebody has to print and
+ * mail. Everybody's notice waits for that too, and the draft's page says so.
+ *
  * And where nothing here can tell the members anything, which is what the first
  * answer says, they are told by people, as they always were, and the days count
  * from when it was put in review. Not where that is said later on: by then
@@ -35,7 +39,7 @@ const TOKEN_TYPE = 'fg-notice+jwt'
 const PATIENCE_MS = 60_000
 /** As somebody goes on changing a draft in review, each version of it is another: they are told of the last of several. */
 const SETTLES_S = 30 * 60
-/** So long after it was tried first, whoever is waiting for it is asked whether everybody was told in another way. */
+/** Where it has not gone to all of them so long after it was tried first, whoever is waiting for it is asked whether everybody was told in another way. */
 const LATE_MS = 60 * 60_000
 /** How long one that comes by goes on at it, and how long it waits between two goes. What is left is somebody else's. */
 const WORKS_FOR_MS = 45_000
@@ -64,8 +68,10 @@ export const waitingNotice = async (executor: Executor, draft: Pick<Draft, 'tena
   return row && row.commit === draft.announcedCommit ? row : undefined
 }
 
-/** Whether it can't be sent, or it has been so long that something is wrong. */
-export const isStuck = ({ failed, triedAt }: Pick<NoticeRow, 'failed' | 'triedAt'>, at = Date.now()): boolean => failed || (triedAt !== null && at - triedAt.getTime() > LATE_MS)
+/** Whether it can't be sent, or was still not with everybody as that was asked long after. That it is long ago says nothing: it may have gone since it was asked last. */
+export const isStuck = ({ failed, overdue }: Pick<NoticeRow, 'failed' | 'overdue'>): boolean => failed || overdue
+/** Whether it is, now that it was asked about and has not gone to all of them. */
+const isLate = ({ triedAt }: NoticeRow): boolean => triedAt !== null && Date.now() - triedAt.getTime() > LATE_MS
 
 /** Nobody is to be told of the version there was any more. What there was, where they had yet to be. */
 export const dropNotice = async (tx: Executor, draft: Pick<Draft, 'tenant' | 'id'>): Promise<NoticeRow | undefined> => (await tx.delete(notices).where(ofDraft(draft)).returning())[0]
@@ -109,7 +115,9 @@ const wasSent = async ({ tenant, draft: id, commit, ...row }: NoticeRow, { sentA
   })
 
 /** What became of it: it was sent to everybody it could be; or is on its way; or can't be sent to anybody, or not from here at all. */
-type Became = { is: 'sent'; sentAt: Date; unreached: number } | { is: 'going' | 'failed' | 'not-here' }
+type Became = { is: 'sent'; sentAt: Date; /** The day the last letter was mailed, where any of them has theirs on paper. */ mailedOn?: string; unreached: number } | { is: 'going'; letters: number } | { is: 'failed' | 'not-here' }
+
+const isDay = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value) && !Number.isNaN(Date.parse(value))
 
 /** Ask the members service to send it, or how far it is with that. */
 const ask = async (site: Site, url: string, spec: Record<string, unknown>): Promise<Became> => {
@@ -134,12 +142,12 @@ const ask = async (site: Site, url: string, spec: Record<string, unknown>): Prom
     return { is: 'failed' }
   }
   if (!response.ok) throw new NotTaken(`The members service answered ${response.status}`)
-  const { phase, sentAt, unreached } = ((await response.json().catch(() => undefined)) as { status?: Record<string, unknown> } | undefined)?.status ?? {}
-  if (phase === 'Sending') return { is: 'going' }
+  const { phase, sentAt, mailedOn, letters, unreached } = ((await response.json().catch(() => undefined)) as { status?: Record<string, unknown> } | undefined)?.status ?? {}
+  if (phase === 'Sending') return { is: 'going', letters: typeof letters === 'number' ? letters : 0 }
   if (phase === 'Failed') return { is: 'failed' }
   const at = new Date(phase === 'Sent' && typeof sentAt === 'string' ? sentAt : Number.NaN)
   if (Number.isNaN(at.getTime())) throw new NotTaken('The members service did not say what became of it')
-  return { is: 'sent', sentAt: at, unreached: typeof unreached === 'number' ? unreached : 0 }
+  return { is: 'sent', sentAt: at, ...(isDay(mailedOn) ? { mailedOn } : {}), unreached: typeof unreached === 'number' ? unreached : 0 }
 }
 
 /** Have one sent, or see how far it is, or that there is nothing to send. What is in the way, where something is. */
@@ -150,18 +158,22 @@ const sendOne = async (site: Site, row: NoticeRow): Promise<Error | undefined> =
     const { noticeFor } = await import('./notice-written.tsx')
     const notice = await noticeFor(site, row)
     if (notice === 'later') {
-      await database.update(notices).set({ nextAt: inSeconds(LATER_S) }).where(its(row))
+      // Nothing was asked: it is no nearer to being late, or to having been tried.
+      await database.update(notices).set({ nextAt: inSeconds(LATER_S), attempts: row.attempts - 1, triedAt: null, overdue: false }).where(its(row))
       return undefined
     }
     const became: Became = notice && url ? await ask(site, url, notice.spec) : { is: 'not-here' }
-    if (became.is === 'sent') await wasSent(row, became, notice!.counts)
-    else if (became.is === 'going') await database.update(notices).set({ begun: true, nextAt: inSeconds(Math.min(2 ** row.attempts, LOOKED_AT_S)) }).where(its(row))
+    if (became.is === 'sent') {
+      // A letter is with everybody else's as of the day it was mailed, and by the calendar there: at what hour is not known.
+      const mailedAt = became.mailedOn ? beginningOf(notice!.organization, became.mailedOn) : became.sentAt
+      await wasSent(row, { ...became, sentAt: mailedAt > became.sentAt ? mailedAt : became.sentAt }, notice!.counts)
+    } else if (became.is === 'going') await database.update(notices).set({ begun: true, letters: became.letters, overdue: isLate(row), nextAt: inSeconds(Math.min(2 ** row.attempts, LOOKED_AT_S)) }).where(its(row))
     // Nobody is to vote on it any more, or nothing waits for it; or from the first there was no telling them from here.
     else if (!notice?.counts || (became.is === 'not-here' && row.attempts === 1)) await database.delete(notices).where(its(row))
     else await database.update(notices).set({ failed: true }).where(its(row))
     return undefined
   } catch (error) {
-    await database.update(notices).set({ nextAt: inSeconds(waitAfter(row.attempts)) }).where(its(row))
+    await database.update(notices).set({ overdue: isLate(row), nextAt: inSeconds(waitAfter(row.attempts)) }).where(its(row))
     return withoutValues(error)
   }
 }

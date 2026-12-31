@@ -50,6 +50,7 @@ export const REFUSED: Record<NonNullable<ActionState['error']>, ReactNode> = {
   unanswered: <Locale.ErrorUnanswered />,
   unknown_key: <Locale.ErrorUnknownKey />,
   signs_there: <Locale.ErrorSignsThere />,
+  told_when: <Locale.ErrorToldWhen />,
   unknown: <Locale.ErrorUnknown />,
   not_sent: <Locale.ErrorNotSent />,
   outdated: <Locale.ErrorOutdated />,

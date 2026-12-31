@@ -4,7 +4,7 @@ import { countsFromTelling } from './handbook/approval.ts'
 import { heldToByBylaws, noticeAsked } from './handbook/by-the-numbers.ts'
 import { changesBetween } from './handbook/changes.ts'
 import { canonical } from './handbook/files.ts'
-import type { Handbook } from './handbook/model.ts'
+import type { Handbook, Organization } from './handbook/model.ts'
 import { nameOfFile } from './handbook/text.ts'
 import { LANGUAGE_TAGS, type LanguageTag } from './languages.ts'
 import { inLine, letterFor, nameIn, type Written } from './letters.tsx'
@@ -48,7 +48,9 @@ export const namesOfChanged = (before: Handbook, after: Handbook): string[] => {
 /**
  * What to send, or undefined where nobody is to vote on that version any more,
  * as where a meeting has decided it already. `later`, where it isn't in front
- * of anybody just now, and can be again.
+ * of anybody just now, and can be again. So it is with one whose vote counts
+ * from when they were told, and had enough for it to do without: that vote can
+ * be put right, or taken back, and then they have to be told after all.
  *
  * Where the organization's meetings are kept beside this, the notice of the
  * one that votes on it has all of its words. So then this is sent only where
@@ -56,15 +58,16 @@ export const namesOfChanged = (before: Handbook, after: Handbook): string[] => {
  *
  * The members service knows it by which version of which draft it is, and the day
  * that takes effect: taken back and put in review again as it was, it is the one
- * that they were told of.
+ * that they were told of. And which draft it is `about`, so that what has not
+ * gone of an earlier version, as a letter that nobody has mailed, does not.
  */
-export const noticeFor = async (site: Site, { draft: id, commit, again }: Pick<NoticeRow, 'draft' | 'commit' | 'again'>): Promise<{ spec: Record<string, unknown>; /** Whether what the vote takes counts from when it was sent. */ counts: boolean } | 'later' | undefined> => {
+export const noticeFor = async (site: Site, { draft: id, commit, again }: Pick<NoticeRow, 'draft' | 'commit' | 'again'>): Promise<{ spec: Record<string, unknown>; /** Whether what the vote takes counts from when it was sent. */ counts: boolean; /** Whose calendar that is by. */ organization: Organization } | 'later' | undefined> => {
   const draft = await findDraft(site.tenant, id)
   if (draft?.state === 'approved' || (draft?.state === 'review' && draft.head !== commit)) return 'later'
   if (draft?.state !== 'review') return undefined
   const { touched, current, merged, needs } = await progressOf(draft)
-  if (!needs.some(({ kind, met }) => (kind === 'vote' || kind === 'members') && !met)) return undefined
   const counts = countsFromTelling(current, touched)
+  if (!needs.some(({ kind, met }) => (kind === 'vote' || kind === 'members') && !met)) return counts ? 'later' : undefined
   if (!counts && (await hasMeetings(site))) return undefined
   const [title, organization] = [inLine(draft.title), current.organization.name]
   const { withoutNotice } = heldToByBylaws(current)
@@ -95,5 +98,5 @@ export const noticeFor = async (site: Site, { draft: id, commit, again }: Pick<N
   const campaign = asCampaign(title)
   const versions = Object.fromEntries(await Promise.all(LANGUAGE_TAGS.map(says)))
   const idempotencyKey = [id, commit, draft.effectiveOn].filter(Boolean).join('-')
-  return { spec: { idempotencyKey, mailbox: 'documents', ...(campaign ? { campaign } : {}), tags: ['Notice'], versions }, counts }
+  return { spec: { idempotencyKey, about: id, mailbox: 'documents', ...(campaign ? { campaign } : {}), tags: ['Notice'], versions }, counts, organization: current.organization }
 }

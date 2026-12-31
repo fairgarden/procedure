@@ -164,6 +164,23 @@ export function AgreedForm({ seen, by, since, on }: { seen: string; by: string; 
   )
 }
 
+/** That everybody was told in another way, and when. */
+export function ToldForm({ seen, ...day }: { seen: string; /** The day that these words were saved: nobody was told of them before. */ since: string; today: string }) {
+  return (
+    <KeptForm asks={['told']} fields={{ seen }} enter="told">
+      <ToldOn {...day} />
+      <SaveButton intent="told">
+        <LocaleDrafts.ToldOtherwise />
+      </SaveButton>
+    </KeptForm>
+  )
+}
+
+function ToldOn({ since, today }: { since: string; today: string }) {
+  const { typed } = useAnswer()
+  return <TextField name="on" type="date" since={since} label={<LocaleDrafts.ToldOn />} note={<LocaleDrafts.ToldOnNote />} chars={12} defaultValue={typed?.on ?? today} />
+}
+
 /** Which of two votes of one day counts, where a meeting's own app told of one, and somebody wrote one down by hand. */
 export function CountsForm({ seen, meeting, revision }: { seen: string; /** The one that was told, as it was told last. */ meeting: string; revision: number }) {
   return (

@@ -288,6 +288,10 @@ export const notices = pgTable(
     failed: boolean('failed').notNull().default(false),
     /** When it was tried first. */
     triedAt: timestamp('tried_at', { withTimezone: true }),
+    /** It was asked for once more, a good while after that, and has still not gone to all of them. */
+    overdue: boolean('overdue').notNull().default(false),
+    /** How many of them have theirs on paper, as a letter that nobody has mailed yet: everybody's notice waits for it. */
+    letters: integer('letters').notNull().default(0),
   },
   (table) => [primaryKey({ columns: [table.tenant, table.draft] }), index('procedure_notices_next').on(table.nextAt)]
 )

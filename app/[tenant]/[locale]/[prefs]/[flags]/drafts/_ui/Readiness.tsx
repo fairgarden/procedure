@@ -105,7 +105,7 @@ async function NeedRow({ need, naming, places }: { need: Asked; naming: Naming; 
   if (need.kind === 'notice') {
     return (
       <Item title={<LocaleDrafts.NeedNotice days={need.days} />} {...box}>
-        {need.waived ? <LocaleDrafts.NeedNoticeWaived /> : need.until ? <LocaleDrafts.NeedNoticeUntil date={localTo(organization, need.until)} /> : need.couldNot ? <LocaleDrafts.NeedNoticeUntold /> : need.onItsWay ? <LocaleDrafts.NeedNoticeOnItsWay /> : <LocaleDrafts.NeedNoticeStarts />}
+        {need.waived ? <LocaleDrafts.NeedNoticeWaived /> : need.until ? <LocaleDrafts.NeedNoticeUntil date={localTo(organization, need.until)} /> : need.couldNot ? <LocaleDrafts.NeedNoticeUntold /> : need.letters > 0 ? <LocaleDrafts.NeedNoticeLetters count={need.letters} /> : need.onItsWay ? <LocaleDrafts.NeedNoticeOnItsWay /> : <LocaleDrafts.NeedNoticeStarts />}
       </Item>
     )
   }
@@ -210,7 +210,7 @@ export async function Waits({ waits, naming, writer, toRepository, officer }: { 
   }
   if (need.kind === 'settled') return <LocaleDrafts.WaitsSettled />
   if (need.kind === 'corrected') return <LocaleDrafts.WaitsCorrected />
-  if (need.kind === 'notice') return need.until ? <LocaleDrafts.WaitsNotice date={localTo(naming.organization, need.until)} /> : need.couldNot ? <LocaleDrafts.WaitsNoticeUntold /> : need.onItsWay ? <LocaleDrafts.WaitsNoticeOnItsWay /> : <LocaleDrafts.WaitsNothing />
+  if (need.kind === 'notice') return need.until ? <LocaleDrafts.WaitsNotice date={localTo(naming.organization, need.until)} /> : need.couldNot ? <LocaleDrafts.WaitsNoticeUntold /> : need.letters > 0 ? <LocaleDrafts.WaitsNoticeLetters count={need.letters} /> : need.onItsWay ? <LocaleDrafts.WaitsNoticeOnItsWay /> : <LocaleDrafts.WaitsNothing />
   if (need.kind === 'effective') return <LocaleDrafts.WaitsDay date={new Date(`${need.on}T12:00:00Z`)} />
   if (need.kind === 'consent') return <LocaleDrafts.WaitsConsent by={capitalize(need.by)} />
   return <LocaleDrafts.WaitsMeeting />
