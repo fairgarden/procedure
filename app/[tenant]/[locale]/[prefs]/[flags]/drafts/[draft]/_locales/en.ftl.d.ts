@@ -1683,6 +1683,38 @@ export interface Messages {
   }>
   /**
    * ```ftl
+   * waits-notice-on-its-way = There is nothing for you to do now. Everyone who votes is being sent an email about it, and their notice starts once that has gone out.
+   * ```
+   */
+  WaitsNoticeOnItsWay: Message<Record<never, never>>
+  /**
+   * Some of them get theirs on paper, and somebody has to mail that.
+   * Variables:
+   *   $count (Number) - How many letters.
+   *
+   * ```ftl
+   * waits-notice-letters = { $count ->
+   *     [one] Notice hasn’t started yet, for anyone: the letter to { $count } member who gets it on paper has yet to be mailed. Whoever looks after deliveries prints and mails it.
+   *    *[other] Notice hasn’t started yet, for anyone: the letters to { $count } members who get it on paper have yet to be mailed. Whoever looks after deliveries prints and mails them.
+   *   }
+   * ```
+   */
+  WaitsNoticeLetters: Message<{
+    /**
+     * How many letters.
+     */
+    count: number | NumberValue
+  }>
+  /**
+   * The email that was to tell them can't be sent.
+   *
+   * ```ftl
+   * waits-notice-untold = Everyone who votes has to be told of it, and the email about it could not be sent. Their notice starts once they have been told another way, and an officer says so.
+   * ```
+   */
+  WaitsNoticeUntold: Message<Record<never, never>>
+  /**
+   * ```ftl
    * waits-consent = There is nothing for you to do now. It waits for { $by } to agree to it in writing.
    * ```
    */
@@ -2255,6 +2287,35 @@ export interface Messages {
    * ```
    */
   NeedNoticeStarts: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * need-notice-on-its-way = Starts once everyone has been sent an email about it
+   * ```
+   */
+  NeedNoticeOnItsWay: Message<Record<never, never>>
+  /**
+   * Variables:
+   *   $count (Number) - How many letters.
+   *
+   * ```ftl
+   * need-notice-letters = { $count ->
+   *     [one] Starts once the letter to { $count } member who gets it on paper is mailed
+   *    *[other] Starts once the letters to { $count } members who get it on paper are mailed
+   *   }
+   * ```
+   */
+  NeedNoticeLetters: Message<{
+    /**
+     * How many letters.
+     */
+    count: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * need-notice-untold = Starts once everyone has been told another way: the email about it could not be sent
+   * ```
+   */
+  NeedNoticeUntold: Message<Record<never, never>>
   /**
    * ```ftl
    * need-effective = The day it takes effect
@@ -3344,6 +3405,105 @@ export interface Messages {
    * ```
    */
   AdoptNotYet: Message<Record<never, never>>
+  /**
+   * The email to every member that a vote is coming, which the days before it count from.
+   *
+   * ```ftl
+   * told = Has everyone been told?
+   * ```
+   */
+  Told: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * told-note = The email that tells everyone about the vote has not gone out to all of them yet, and their notice starts when it has. It is tried again by itself.
+   * ```
+   */
+  ToldNote: Message<Record<never, never>>
+  /**
+   * Some of them get it on paper. Everybody else may have had the email long ago.
+   * Variables:
+   *   $count (Number) - How many letters.
+   *
+   * ```ftl
+   * told-letters = { $count ->
+   *     [one] { $count } member gets this on paper, and that letter has not been mailed yet. Until it is, notice hasn’t started for anyone. Whoever looks after deliveries prints and mails it.
+   *    *[other] { $count } members get this on paper, and those letters have not been mailed yet. Until they are, notice hasn’t started for anyone. Whoever looks after deliveries prints and mails them.
+   *   }
+   * ```
+   */
+  ToldLetters: Message<{
+    /**
+     * How many letters.
+     */
+    count: number | NumberValue
+  }>
+  /**
+   * After either of the two, to an officer.
+   *
+   * ```ftl
+   * told-or = If they were told another way, such as by letter or at a meeting, say when.
+   * ```
+   */
+  ToldOr: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * told-failed = The email that tells everyone about the vote could not be sent, so their notice has not started. Tell them another way, such as by letter or at a meeting, and it can start.
+   * ```
+   */
+  ToldFailed: Message<Record<never, never>>
+  /**
+   * Everyone else has been sent it. Whoever is only on the list of members that the organization had before is one of these.
+   * Variables:
+   *   $count (Number) - How many members.
+   *
+   * ```ftl
+   * told-but = { $count ->
+   *     [one] { $count } member could not be sent the email about the vote, such as somebody who has no account yet. Tell them another way, such as by letter or at a meeting.
+   *    *[other] { $count } members could not be sent the email about the vote, such as those who have no account yet. Tell them another way, such as by letter or at a meeting.
+   *   }
+   * ```
+   */
+  ToldBut: Message<{
+    /**
+     * How many members.
+     */
+    count: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * told-officer = An officer can say that everyone was told another way.
+   * ```
+   */
+  ToldOfficer: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * told-otherwise = Everyone Was Told Another Way
+   * ```
+   */
+  ToldOtherwise: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * told-on = The day the last of them was told
+   * ```
+   */
+  ToldOn: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * told-on-note = Their notice counts from that day.
+   * ```
+   */
+  ToldOnNote: Message<Record<never, never>>
+  /**
+   * { $name } is an officer.
+   *
+   * ```ftl
+   * told-ruled = { $name } said that everyone was told another way, so their notice counts from { DATETIME($date, dateStyle: "long") }.
+   * ```
+   */
+  ToldRuled: Message<{
+    date: Date | number | DateValue
+    name: string | number | NumberValue | Date | DateValue
+  }>
   /**
    * ```ftl
    * scope = Does it still say what was announced?
@@ -8353,6 +8513,12 @@ export interface Messages {
   DoneWithin: Message<Record<never, never>>
   /**
    * ```ftl
+   * done-told = It is written down that everyone was told another way
+   * ```
+   */
+  DoneTold: Message<Record<never, never>>
+  /**
+   * ```ftl
    * done-also = These go to the repository as well
    * ```
    */
@@ -8443,6 +8609,12 @@ export interface Messages {
    * ```
    */
   NotDoneWithin: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * not-done-told = It was not written down that everyone was told
+   * ```
+   */
+  NotDoneTold: Message<Record<never, never>>
   /**
    * ```ftl
    * not-done-also = None of these were sent along

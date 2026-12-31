@@ -1,6 +1,6 @@
 import type { IncomingHttpHeaders } from 'node:http'
 import { decodeTenant } from '@fairgarden/indicators'
-import { env, getConfig, ID_PACKAGE, isLocal, mountedApps, originAt, publicUrl, trimSlash } from './config.ts'
+import { DELIVERY_PACKAGE, env, getConfig, ID_PACKAGE, isLocal, isOwnHost, isPreview, mountedApps, originAt, publicUrl, trimSlash } from './config.ts'
 import { indicators } from './indicators.ts'
 
 /**
@@ -78,6 +78,34 @@ const idIssuer = (site: Pick<Site, 'base' | 'inPath' | 'tenant' | 'single'>): st
 }
 
 /**
+ * Where email is sent from, for a site. `FG_PROCEDURE_DELIVERY_URL` says, with
+ * `{tenant}` as above; or it is mounted beside this service in a monolith,
+ * where it is as it works that out itself. Without one, this service sends
+ * none: see `delivering.ts`.
+ */
+export const deliveryUrl = (site: Site): string | undefined => {
+  const configured = env('FG_PROCEDURE_DELIVERY_URL')
+  if (configured) return trimSlash(configured.replaceAll('{tenant}', site.tenant))
+  const mounted = mountedApps()[DELIVERY_PACKAGE]
+  if (!mounted) return undefined
+  return site.single ? `${trimSlash(env('FG_DELIVERY_URL') ?? publicUrl())}${mounted.mount}` : appUrl(site, mounted.mount, mounted.tenant === true)
+}
+
+/**
+ * One of the sites this deployment serves, for what is done for them all at
+ * once, as when a schedule calls. Undefined for one it does not serve. Anybody
+ * can call that, and writes whatever host they like: so each is on its own
+ * domain, but where every tenant is under one address, which is so on a preview,
+ * and on a computer this is being worked on.
+ */
+export const siteToDo = (site: Site | undefined, tenant: string): Site | undefined => {
+  const shared = !site?.inPath ? undefined : isPreview() ? publicUrl() : isLocal(site.base) ? site.base : undefined
+  if (!shared) return resolveSite(`host~${tenant}`, { host: tenant })
+  const { host, protocol } = new URL(shared)
+  return resolveSite(`path~${tenant}`, { host, 'x-forwarded-proto': protocol.slice(0, -1) })
+}
+
+/**
  * The site a route's tenant segment and the request's headers name, or
  * undefined for a segment the rewrites did not write.
  */
@@ -92,7 +120,7 @@ export const resolveSite = (segment: unknown, headers: Headers): Site | undefine
   // On a tenant's own domain the rewrite copied the host into the segment;
   // when they disagree the build put one tenant on every host.
   const single = !decoded.inPath && (configured !== undefined || !host || hostnameOf(host) !== decoded.host)
-  if (decoded.inPath && !(host && URL.canParse(`http://${host}`))) return undefined
+  if (decoded.inPath && !(host && URL.canParse(`http://${host}`) && isOwnHost(host))) return undefined
   const base = single ? publicUrl() : originAt(host!, scheme)
   const partial = { tenant: decoded.host, inPath: decoded.inPath, base, single }
   const url = appUrl(partial, getConfig().mount)

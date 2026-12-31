@@ -126,6 +126,23 @@ describe('the keys procedure signs in with', () => {
     }
   })
 
+  it('are published for as long as anything they signed can be shown, and no longer', async () => {
+    const { publishedKeys, signingKey, SIGNED_LASTS_DAYS } = await deployed('B', { A: 'three', B: 'four', C: 'five' })
+    await database.pool.query('delete from procedure_client_keys')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const began = Date.now()
+    /** By the day each last signed something. */
+    const signed = new Map<string, number>()
+    for (let day = 0; day < 200; day += 1) {
+      vi.setSystemTime(began + day * DAY)
+      signed.set((await signingKey('one.test')).kid, day)
+      const published = kids(await publishedKeys('one.test'))
+      for (const [kid, last] of signed) if (day <= last + SIGNED_LASTS_DAYS) expect(published, `day ${day}, last used on day ${last}`).toContain(kid)
+      expect(published.length).toBeLessThanOrEqual(5)
+    }
+    expect(signed.size).toBeGreaterThan(5)
+  })
+
   it('are gone at once when they may have leaked, by whoever has the database and no secret', async () => {
     const service = await deployed('B', { A: 'three', B: 'four', C: 'five' })
     const leaked = await service.signingKey('one.test')

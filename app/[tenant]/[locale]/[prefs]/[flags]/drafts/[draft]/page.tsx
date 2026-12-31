@@ -28,7 +28,7 @@ import { waitsFor } from '@fairgarden/procedure/lib/handbook/agreed'
 import { bindingsIn } from '@fairgarden/procedure/lib/handbook/bindings'
 import { canDecide } from '@fairgarden/procedure/lib/handbook/bodies'
 import { chaptersFor, NEW_CHAPTER } from '@fairgarden/procedure/lib/handbook/from-a-motion'
-import { aYearAgo, localTo } from '@fairgarden/procedure/lib/handbook/dates'
+import { aYearAgo, dayOf, localTo } from '@fairgarden/procedure/lib/handbook/dates'
 import type { Handbook } from '@fairgarden/procedure/lib/handbook/model'
 import { readersBetween } from '@fairgarden/procedure/lib/handbook/readers'
 import { goesToRepository, isFixed } from '@fairgarden/procedure/lib/handbook/repository'
@@ -40,15 +40,15 @@ import type { Place } from '@fairgarden/procedure/lib/href'
 import type { TakenBack } from '@fairgarden/procedure/lib/schema'
 import { Link } from '@fairgarden/procedure/lib/link'
 import { minutesBehind } from '@fairgarden/procedure/lib/minutes'
-import { adHocGroupsOf, bodiesOn, namesOf, serviceBehind } from '@fairgarden/procedure/lib/people'
+import { isStuck } from '@fairgarden/procedure/lib/notices'
+import { adHocGroupsOf, bodiesOn, namesOf, serviceBehind, signsFor } from '@fairgarden/procedure/lib/people'
 import { BY_REPOSITORY } from '@fairgarden/procedure/lib/repository'
 import { pullOf } from '@fairgarden/procedure/lib/pulls'
-import { signsFor } from '@fairgarden/procedure/lib/signatures'
 import { besideTold, votesIn } from '@fairgarden/procedure/lib/votes'
 import { Referred } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Referred'
 import { Checks } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Checks'
 import { ReadByShort } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/ReadBy'
-import { AgreedForm, CatchUp, CountsForm, NewProcedure, ReviewForm, SaveVersion, VoteForm } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/DraftForms'
+import { AgreedForm, CatchUp, CountsForm, NewProcedure, ReviewForm, SaveVersion, ToldForm, VoteForm } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/DraftForms'
 import { OneButton } from '@fairgarden/procedure/lib/ui/OneButton'
 import { OnMinutes } from '@fairgarden/procedure/lib/ui/OnMinutes'
 import { Problems, subjectOf } from '@fairgarden/procedure/app/[tenant]/[locale]/[prefs]/[flags]/drafts/_ui/Problems'
@@ -361,6 +361,7 @@ export default async function DraftPage({ params, searchParams }: Props) {
     ...draft.takenBack.map(({ by = BY }) => by),
     ...threads.flatMap(({ on, replies }) => [on.person, ...(on.settledBy ? [on.settledBy] : []), ...replies.map(({ person }) => person)]),
     ...(draft.scopeBy ? [draft.scopeBy] : []),
+    ...(draft.toldBy ? [draft.toldBy] : []),
     ...draft.referrals.map(({ by }) => by),
   ], await Locale.Unnamed.text())
   names.set(BY_REPOSITORY, await LocaleDrafts.AnUpdate.text())
@@ -503,6 +504,14 @@ export default async function DraftPage({ params, searchParams }: Props) {
   // With nothing left in it, nothing is asked of anybody who has it in front of them.
   const isAsking = draft.state === 'review' && !nothing
   const rescoped = isAsking && draft.head !== null && touched.bylaws && draft.priorAt !== null && draft.announcedCommit === draft.head
+  // The email to everybody can't be sent, or has not gone out in all this time, and their notice waits for it.
+  const notice = needs.some((need) => need.kind === 'notice' && need.met) ? undefined : progress.notice
+  const untold = notice !== undefined && isStuck(notice)
+  // Some of them have theirs on paper, and it waits until somebody has mailed those: from the first that is known.
+  const letters = notice?.failed ? 0 : (notice?.letters ?? 0)
+  const savedOn = dayOf(organization, history.find(({ id }) => id === draft.head)?.createdAt ?? new Date())
+  // It has, but not to these, who are to have it in another way.
+  const unreached = isAsking && draft.announcedCommit === draft.head ? (draft.unreached ?? 0) : 0
   // Whoever can say that it goes no further than what everybody was told, and has not.
   const rules = rescoped && standing.officer && within && !draft.scopeBy
   // Theirs to vote on; or what a committee looks after, which they can adopt all the same: that takes nobody's approval then. What the board adopts itself is no matter for them.
@@ -807,6 +816,7 @@ export default async function DraftPage({ params, searchParams }: Props) {
     // Taken in only once what is there has been saved, which is where this leads.
     ...(behind && step === 'start' && draft.working !== null ? [<Leads key="behind" to="versions"><LocaleDraft.AlsoBehind /></Leads>] : []),
     ...(waiting.length > 0 ? [<Leads key="comments" to={`comment-${waiting[0].on.id}`}><LocaleDraft.CommentsWaiting count={waiting.length} /></Leads>] : []),
+    ...(untold || letters > 0 || unreached > 0 ? [<Leads key="told" to="told"><LocaleDraft.Told /></Leads>] : []),
     ...(rescoped && within && !draft.scopeBy ? [<Leads key="scope" to="scope"><LocaleDraft.Scope /></Leads>] : []),
   ]
 
@@ -834,6 +844,7 @@ export default async function DraftPage({ params, searchParams }: Props) {
         ...(agreeing ? ['agreed'] : []),
         ...(byHand && standing.officer ? ['counts:told', 'counts:by-hand'] : []),
         ...(rules ? ['within'] : []),
+        ...(untold && standing.officer ? ['told'] : []),
         ...(needed.length > 0 && standing.officer ? ['also'] : []),
         ...(editable && !finished && !nothing ? carries.flatMap(({ uid, held }) => (held?.is === false && uid !== amiss?.uid && (held.decided || held.day) ? [`put-back:${uid}`] : [])) : []),
         ...(why && draft.state !== 'closed' && givesUp && !coming ? ['close'] : []),
@@ -1244,6 +1255,27 @@ export default async function DraftPage({ params, searchParams }: Props) {
               />
             </Folded>
           ) : null}
+        </Section>
+      ) : null}
+
+      {(untold || letters > 0) && draft.head ? (
+        <Section id="told" title={<LocaleDraft.Told />}>
+          <p>
+            {notice?.failed ? <LocaleDraft.ToldFailed /> : letters > 0 ? <LocaleDraft.ToldLetters count={letters} /> : <LocaleDraft.ToldNote />} {!untold ? null : standing.officer ? notice?.failed ? null : <LocaleDraft.ToldOr /> : <LocaleDraft.ToldOfficer />}
+          </p>
+          {untold && standing.officer ? <ToldForm seen={draft.head} since={savedOn} today={dayOf(organization, new Date())} /> : null}
+        </Section>
+      ) : draft.state === 'review' && draft.toldBy && draft.announcedAt && draft.announcedCommit === draft.head ? (
+        <Section id="told" title={<LocaleDraft.Told />}>
+          <Note>
+            <LocaleDraft.ToldRuled name={nameOf(draft.toldBy)} date={localTo(organization, draft.announcedAt)} />
+          </Note>
+        </Section>
+      ) : unreached > 0 ? (
+        <Section id="told" title={<LocaleDraft.Told />}>
+          <p>
+            <LocaleDraft.ToldBut count={unreached} />
+          </p>
         </Section>
       ) : null}
 

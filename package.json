@@ -12,6 +12,7 @@
   },
   "files": [
     "app",
+    "emails",
     "next.config.ts",
     "localization.ts",
     "proxy.ts",
@@ -70,6 +71,7 @@
     "playwright-core": "^1.65.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-email": "^6.11.19",
     "remark-parse": "^11.0.0",
     "remark-stringify": "^11.0.0",
     "unified": "^11.0.5",
@@ -143,6 +145,17 @@
         "required": "deployed",
         "example": "https://id.example.org",
         "unlessMounted": "@fairgarden/id"
+      },
+      "FG_PROCEDURE_DELIVERY_URL": {
+        "description": "Where the delivery service is, which sends procedure's emails: its FG_DELIVERY_URL, and its mount point if a monolith serves it. Serving many tenants, {tenant} stands for each one's hostname. Without it no email is sent, and everything one would say is on a page all the same.",
+        "example": "https://delivery.example.org",
+        "unlessMounted": "@fairgarden/delivery"
+      },
+      "FG_DELIVERY_SERVICE_PROCEDURE_URL": {
+        "description": "Where procedure is, for the delivery service to take emails from it.",
+        "deployment": "@fairgarden/delivery",
+        "example": "https://procedures.example.org",
+        "unlessMounted": "@fairgarden/delivery"
       },
       "FG_PROCEDURE_API_TOKEN": {
         "description": "What a service sends, as a bearer token, to ask a policy something. Without it only someone signed in can.",

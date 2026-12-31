@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { missingIn } from '@fairgarden/procedure/lib/amendments'
 import type { Progress } from '@fairgarden/procedure/lib/drafts'
 import { BASICS, buildBasic } from '@fairgarden/procedure/lib/handbook/basics'
-import { carries, isQuorate, lookedAfter, needsOf, whatItTakes, type Need, type Roster } from '@fairgarden/procedure/lib/handbook/approval'
+import { carries, countsFromTelling, isQuorate, lookedAfter, needsOf, whatItTakes, type Need, type Roster } from '@fairgarden/procedure/lib/handbook/approval'
 import { touchedBy } from '@fairgarden/procedure/lib/handbook/changes'
 import { dayOf } from '@fairgarden/procedure/lib/handbook/dates'
 import { CHANGING_A_DECISION } from '@fairgarden/procedure/lib/handbook/library/order'
@@ -37,6 +37,22 @@ const after = (change: (next: Handbook) => void) => {
 const say = (id: string, text: string) => (next: Handbook) => {
   next.policies[id] = { ...next.policies[id], kind: 'statement', text } as Handbook['policies'][string]
 }
+
+describe('the days a vote has to wait', () => {
+  it('count from when everyone was told only where something asks for that', () => {
+    const [bylaws, members] = [{ bylaws: true }, { bylaws: false, members: 'change' as const }]
+    const none = after((next) => void (next.bylaws.changes.noticeDays = 0))
+    expect([countsFromTelling(handbook(), bylaws), countsFromTelling(none, bylaws)]).toEqual([true, false])
+    // What the members adopt otherwise waits for no email, unless a rule for deciding goes by it.
+    const asks = structuredClone(none)
+    const basic = BASICS.find(({ policies }) => policies.includes('deciding-at-a-meeting'))!
+    buildBasic(asks, basic, answering(basic.questions, {}))
+    delete asks.policies[CHANGING_A_DECISION.id]
+    expect(countsFromTelling(asks, members)).toBe(false)
+    asks.policies[CHANGING_A_DECISION.id] = CHANGING_A_DECISION
+    expect([countsFromTelling(asks, members), countsFromTelling(asks, { ...members, members: 'adopt' }), countsFromTelling(asks, { ...members, bylaws: true })]).toEqual([true, false, true])
+  })
+})
 
 describe('what a draft touches', () => {
   it('is the bylaws, the committee that looks after it, or the executive committee', () => {
@@ -237,6 +253,9 @@ describe('what adopting it takes', () => {
     expect(find(needs(next, { noticeFrom: now, vote: today }), 'vote')).toMatchObject({ met: false })
     // It is still put in front of them first.
     expect(find(needs(next, { inForce, noticeFrom: null, vote: today }), 'vote').met).toBe(false)
+    // Which it is as soon as it is in review: with so many for it, nobody waits for an email.
+    expect(find(needs(next, { inForce, noticeFrom: null, onItsWay: true, vote: today }), 'vote').met).toBe(true)
+    expect(find(needs(next, { noticeFrom: null, onItsWay: true }), 'notice')).toMatchObject({ onItsWay: true, until: null, met: false })
   })
 
   it('takes a count, where nobody counted and the bylaws ask for two-thirds of the votes', () => {

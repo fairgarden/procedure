@@ -43,6 +43,10 @@ const changedWith = async (draft: Draft): Promise<{ change: Changed; progress?: 
   return { change: { before: progress.current, after: progress.merged }, progress }
 }
 
+/** How many of the members their notice could not be sent to, of this version and once it had gone to the others. */
+const unreachedOf = ({ draft, held }: Pick<Progress, 'draft' | 'held'>): { unreached?: number } =>
+  held.noticedOn !== undefined && draft.announcedCommit === draft.head && draft.unreached !== null ? { unreached: draft.unreached } : {}
+
 /**
  * Whose approval a draft takes before it is on the members’ agenda, by the name
  * that a sentence has for them, and whether it is there. Where nobody could
@@ -79,7 +83,7 @@ const amendment = async ({ url }: Site, draft: Draft) => {
       apiVersion: API_VERSION,
       kind: 'Amendment',
       metadata: { name: id },
-      status: { title: title.trim() || 'A change without a name', state, version, ...fromWhen(draft), ...wordsAskedOf(before, after), ...(progress && state !== 'closed' ? progress.held : {}), approvals: progress && state !== 'closed' ? approvalsOf(progress) : [], editUrl: `${url}/drafts/${id}` },
+      status: { title: title.trim() || 'A change without a name', state, version, ...fromWhen(draft), ...wordsAskedOf(before, after), ...(progress && state !== 'closed' ? { ...progress.held, ...unreachedOf(progress) } : {}), approvals: progress && state !== 'closed' ? approvalsOf(progress) : [], editUrl: `${url}/drafts/${id}` },
     },
   }
 }
@@ -274,6 +278,11 @@ export const missingOf = (need: Need, { current }: Pick<Progress, 'current'>): s
   }
   if (need.kind === 'settled') return need.against.map(({ title, says }) => `It goes against “${title}”, and one of the two has to be changed first. ${says}`)
   if (need.kind === 'no_objections') return ['Somebody whose approval counts has asked for changes to it.']
+  if (need.kind === 'notice' && !need.until && need.onItsWay) {
+    if (need.couldNot) return ['Everyone who votes has to be told of it another way: the email about it could not be sent.']
+    if (need.letters > 0) return [`${need.letters === 1 ? 'The letter to one member who gets notice on paper has' : `The letters to ${need.letters} members who get notice on paper have`} yet to be mailed, by whoever looks after deliveries. Everyone who votes has to have it in front of them for ${need.days} days from then.`]
+    return [`Everyone who votes is being sent an email about it, and has to have it in front of them for ${need.days} days from then.`]
+  }
   if (need.kind === 'notice') return [need.until ? `Everyone who votes has to have it in front of them until ${day(need.until, organization.timeZone)}.` : `Everyone who votes has to have it in front of them for ${need.days} days.`]
   if (need.kind === 'effective') return [takesEffect(need.on)]
   if (need.kind === 'consent') return [`${capitalize(need.by)} has to agree to it as well, in writing.`]

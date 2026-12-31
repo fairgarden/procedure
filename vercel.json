@@ -1,6 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
+  "schedules": {
+    "procedure-due": { "schedule": "30 */6 * * *", "path": "/api/webhooks/due" }
+  },
   "installCommand": "if [ -f ../../turbo.json ]; then cd ../..; fi && pnpm install --frozen-lockfile",
   "buildCommand": "if [ -f ../../turbo.json ]; then cd ../.. && pnpm dist env check --build --cwd apps/procedure && pnpm exec turbo run build --filter=./apps/procedure && pnpm --filter=./apps/procedure run migrate; else pnpm check-env && pnpm build && pnpm migrate; fi"
 }

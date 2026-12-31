@@ -147,14 +147,37 @@ const countOf = ({ inFavor, against, abstained, entitled }: Counted, told: boole
   }
 }
 
+/** Which of the group's other policies answers a yes or no that one asks. */
+const answeredBy = (handbook: Pick<Handbook, 'policies'>, fact: Fact): PermissionPolicy | undefined => {
+  if (fact.type !== 'yes-no') return undefined
+  const by = fact.policy ? handbook.policies[fact.policy] : fact.id === 'quorum-present' ? standardsIn(handbook).get(QUORUM) : undefined
+  return by?.kind === 'permission' ? by : undefined
+}
+
+/** What a rule asks that turns on when everyone who votes had what they vote on. */
+const OF_NOTICE: ReadonlySet<Id> = new Set(['members-told', 'change-notice'])
+
+/** Whether anything that these rules ask turns on that. */
+export const turnOnNotice = (handbook: Pick<Handbook, 'policies'>, rules: readonly PermissionPolicy[]): boolean => {
+  const asked = new Set<Id>()
+  const asks = (policy: PermissionPolicy): boolean => {
+    if (asked.has(policy.id)) return false
+    asked.add(policy.id)
+    return policy.facts.some((fact) => {
+      const by = answeredBy(handbook, fact)
+      return OF_NOTICE.has(fact.id) || (by !== undefined && asks(by))
+    })
+  }
+  return rules.some(asks)
+}
+
 /** Everything a rule is told: with what one of the group's other policies answers from the same count, as whether there was a quorum. */
 const knowing = (handbook: Pick<Handbook, 'organization' | 'policies'>, counted: Known) => {
   const knownTo = (policy: PermissionPolicy, asking: readonly Id[] = []): Known => {
     const known = { ...counted }
     const answer = (fact: Fact) => {
-      if (fact.type !== 'yes-no' || Object.hasOwn(known, fact.id)) return
-      const by = fact.policy ? handbook.policies[fact.policy] : fact.id === 'quorum-present' ? standardsIn(handbook).get(QUORUM) : undefined
-      if (by?.kind !== 'permission' || by === policy || asking.includes(by.id)) return
+      const by = Object.hasOwn(known, fact.id) ? undefined : answeredBy(handbook, fact)
+      if (!by || by === policy || asking.includes(by.id)) return
       const { because, unsaid } = unmetOf(handbook, by, knownTo(by, [...asking, policy.id]))
       if (because.length > 0) known[fact.id] = false
       else if (unsaid.length === 0) known[fact.id] = true

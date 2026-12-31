@@ -1,20 +1,22 @@
 import { randomUUID } from 'node:crypto'
-import { and, asc, desc, eq, inArray, isNull, ne, or, sql, getTableColumns } from 'drizzle-orm'
+import { and, asc, desc, eq, exists, gte, inArray, isNotNull, isNull, ne, or, sql, getTableColumns } from 'drizzle-orm'
+import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { keepBundle } from './bundles.ts'
+import { isPreview } from './config.ts'
 import { db, type Executor } from './db.ts'
 import { isSameMeeting, isSameSetting, latestFirst, type DecisionSpec, type DecisionVote, type Meeting } from './decision-spec.ts'
 import { blankUnder, draftId, findCommit, handbookAt, latestAdoption, readTree, writeCommit, writeFiles, writtenOn, type Adoption, type Commit } from './documents.ts'
 import { goesAgainst, type DecidedOn } from './handbook/against.ts'
 import { amendingBetween } from './handbook/amended.ts'
 import { canChangeAtMeeting } from './handbook/amending.ts'
-import { adoptedBy, correctedNeed, whatItTakes, type Adopted, type Need, type Takes, type Vote } from './handbook/approval.ts'
+import { adoptedBy, correctedNeed, countsFromTelling, whatItTakes, type Adopted, type Need, type Takes, type Vote } from './handbook/approval.ts'
 import { changesBetween, touchedBy, type Touched } from './handbook/changes.ts'
 import { signedOnto } from './handbook/agreed.ts'
 import { bindingsIn, signedAsIn } from './handbook/bindings.ts'
 import { check, type Checked, type Report } from './handbook/checks.ts'
 import { mergeAnswered } from './handbook/answered-together.ts'
 import { beyond, heldTo, withDecided, type Changed, type Correcting, type Held } from './handbook/correcting.ts'
-import { dayOf } from './handbook/dates.ts'
+import { beginningOf, dayOf } from './handbook/dates.ts'
 import { canonical, changedFiles, digestOf, filesOf, filesToldOf, handbookOf, sameTree, treeOf, type ChangeKind, type FileChange, type Files, type Tree } from './handbook/files.ts'
 import { linesIn } from './handbook/line-ends.ts'
 import { committeesNow, keepListed } from './handbook/committee-list.ts'
@@ -24,8 +26,10 @@ import type { Conflict, Side } from './handbook/merge.ts'
 import { emptyHandbook, type Handbook, type Organization } from './handbook/model.ts'
 import { asInRepository, changedInRepository, goesToRepository } from './handbook/repository.ts'
 import type { GroupRef } from './groups.ts'
+import { dropNotice, isStuck, waitingNotice, writeNotice, type NoticeRow } from './notices.ts'
 import { bodiesOn, rosterOf, serviceBehind, standingOf, worksOn, type Standing } from './people.ts'
 import { adoptions, checkRuns, commits, decisions, drafts, pulls, reviews, votes, type Draft, type DraftKind, type DraftState, type CameAfter, type TakenBack, type Telling, type Verdict } from './schema.ts'
+import { tellApprovers, tellOfficers, tellSigners, tellWriters } from './telling.ts'
 import { askedAbout, asRow, besideTold, isTold, ofMeeting, replacedBy, takenBackOf, toldOn, toldThatDay, votesIn, withTold, withWritten, type RecordedVote } from './votes.ts'
 
 /**
@@ -86,6 +90,7 @@ export type DraftErrorCode =
   | 'on_its_way'
   | 'unknown_key'
   | 'signs_there'
+  | 'told_when'
 
 /** The version a draft became, once it was adopted. */
 export const adoptionOfDraft = async (tenant: string, draft: string): Promise<Adoption | undefined> => {
@@ -372,7 +377,8 @@ const startOver = async (tx: Executor, { tenant, id, head }: Draft): Promise<Par
     await tx.delete(votes).where(and(eq(votes.tenant, tenant), eq(votes.draft, id), eq(votes.commit, head)))
     await tx.delete(reviews).where(and(eq(reviews.tenant, tenant), eq(reviews.draft, id), eq(reviews.commit, head)))
   }
-  return { announcedCommit: null, announcedAt: null, scopeBy: null }
+  await dropNotice(tx, { tenant, id })
+  return { announcedCommit: null, announcedAt: null, scopeBy: null, toldBy: null, unreached: null }
 }
 
 /**
@@ -422,11 +428,26 @@ export const describeDraft = async (
   })
 }
 
-/** Put a version in front of the members: their notice of it starts now, unless they have had it since before. */
-const announced = (draft: Draft, commit: string): Partial<typeof drafts.$inferInsert> =>
-  draft.announcedCommit === commit
-    ? {}
-    : { priorCommit: draft.announcedCommit, priorAt: draft.announcedAt, announcedCommit: commit, announcedAt: new Date(), scopeBy: null }
+/**
+ * Put a version in front of the members: their notice of it starts now, unless
+ * they have had it since before; or, for one they vote on, once every one of
+ * them was sent an email about it: see `notices.ts`. One they had yet to be
+ * told of was never in front of them. But where some of them may have that by
+ * now, this one waits as if it had been, or each time that somebody saves it
+ * would be another email to everybody.
+ */
+const announced = async (tx: Executor, draft: Draft, commit: string, { bylaws, members }: Touched, { soon }: { soon: boolean }): Promise<Partial<typeof drafts.$inferInsert>> => {
+  if (draft.announcedCommit === commit) return {}
+  const dropped = await dropNotice(tx, draft)
+  const { announcedCommit, announcedAt } = dropped ? { announcedCommit: draft.priorCommit, announcedAt: draft.priorAt } : draft
+  const again = dropped !== undefined && (dropped.begun || dropped.again)
+  if (bylaws || members) await writeNotice(tx, draft, commit, { soon: soon || (announcedAt === null && !again), again })
+  return { priorCommit: announcedCommit, priorAt: announcedAt, announcedCommit: commit, announcedAt: new Date(), scopeBy: null, toldBy: null, unreached: null }
+}
+
+/** What there is no telling the members of any more, before they were: what they know of it is what they did. */
+const unannounced = async (tx: Executor, draft: Draft): Promise<Partial<Pick<Draft, 'announcedCommit' | 'announcedAt' | 'priorCommit' | 'priorAt'>>> =>
+  (await dropNotice(tx, draft)) ? { announcedCommit: draft.priorCommit, announcedAt: draft.priorAt, priorCommit: null, priorAt: null } : {}
 
 /**
  * Say that what has changed since a draft was announced goes no further than
@@ -444,9 +465,40 @@ export const ruleWithinNotice = async (tenant: string, id: string, by: string, s
     if (draft.head !== seen || draft.announcedCommit !== seen) throw new DraftError('changed_meanwhile')
     if (!draft.priorAt) throw new DraftError('nothing_changed')
     if (!canChangeAtMeeting(await handbookAt(tx, tenant, (await latestAdoption(tx, tenant))?.commit ?? null))) throw new DraftError('as_sent')
+    // Nobody is told of it again: it is what they were told.
+    await dropNotice(tx, draft)
     await tx
       .update(drafts)
       .set({ announcedAt: draft.priorAt, scopeBy: by, updatedAt: sql`now()` })
+      .where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
+  })
+}
+
+/**
+ * Say that everybody was told of a draft in another way, by a letter or at a
+ * meeting, where the email to them could not be sent, or has not gone out in
+ * all this time. An officer says so, and on which day: their notice begins
+ * with that, or now, where it was today. Nobody was told of a version before it
+ * was saved.
+ */
+export const toldOtherwise = async (tenant: string, id: string, by: string, seen: string, on?: string): Promise<void> => {
+  if (!(await standingOf(tenant, by)).officer) throw new DraftError('not_allowed')
+  await (await db()).transaction(async (tx) => {
+    const draft = await lockedDraft(tx, tenant, id)
+    if (draft.state !== 'review') throw new DraftError('not_in_review')
+    const notice = await waitingNotice(tx, draft)
+    // It was sent after all, or has been changed.
+    if (draft.head !== seen || !notice) throw new DraftError('changed_meanwhile')
+    if (!isStuck(notice)) throw new DraftError('not_allowed')
+    const { organization } = await handbookAt(tx, tenant, (await latestAdoption(tx, tenant))?.commit ?? null)
+    const [savedAt, now] = [(await findCommit(tx, tenant, seen))!.createdAt, new Date()]
+    const [first, today] = [dayOf(organization, savedAt), dayOf(organization, now)]
+    if (on !== undefined && (on < first || on > today)) throw new DraftError('told_when')
+    const at = on === undefined || on === today ? now : on === first ? savedAt : beginningOf(organization, on)
+    await dropNotice(tx, draft)
+    await tx
+      .update(drafts)
+      .set({ announcedAt: at, toldBy: by, updatedAt: sql`now()` })
       .where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
   })
 }
@@ -514,10 +566,14 @@ export const saveVersion = async (
       message,
       bundle,
     })
+    const next = { ...now, head: saved.id, working: null }
+    // In review, it is in front of people as soon as it is saved.
+    const [before, after] = now.state === 'review' ? [await progressIn(tx, now), await progressIn(tx, next)] : []
     await tx
       .update(drafts)
-      .set({ head: saved.id, working: null, editors: [], ...(now.state === 'review' ? announced(now, saved.id) : {}), updatedAt: sql`now()` })
+      .set({ head: saved.id, working: null, editors: [], ...(after ? await announced(tx, now, saved.id, after.touched, { soon: false }) : {}), updatedAt: sql`now()` })
       .where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
+    if (before && after) await tellApprovers(tx, now, by, { needs: after.needs, words: after.reviews, before: { commit: now.head!, needs: before.needs } })
     return saved
   })
   await runChecks(tenant, id)
@@ -605,7 +661,41 @@ export const runChecks = async (tenant: string, id: string, by?: string): Promis
       report: checked.report,
     })
     .returning()
+  await tellIfReady(tenant, id, by)
   return run
+}
+
+/** Tell the officers of a draft that has come to have all it needs, by something that somebody did just now, or because its day has come. */
+const tellOfReady = async (tx: Executor, { tenant, id }: Pick<Draft, 'tenant' | 'id'>, by?: string): Promise<void> => {
+  const [draft] = await tx.select().from(drafts).where(and(eq(drafts.tenant, tenant), eq(drafts.id, id), eq(drafts.state, 'review'))).for('update')
+  if (draft) await tellOfficers(tx, draft, await progressIn(tx, draft), by)
+}
+
+/** The same by itself. */
+const tellIfReady = async (tenant: string, id: string, by?: string): Promise<void> => {
+  await (await db()).transaction((tx) => tellOfReady(tx, { tenant, id }, by))
+}
+
+/** For how many days after it a draft is still looked at for its day having come. Nothing may have called for some of them. */
+const DAY_KEPT_FOR = 7
+
+/**
+ * The same of every draft that only waits for a day, which nobody has to do
+ * anything for: the one it takes effect on, or of a meeting that was written
+ * down before it was held. Of those whose day has just come: what else one
+ * lacked by then, somebody does, and that tells them. Not by a preview, which
+ * would have the site's officers told where they don't look.
+ */
+export const tellOfDays = async (): Promise<void> => {
+  if (isPreview()) return
+  const database = await db()
+  const hasCome = (day: AnyPgColumn) => sql`${day} between current_date - ${DAY_KEPT_FOR}::int and current_date + 1`
+  const ahead = database.select({ one: sql`1` }).from(votes).where(and(eq(votes.tenant, drafts.tenant), eq(votes.draft, drafts.id), eq(votes.commit, drafts.head), gte(votes.heldOn, sql`${votes.createdAt}::date`), hasCome(votes.heldOn)))
+  const waiting = await database
+    .select({ tenant: drafts.tenant, id: drafts.id })
+    .from(drafts)
+    .where(and(eq(drafts.state, 'review'), isNotNull(drafts.head), sql`${drafts.readyTold} is distinct from ${drafts.head}`, or(hasCome(drafts.effectiveOn), exists(ahead))))
+  for (const { tenant, id } of waiting) await tellIfReady(tenant, id)
 }
 
 /** Everything about where a draft has got to: what it changes, what the checks said, what it still takes. */
@@ -634,6 +724,8 @@ export interface Progress {
   held: Takes['held']
   /** Whose approval it takes without a vote of the members, whatever there is of one: what a committee has to have approved before it is on their agenda. */
   approvals: Approvals[]
+  /** Every member is to be told of it, has yet to be, and what it takes waits for that: see `notices.ts`. */
+  notice: NoticeRow | undefined
   /** Whether it can be adopted as it is. */
   ready: boolean
 }
@@ -662,7 +754,9 @@ const progressIn = async (executor: Executor, draft: Draft, now = new Date()): P
   const corrections = await correctionsIn(executor, draft, { before: current, after: merged }, decided)
 
   // Notice is of the words that would be adopted: a version saved since starts it again, unless it stays within them.
-  const noticeFrom = draft.state !== 'review' || !head ? null : draft.announcedCommit === head.id ? draft.announcedAt : draft.reviewAt
+  // And where it counts from when they were told, there is none for as long as nobody has been.
+  const notice = draft.state === 'review' && head && draft.announcedCommit === head.id && countsFromTelling(current, touched) ? await waitingNotice(executor, draft) : undefined
+  const noticeFrom = draft.state !== 'review' || !head || notice ? null : draft.announcedCommit === head.id ? draft.announcedAt : draft.reviewAt
   const asked = {
     inForce: current,
     touched,
@@ -673,6 +767,9 @@ const progressIn = async (executor: Executor, draft: Draft, now = new Date()): P
     vote,
     unsettled: besideTold(vote) !== undefined,
     noticeFrom,
+    onItsWay: notice !== undefined,
+    couldNot: notice?.failed,
+    letters: notice?.letters,
     referred: new Map(draft.referrals.map(({ from, to }) => [from, to])),
     effectiveOn: draft.effectiveOn,
     against: decided.flatMap((decision) => goesAgainst(current, merged, asDecided(decision.spec))),
@@ -700,6 +797,7 @@ const progressIn = async (executor: Executor, draft: Draft, now = new Date()): P
     voted,
     held,
     approvals: whatItTakes({ ...asked, vote: undefined, unsettled: false }).needs.filter((need) => need.kind === 'approvals'),
+    notice,
     ready:
       draft.state === 'review' &&
       !draft.working &&
@@ -754,13 +852,16 @@ export const askForReview = async (tenant: string, id: string, by: string): Prom
     await mayWorkOn(tx, draft, by)
     if (draft.working) throw new DraftError('unsaved')
     if (!draft.head || draft.head === draft.base) throw new DraftError('nothing_changed')
-    const { checks } = await progressIn(tx, draft)
+    const { checks, touched, needs, reviews: words } = await progressIn(tx, draft)
     if (!checks?.passed) throw new DraftError('checks_failed', checks?.report)
     await tx
       .update(drafts)
-      .set({ state: 'review', reviewAt: sql`now()`, ...announced(draft, draft.head), updatedAt: sql`now()` })
+      // Where a meeting has decided it, how it voted is written down next, and nobody has to be told of a vote to come.
+      .set({ state: 'review', reviewAt: sql`now()`, ...(await announced(tx, draft, draft.head, touched, { soon: serviceBehind(by) === undefined })), updatedAt: sql`now()` })
       .where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
+    await tellApprovers(tx, draft, by, { needs, words })
   })
+  await tellIfReady(tenant, id, by)
 }
 
 /**
@@ -788,7 +889,7 @@ export const setState = async (tenant: string, id: string, by: string, state: 'o
     if (draft.state === 'approved') await refuseMerged(tx, draft)
     await tx
       .update(drafts)
-      .set({ state, reviewAt: null, approvedBy: null, ...(state === 'closed' ? await caughtUp(tx, draft, by) : {}), updatedAt: sql`now()` })
+      .set({ state, reviewAt: null, approvedBy: null, readyTold: null, ...(await unannounced(tx, draft)), ...(state === 'closed' ? await caughtUp(tx, draft, by) : {}), updatedAt: sql`now()` })
       .where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
   })
 }
@@ -820,7 +921,7 @@ export const bringUpToDate = async (tx: Executor, draft: Draft, by: string, late
   const { id: head } = await writeMerge(tx, draft, by, latest, await handbookAt(tx, tenant, latest.commit))
   await tx
     .update(drafts)
-    .set({ head, base: latest.commit, state, reviewAt: null, updatedAt: sql`now()` })
+    .set({ head, base: latest.commit, state, reviewAt: null, readyTold: null, ...(await unannounced(tx, draft)), updatedAt: sql`now()` })
     .where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
 }
 
@@ -884,6 +985,9 @@ export const review = async (
     if (draft.state !== 'review') throw new DraftError('not_in_review')
     if (draft.head !== seen) throw new DraftError('changed_meanwhile')
     await tx.insert(reviews).values({ tenant, id: randomUUID(), draft: id, commit: seen, person: by, verdict, body })
+    const version = verdict === 'changes' ? await findCommit(tx, tenant, seen) : undefined
+    if (version) await tellWriters(tx, draft, by, version)
+    if (verdict !== 'comment') await tellOfReady(tx, draft, by)
   })
 }
 
@@ -1134,17 +1238,17 @@ const correctionsIn = async (executor: Executor, draft: Pick<Draft, 'tenant'>, c
     putRight.map(async (decision) => {
       const [first] = decision.was
       const theirs = first?.draft ? await findDraft(draft.tenant, first.draft, executor) : undefined
-      return { decision, first, theirs, done: theirs && (await changeOf(theirs, executor)) }
+      return { decision, first, theirs, /** The members have yet to be told of it. */ isWaiting: theirs !== undefined && (await waitingNotice(executor, theirs)) !== undefined, done: theirs && (await changeOf(theirs, executor)) }
     })
   )
   const changes = all.flatMap(({ done }) => done ?? [])
-  return all.map(({ decision: { spec, held }, first, theirs, done }): Correcting => {
+  return all.map(({ decision: { spec, held }, first, theirs, isWaiting, done }): Correcting => {
     const { body, corrected } = spec as DecisionSpec & { body: Correcting['body']; corrected: NonNullable<DecisionSpec['corrected']> }
     // What it took is said by the documents as they were before it. Not in force yet, it takes that still, and the vote on the minutes besides.
     const of = done ?? change
     const { noticedOn, heldOn } = first?.spec ?? spec
     const { members } = touchedBy(of.before, of.after)
-    const notice = theirs ? noticeOf(theirs) : null
+    const notice = theirs && !isWaiting ? noticeOf(theirs) : null
     // What is not theirs to adopt is decided as anything is that comes up at a meeting.
     const told = members === undefined || (noticedOn !== undefined && noticedOn < heldOn) || (notice !== null && dayOf(of.before.organization, notice) < heldOn)
     return {
@@ -1213,6 +1317,7 @@ export const recordVote = async (tenant: string, id: string, by: string, { seen,
     if (!another && theirs.length > 0 && besideTold(asIfOne(written([])))) throw new DraftError('vote_that_day')
     if (!another && replacedBy(all, heldOn)?.heldOn !== heldOn && askedAbout(draft.takenBack, all[0]).some((one) => one.heldOn === heldOn)) throw new DraftError('another_vote')
     await keepVotes(tx, draft, seen, written(another ? theirs : []), agreedOn)
+    await tellOfReady(tx, draft, by)
   })
 }
 
@@ -1241,6 +1346,7 @@ export const settleVotes = async (tenant: string, id: string, by: string, { seen
         .set({ takenBack: [...draft.takenBack, takenBack] })
         .where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
     }
+    await tellOfReady(tx, draft, by)
   })
 }
 
@@ -1255,6 +1361,7 @@ export const recordAgreement = async (tenant: string, id: string, by: string, { 
       .update(votes)
       .set({ agreedOn })
       .where(and(eq(votes.tenant, tenant), eq(votes.draft, id), eq(votes.commit, seen)))
+    await tellOfReady(tx, draft, by)
   })
 }
 
@@ -1290,6 +1397,7 @@ const lastOf = <One extends { revision: number | null }>(all: readonly One[]): O
 const comesTo = async (tx: Executor, draft: Draft, by: string, { meeting }: { meeting: Meeting }, written: boolean): Promise<ComesTo> => {
   const all = (await votesOn(tx, draft)).filter(({ commit }) => commit === draft.head)
   const its = ofMeeting(all.filter(({ recordedBy }) => recordedBy === by), meeting)
+  if (written) await tellOfReady(tx, draft)
   return { written, draft, ...(all.length > 0 && !its.includes(all[0]) ? { instead: all[0] } : {}), ...(isFinished(draft) ? {} : { progress: await progressIn(tx, draft) }) }
 }
 
@@ -1362,6 +1470,8 @@ export const recordVoteTold = async (tenant: string, id: string, by: string, { r
       if (refused) {
         const those = lastOf(its.filter((one) => one.commit !== head && isOfThose(one)))
         if (those && last < revision) await write(those.commit)
+        // Without the vote that was taken off it, it may lack something that it had: once it has that again, the officers are told again.
+        if (isHere) await tellOfReady(tx, draft)
         return { refused }
       }
       await write(head!)
@@ -1434,13 +1544,14 @@ export const withdrawTold = async (tx: Executor, { tenant, id }: Draft, by: stri
   if (ofMeeting(await theirs(), meeting).length === 0) return
   const { its, now } = await takeOff(tx, draft, by, { meeting, heldOn, minutes, revision: 0 })
   const other = version === null ? undefined : (await decisionsOn(tx, draft)).find((one) => one.uid !== uid && one.version === version && one.was.length === 0 && one.spec.vote.adopted && one.spec.body === 'membership' && isSameMeeting(one.spec.meeting, meeting))
-  if (!other) return
+  if (!other) return tellOfReady(tx, draft)
   const { vote, noticedOn = null } = other.spec
   for (const commit of new Set(its.map((one) => one.commit))) {
     const there = (await votesOn(tx, draft)).filter((one) => one.commit === commit)
     const told = asWritten(draft, commit, by, { ...asVote(vote), meeting: other.spec.meeting, heldOn: other.spec.heldOn, minutes: other.spec.minutes, noticedOn, revision: other.revision, version: other.version })
     await keepVotes(tx, draft, commit, withTold(there, told), agreedTo(now, commit, there))
   }
+  await tellOfReady(tx, draft)
 }
 
 /*
@@ -1486,7 +1597,7 @@ export const catchUp = async (tenant: string, id: string, by: string, settled: R
     }
     await tx
       .update(drafts)
-      .set({ head, base: latest.commit, state: isOver ? 'closed' : 'open', reviewAt: null, updatedAt: sql`now()` })
+      .set({ head, base: latest.commit, state: isOver ? 'closed' : 'open', reviewAt: null, readyTold: null, ...(await unannounced(tx, draft)), updatedAt: sql`now()` })
       .where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
     return !isOver
   })
@@ -1583,6 +1694,8 @@ const putInForce = async (tenant: string, id: string, by: string, { decided }: {
       .update(drafts)
       .set({ state: 'adopted', updatedAt: sql`now()` })
       .where(and(eq(drafts.tenant, tenant), eq(drafts.id, id)))
+    await dropNotice(tx, draft)
+    await tellSigners(tx, tenant, progress.current, progress.merged, by)
     begun = await begin(tx, tenant, progress.merged)
     return adoption
   })

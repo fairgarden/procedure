@@ -4,7 +4,8 @@ import { db, type Executor, type Transaction } from './db.ts'
 import type { Roster, Seated } from './handbook/approval.ts'
 import type { Id } from './handbook/model.ts'
 import { handbookAt, inForce, latestAdoption } from './documents.ts'
-import { idFrom, type Position } from './handbook/model.ts'
+import { signatoriesOf } from './handbook/bindings.ts'
+import { idFrom, type Handbook, type Position } from './handbook/model.ts'
 import { bodiesOf, positionsHeld } from './handbook/positions.ts'
 import { BOARD, committeeIn, committeeRef, EXECUTIVE, MEMBERSHIP, OFFICERS, type AdHocKind, type GroupRef } from './groups.ts'
 import { forgetSome, holding, isOver, OUTLASTED, revoke } from './revocations.ts'
@@ -225,7 +226,29 @@ export const worksOn = ({ sub, officer, groups }: Standing, draft: Pick<Draft, '
 /** Everybody who holds a position or sits on something, of all who have signed in: a few, however many members there are. */
 const assigned = (tenant: string) => and(eq(people.tenant, tenant), sql`${people.roles} <> '[]'::jsonb`)
 
-export const everyoneAssigned = async (tenant: string): Promise<Person[]> => (await db()).select().from(people).where(assigned(tenant))
+export const everyoneAssigned = async (tenant: string, executor?: Executor): Promise<Person[]> => (executor ?? (await db())).select().from(people).where(assigned(tenant))
+
+/** Whether somebody signs for the organization: they hold a position that does, or are an officer, where none does. With the position. */
+export const signsFor = (handbook: Pick<Handbook, 'positions'>, { officer, positions }: Pick<Standing, 'officer' | 'positions'>): { position?: Position } | undefined => {
+  const signatories = signatoriesOf(handbook)
+  const position = signatories.find(({ id }) => positions.some((held) => held.id === id))
+  return position ? { position } : signatories.length === 0 && officer ? {} : undefined
+}
+
+const isOfficer = (handbook: Handbook, person: Person) => bodiesOf(handbook, [], person).includes(OFFICERS)
+
+/** Everybody who does, of those who have signed in here. */
+export const whoSigns = async (tenant: string, handbook: Handbook, executor?: Executor): Promise<Person[]> =>
+  (await everyoneAssigned(tenant, executor)).filter((person) => signsFor(handbook, { officer: isOfficer(handbook, person), positions: positionsHeld(handbook, person.roles) }) !== undefined)
+
+/** Every officer there is, by what is in force, of those who have signed in here. */
+export const officersOf = async (tenant: string, handbook: Handbook, executor?: Executor): Promise<Person[]> => (await everyoneAssigned(tenant, executor)).filter((person) => isOfficer(handbook, person))
+
+/** Whether somebody may read what is here, for something to be sent to them. Not whoever left, or never was: something can be by the repository, or by an affiliate. */
+export const isReader = async (tenant: string, sub: string): Promise<boolean> => {
+  const [person] = await (await db()).select().from(people).where(and(eq(people.tenant, tenant), eq(people.sub, sub)))
+  return person?.member === true || person?.advisor === true
+}
 
 /** Who is on what, for working out whose approval counts. */
 export const rosterOf = async (tenant: string, executor?: Executor): Promise<Roster> => {

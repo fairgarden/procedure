@@ -342,6 +342,16 @@ waits-vote-again = There is nothing for you to do now. The vote that was held is
 waits-settled = There is nothing for you to do now. It waits until what was decided agrees with what is in force.
 waits-corrected = There is nothing for you to do now. It waits for a meeting to approve the correction, for the reason above.
 waits-notice = There is nothing for you to do now. Everyone who votes has it in front of them until { DATETIME($date, dateStyle: "long") }.
+waits-notice-on-its-way = There is nothing for you to do now. Everyone who votes is being sent an email about it, and their notice starts once that has gone out.
+# Some of them get theirs on paper, and somebody has to mail that.
+# Variables:
+#   $count (Number) - How many letters.
+waits-notice-letters = { $count ->
+    [one] Notice hasn’t started yet, for anyone: the letter to { $count } member who gets it on paper has yet to be mailed. Whoever looks after deliveries prints and mails it.
+   *[other] Notice hasn’t started yet, for anyone: the letters to { $count } members who get it on paper have yet to be mailed. Whoever looks after deliveries prints and mails them.
+  }
+# The email that was to tell them can't be sent.
+waits-notice-untold = Everyone who votes has to be told of it, and the email about it could not be sent. Their notice starts once they have been told another way, and an officer says so.
 waits-consent = There is nothing for you to do now. It waits for { $by } to agree to it in writing.
 waits-day = There is nothing for you to do now. An officer can adopt it from { DATETIME($date, dateStyle: "long", timeZone: "UTC") }.
 # { $name } is who started it.
@@ -465,6 +475,14 @@ need-notice = { $days ->
 need-notice-until = Until { DATETIME($date, dateStyle: "long") }
 need-notice-waived = Not needed: enough of everyone who votes was for it
 need-notice-starts = Starts when it is put in review
+need-notice-on-its-way = Starts once everyone has been sent an email about it
+# Variables:
+#   $count (Number) - How many letters.
+need-notice-letters = { $count ->
+    [one] Starts once the letter to { $count } member who gets it on paper is mailed
+   *[other] Starts once the letters to { $count } members who get it on paper are mailed
+  }
+need-notice-untold = Starts once everyone has been told another way: the email about it could not be sent
 need-effective = The day it takes effect
 need-effective-on = An officer can adopt it from { DATETIME($date, dateStyle: "long", timeZone: "UTC") }
 need-vote = A vote at a meeting, since it changes the bylaws
@@ -677,6 +695,32 @@ adopt-ask = Adopt “{ $title }”?
 adopt-about = It is in force for everyone as soon as you do, in place of what it changes.
 adopt-about-repository = It goes to where this site is built from. It is in force for everyone once the site has been updated with it, which is usually a few minutes.
 adopt-not-yet = Not Yet
+# The email to every member that a vote is coming, which the days before it count from.
+told = Has everyone been told?
+told-note = The email that tells everyone about the vote has not gone out to all of them yet, and their notice starts when it has. It is tried again by itself.
+# Some of them get it on paper. Everybody else may have had the email long ago.
+# Variables:
+#   $count (Number) - How many letters.
+told-letters = { $count ->
+    [one] { $count } member gets this on paper, and that letter has not been mailed yet. Until it is, notice hasn’t started for anyone. Whoever looks after deliveries prints and mails it.
+   *[other] { $count } members get this on paper, and those letters have not been mailed yet. Until they are, notice hasn’t started for anyone. Whoever looks after deliveries prints and mails them.
+  }
+# After either of the two, to an officer.
+told-or = If they were told another way, such as by letter or at a meeting, say when.
+told-failed = The email that tells everyone about the vote could not be sent, so their notice has not started. Tell them another way, such as by letter or at a meeting, and it can start.
+# Everyone else has been sent it. Whoever is only on the list of members that the organization had before is one of these.
+# Variables:
+#   $count (Number) - How many members.
+told-but = { $count ->
+    [one] { $count } member could not be sent the email about the vote, such as somebody who has no account yet. Tell them another way, such as by letter or at a meeting.
+   *[other] { $count } members could not be sent the email about the vote, such as those who have no account yet. Tell them another way, such as by letter or at a meeting.
+  }
+told-officer = An officer can say that everyone was told another way.
+told-otherwise = Everyone Was Told Another Way
+told-on = The day the last of them was told
+told-on-note = Their notice counts from that day.
+# { $name } is an officer.
+told-ruled = { $name } said that everyone was told another way, so their notice counts from { DATETIME($date, dateStyle: "long") }.
 scope = Does it still say what was announced?
 scope-note = Everyone was told of this on { DATETIME($date, dateStyle: "long") }, and it has been changed since. If the change goes no further than what they were told, their notice still counts: dues that were to go up by $10 can go up by $5, and not by $20. Otherwise notice starts over with this version.
 # Where the bylaws have a change voted on as it was sent, so nobody can say that it stays within that.
@@ -1615,6 +1659,7 @@ done-vote = The vote is written down
 done-agreed = The day is written down
 done-counts = It is written down which of the two counts
 done-within = It is written down that the notice still counts
+done-told = It is written down that everyone was told another way
 done-also = These go to the repository as well
 # The same, where it was not done. Under each is why, and what somebody typed stays where it was.
 not-done-check = The checks were not run
@@ -1631,6 +1676,7 @@ not-done-vote = The vote was not written down
 not-done-agreed = The day was not written down
 not-done-counts = Neither vote was chosen
 not-done-within = It was not written down that the notice still counts
+not-done-told = It was not written down that everyone was told
 not-done-also = None of these were sent along
 # Instead of that, where somebody else has done the very same: nothing is amiss.
 already-close = The draft was given up already

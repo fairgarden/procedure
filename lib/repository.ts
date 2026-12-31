@@ -13,6 +13,7 @@ import { problemsIn, type Problem } from './handbook/structure.ts'
 import { BY_REPOSITORY, speaksForSite } from './propose.ts'
 import { arrived, builtInto } from './pulls.ts'
 import { adoptions, drafts, objects } from './schema.ts'
+import { tellSigners } from './telling.ts'
 
 /**
  * Putting the documents a deployment brings in force on its site: what an
@@ -132,6 +133,7 @@ const bring = async (tenant: string, built: BuiltDocuments, given: OrganizationD
     const from = draft ?? { tenant, id: draftId(), title: CHANGED, author: BY_REPOSITORY, kind: 'repository' as const, state: 'adopted' as const }
     if (!draft) await tx.insert(drafts).values({ ...from, head: commit.id, base: latest?.commit ?? null })
     await tx.insert(adoptions).values({ tenant, number: (latest?.number ?? 0) + 1, commit: commit.id, draft: from.id, bundle: prepared.bundle, adoptedBy: said.author, builtAt: new Date(built.builtAt) })
+    await tellSigners(tx, tenant, await handbookAt(tx, tenant, latest?.commit ?? null), prepared.handbook)
     if (prepared.apart) {
       const apart = await writeCommit(tx, tenant, {
         ...said,

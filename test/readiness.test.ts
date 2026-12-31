@@ -3,7 +3,7 @@ import { agreedRows, fellShort, nextOf, rowsOf, votedDown, wordsOn, type Known, 
 import type { Need } from '@fairgarden/procedure/lib/handbook/approval'
 
 const approval = (more: Partial<Extract<Need, { kind: 'approvals' }>> = {}): Need => ({ kind: 'approvals', from: 'finance', needed: 1, given: [], by: ['sam'], met: false, alone: false, vacant: false, ...more })
-const notice: Need = { kind: 'notice', days: 14, from: null, until: null, waived: false, met: false }
+const notice: Need = { kind: 'notice', days: 14, from: null, until: null, onItsWay: false, couldNot: false, letters: 0, waived: false, met: false }
 const vote: Need = { kind: 'members', vote: null, ahead: false, rules: [], because: [], lost: false, carried: false, uncounted: false, unsettled: false, alsoAsk: [], met: false }
 const counted = { heldOn: '2026-06-01', inFavor: 2, against: 9, abstained: 0, entitled: 12 }
 const rule = { votes: { numerator: 2, denominator: 3, atLeast: true }, noticeDays: 14 } as Extract<Need, { kind: 'vote' }>['rule']

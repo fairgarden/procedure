@@ -14,6 +14,10 @@ import { revokeSessions } from '@fairgarden/policy/signals'
  * And as far as finding a day to meet goes: who is on something, and how many
  * of them are free when. Fourteen are members, of whom nine have said when,
  * and two sit on the board, who are too few to be told of.
+ *
+ * Nor does it send every member a notice, as one with nothing to send email with
+ * doesn't, until `POST /members/test/notices` says what it answers: a status, and
+ * with 200 what became of it.
  */
 
 const VERSION = 'members.fairgarden.org/v1alpha1'
@@ -68,6 +72,13 @@ export const mockMembers = (at: string, procedure: string) => {
   const key = { ...(privateKey.export({ format: 'jwk' }) as JWK), ...named }
   const published = { ...(publicKey.export({ format: 'jwk' }) as JWK), ...named, use: 'sig' }
 
+  let noticed: { code: number; status?: Record<string, unknown> } = { code: 501 }
+  const answerNotices = async (req: http.IncomingMessage) => {
+    let body = ''
+    for await (const chunk of req) body += chunk
+    noticed = JSON.parse(body)
+  }
+
   const send = async (req: http.IncomingMessage) => {
     let body = ''
     for await (const chunk of req) body += chunk
@@ -114,6 +125,8 @@ export const mockMembers = (at: string, procedure: string) => {
     else if (pathname.endsWith('/test/draft')) send(req).then((what) => say(200, what), (error: unknown) => say(500, { error: String(error) }))
     else if (pathname.endsWith('/test/changed')) change(req).then(() => say(200, {}), (error: unknown) => say(500, { error: String(error) }))
     else if (/\/api\/v1alpha1\/(?:roster|availability)reviews$/.test(pathname)) review(req).then((what) => say(200, what), (error: unknown) => say(401, { kind: 'Status', reason: 'Unauthorized', message: String(error) }))
+    else if (pathname.endsWith('/test/notices')) answerNotices(req).then(() => say(200, {}), (error: unknown) => say(500, { error: String(error) }))
+    else if (pathname.endsWith('/api/v1alpha1/notices')) say(noticed.code, { status: { recipients: 12, sentAt: new Date().toISOString(), ...noticed.status } })
     else say(404, {})
     return true
   }

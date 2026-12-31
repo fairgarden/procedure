@@ -1,4 +1,4 @@
-import { env, ID_PACKAGE, mountedApps, publicUrl, trimSlash } from './config.ts'
+import { env, ID_PACKAGE, MEMBERS_PACKAGE, mountedApps, publicUrl, trimSlash } from './config.ts'
 import { inForce } from './documents.ts'
 import { fetchOutside } from './outside.ts'
 import { appUrl, type Site } from './site.ts'
@@ -58,6 +58,12 @@ export const servicesOf = async (site: Site, source: Record<string, string | und
   }
   return [...found.values()].sort((a, b) => (keyOf(a) < keyOf(b) ? -1 : 1))
 }
+
+/** Whether there is a members service for this one to tell anything, on whichever site. */
+export const hasMembersService = (): boolean => mountedApps()[MEMBERS_PACKAGE]?.fairgarden?.policyDeliveries === true || env('FG_PROCEDURE_SERVICE_MEMBERS_URL') !== undefined
+
+/** Whether the organization's meetings are kept beside this, which sends everybody the notice of each, with the words of what they vote on there. */
+export const hasMeetings = async (site: Site): Promise<boolean> => (await servicesOf(site)).some(({ name, follows }) => name === 'meetings' && !follows)
 
 /** Where somebody becomes a member, if a members service is known here: its front page. */
 export const membersUrl = async (site: Site): Promise<string | undefined> => (await servicesOf(site)).find(({ name, follows }) => name === 'members' && !follows)?.url

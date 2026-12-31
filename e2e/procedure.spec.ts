@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, type Browser, type Locator, type Page, type Request } from '@playwright/test'
+import pg from 'pg'
 import { EXAMPLE } from '../lib/agent/format.ts'
 import { dayOf } from '../lib/handbook/dates.ts'
 import { MOCK_ID, signInOn } from './sign-in.ts'
@@ -3585,4 +3586,105 @@ test('name tags can have the color of a role, and nobody is told that they lack 
   await nobodys.getByRole('link').click()
   await expect(row(sam, /^Orange: everybody on the Concerts Committee$/)).toBeVisible()
   await expect(sam.getByText('The words say purple for the Concerts Committee, and the apps go by orange.')).toBeVisible()
+})
+
+test('notice of a vote starts once everyone has been sent it, or an officer says that they were told another way', async ({ browser, request }) => {
+  const [ana, lee] = [await signIn(browser, ANA), await signIn(browser, 'lee-1@example.com')]
+  const answers = (code: number, status?: Record<string, unknown>) => request.post(`${MOCK_ID}/members/test/notices`, { data: { code, status } })
+  const database = new pg.Client('postgres://postgres:postgres@127.0.0.1:30430/postgres?sslmode=disable')
+  await database.connect()
+  try {
+    const waits = (page: Page) => page.getByText('Starts once everyone has been sent an email about it')
+    const cannot = (page: Page) => page.getByText('Starts once everyone has been told another way: the email about it could not be sent')
+    const told = (page: Page) => page.getByRole('heading', { name: 'Has everyone been told?' })
+    const inWords = ana.getByLabel('In your words').last()
+    await answers(503)
+    // The bylaws ask for no notice yet: the first change to them does, and its own vote waits for no email.
+    const first = await begin(ana, 'Who may speak')
+    await ana.goto(`${first}/bylaws`)
+    await press(ana, 'Add an Article')
+    await ana.getByLabel('Title', { exact: true }).last().fill('Speaking')
+    await ana.getByRole('button', { name: 'Add a Section' }).last().click()
+    await settled(ana)
+    await ana.getByLabel(/^Section \d+\.1$/).last().fill('Who may')
+    await inWords.fill('Anyone who is there.')
+    await ana.getByLabel('Days in front of everyone before a vote').fill('14')
+    await press(ana, 'Save')
+    await ana.goto(first)
+    await press(ana, 'Send It for Review')
+    await expect(ana.getByText('A vote at a meeting, since it changes the bylaws')).toBeVisible()
+    await expect(waits(ana)).toHaveCount(0)
+    for (const [label, value] of [['The meeting was on', today()], ['For', '9'], ['Against', '1'], ['Entitled to vote', '12']]) await ana.getByLabel(label, { exact: true }).fill(value)
+    await press(ana, 'Save the Vote')
+    await confirm(ana, 'Adopt It')
+    await expect(ana.getByText('This was adopted')).toBeVisible()
+
+    const draft = await begin(ana, 'For how long')
+    await ana.goto(`${draft}/bylaws`)
+    await inWords.fill('Anyone who is there, for five minutes.')
+    await press(ana, 'Save')
+    await ana.goto(draft)
+    await press(ana, 'Send It for Review')
+    await expect(waits(ana)).toBeVisible()
+    await expect(told(ana)).toHaveCount(0)
+
+    // Somebody has theirs on paper, and that is still to be mailed: everybody is told what it waits for.
+    await database.query("update procedure_notices set letters = 1, next_at = now() + interval '1 day'")
+    await ana.goto(draft)
+    await expect(told(ana)).toBeVisible()
+    await expect(ana.getByText('1 member gets this on paper, and that letter has not been mailed yet.', { exact: false })).toBeVisible()
+    await expect(ana.getByRole('button', { name: 'Everyone Was Told Another Way' })).toHaveCount(0)
+
+    // Two hours on it has still not gone to all of them: an officer can say that they know, and nobody else.
+    await database.query('update procedure_notices set letters = 0, overdue = true')
+    await lee.goto(draft)
+    await expect(told(lee)).toBeVisible()
+    await expect(lee.getByText('An officer can say that everyone was told another way.')).toBeVisible()
+    await expect(lee.getByRole('button', { name: 'Everyone Was Told Another Way' })).toHaveCount(0)
+    await ana.goto(draft)
+    await expect(ana.getByLabel('The day the last of them was told')).toHaveValue(today())
+    await press(ana, 'Everyone Was Told Another Way')
+    await expect(ana.getByText('Ana said that everyone was told another way', { exact: false })).toBeVisible()
+    await expect(waits(ana)).toHaveCount(0)
+
+    // Changed, it is another: they are told of that one by email, once nobody has changed it again for a while.
+    const changed = async (minutes: string, shows: () => Promise<void>) => {
+      await ana.goto(`${draft}/bylaws`)
+      await inWords.fill(`Anyone who is there, for ${minutes} minutes.`)
+      await press(ana, 'Save')
+      await ana.goto(draft)
+      await saveVersion(ana, minutes)
+      await press(ana, 'Save a Version')
+      await part(ana, 'Overview')
+      await expect(waits(ana)).toBeVisible()
+      await database.query('update procedure_notices set next_at = now()')
+      expect((await request.get('/api/webhooks/due')).status()).toBe(202)
+      await expect(async () => {
+        await ana.goto(draft)
+        await expect(ana.getByRole('heading', { name: 'For how long', level: 1 })).toBeVisible()
+        await expect(waits(ana)).toHaveCount(0, { timeout: 500 })
+        await shows()
+      }).toPass()
+      await expect(ana.getByText('Ana said that everyone was told another way', { exact: false })).toHaveCount(0)
+    }
+    const soon = { timeout: 1_000 }
+    // It reaches nobody: somebody is asked at once, and no notice begins by itself.
+    await answers(200, { phase: 'Failed', unreached: 12 })
+    await changed('four', () => expect(cannot(ana)).toBeVisible(soon))
+    await expect(told(ana)).toBeVisible()
+    await expect(ana.getByRole('button', { name: 'Everyone Was Told Another Way' })).toBeVisible()
+    // It reaches all but two, whom somebody is to tell.
+    await answers(200, { phase: 'Sent', unreached: 2 })
+    await changed('three', () => expect(ana.getByText('2 members could not be sent the email about the vote', { exact: false })).toBeVisible(soon))
+    await expect(cannot(ana)).toHaveCount(0)
+    await expect(told(ana)).toBeVisible()
+    await expect(ana.getByRole('button', { name: 'Everyone Was Told Another Way' })).toHaveCount(0)
+    // And all of them.
+    await answers(200, { phase: 'Sent', unreached: 0 })
+    await changed('two', () => expect(ana.getByText(/^Until /)).toBeVisible(soon))
+    await expect(told(ana)).toHaveCount(0)
+  } finally {
+    await answers(501)
+    await database.end()
+  }
 })

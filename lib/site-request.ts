@@ -1,6 +1,7 @@
 import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { after } from 'next/server'
+import { afterwards } from './afterwards.ts'
 import { capped } from './capped.ts'
 import { askOurselves, deliver, needsCompiling } from './deliveries.ts'
 import { askParents } from './parents.ts'
@@ -18,7 +19,8 @@ const looked = new Map<string, number>()
  * open it after a deployment has the documents that came with that in force,
  * and sees to it, once they have their page, that every other service has
  * them too: see `deliveries.ts`. So is the repository told of what is drafted
- * here: see `pulls.ts`.
+ * here: see `pulls.ts`. And what is to be sent by email is: see
+ * `afterwards.ts`.
  * Apart from `site.ts` so the CLI, which loads that natively, never loads Next.
  */
 export const siteOf = async (segment: unknown): Promise<Site> => {
@@ -37,5 +39,6 @@ export const siteOf = async (segment: unknown): Promise<Site> => {
     })
     after(() => tendPulls(site))
   }
+  afterwards(site)
   return site
 }

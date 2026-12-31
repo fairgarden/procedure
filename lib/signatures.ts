@@ -4,15 +4,13 @@ import { db, type Executor } from './db.ts'
 import { draftId, handbookAt, inForce, latestAdoption, writeCommit, writeFiles } from './documents.ts'
 import { DraftError, keepCompiled } from './drafts.ts'
 import { agreedDigest, toSign, type Side } from './handbook/agreed.ts'
-import { boundIn, isBinding, policiesBoundBy, signatoriesOf, type BindingPolicy } from './handbook/bindings.ts'
+import { boundIn, isBinding, policiesBoundBy, type BindingPolicy } from './handbook/bindings.ts'
 import { check } from './handbook/checks.ts'
 import { dayOf } from './handbook/dates.ts'
 import { canonical, filesOf } from './handbook/files.ts'
-import type { Handbook, Id, Position, Signature, Signing } from './handbook/model.ts'
-import { OFFICERS } from './groups.ts'
-import { bodiesOf, positionsHeld } from './handbook/positions.ts'
+import type { Handbook, Id, Signature, Signing } from './handbook/model.ts'
 import { goesToRepository, onlyThere } from './handbook/repository.ts'
-import { byAffiliate, everyoneAssigned, standingOf, type Standing } from './people.ts'
+import { byAffiliate, signsFor, standingOf, whoSigns } from './people.ts'
 import { confirmedOf } from './meeting.ts'
 import { isKnown, proofFor, prove, type Claims, type Sent } from './proofs.ts'
 import { adoptions, drafts } from './schema.ts'
@@ -38,16 +36,8 @@ export type { Side } from './handbook/agreed.ts'
 /** What somebody puts to it: the day is this service's to say. */
 export type SignedAs = Pick<Signature, 'name' | 'as' | 'seal'>
 
-/** Whether somebody signs for the organization: they hold a position that does, or are an officer, where none does. With the position. */
-export const signsFor = (handbook: Pick<Handbook, 'positions'>, { officer, positions }: Pick<Standing, 'officer' | 'positions'>): { position?: Position } | undefined => {
-  const signatories = signatoriesOf(handbook)
-  const position = signatories.find(({ id }) => positions.some((held) => held.id === id))
-  return position ? { position } : signatories.length === 0 && officer ? {} : undefined
-}
-
 /** Whether anybody who has signed in here is one that signs: somebody who holds a position that does, or an officer, where none does. */
-export const anybodySigns = async (tenant: string, handbook: Handbook): Promise<boolean> =>
-  (await everyoneAssigned(tenant)).some((person) => signsFor(handbook, { officer: bodiesOf(handbook, [], person).includes(OFFICERS), positions: positionsHeld(handbook, person.roles) }) !== undefined)
+export const anybodySigns = async (tenant: string, handbook: Handbook): Promise<boolean> => (await whoSigns(tenant, handbook)).length > 0
 
 interface Change {
   side: Side
