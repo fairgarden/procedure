@@ -89,17 +89,18 @@ describe('the first adoption', () => {
   })
 
   it.each([
-    ['as the draft has their time', 'America/New_York', '2026-12-03', '2026-12-02'],
-    // As from a browser that runs no scripts: it is a day either way, and no more than that.
-    ['where nobody has said what time it is there', undefined, '2026-12-03', '2026-12-02'],
-  ])('counts a vote on the evening it was sent, %s', async (_, timeZone, evening, before) => {
-    const tenant = `evening-${timeZone ? 'known' : 'unknown'}.example`
+    // 7:30 p.m. on the 3rd in New York, which is the 4th by the clock of a server.
+    ['in the evening, as the draft has their time', 'evening.example', 'America/New_York', '2026-12-04T00:30:00Z', '2026-12-03', '2026-12-02'],
+    // As from a browser that runs no scripts.
+    ['in the evening, where nobody has said what time it is there', 'evening-somewhere.example', undefined, '2026-12-04T00:30:00Z', '2026-12-03', '2026-12-02'],
+    // By then it is the 3rd everywhere, and the 4th in some places.
+    ['in the morning, where nobody has', 'morning-somewhere.example', undefined, '2026-12-03T15:00:00Z', '2026-12-03', '2026-12-02'],
+  ])('counts a vote on the day it was sent, and not the day before: %s', async (_, tenant, timeZone, sent, that, before) => {
     await begin(tenant)
     const id = await written(tenant, 'Bylaws', members('Anyone who gardens here.'), (handbook) => void (handbook.organization.timeZone = timeZone))
     await on.askForReview(tenant, id, 'ana')
-    // 7:30 p.m. on the 3rd in New York, which is the 4th by the clock of a server.
-    await database.pool.query("update procedure_drafts set review_at = '2026-12-04T00:30:00Z', announced_at = '2026-12-04T00:30:00Z' where tenant = $1", [tenant])
-    vi.useFakeTimers({ now: new Date('2026-12-04T01:15:00Z'), toFake: ['Date'] })
+    await database.pool.query('update procedure_drafts set review_at = $2, announced_at = $2 where tenant = $1', [tenant, sent])
+    vi.useFakeTimers({ now: new Date(Date.parse(sent) + 45 * 60_000), toFake: ['Date'] })
     try {
       const { head } = (await on.findDraft(tenant, id))!
       const votes = (heldOn: string) => on.recordVote(tenant, id, 'ana', { heldOn, inFavor: 6, against: 5, abstained: 0, entitled: 20, minutes: null, seen: head! })
@@ -107,7 +108,7 @@ describe('the first adoption', () => {
       // These words were nobody's yet the day before.
       await votes(before)
       expect(await vote()).toMatchObject({ afterNotice: false, met: false })
-      await votes(evening)
+      await votes(that)
       expect(await vote()).toMatchObject({ afterNotice: true, met: true })
       await on.adopt(tenant, id, 'ana')
       expect((await on.inForce(tenant)).handbook.bylaws.articles).toHaveLength(1)
