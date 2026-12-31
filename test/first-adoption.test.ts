@@ -20,7 +20,7 @@ import { VOTING } from './helpers/voting'
 /** Documents before and after the first adoption: what that takes, what they ask of every change after it, and one that was begun when a blank slate said something else. */
 
 // eslint-disable-next-line react-hooks/rules-of-hooks -- no hook of React’s
-useDatabase()
+const database = useDatabase()
 
 let on: typeof import('@fairgarden/procedure/lib/drafts')
 let outline: typeof import('@fairgarden/procedure/lib/forms/outline')
@@ -86,6 +86,34 @@ describe('the first adoption', () => {
       { kind: 'notice', days: 14, met: false },
       { kind: 'vote', rule: BEGINNING, passed: false, met: false },
     ])
+  })
+
+  it.each([
+    ['as the draft has their time', 'America/New_York', '2026-12-03', '2026-12-02'],
+    // As from a browser that runs no scripts: it is a day either way, and no more than that.
+    ['where nobody has said what time it is there', undefined, '2026-12-03', '2026-12-02'],
+  ])('counts a vote on the evening it was sent, %s', async (_, timeZone, evening, before) => {
+    const tenant = `evening-${timeZone ? 'known' : 'unknown'}.example`
+    await begin(tenant)
+    const id = await written(tenant, 'Bylaws', members('Anyone who gardens here.'), (handbook) => void (handbook.organization.timeZone = timeZone))
+    await on.askForReview(tenant, id, 'ana')
+    // 7:30 p.m. on the 3rd in New York, which is the 4th by the clock of a server.
+    await database.pool.query("update procedure_drafts set review_at = '2026-12-04T00:30:00Z', announced_at = '2026-12-04T00:30:00Z' where tenant = $1", [tenant])
+    vi.useFakeTimers({ now: new Date('2026-12-04T01:15:00Z'), toFake: ['Date'] })
+    try {
+      const { head } = (await on.findDraft(tenant, id))!
+      const votes = (heldOn: string) => on.recordVote(tenant, id, 'ana', { heldOn, inFavor: 6, against: 5, abstained: 0, entitled: 20, minutes: null, seen: head! })
+      const vote = async () => (await progress(tenant, id)).needs.find(({ kind }) => kind === 'vote')
+      // These words were nobody's yet the day before.
+      await votes(before)
+      expect(await vote()).toMatchObject({ afterNotice: false, met: false })
+      await votes(evening)
+      expect(await vote()).toMatchObject({ afterNotice: true, met: true })
+      await on.adopt(tenant, id, 'ana')
+      expect((await on.inForce(tenant)).handbook.bylaws.articles).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

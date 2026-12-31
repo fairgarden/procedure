@@ -356,8 +356,10 @@ export const whatItTakes = ({
     if (days > 0) {
       forBylaws.push({ kind: 'notice', days, from: noticeFrom, until, onItsWay, couldNot, letters, waived, met: waived || (until !== null && now >= until) })
     }
+    // Before the first bylaws nobody may have said where they are, and it can have been the day before there: a vote that evening is not one before they had the words.
+    const isDayUnsure = areFirst(inForce) && inForce.organization.timeZone === undefined
     // A vote that is still to come is none.
-    const afterNotice = Boolean(vote && vote.heldOn <= day(now) && (waived ? noticeFrom || onItsWay : noticedOn && vote.heldOn >= daysAfter(noticedOn, rule.noticeDays)))
+    const afterNotice = Boolean(vote && vote.heldOn <= day(now) && (waived ? noticeFrom || onItsWay : noticedOn && vote.heldOn >= daysAfter(noticedOn, isDayUnsure ? -1 : rule.noticeDays)))
     const ahead = Boolean(vote && vote.heldOn > day(now))
     // Named before anybody votes as well: whoever holds the meeting has to know.
     const words = agreed ? undefined : besideTheNumbers(inForce)
