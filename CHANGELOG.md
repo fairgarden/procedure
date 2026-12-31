@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.1.0-alpha.13
+
 ## 0.1.0-alpha.12
 
 - People are sent an email when something waits for them, where a [delivery service](https://github.com/fairgarden/delivery) is mounted beside this one or `FG_PROCEDURE_DELIVERY_URL` names one: a draft that needs their approval, changes somebody asked for, a draft an officer can adopt, and an agreement to sign or to agree to. Migrations `0023_emails` and `0024_notices_by_letter` add the tables for this and what follows ([#34](https://github.com/fairgarden/procedure/pull/34))
